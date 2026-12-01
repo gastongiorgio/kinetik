@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "poc"
+
+allowBuilds:
+  esbuild: false
+
+sharedWorkspaceLockfile: true

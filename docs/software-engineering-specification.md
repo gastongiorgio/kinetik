@@ -1,0 +1,725 @@
+# Kinetik — Especificación de ingeniería de software
+
+Aplicación web local para crear, procesar y exportar contenido multimedia mediante plantillas parametrizables, recursos reutilizables, automatización progresiva y revisión humana.
+
+| Versión del documento | Estado | Fecha |
+| --- | --- | --- |
+| 1.1 — línea base de diseño | Propuesto para validación final | 1 de diciembre de 2026 |
+
+### Propósito
+
+Unificar el análisis de requisitos, las decisiones de ingeniería, el diseño visual, la estrategia de pruebas y el backlog antes de iniciar la prueba de concepto (PoC).
+
+### Alcance de esta línea base
+
+Instalación inicial en Windows, uso cotidiano sin comandos y generación incremental de reels, historias y carruseles. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados.
+
+Documento de planificación, no versión 1.0 del software. No se han ejecutado benchmarks, pruebas de motores ni creado el repositorio. Las cifras de productividad son metas, no resultados.
+
+## Índice y control de cambios
+
+Edición 1.1 | 01/12/2026 | Revisión editorial: enfoque exclusivo en el producto, ejemplos genéricos y métricas independientes del contexto de uso.
+
+- [01 — Visión](#sec-01)
+- [02 — Alcance](#sec-02)
+- [03 — Requisitos Funcionales](#sec-03)
+- [04 — Calidad](#sec-04)
+- [05 — Reglas De Negocio](#sec-05)
+- [06 — Historias](#sec-06)
+- [07–08 — Dominio Y Uml](#sec-07)
+- [09 — Comportamiento](#sec-08)
+- [10 — Datos](#sec-09)
+- [11 — Arquitectura](#sec-10)
+- [12 — Stack](#sec-11)
+- [13 — Interfaz](#sec-12)
+- [14 — Pruebas](#sec-13)
+- [15 — Backlog](#sec-14)
+- [16 — Decisiones](#sec-15)
+
+Cambios futuros: registrar fecha, versión, decisión y requisitos afectados; conservar versiones previas.
+
+> Conversión a Markdown del documento maestro v1.1. Se conserva el estado de planificación de la edición original; los avances posteriores se registran por separado. Los diagramas originales se mantienen como imágenes.
+
+<a id="sec-01"></a>
+
+## 01 — Visión
+
+### Producto, usuarios y objetivos
+
+#### Problema y oportunidad
+
+Kinetik surge de la necesidad de reducir el esfuerzo repetitivo en la producción de contenido digital. La elaboración manual de guiones, selección de medios, composición audiovisual, ajustes visuales y exportación dificulta mantener un flujo de producción consistente. El producto centraliza estas operaciones y automatiza las etapas repetibles, preservando el control creativo.
+
+| Objetivo | Resultado esperado |
+| --- | --- |
+| Productividad | Reducir el esfuerzo activo de producción y facilitar la reutilización de contenido, recursos y configuraciones. |
+| Calidad técnica | Ofrecer una aplicación modular, mantenible, documentada y verificable, con salidas multimedia válidas. |
+| Usabilidad | Permitir que el operador creativo complete el flujo cotidiano sin comandos ni conocimientos técnicos de los motores. |
+| Costo operativo | Priorizar procesamiento local y evitar dependencias de servicios pagos obligatorios en el MVP. |
+
+#### Usuarios y contexto
+
+Operador creativo: selecciona contenido, plantillas y recursos; genera, revisa y exporta. Operador técnico: configura motores, versiones y rutas, diagnostica problemas y desarrolla nuevas plantillas. En el uso local ambos pueden ser la misma persona; no se presupone control de acceso por roles en la primera entrega.
+
+#### Indicadores de éxito
+
+Trabajo activo por publicación, tiempo total, cantidad de correcciones, calidad visual y sonora, reutilización de recursos, estabilidad y volumen de producción. Establecer metas cuantitativas tras obtener una línea base comparable.
+
+#### Evolución del producto
+
+El alcance inicial es una aplicación local independiente del nicho o finalidad de las publicaciones. Una eventual distribución comercial es una posibilidad futura, no un compromiso de producto ni un requisito del MVP.
+
+<a id="sec-02"></a>
+
+## 02 — Alcance
+
+### PoC, MVP y exclusiones
+
+| Etapa | Incluido |
+| --- | --- |
+| PoC v0.1.0 | CLI, configuración JSON, validación Zod, escenas fijas 2D, narración local, mezcla y MP4; comparar motor visual y TTS. Probar reutilización, importación real, errores, cancelación y medidas. Sin GUI, BD, auth ni Docker. |
+| v0.1.x utilizable | Plantillas iniciales, recursos locales y exportación por comandos, si la PoC es satisfactoria. Una producción representativa revisada. |
+| MVP v1.0.0 | Web local: proyectos, publicaciones manual/importadas, reels, historias estáticas/animadas, carruseles, plantillas parametrizables, revisión, versiones, biblioteca, configuraciones independientes, herramientas, exportación y launcher. |
+| Futuro | Editor visual libre, 3D complejo, IA generativa local pesada, clonación vocal, APIs pagas, publicación automática, analítica, flujos configurables, colas paralelas, SaaS, instalación integral y multiplataforma. |
+
+#### Supuestos de operación
+
+Entorno inicial Windows, acceso exclusivo mediante localhost en el equipo anfitrión. Los requisitos mínimos y recomendados de hardware se determinarán mediante pruebas de rendimiento. Una operación pesada simultánea. Los recursos importados se gestionan como copias locales; archivos originales externos no se modifican.
+
+#### No es un editor generalista
+
+Las plantillas son código versionado con parámetros. Se pueden previsualizar escenas y modificar opciones admitidas; no se exige edición libre de cada fotograma ni conversión automática de cualquier prompt a video. La generación de cada formato requiere autorización individual.
+
+Autenticación y roles: decisión pendiente, propuesta de aplazamiento bajo acceso exclusivo mediante localhost. No abrir LAN ni Internet sin revisar seguridad y definir autenticación.
+
+<a id="sec-03"></a>
+
+## 03 — Requisitos Funcionales
+
+### Proyectos, contenido y producción
+
+| ID | Requisito consolidado |
+| --- | --- |
+| RF-01 | Crear, editar y archivar proyectos; mantener identidad de marca por proyecto. |
+| RF-02 | Gestionar buyer personas; asignación opcional a una publicación del mismo proyecto. |
+| RF-03 | Crear y editar publicaciones: tema, objetivo, hook, guion, copy, CTA, hashtags y contexto. |
+| RF-04 | Importar Excel/CSV y datos JSON estructurados; validar, mapear campos, revisar y corregir antes de confirmar. |
+| RF-05 | Crear producción de reel, historia o carrusel con o sin publicación base; reutilizar contexto sin obligar a generar todos los formatos. |
+| RF-06 | Seleccionar plantilla programada y versión; mostrar solo parámetros admitidos, prellenar valores y validar. |
+| RF-07 | Guardar un borrador editable por producción; descartar o retomar desde una versión previa. |
+| RF-08 | Previsualizar configuración/escenas cuando sea posible, sin iniciar nuevas operaciones costosas no autorizadas. |
+| RF-09 | Autorizar explícitamente la generación; crear trabajo, mostrar estado, progreso medible y errores. |
+| RF-10 | Generar narración, subtítulos y composición con recursos importados o generados; reutilizar resultados compatibles. |
+| RF-11 | Cancelar un trabajo activo y reintentar creando un trabajo nuevo; conservar resultados válidos. |
+| RF-12 | Generar reels verticales e historias animadas; generar historias estáticas y carruseles con cantidad de diapositivas admitida por plantilla. |
+| RF-13 | Revisar resultado exacto, aprobar o rechazar con notas opcionales; consultar versiones y regenerar sin sobrescribir las anteriores. |
+| RF-14 | Exportar versión aprobada; comprobar formato y compatibilidad, sin regenerar si el resultado existente sirve. |
+
+Numeración nueva de esta línea base: agrupa requisitos históricos por responsabilidad. No es una transcripción literal de los 162 requisitos preliminares.
+
+### Biblioteca, configuraciones y herramientas
+
+| ID | Requisito consolidado |
+| --- | --- |
+| RF-15 | Importar archivos mediante copia gestionada; registrar tipo, tamaño, hash, metadatos, procedencia y licencia cuando se conozca. |
+| RF-16 | Listar, buscar, filtrar, previsualizar y seleccionar recursos globales o del proyecto. |
+| RF-17 | Editar metadatos y sustituir archivos por una nueva identidad de contenido; conservar histórico técnico sin obligar a conservar bytes antiguos. |
+| RF-18 | Eliminar recursos/archivos históricos tras confirmación; advertir impactos en borradores y regeneración; impedir solo el acceso conflictivo mientras una operación activa los necesita. |
+| RF-19 | Conservar el resultado final autónomo; copiar separadamente cuando se incorpora a la biblioteca para reutilización. |
+| RF-20 | Guardar configuraciones con nombre, etiquetas, contexto opcional y parámetros antes o después de generar; editarlas, duplicarlas y eliminarlas independientemente del archivo. |
+| RF-21 | Consultar snapshots históricos, origen, parámetros y relaciones de uso; regenerar o sustituir recursos con advertencia de diferencias. |
+| RF-22 | Evaluar configuraciones mediante un resultado real; marcar experimental/no probada, aprobada o rechazada con notas opcionales. |
+| RF-23 | Listar y ejecutar herramientas integradas de forma independiente: TTS, STT, procesamiento de imagen/video, según capacidades. |
+| RF-24 | Registrar ejecución, entradas/salidas, proveedor, versión, parámetros, estado y reutilización; permitir guardar recursos o exportarlos. |
+| RF-25 | Detectar dependencias, versiones, modelos y capacidades; indicar faltantes y alternativas sin selección silenciosa. |
+| RF-26 | Seleccionar proveedor predeterminado y permitir elección explícita entre disponibles cuando exista más de uno. |
+| RF-27 | Exportar audio, subtítulos y texto individualmente; exportar recursos en formatos admitidos sin modificar originales. |
+| RF-28 | Gestionar preferencia de tema; abrir y cerrar aplicación desde escritorio sin comandos, diagnóstico comprensible. |
+
+RF-18 y RF-20 son condiciones expresamente requeridas para el MVP. Generación asistida de texto mediante ChatGPT e importación son prioritarias; Ollama integrado es opcional.
+
+<a id="sec-04"></a>
+
+## 04 — Calidad
+
+### Requerimientos no funcionales
+
+| ID | Área | Criterio |
+| --- | --- | --- |
+| RNF-01 | Rendimiento | Un trabajo pesado a la vez; medir CPU, RAM, duración y espacio, liberar modelos y procesos innecesarios. |
+| RNF-02 | Productividad | Comparar tiempo humano y total con un flujo manual equivalente; establecer metas tras medir publicaciones representativas. |
+| RNF-03 | Usabilidad | Flujo guiado, errores accionables, opciones avanzadas plegables, acceso directo de escritorio. |
+| RNF-04 | Accesibilidad | Contraste, teclado, foco, etiquetas y texto comprensible; validar ambos temas. |
+| RNF-05 | Mantenibilidad | Monolito modular, contratos Zod, adaptadores, responsabilidad separada, código en inglés y pruebas progresivas. |
+| RNF-06 | Integridad | Validar formato, tamaño, ruta y hash; salidas finales independientes; migraciones y transacciones donde correspondan. |
+| RNF-07 | Recuperación | Identificar trabajos interrumpidos, conservar resultados previos válidos, documentar respaldo/restauración BD + archivos. |
+| RNF-08 | Seguridad | Localhost, credenciales fuera de Git, rutas contenidas, argumentos sin shell, límites de recursos, no código generado arbitrario. |
+| RNF-09 | Costo | Sin compras automáticas; autorización expresa para operaciones pagas si se incorporan. |
+| RNF-10 | Portabilidad | Rutas configurables y APIs de sistema; Windows primero, Docker/WSL opcionales, evitar dependencias innecesarias. |
+| RNF-11 | Trazabilidad | Registrar versiones, configuración histórica, errores y procedencia; logs sin datos privados innecesarios. |
+| RNF-12 | Licencias | Revisar licencia de motor, modelos, fuentes, recursos y condiciones de redistribución antes del uso correspondiente. |
+
+#### Metas de salida
+
+Pruebas iniciales 720 × 1280 / 10 s; objetivo final reel 1080 × 1920 / 30 s / 30 FPS, MP4 H.264/AAC. Historias estáticas 1080 × 1920; carrusel 1080 × 1350 por diapositiva. Los perfiles reales se validarán con los motores y plataformas.
+
+<a id="sec-05"></a>
+
+## 05 — Reglas De Negocio
+
+### Identidad, estados y ciclo de vida
+
+| ID | Regla consolidada |
+| --- | --- |
+| RN-01 | Una identidad de marca por proyecto; una publicación puede tener un buyer persona opcional del mismo proyecto. |
+| RN-02 | Una publicación puede originar varias producciones; una producción tiene un único tipo de contenido y cero o una publicación base. |
+| RN-03 | Una producción posee como máximo un borrador editable. Las versiones conservan snapshots y numeración única, con padre opcional. |
+| RN-04 | La autorización de generar y la aprobación creativa posterior son distintas. El clic explícito de generación puede constituir autorización. |
+| RN-05 | Resultado técnico completado no equivale a aprobado. La aprobación se refiere a la versión y al conjunto exacto de salidas, sin sustitución posterior. |
+| RN-06 | Una revisión no reabre ni altera versiones anteriores; una nueva generación crea una nueva versión cuando cambia el resultado. |
+| RN-07 | Las configuraciones nombradas pueden existir sin recurso. Editar o eliminar una no modifica snapshots históricos. |
+| RN-08 | Una configuración solo se considera aprobada tras evaluar un resultado real. Un cambio produce una variante que debe reevaluarse. |
+| RN-09 | La biblioteca admite recursos globales o de proyecto; no mezclar marcas ni reutilizar en otro contexto sin selección/autorización explícita. |
+| RN-10 | Archivo e identidad lógica de recurso son distintos. Sustituir el archivo crea una nueva identidad y hash; no sobrescribir un archivo histórico en sitio. |
+| RN-11 | El uso histórico no impide eliminar o editar un archivo. Advertir qué borradores o regeneraciones quedarían afectados. |
+| RN-12 | Bloquear eliminación únicamente mientras una operación activa necesita el recurso; la espera de revisión creativa no es bloqueo. |
+| RN-13 | Los archivos finales tienen almacenamiento independiente de la biblioteca. Eliminar un recurso no borra la salida final aprobada. |
+| RN-14 | Referencias históricas a archivos pueden quedar nulas; conservar nombre, hash, metadatos, contexto y configuración del uso. |
+
+El histórico conserva la evidencia de configuración, no garantiza que todos los binarios originales sigan existiendo. La eliminación no debe convertirse en retención obligatoria.
+
+### Ejecución, reutilización y exportación
+
+| ID | Regla consolidada |
+| --- | --- |
+| RN-15 | Solo una operación pesada activa inicialmente; rechazar con mensaje si está ocupado, sin cola automática persistente. |
+| RN-16 | Estados de trabajo: PENDING, RUNNING, COMPLETED, FAILED, CANCELLED, INTERRUPTED. Reintentar crea otro trabajo. |
+| RN-17 | Cancelar exige detener el proceso y sus descendientes pertinentes antes de liberar el bloqueo; si falla, registrar error y mantener protección. |
+| RN-18 | Ante reinicio, detectar trabajos no terminales y marcarlos interrumpidos tras verificar que ya no están activos; no reanudarlos silenciosamente. |
+| RN-19 | Reutilizar si hash de entradas/configuración relevante, versión de motor y archivos existentes/integridad coinciden. Forzar regeneración es una elección explícita. |
+| RN-20 | Dependencias por etapa: cambios de voz o texto pueden invalidar subtítulos y tiempos; estilo de subtítulos no invalida transcripción; cambios de copy no renderizado no afectan video. |
+| RN-21 | Reutilizar entre producciones de forma explícita al inicio; no deduplicación global obligatoria ni equivalencia automática entre motores. |
+| RN-22 | No gastar, descargar o cambiar proveedor automáticamente. Un proveedor incompatible se informa y requiere elección. |
+| RN-23 | La ejecución independiente usa los mismos servicios/adaptadores, requiere autorización de generación, pero no aprobación de una producción completa para exportar. |
+| RN-24 | Exportar sin recodificar si compatible; convertir a archivo nuevo cuando corresponda. No sobrescribir una salida aprobada. |
+| RN-25 | La configuración histórica facilita regenerar, pero faltantes de archivos, modelos o versiones pueden exigir sustitución y nueva revisión. |
+| RN-26 | Las operaciones FS/BD no son una transacción atómica: registrar intención, coordinar bloqueo y reconciliar fallos al reiniciar. |
+| RN-27 | La instalación y actualización son deliberadas. No modificar motores/modelos en uso activo; diagnosticar faltantes sin impedir otras operaciones. |
+
+La estrategia de caché multimedia pertenece a Kinetik. La caché de compilación de pnpm/Turborepo no la reemplaza.
+
+<a id="sec-06"></a>
+
+## 06 — Historias
+
+### Historias de usuario y aceptación I
+
+| ID | Necesidad | Aceptación mínima | RF |
+| --- | --- | --- | --- |
+| HU-01 | Como operador, quiero crear proyecto y marca. | Dado un proyecto válido, al guardar se conserva su identidad y puede seleccionarse. | RF-01/02 |
+| HU-02 | Importar el calendario de contenido. | Archivo válido: previsualizar y confirmar; inválido: mostrar errores por fila sin importación silenciosa. | RF-03/04 |
+| HU-03 | Crear un reel con o sin publicación. | Seleccionar plantilla, validar parámetros, autorizar y obtener MP4 reproducible. | RF-05/06/09 /12 |
+| HU-04 | Guardar y retomar un borrador. | Al reabrir se conservan datos; una versión aprobada no se altera. | RF-07/13 |
+| HU-05 | Previsualizar antes de renderizar. | Mostrar vista previa disponible sin generar recursos no autorizados. | RF-08 |
+| HU-06 | Revisar una versión generada. | Aprobar o rechazar el resultado exacto; notas opcionales; rechazar no elimina automáticamente. | RF-13 |
+| HU-07 | Regenerar solo lo necesario. | Cambiar estilo de subtítulos reutiliza audio y tiempos compatibles. | RF-10/21 |
+| HU-08 | Combinar animación y video real. | Plantilla admitida incorpora ambos y audio con tiempos compatibles. | RF-10/12 |
+| HU-09 | Exportar una publicación aprobada. | Descargar archivos de la versión exacta y en el orden previsto. | RF-14/27 |
+| HU-10 | Importar y reutilizar medios. | Conservar copia gestionada, registrar metadatos, previsualizar y seleccionar. | RF-15/16 |
+| HU-11 | Editar o eliminar un recurso histórico. | Confirmar y advertir impacto; final aprobado permanece reproducible; no bloquear por uso pasado. | RF-17/18/19 |
+| HU-12 | Guardar configuración sin generar. | Se puede nombrar, recuperar, editar y borrar sin depender de un archivo generado. | RF-20/22 |
+
+Historias consolidadas para entrega incremental. Los escenarios detallados se completarán en las Issues de cada versión.
+
+### Historias de usuario y aceptación II
+
+| ID | Necesidad | Aceptación mínima | RF/RNF |
+| --- | --- | --- | --- |
+| HU-13 | Ejecutar una herramienta independiente. | Generar narración u otro recurso compatible sin crear producción; guardar/exportar. | RF-23/24/27 |
+| HU-14 | Consultar historial de ejecución. | Ver proveedor, estado, versión, parámetros y entradas/salidas disponibles o faltantes. | RF-21/24 |
+| HU-15 | Gestionar disponibilidad de motores. | Si falta motor/modelo, indicar motivo y mantener utilizables funciones no dependientes. | RF-25/26 |
+| HU-16 | Generar historia estática o animada. | Seleccionar formato y obtener PNG o MP4 conforme a perfil. | RF-12 |
+| HU-17 | Generar carrusel. | Cantidad permitida por plantilla, imágenes ordenadas y revisables. | RF-12/14 |
+| HU-18 | Cancelar y reintentar. | Trabajo termina efectivamente; nuevo intento no sobrescribe resultado anterior. | RF-11 |
+| HU-19 | Recuperar tras una interrupción. | Detectar trabajo interrumpido, conservar etapas válidas y permitir nuevo intento. | RF-11/24 |
+| HU-20 | Cambiar tema y abrir desde escritorio. | Preferencia persiste; inicio/cierre sin consola, errores comprensibles. | RF-28 |
+| HU-21 | Administrar opciones avanzadas. | Parámetros de proveedor solo cuando disponibles; configuración validada antes de ejecutar. | RF-06/26 |
+| HU-22 | Usar contenido de IA externo. | Importar JSON/texto, editar y revisar antes de autorizar generación audiovisual. | RF-03/04 |
+| HU-23 | Proteger trabajo local. | Respaldar y restaurar BD y archivos mediante procedimiento documentado. | RNF-07 |
+| HU-24 | Usar la app desde otro equipo. | Diferida: requiere diseño de acceso, autenticación y autorización antes de habilitar red. | RNF-08 |
+
+#### Escenarios transversales
+
+Eliminación activa: dado un recurso bloqueado por un trabajo, al solicitar eliminar se rechaza temporalmente; al terminar el proceso se puede volver a intentar. Gasto: dado un proveedor pago, no se ejecuta sin autorización explícita. Fallo: una generación fallida no invalida la versión anterior aprobada.
+
+<a id="sec-07"></a>
+
+## 07–08 — Dominio Y Uml
+
+### Modelo de clases: producción
+
+![Uml clases produccion](assets/uml-clases-produccion.png)
+
+#### Responsabilidades y límites
+
+Project agrupa contenido y marca. Publication conserva el plan creativo; Production define la pieza a generar. ProductionDraft es editable; ProductionVersion conserva la configuración exacta. Output identifica cada archivo final con orden e integridad; Review y Export referencian la versión, no el borrador.
+
+BrandProfile y CreativeContext pueden implementarse como objetos de valor embebidos (JSONB). Template es un descriptor de código versionado, no una entidad persistida inicialmente. La relación padre de versión es opcional y debe pertenecer a la misma producción.
+
+UML conceptual de clases y multiplicidades; atributos abreviados. Los detalles de tipos y métodos se definirán al implementar los casos de uso.
+
+### Modelo de clases: recursos y ejecución
+
+![Uml clases recursos](assets/uml-clases-recursos.png)
+
+#### Identidad y procedencia
+
+MediaAsset es el registro lógico; AssetFile identifica bytes específicos. Un recurso utilizable tiene al menos un archivo, pero el registro histórico puede conservarse sin bytes. AssetUsage conserva el contexto de uso y ExecutionFile registra entradas/salidas de una ejecución. ToolExecution puede existir sin ProductionJob si se ejecutó como herramienta independiente.
+
+GenerationConfig es editable e independiente. Su vínculo con un recurso no sustituye el snapshot de ejecución. ToolExecution conserva parámetros y versión, puede referenciar otra ejecución reutilizada y mantiene estado técnico separado de evaluación creativa.
+
+Relaciones opcionales hacia Project para recursos/configuraciones globales; omitidas del dibujo para legibilidad. Referencias históricas hacia archivos son anulables.
+
+<a id="sec-08"></a>
+
+## 09 — Comportamiento
+
+### Actividad de producción y revisión
+
+![Actividad produccion](assets/actividad-produccion.png)
+
+La revisión es posterior a la generación. Una vista previa puede ser una composición previa o un resultado de prueba, con autorización cuando implique un procesamiento nuevo. Un trabajo fallido no elimina una publicación previamente aprobada.
+
+### Secuencia: generación y cancelación
+
+![Secuencia generacion](assets/secuencia-generacion.png)
+
+#### Flujo normal y alternativa
+
+Sin cancelación, el worker valida las salidas, persiste metadatos y pasa a COMPLETED; el usuario consulta el estado mediante polling. La respuesta 202 no significa que haya finalizado. Si hay un error, se registra FAILED con detalle técnico y mensaje comprensible.
+
+#### Eliminación y reutilización
+
+La eliminación primero verifica la reserva activa y las referencias de borradores, solicita confirmación y registra intención de borrar. Coordina cambios de BD y archivo, dejando snapshots históricos. En reutilización se verifica existencia, integridad y compatibilidad antes de saltar una etapa. No se reutiliza solo porque el nombre coincida.
+
+### Estados de trabajo y revisión
+
+![Estados trabajo](assets/estados-trabajo.png)
+
+Los estados terminales no se reabren. El nuevo intento registra un nuevo trabajo, vinculado a su versión/configuración. La solicitud de cancelación puede registrarse separadamente hasta confirmar que el proceso terminó. La reconciliación tras reinicio debe evitar dejar procesos huérfanos o liberar recursos en uso.
+
+![Estados revision](assets/estados-revision.png)
+
+Configuración: puede existir no probada. Producción: resultado técnicamente válido pasa a revisión. Modificar una configuración aprobada crea una variante evaluable y no altera la evidencia anterior. Las notas son opcionales.
+
+#### Invariantes de aprobación
+
+Se revisa el conjunto exacto de outputs, identificados por versión, orden y hash. Si se cambia el resultado, debe obtenerse una nueva versión y revisión; no se modifica en sitio. El esquema físico deberá vincular ejecución final y outputs de modo inequívoco.
+
+<a id="sec-09"></a>
+
+## 10 — Datos
+
+### Modelo entidad–relación: contenido
+
+PostgreSQL relacional, identificadores UUID, fechas TIMESTAMPTZ y JSONB para configuraciones flexibles. Las siguientes 16 tablas son una línea base conceptual; las migraciones fijarán los tipos, restricciones e índices definitivos.
+
+| Tabla | Campos principales |
+| --- | --- |
+| projects | id PK; name; description; niche; brand_config JSONB; status; timestamps |
+| buyer_personas | id PK; project_id FK; name; profile; pain_points/goals/objections JSONB; active |
+| publications | id PK; project_id FK; buyer_persona_id FK nullable; title; topic; objective; copy_type; hook; script; copy; cta; hashtags JSONB; scheduled_at; timestamps |
+| productions | id PK; project_id FK; publication_id FK nullable; name; content_type; timestamps |
+| production_drafts | id PK; production_id FK UNIQUE; based_on_version_id nullable; configuration JSONB; revision; timestamps |
+| production_versions | id PK; production_id FK; version_number; parent_id nullable; template_key/version; config_snapshot JSONB; hash; timestamps |
+| production_outputs | id PK; version_id FK; storage_key; mime; size; checksum; order_index; metadata JSONB |
+| reviews | id PK; version_id FK; status; notes; reviewed_at |
+| exports | id PK; version_id FK; format; options JSONB; destination; status; created_at |
+
+![Er contenido](assets/er-contenido.png)
+
+Aristas del padre al dependiente; discontinuas = FK opcional. Unicidad (production_id, version_number) y (version_id, order_index).
+
+### Modelo entidad–relación: medios y trabajos
+
+| Tabla | Campos principales |
+| --- | --- |
+| generation_configs | id PK; project_id nullable; name; description; tool_key; provider_key; parameters; creative_context; tags JSONB; timestamps |
+| media_assets | id PK; project_id nullable; generation_config_id nullable; name; description; media_type; origin_type; saved_to_library; license_info |
+| asset_files | id PK; asset_id FK; storage_key UNIQUE; file_name; mime; size; checksum; technical_metadata JSONB |
+| asset_usages | id PK; version_id FK; asset_file_id nullable; purpose; original_metadata; config_snapshot JSONB; used_at |
+| production_jobs | id PK; version_id FK; status; progress; error; timestamps |
+| tool_executions | id PK; job_id nullable; generation_config_id nullable; tool_key; provider_key; provider_version; config_snapshot; input_hash; status; reused_from nullable; review_status; notes; error; timestamps |
+| execution_files | id PK; execution_id FK; asset_file_id nullable; direction INPUT/OUTPUT; purpose; original_metadata JSONB |
+
+![Er medios](assets/er-medios.png)
+
+ON DELETE SET NULL en referencias históricas a archivos y configuraciones editables. Nunca cascada desde biblioteca hacia outputs. Validar referencias JSON de borradores. En diseño físico agregar mecanismo inequívoco de identificación de ejecución final, evaluación de configuración y recuperación de borrado.
+
+### Persistencia, integridad y almacenamiento
+
+#### Restricciones y consultas
+
+Validar que buyer persona/publicación/producción pertenecen al mismo proyecto. Claves foráneas, índices de FKs y búsquedas (proyecto, tipo, estado, hash) según consultas. Hash no necesariamente único. Restricción de versión y orden; borrador único. No usar synchronize=true en el MVP; migraciones TypeORM desde el inicio.
+
+#### Almacenamiento fuera de la base de datos
+
+| Ruta configurable | Contenido |
+| --- | --- |
+| kinetik-data/library/ | Copias gestionadas de imágenes, videos, audio, animaciones. |
+| kinetik-data/productions/{id}/{version}/ | Archivos finales autónomos e inmutables tras aprobación. |
+| kinetik-data/intermediate/ | Resultados intermedios reutilizables si existen y son compatibles. |
+| kinetik-data/temporary/ | Archivos de trabajo, borrado seguro tras finalización. |
+| kinetik-data/models/ | Modelos administrados directamente; respetar cachés nativas cuando corresponda. |
+| kinetik-data/logs/ y exports/ | Logs técnicos y copias de exportación. |
+
+PostgreSQL conserva su propio directorio de datos. No almacenar binarios pesados dentro de la BD. Separar datos reales del repositorio y del entorno de pruebas. Los respaldos requieren tanto base de datos como archivos, con consistencia documentada.
+
+#### Edición y borrado seguro
+
+Importar a una ubicación contenida; comprobar hash; registrar nueva identidad. Al sustituir, conservar snapshots y permitir eliminar los bytes anteriores. Si hay referencias históricas, mantener metadatos con referencia nula. Coordinar reserva/bloqueo local, intención persistida y reconciliación FS/BD; no prometer atomicidad que el sistema de archivos no ofrece.
+
+#### Reutilización
+
+Clave de etapa = hash de entradas normalizadas, parámetros relevantes, identidad/hash de archivos y versión del proveedor. Verificar salida y registrar reutilización. Eliminar resultados intermedios puede requerir regeneración; el final aprobado sigue autónomo.
+
+<a id="sec-10"></a>
+
+## 11 — Arquitectura
+
+### Monolito modular y dependencias
+
+![Arquitectura](assets/arquitectura.png)
+
+Las capas de presentación y aplicación coordinan casos de uso. El dominio no depende de NestJS, TypeORM ni binarios. Infraestructura implementa puertos; la composición de dependencias se realiza mediante DI. El diagrama distingue dependencia conceptual e interacción en ejecución.
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| Projects / Content | Proyectos, marca, personas, publicaciones e importación. |
+| Production / Processing | Borradores, versiones, revisión, jobs, etapas y cancelación. |
+| Library / Configurations | Archivos, metadatos, reutilización y presets independientes. |
+| Tools / Delivery | Registro de capacidades, adaptadores, diagnóstico y exportación. |
+
+Patrones: Repository, Adapter, Strategy, DI; Facade solo cuando simplifique. Sin CQRS, microservicios, Redis, Kubernetes ni plugins dinámicos para el MVP.
+
+### Procesamiento y API REST
+
+#### Ejecución secuencial
+
+API valida y reserva una operación pesada; responde 202 con jobId. Worker/proceso externo ejecuta etapas necesarias: preparación, TTS, STT, render y composición. Polling de estado; progreso real cuando medible. Control de cancelación y procesos descendientes en Windows. No bloquear HTTP durante procesamiento pesado.
+
+| Ruta conceptual | Responsabilidad |
+| --- | --- |
+| GET/POST /projects | Listar/crear proyectos. |
+| POST /publications/import | Validar y confirmar importación (contrato por definir). |
+| PUT /productions/:id/draft | Guardar revisión del borrador. |
+| POST /productions/:id/generate | Autorizar ejecución, devolver 202 o error de ocupado. |
+| GET /jobs/:id; POST /jobs/:id/cancel | Estado y solicitud de cancelación. |
+| GET/POST /assets; DELETE /assets/:id | Biblioteca y borrado validado. |
+| GET/POST /configurations | Configuraciones independientes. |
+| POST /tools/:key/execute | Ejecutar operación independiente. |
+| POST /versions/:id/reviews; /exports | Revisar y exportar resultados exactos. |
+
+#### Contratos y seguridad
+
+Zod valida solicitudes y parámetros de herramientas, no sustituye reglas de negocio ni restricciones SQL. Usar Axios centralizado con TanStack Query; estados de servidor no duplicados en Zustand. API local, rutas de archivos contenidas, evitar shell y argumentos arbitrarios, límites de importación, sanitización de SVG/HTML no confiable, errores estructurados y logs sin secretos.
+
+Rutas provisionales. Definir códigos 400/404/409/422 según caso, manejo de idempotencia y concurrencia, y OpenAPI consistente con Zod durante desarrollo.
+
+### Repositorio, instalación y launcher
+
+| Directorio | Contenido |
+| --- | --- |
+| apps/web | React, interfaz y navegación. |
+| apps/api | NestJS, casos de uso y persistencia. |
+| packages/contracts | Zod y tipos compartidos. |
+| packages/media-core | Adaptadores y utilidades técnicas; reutilizables por CLI. |
+| poc | CLI y experimentos mínimos. |
+| database/migrations; docs | Migraciones y documentación/ADR/diagramas. |
+| scripts; tests; .github | Automatización, pruebas transversales, CI cuando corresponda. |
+
+pnpm Workspaces, un lockfile, Node LTS compatible, dependencias declaradas por paquete, .env.example, no node_modules ni datos privados en Git. Crear carpetas conforme se necesiten. Scripts propuestos: dev, build, test, lint, typecheck, poc, doctor, db:migrate.
+
+![Launcher](assets/launcher.png)
+
+PoC: instalación manual nativa. MVP: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
+
+<a id="sec-11"></a>
+
+## 12 — Stack
+
+### Stack aprobado: aplicación y calidad
+
+| Área | Principal | Alternativas / condición |
+| --- | --- | --- |
+| Frontend | React, TypeScript, Vite | PoC sin frontend; web desde v0.2. |
+| Navegación | TanStack Router | React Router. |
+| Estado / datos | TanStack Query, Table, Form; Zustand | Table/Form donde se justifique; estado local useState; tema persistente. |
+| HTTP | Axios | Fetch API; cancelación y errores centralizados. |
+| UI | Tailwind CSS, shadcn/ui, Lucide React | Base UI o Radix, elegir una base; CSS Modules puntual; MUI alternativa. |
+| Backend | Node.js, NestJS, Express adapter | FastAPI / Spring Boot alternativas históricas; Python para motores. |
+| Persistencia | TypeORM, PostgreSQL | JSONB, migraciones; SQL directo si justificado. |
+| Contratos | Zod | Validación compartida y reglas separadas. |
+| Importación | ExcelJS, csv-parse | SheetJS alternativa; JSON estructurado. |
+| Logging / API | NestJS Logger, filtros, OpenAPI/Swagger | Pino/Winston si conviene; API documentada. |
+| Testing | Vitest, RTL, Supertest, Playwright | Jest si incompatibilidad; pruebas reales multimedia. |
+| Calidad | ESLint, Prettier | Biome. |
+| Gestión | pnpm Workspaces, Git, GitHub | npm; Turborepo si necesario; Nx, Yarn, Bun candidatos. |
+
+Stack de diseño, no dependencias instaladas. Confirmar versiones, interoperabilidad ESM/decoradores y compilaciones nativas durante implementación.
+
+### Stack aprobado: producción multimedia e IA
+
+| Área | Prioridad | Candidatos / criterio |
+| --- | --- | --- |
+| Render visual | Remotion vs HyperFrames | PoC equivalente; elegir uno. Revideo, Motion Canvas, Editly como alternativas. |
+| Animación | Funciones nativas y SVG | GSAP si aporta valor; Anime.js, Motion alternativas. |
+| Vectorial | SVG, imágenes importadas, Lottie | Rive posterior; revisar licencia de archivos. |
+| 3D / partículas | No obligatorio | Three.js/R3F; PixiJS, Konva, Canvas API; solo cuando se justifique. |
+| Gráficos | SVG propio; módulos D3 si necesarios | Recharts y Chart.js alternativas. |
+| Multimedia | FFmpeg + FFprobe | MoviePy, Editly, GStreamer. |
+| Voz | Kokoro vs Piper | Sherpa-onnx candidato Node; probar licencia y voz. |
+| STT / subtítulos | Whisper.cpp, base/small multilingüe | Faster-Whisper si necesario; WhisperX, Whisper, Vosk, Sherpa-onnx, MFA. |
+| Imagen | Sharp; rembg previa validación | ImageMagick, Pillow, ONNX Runtime, Real-ESRGAN. |
+| Generación imagen | ChatGPT externo + importar | SD/FLUX, ComfyUI, stable-diffusion.cpp experimentales. |
+| Generación texto | ChatGPT externo + importar JSON | Ollama/Qwen3 4B/8B opcional; llama.cpp, LM Studio. |
+| Composición audio | FFmpeg, TTS local, música importada | Revisar procedencia y licencia de audio. |
+
+Candidatos adicionales conservados: Blender, Manim, Playwright como alternativa técnica de render, OpenVoice, Coqui y servicios de IA externos bajo autorización. Ninguno exige integración simultánea. Cada adaptador expone capacidades reales; las plantillas de motores distintos no son automáticamente portables.
+
+### Licencias y criterios de selección
+
+La selección se realiza por calidad percibida, rendimiento, facilidad de integración, reproducibilidad y elegibilidad comercial. El costo de licencia del motor no equivale al derecho de redistribuir sus modelos o los recursos creativos.
+
+| Herramienta / grupo | Verificación antes de adoptar |
+| --- | --- |
+| Remotion / HyperFrames | Revisar términos del uso comercial/automatización y distribución; no asumir Remotion MIT. HyperFrames: confirmar versión, licencia y Windows. |
+| GSAP / Rive / Lottie | Revisar restricciones de productos competidores, planes de editor/exportación y licencia de cada recurso vectorial. |
+| FFmpeg | Compilación LGPL/GPL según componentes; códecs y posibles patentes; redistribución requiere revisión. |
+| Piper / Kokoro | Motor Piper actual GPL; cada voz/modelo tiene condiciones propias. Verificar pesos y voz comercial antes de producción. |
+| Whisper / rembg / modelos | Código y pesos se verifican por separado; evitar modelos de segmentación con uso no comercial. |
+| OpenVoice / Coqui / Edge TTS | Clonación solo autorizada; XTTS v2 no elegible para uso comercial bajo licencia analizada; acceso Edge no asumir autorizado. |
+| ChatGPT / proveedores externos | El acceso a una interfaz externa no implica acceso a su API; no automatizar la interfaz como sustituto de API. Sin gastos no aprobados. |
+| Recursos creativos | Guardar fuente, autor y licencia cuando se conozcan; revisar imágenes, videos, música, tipografías y marcas. |
+
+#### Referencias técnicas para verificación
+
+Documentación oficial: Remotion, HyperFrames (repositorio oficial a confirmar), FFmpeg legal, Piper, Kokoro, Whisper.cpp, rembg, pnpm.
+
+Estas referencias son puntos de comprobación, no una nueva auditoría de licencias. Condiciones y versiones deberán confirmarse al instalar o distribuir.
+
+<a id="sec-12"></a>
+
+## 13 — Interfaz
+
+### Identidad visual: Graphite Blue
+
+Dirección aprobada: Graphite Studio + simplicidad de Slate + azul eléctrico. Estética propia de un estudio multimedia, inspirada de manera general en herramientas profesionales sin replicar su identidad. Modo claro y oscuro con Zustand y persistencia local; colores de cada proyecto independientes de la interfaz.
+
+![Graphite blue](assets/graphite-blue.png)
+
+Referencia visual conceptual con datos genéricos: estudio Graphite Blue, navegación lateral, biblioteca, vista previa central, secuencia inferior y panel de configuración. No representa una interfaz implementada ni amplía el alcance del MVP.
+
+| Token | Oscuro | Claro |
+| --- | --- | --- |
+| Fondo | #101319 | #F1F4F8 |
+| Navegación | #171C25 | #FFFFFF |
+| Panel | #1D232D | #FFFFFF |
+| Superficie | #282F3C | #E8EDF4 |
+| Borde | #323B49 | #D6DFEA |
+| Primario | #2563EB | #2563EB |
+| Acento | #7CB5FF | #1D4ED8 |
+| Texto | #F1F5F9 | #172033 |
+
+Tipografía propuesta: Inter. Paleta y logo provisionales; verificar contraste, legibilidad y accesibilidad durante la implementación. Variables CSS + Tailwind; preferencias de tema en Zustand.
+
+### Pantallas y navegación
+
+| Pantalla | Funciones principales |
+| --- | --- |
+| Inicio | Crear reel/historia/carrusel; continuar borradores y consultar trabajos recientes. |
+| Proyectos | Marca, producto, buyer personas y proyecto activo. |
+| Publicaciones | Carga manual, importación, contenido editable; preparar producción. |
+| Producciones | Plantilla, parámetros, escenas, vista previa, progreso, revisión, versiones, exportación. |
+| Biblioteca | Miniaturas, búsqueda, filtros, importación, selección, sustitución y eliminación. |
+| Herramientas | Operaciones independientes: voz, transcripción, imagen, video, instrucciones. |
+| Configuración | Tema, configuraciones nombradas, diagnóstico y disponibilidad de motores. |
+
+![Wireframe produccion](assets/wireframe-produccion.png)
+
+Wireframe funcional simplificado: izquierda contenido, centro vista previa, derecha parámetros, abajo secuencia de escenas. La secuencia no es un editor libre de video.
+
+Flujo guiado: seleccionar contenido → elegir formato/plantilla → personalizar → autorizar/generar → revisar → exportar. Opciones avanzadas plegables; herramienta independiente accesible directamente. Componentes reutilizables: AppSidebar, MediaPreview, SceneStrip, ConfigurationPanel, JobProgress, ReviewPanel y ExportDialog, creados cuando se necesiten.
+
+<a id="sec-13"></a>
+
+## 14 — Pruebas
+
+### Plan de verificación y productividad
+
+| Nivel | Estrategia |
+| --- | --- |
+| Unitario | Vitest: Zod, reglas de negocio, hashes, dependencias, cálculos. |
+| Integración / API | Vitest, Supertest, PostgreSQL de pruebas, directorios aislados; mocks de proveedores. |
+| Frontend | React Testing Library: formularios, errores, tema y acciones; Playwright en flujos críticos reales. |
+| Multimedia | FFprobe para metadatos; FFmpeg para decodificación; muestras cortas reales y revisión humana. |
+| Rendimiento | Medir tiempo activo/total, CPU, RAM pico, disco, errores; ejecución secuencial en entornos de referencia documentados. |
+| Usabilidad | Prueba con un operador sin conocimientos técnicos: inicio desde escritorio, generación y exportación sin asistencia. |
+
+#### PoC: criterios de selección
+
+Misma escena de 10 s y mismos recursos en Remotion/HyperFrames; medir facilidad, calidad, tiempo, consumo y estabilidad. Escuchar Kokoro/Piper con el mismo guion en español, números y porcentajes. Probar Whisper.cpp base/small, corregir desajustes; comparar Faster-Whisper solo si necesario. Validar salida vertical de 30 s y manejo de recursos reales.
+
+#### Productividad: hipótesis, no resultados
+
+| Referencia | Criterio de evaluación |
+| --- | --- |
+| Flujo manual equivalente | Medir línea base de tiempo activo y calidad. |
+| Primera versión utilizable | Comprobar reducción del esfuerzo repetitivo. |
+| MVP optimizado | Definir metas medibles tras la PoC y evaluar mejoras. |
+
+Registrar preparación creativa, selección de archivos, configuración, correcciones, revisión y tiempo desatendido. Comparar publicaciones semejantes sin sacrificar calidad. El ahorro no se deduce de los tiempos de render por sí solos.
+
+### Casos críticos y aceptación
+
+| ID | Escenario | Resultado |
+| --- | --- | --- |
+| CP-001/002 | Proyecto e importación | Persistir identidad; validar y revisar datos. |
+| CP-003/004 | Medios y validación | Copia, metadatos; rechazar parámetros inválidos. |
+| CP-005/006/007 | Reel, historia, carrusel | MP4/PNG; dimensiones, duración y orden. |
+| CP-008/009 | Reutilización | No repetir audio/STT cuando compatible. |
+| CP-010/011 | Borrado | Final histórico intacto; activo temporalmente bloqueado. |
+| CP-012 | Configuración independiente | Guardar/recuperar sin archivo obligatorio. |
+| CP-013/014/015 | Cancelar, fallar, reiniciar | Proceso realmente detenido; anteriores válidos; interrumpido. |
+| CP-016 | Aprobar/exportar | Resultado exacto aprobado, sin sobrescritura. |
+| CP-017/018 | Marca y tema | Cambiar proyecto; preferencia persistente. |
+| CP-019 | Launcher | Abrir/cerrar sin comandos; instancia única. |
+| CP-020/021 | Herramientas | Independientes; faltante informado, sin fallback silencioso. |
+| CP-022 | Autorización | Rechazar ejecución/gasto no autorizado. |
+
+#### Definition of Done
+
+Cumple requisitos y aceptación; respeta arquitectura y reglas; pruebas correspondientes pasan; maneja errores sin regresiones conocidas; documentación necesaria y commits versionados. En medios, además revisión estética, sonora y sincronización. No exigir cobertura 100% ni TDD estricto.
+
+#### Aceptación integral
+
+Un operador sin conocimientos técnicos abre Kinetik desde escritorio, selecciona proyecto, importa o carga contenido, elige plantilla, personaliza, genera, revisa, aprueba, exporta y cierra sin comandos ni asistencia. Pendiente de ejecutar sobre aplicación real.
+
+<a id="sec-14"></a>
+
+## 15 — Backlog
+
+### Roadmap incremental de entregas
+
+| Versión | Entrega | Resultado esperado |
+| --- | --- | --- |
+| v0.1.0 | PoC | CLI y comparativas, salida real 10 s → 30 s; reutilización, diagnóstico básico. |
+| v0.1.x | CLI utilizable | Plantillas iniciales y primer reel representativo revisado y exportado. |
+| v0.2.0 | Web de reels | Backend, BD, interfaz, mínimo proyecto/recursos, generar/revisar/exportar. |
+| v0.3.0 | Contenido | Proyectos completos, marca, buyer personas e importación. |
+| v0.4.0 | Biblioteca | Archivos, historial, borrado, configuraciones independientes y herramientas. |
+| v0.5.0 | Historias | PNG y MP4 mediante plantillas parametrizables. |
+| v0.6.0 | Carruseles | Diapositivas ordenadas y exportación de imágenes. |
+| v0.7.0 | Estabilización | Launcher, diagnóstico, usabilidad y pruebas integrales. |
+| v1.0.0 | MVP | Uso cotidiano real; tres formatos, biblioteca, configuración, revisión y exportación. |
+
+Los identificadores de versión son hitos previstos y se ajustarán según resultados. v0.2 requiere una base mínima de proyecto e importación directa de recursos; v0.3/v0.4 completan los módulos. No esperar v1.0 para publicar contenido: aprovechar el CLI si satisface la calidad.
+
+#### Gestión
+
+GitHub Issues + Projects: Backlog, To Do, In Progress, Review, Done, Deferred y Discarded (motivo). Cada tarea tendrá descripción, prioridad, complejidad, versión, dependencias, aceptación y vínculo a commits. Git privado al inicio; público solo tras revisar recursos, secretos, historial y licencias.
+
+### Tareas iniciales de la PoC
+
+| POC- | Tarea | Dep. | Aceptación | C. |
+| --- | --- | --- | --- | --- |
+| 001 | Repo privado, Git y README | — | Repositorio listo; sin datos privados. | B |
+| 002 | Node LTS, TS, pnpm | 001 | Entorno y lockfile reproducibles. | B |
+| 003 | CLI/workspace mínimo | 002 | Comando base y Vitest. | B |
+| 004 | FFmpeg/FFprobe y doctor | 002 | Detectar binarios y capacidades. | B |
+| 005 | Escena Remotion | 003/004 | MP4 vertical 10 s. | M |
+| 006 | Escena HyperFrames equivalente | 003/004 | Misma entrada y perfil. | M |
+| 007 | Comparación visual | 005/006 | Registrar resultados, seleccionar motor. | M |
+| 008 | JSON + Zod | 007 | Configuración válida/ inválida probada. | M |
+| 009 | Evaluar Kokoro/Piper | 003 | Voz ES elegible; audio reproducible. | M |
+| 010 | Whisper.cpp | 009 | Tiempos y texto revisables. | M |
+| 011 | Imágenes y videos reales | 007/008 | Escena mixta reproducible. | M |
+| 012 | Componer narración/música | 004/009/011 | Mezcla sincronizada. | M |
+| 013 | Exportar reel vertical | 010/012 | Validar 1080×1920 / 30 FPS. | M |
+| 014 | Reutilización y cancelación | 008/013 | No repetir etapa compatible; fallo seguro. | A |
+| 015 | Rendimiento y estabilidad | 013/014 | Mediciones y comparación. | M |
+| 016 | Primer reel representativo | 015 | Revisión audiovisual y exportación real. | A |
+
+B = baja; M = media; A = alta. Todas pendientes. Dependencias orientativas, se pueden ajustar al instalar motores. Si falla un candidato, documentar el bloqueo y probar la alternativa antes de decidir.
+
+### Épicas y trazabilidad del MVP
+
+| Épica | Objetivo | v | Trazabilidad |
+| --- | --- | --- | --- |
+| EP-01/02 | Entorno y motores visuales | 0.1 | RNF-01/05/10; RF-25 |
+| EP-03/04 | Voz, STT y composición | 0.1 | RF-10/12/27 |
+| EP-05 | Plantillas iniciales | 0.1.x | RF-06/08/10 |
+| EP-06/07 | Backend, persistencia e interfaz | 0.2 | RF-07/09/28; RNF-03/05/06 |
+| EP-08 | Producción/revisión de reels | 0.2 | RF-05/09–14 |
+| EP-09 | Proyectos e identidad | 0.3 | RF-01/02 |
+| EP-10 | Publicaciones e importación | 0.3 | RF-03/04 |
+| EP-11 | Biblioteca multimedia | 0.4 | RF-15–19/21 |
+| EP-12 | Configuraciones reutilizables | 0.4 | RF-20–22 |
+| EP-13 | Herramientas independientes | 0.4 | RF-23–27 |
+| EP-14 | Historias | 0.5 | RF-05/12/14 |
+| EP-15 | Carruseles | 0.6 | RF-05/12/14 |
+| EP-16 | Launcher y diagnóstico | 0.7 | RF-25/28; RNF-03 |
+| EP-17/18 | Testing, rendimiento y documentación | Todas | RNF-01–12; CP-001–022 |
+
+#### Prioridades transversales
+
+Must: salida válida, revisión y autorización, importación, seguridad local, historial, borrado libre de archivos históricos, presets independientes, tres formatos y uso sin comandos. Should: optimizar aún más el tiempo activo, la calidad de las vistas previas y la eficiencia de la reutilización. La reutilización básica y la vista previa cuando sea viable siguen dentro del MVP. Opcional: rembg avanzado, módulos D3, Lottie adicional, Ollama. No introducir nuevas herramientas sin necesidad medida.
+
+El backlog de épicas es la línea base; las Issues de cada versión desglosarán criterios y dependencias. No se ha creado tablero ni repositorio.
+
+<a id="sec-15"></a>
+
+## 16 — Decisiones
+
+### Registro consolidado de decisiones
+
+| ID | Decisión | Estado |
+| --- | --- | --- |
+| ADR-01 | Web local / Windows | Aprobado; acceso exclusivo mediante localhost; auth pendiente. |
+| ADR-02 | Monolito modular / capas | Aprobado; DI, puertos y adaptadores. |
+| ADR-03 | PostgreSQL + TypeORM | Aprobado; sustituye SQLite preliminar; JSONB/migraciones. |
+| ADR-04 | Binarios fuera de BD | Aprobado; resultados finales autónomos. |
+| ADR-05 | Un trabajo pesado secuencial | Aprobado; polling, cancelación y reinicio, sin cola avanzada. |
+| ADR-06 | Reutilización por entradas/configuración | Aprobado; verificar archivos, hashes y versiones. |
+| ADR-07 | Borrado histórico y presets independientes | Aprobado; no retención obligatoria de bytes. |
+| ADR-08 | Stack web TS | Aprobado: React/Vite, NestJS, Zod, TanStack, Axios, Zustand. |
+| ADR-09 | Motor visual y TTS | Comparativas aprobadas; elección del motor aún abierta. |
+| ADR-10 | Multimedia y STT | FFmpeg/FFprobe, Sharp, Whisper.cpp prioritarios; rembg condicional. |
+| ADR-11 | IA local opcional | ChatGPT externo; importación; sin APIs pagas ni agentes obligatorios. |
+| ADR-12 | pnpm Workspaces | Aprobado; npm alternativa; Turborepo/Nx cuando se justifique. |
+| ADR-13 | Instalación y launcher | Aprobado en alcance; inicio simple MVP, instalador completo futuro. |
+| ADR-14 | Graphite Blue | Aprobado; claridad Slate, azul, tema claro/oscuro, independiente de marca. |
+| ADR-15 | Testing y entregas | Aprobado; Vitest/RTL/Supertest/Playwright progresivos, PoC primero. |
+
+IDs ADR de esta edición, no equivalentes uno a uno a D001–D068 del análisis original. Agrupan las decisiones vigentes y sus sustituciones conocidas; no recrean el registro histórico literal.
+
+### Pendientes, riesgos y condiciones de cierre
+
+| Pendiente / riesgo | Tratamiento |
+| --- | --- |
+| Autenticación y roles | Confirmar aplazamiento bajo localhost. No habilitar acceso remoto/LAN sin diseño y pruebas de seguridad. |
+| Rendimiento del entorno local | Medir render 720p y 1080p, TTS/STT, RAM, disco; elegir motor/quantización con datos. |
+| Licencias y compatibilidad | Verificar versión, compilación, pesos, recursos y redistribución antes de usar/adoptar. |
+| Integridad FS/BD | Definir y probar reserva, borrado pendiente, reconciliación y trazabilidad final. |
+| Identidad y UI | Ajustar paleta, tipografía, accesibilidad y paneles con datos representativos y pruebas de usabilidad. |
+| Launcher | Seleccionar script/exe y gestión de PostgreSQL; inicio/cierre sin detener servicios ajenos. |
+| Contratos y esquema físico | Precisar estados, constraints, snapshots, links de outputs/reviews y migraciones. |
+| Productividad y calidad | Evaluar tiempo humano y total de publicaciones comparables; ajustar metas. |
+
+#### Control de alcance y fuente
+
+La especificación consolida los requisitos, reglas y decisiones de arquitectura vigentes. La numeración corresponde a la línea base documental consolidada y no establece una equivalencia individual con los inventarios preliminares. Los diagramas representan el diseño conceptual y se actualizarán cuando se definan los contratos y el esquema físico durante la implementación.
+
+#### Siguiente paso
+
+Validar la línea base documental y resolver las discrepancias relevantes. Después iniciar POC-001 a POC-004 (repositorio privado, entorno y FFmpeg) sin crear toda la estructura del MVP. Registrar resultados, decisiones y cambios de alcance en Issues y ADR. La etapa 17 es implementación, aún no iniciada.
