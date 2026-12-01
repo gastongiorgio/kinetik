@@ -17,7 +17,8 @@
   },
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "poc": "pnpm --filter @kinetik/poc dev",
-    "typecheck": "pnpm -r typecheck"
+    "poc": "pnpm --filter @kinetik/poc run dev",
+    "typecheck": "pnpm -r run typecheck",
+    "doctor": "pnpm --filter @kinetik/poc run doctor"
   }
 }

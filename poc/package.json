@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "doctor": "tsx src/diagnostics/doctor.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

@@ -72,6 +72,7 @@ de compatibilidad, rendimiento y calidad.
 ## Documentación
 
 - [Especificación de ingeniería de software](docs/software-engineering-specification.md)
+- [Integración de FFmpeg y FFprobe](docs/integrations/ffmpeg.md)
 
 ## Licencia
 
