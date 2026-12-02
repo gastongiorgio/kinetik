@@ -1,8 +1,13 @@
 import { runProcess } from "../process/run-process.js";
 
-export async function probeMedia(
-  filePath: string,
-): Promise<unknown> {
+/**
+ * Obtiene los metadatos técnicos de un archivo multimedia mediante FFprobe.
+ *
+ * @param filePath - Ruta del archivo multimedia que se desea analizar.
+ * @returns Metadatos del contenedor y sus flujos de audio, video o subtítulos.
+ * @throws Error si falla la ejecución de FFprobe o el análisis del JSON.
+ */
+export async function probeMedia(filePath: string): Promise<unknown> {
   const result = await runProcess("ffprobe", [
     "-v",
     "error",
@@ -13,6 +18,7 @@ export async function probeMedia(
     filePath,
   ]);
 
+  // Los datos externos se mantienen como unknown hasta validar su estructura.
   const metadata: unknown = JSON.parse(result.stdout);
 
   return metadata;

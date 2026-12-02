@@ -1,11 +1,17 @@
 import { runProcess } from "../process/run-process.js";
 
+/**
+ * Define los datos necesarios para comprobar una herramienta externa.
+ */
 interface ToolDefinition {
   name: string;
   command: string;
   args: string[];
 }
 
+/**
+ * Representa el resultado del diagnóstico de una herramienta.
+ */
 interface ToolStatus {
   name: string;
   available: boolean;
@@ -13,6 +19,9 @@ interface ToolStatus {
   error?: string;
 }
 
+/**
+ * Catálogo de herramientas requeridas por Kinetik.
+ */
 const tools: ToolDefinition[] = [
   {
     name: "FFmpeg",
@@ -26,15 +35,20 @@ const tools: ToolDefinition[] = [
   },
 ];
 
+/**
+ * Comprueba la disponibilidad de una herramienta externa
+ * mediante la ejecución de su comando de diagnóstico.
+ *
+ * @param tool - Definición de la herramienta que se desea comprobar.
+ * @returns Estado de disponibilidad, versión o información del error.
+ */
 async function checkTool(
   tool: ToolDefinition,
 ): Promise<ToolStatus> {
   try {
-    const result = await runProcess(
-      tool.command,
-      tool.args,
-    );
+    const result = await runProcess(tool.command, tool.args,);
 
+    // Recupera la primera línea de la salida, donde se informa la versión.
     const version = (result.stdout || result.stderr)
       .trim()
       .split(/\r?\n/)[0];
@@ -55,6 +69,11 @@ async function checkTool(
   }
 }
 
+/**
+ * Ejecuta el diagnóstico del entorno y de las herramientas requeridas.
+ * Informa los resultados y establece un código de salida distinto de cero
+ * si alguna herramienta no está disponible.
+ */
 async function main(): Promise<void> {
   console.log("Kinetik Doctor");
   console.log("------------------------------");
@@ -81,13 +100,9 @@ async function main(): Promise<void> {
 
   console.log("------------------------------");
 
-  const available = results.filter(
-    (tool) => tool.available,
-  ).length;
+  const available = results.filter((tool) => tool.available).length;
 
-  console.log(
-    `Available tools: ${available}/${tools.length}`,
-  );
+  console.log(`Available tools: ${available}/${tools.length}`);
 
   if (available === tools.length) {
     console.log("All required tools are available.");
