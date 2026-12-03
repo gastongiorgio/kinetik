@@ -19,6 +19,7 @@
   "scripts": {
     "poc": "pnpm --filter @kinetik/poc run dev",
     "typecheck": "pnpm -r run typecheck",
-    "doctor": "pnpm --filter @kinetik/poc run doctor"
+    "doctor": "pnpm --filter @kinetik/poc run doctor",
+    "render:test": "pnpm --filter @kinetik/poc run render:test"
   }
 }
