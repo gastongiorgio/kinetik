@@ -75,6 +75,7 @@ de compatibilidad, rendimiento y calidad.
 - [Integración de FFmpeg y FFprobe](docs/integrations/ffmpeg.md)
 - [Integración de Remotion](docs/integrations/remotion.md)
 - [Integración de HyperFrames](docs/integrations/hyperframes.md)
+- [ADR-001 — Selección del motor visual](docs/decisions/001-visual-engine-selection.md)
 
 ## Licencia
 
