@@ -44,7 +44,7 @@ export function MotionTest() {
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: "#172554",
+        backgroundColor: "#101319",
         color: "#F1F5F9",
         fontFamily: "Arial, sans-serif",
         display: "flex",
