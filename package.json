@@ -20,6 +20,7 @@
     "poc": "pnpm --filter @kinetik/poc run dev",
     "typecheck": "pnpm -r run typecheck",
     "doctor": "pnpm --filter @kinetik/poc run doctor",
-    "render:test": "pnpm --filter @kinetik/poc run render:test"
+    "render:test": "pnpm --filter @kinetik/poc run render:test",
+    "render:hyperframes:test": "pnpm --filter @kinetik/poc run render:hyperframes:test"
   }
 }

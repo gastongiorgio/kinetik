@@ -27,6 +27,7 @@ outputs/
 exports/
 temp/
 logs/
+poc/src/hyperframes/compositions/motion-test/assets/gsap.min.js
 
 # Cache
 .cache/
@@ -43,3 +44,11 @@ logs/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# HyperFrames generated files
+.hyperframes/
+.thumbnails/
+
+# HyperFrames generated agent instructions
+poc/src/hyperframes/compositions/motion-test/AGENTS.md
+poc/src/hyperframes/compositions/motion-test/CLAUDE.md

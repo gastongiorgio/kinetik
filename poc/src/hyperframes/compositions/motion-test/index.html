@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=720, height=1280" />
+    <title>Kinetik Motion Test</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./assets/gsap.min.js"></script>
+  </head>
+
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="10"
+      data-width="720"
+      data-height="1280"
+      data-fps="30"
+    >
+      <section
+        id="scene"
+        class="clip"
+        data-start="0"
+        data-duration="10"
+        data-track-index="0"
+      >
+        <div id="heading">
+          <svg width="160" height="160" viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="80" fill="#2563EB" />
+            <path d="M65 45 L115 80 L65 115 Z" fill="#FFFFFF" />
+          </svg>
+
+          <h1>Kinetik</h1>
+          <p>MOTION GRAPHICS</p>
+        </div>
+
+        <div id="chart">
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+        </div>
+      </section>
+    </div>
+
+    <script src="./animation.js"></script>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+
+      const tl = createMotionTimeline();
+
+      window.__timelines["main"] = tl;
+
+      tl.seek(0);
+    </script>
+  </body>
+</html>
