@@ -25,6 +25,7 @@
     "hyperframes": "0.10.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "remotion": "4.0.548"
+    "remotion": "4.0.548",
+    "zod": "4.6.7"
   }
 }

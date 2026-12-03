@@ -1,0 +1,7 @@
+{
+  "title": "",
+  "subtitle": "INVALID CONFIGURATION",
+  "backgroundColor": "red",
+  "accentColor": "#XYZ123",
+  "barHeights": [-20, 100, 350]
+}
