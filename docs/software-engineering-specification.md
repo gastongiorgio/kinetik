@@ -4,7 +4,7 @@ Aplicación web local para crear, procesar y exportar contenido multimedia media
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.1 — línea base de diseño | Propuesto para validación final | 1 de diciembre de 2026 |
+| 1.2 — ampliación de requisitos | Propuesto para validación final | 4 de diciembre de 2026 |
 
 ### Propósito
 
@@ -19,6 +19,8 @@ Documento de planificación, no versión 1.0 del software. No se han ejecutado b
 ## Índice y control de cambios
 
 Edición 1.1 | 01/12/2026 | Revisión editorial: enfoque exclusivo en el producto, ejemplos genéricos y métricas independientes del contexto de uso.
+
+Edición 1.2 | 04/12/2026 | Ampliación de requisitos: zonas seguras configurables, guías visuales, perfiles reutilizables y composición automática. Afecta RF-29, RN-28–30, HU-25, CP-023–028, POC-013, POC-016 y EP-19.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -79,7 +81,7 @@ El alcance inicial es una aplicación local independiente del nicho o finalidad 
 | --- | --- |
 | PoC v0.1.0 | CLI, configuración JSON, validación Zod, escenas fijas 2D, narración local, mezcla y MP4; comparar motor visual y TTS. Probar reutilización, importación real, errores, cancelación y medidas. Sin GUI, BD, auth ni Docker. |
 | v0.1.x utilizable | Plantillas iniciales, recursos locales y exportación por comandos, si la PoC es satisfactoria. Una producción representativa revisada. |
-| MVP v1.0.0 | Web local: proyectos, publicaciones manual/importadas, reels, historias estáticas/animadas, carruseles, plantillas parametrizables, revisión, versiones, biblioteca, configuraciones independientes, herramientas, exportación y launcher. |
+| MVP v1.0.0 | Web local: proyectos, publicaciones manual/importadas, reels, historias estáticas/animadas, carruseles, plantillas parametrizables, revisión, versiones, biblioteca, configuraciones independientes, herramientas, zonas seguras configurables, exportación y launcher. |
 | Futuro | Editor visual libre, 3D complejo, IA generativa local pesada, clonación vocal, APIs pagas, publicación automática, analítica, flujos configurables, colas paralelas, SaaS, instalación integral y multiplataforma. |
 
 #### Supuestos de operación
@@ -135,6 +137,7 @@ Numeración nueva de esta línea base: agrupa requisitos históricos por respons
 | RF-26 | Seleccionar proveedor predeterminado y permitir elección explícita entre disponibles cuando exista más de uno. |
 | RF-27 | Exportar audio, subtítulos y texto individualmente; exportar recursos en formatos admitidos sin modificar originales. |
 | RF-28 | Gestionar preferencia de tema; abrir y cerrar aplicación desde escritorio sin comandos, diagnóstico comprensible. |
+| RF-29 | Configurar, visualizar, editar y reutilizar zonas seguras por plataforma y formato; permitir márgenes personalizados, guías arrastrables, reglas, alineación magnética, simulación de controles y advertencias de composición. Aplicar los límites a la generación automática sin incorporarlos al resultado exportado. |
 
 RF-18 y RF-20 son condiciones expresamente requeridas para el MVP. Generación asistida de texto mediante ChatGPT e importación son prioritarias; Ollama integrado es opcional.
 
@@ -205,6 +208,9 @@ El histórico conserva la evidencia de configuración, no garantiza que todos lo
 | RN-25 | La configuración histórica facilita regenerar, pero faltantes de archivos, modelos o versiones pueden exigir sustitución y nueva revisión. |
 | RN-26 | Las operaciones FS/BD no son una transacción atómica: registrar intención, coordinar bloqueo y reconciliar fallos al reiniciar. |
 | RN-27 | La instalación y actualización son deliberadas. No modificar motores/modelos en uso activo; diagnosticar faltantes sin impedir otras operaciones. |
+| RN-28 | Una zona segura define cuatro márgenes independientes, relativos a las dimensiones del lienzo. Los márgenes deben ser no negativos y conservar un área útil válida. Los perfiles pueden seleccionarse, personalizarse, guardarse, duplicarse y desactivarse. |
+| RN-29 | Los elementos podrán respetar obligatoriamente la zona segura, generar una advertencia al excederla o posicionarse libremente. Los fondos y elementos decorativos podrán ocupar todo el lienzo. Las guías y controles simulados nunca se incluirán en la exportación. Si un elemento restringido no puede ajustarse sin comprometer su contenido, informar el conflicto y solicitar corrección antes de generar. |
+| RN-30 | Modificar la zona segura invalida únicamente las etapas de composición afectadas. No obliga a regenerar narración, transcripción ni recursos visuales compatibles. Las versiones anteriores conservan el snapshot de su configuración original. |
 
 La estrategia de caché multimedia pertenece a Kinetik. La caché de compilación de pnpm/Turborepo no la reemplaza.
 
@@ -247,6 +253,36 @@ Historias consolidadas para entrega incremental. Los escenarios detallados se co
 | HU-22 | Usar contenido de IA externo. | Importar JSON/texto, editar y revisar antes de autorizar generación audiovisual. | RF-03/04 |
 | HU-23 | Proteger trabajo local. | Respaldar y restaurar BD y archivos mediante procedimiento documentado. | RNF-07 |
 | HU-24 | Usar la app desde otro equipo. | Diferida: requiere diseño de acceso, autenticación y autorización antes de habilitar red. | RNF-08 |
+| HU-25 | Como operador, quiero configurar y visualizar zonas seguras para evitar que los elementos importantes de una publicación sean ocultados por los controles de las plataformas sociales. | Seleccionar o personalizar márgenes, previsualizar guías, detectar elementos fuera del área segura y generar contenido sin incorporar las guías al archivo final. | RF-08/10/12/20/29 |
+
+#### HU-25 — Configuración de zonas seguras
+
+Prioridad: Must para el MVP.
+
+##### Criterios de aceptación
+
+- CA-01: Permitir activar o desactivar la zona segura de una producción.
+- CA-02: Permitir seleccionar perfiles predefinidos según plataforma y formato de publicación.
+- CA-03: Permitir editar de forma independiente los márgenes superior, inferior, izquierdo y derecho.
+- CA-04: Admitir edición numérica en píxeles y porcentajes, manteniendo equivalencia entre ambas unidades.
+- CA-05: Permitir modificar los márgenes arrastrando las guías directamente sobre la previsualización.
+- CA-06: Mostrar y ocultar reglas horizontales y verticales.
+- CA-07: Permitir activar o desactivar la alineación magnética de elementos respecto a las guías.
+- CA-08: Mostrar opcionalmente una representación de los controles de la plataforma seleccionada.
+- CA-09: Advertir cuando un elemento sujeto a validación exceda total o parcialmente la zona segura.
+- CA-10: Permitir tres comportamientos por elemento: respetar límites, advertir o posicionamiento libre. Si no es posible ajustar un elemento restringido, informar el conflicto antes de generar.
+- CA-11: Permitir que fondos, texturas y recursos decorativos ocupen toda la superficie del lienzo.
+- CA-12: Guardar, editar, duplicar, eliminar y reutilizar perfiles personalizados.
+- CA-13: Restablecer los valores originales de un perfil.
+- CA-14: Rechazar márgenes negativos o combinaciones que no dejen un área útil válida.
+- CA-15: Adaptar proporcionalmente la configuración a diferentes resoluciones del mismo formato.
+- CA-16: Aplicar la zona segura durante la composición automática de los elementos correspondientes, incluida la revisión de posiciones durante las animaciones.
+- CA-17: Permitir reajustar la composición sin regenerar recursos compatibles de voz, STT, imagen o video.
+- CA-18: Excluir reglas, guías, advertencias y controles simulados del archivo exportado.
+- CA-19: Conservar la configuración utilizada en el snapshot de cada versión generada.
+- CA-20: Permitir configurar zonas seguras para reels, historias y formatos de carrusel que lo requieran.
+- CA-21: Permitir actualizar los perfiles de plataformas sin modificar las versiones históricas de publicaciones.
+- CA-22: Informar que las zonas seguras son referencias configurables y no garantizan visibilidad universal debido a variaciones de dispositivos, interfaces y descripciones.
 
 #### Escenarios transversales
 
@@ -551,6 +587,36 @@ Wireframe funcional simplificado: izquierda contenido, centro vista previa, dere
 
 Flujo guiado: seleccionar contenido → elegir formato/plantilla → personalizar → autorizar/generar → revisar → exportar. Opciones avanzadas plegables; herramienta independiente accesible directamente. Componentes reutilizables: AppSidebar, MediaPreview, SceneStrip, ConfigurationPanel, JobProgress, ReviewPanel y ExportDialog, creados cuando se necesiten.
 
+#### Zonas seguras y guías de composición
+
+El editor de producción incorporará una sección de zona segura dentro del panel derecho de configuración.
+
+Controles previstos:
+
+- Activación de zona segura y visibilidad independiente de sus guías.
+- Selector de plataforma y perfil.
+- Campos numéricos de los cuatro márgenes.
+- Selector de unidades: píxeles o porcentajes.
+- Reglas horizontales y verticales.
+- Guías arrastrables sobre la previsualización.
+- Alineación magnética configurable.
+- Simulación de controles de plataformas sociales.
+- Advertencias de elementos fuera de los límites.
+- Reajuste automático de composición.
+- Guardado y restablecimiento de perfiles.
+
+Los márgenes se almacenarán proporcionalmente respecto a las dimensiones del lienzo. La interfaz permitirá trabajar con medidas exactas en píxeles. El origen de coordenadas será la esquina superior izquierda del lienzo: las guías izquierda y superior indican directamente el margen desde ese borde; las guías derecha e inferior se convierten restando su posición al ancho y alto respectivamente.
+
+El perfil multiplataforma podrá calcularse mediante la intersección de las zonas seguras seleccionadas para un mismo formato. El cálculo de posición y tamaño utilizará las dimensiones reales del lienzo, independientemente del zoom de la previsualización.
+
+La composición automática utilizará el área útil para títulos, subtítulos, cifras, CTA, logotipos y otros elementos importantes. Los fondos y elementos decorativos podrán extenderse hasta los bordes del lienzo. Las imágenes y personajes sujetos a límites se ajustarán según los parámetros admitidos por la plantilla, preservando sus proporciones cuando corresponda.
+
+Las reglas, guías y controles simulados constituyen elementos exclusivos del editor y no forman parte de la composición renderizada.
+
+El diseño respetará la identidad visual Graphite Blue y la estructura de paneles existente.
+
+La manipulación de guías y elementos se limitará a las capacidades admitidas por cada plantilla, sin convertir Kinetik en un editor generalista.
+
 <a id="sec-13"></a>
 
 ## 14 — Pruebas
@@ -596,6 +662,12 @@ Registrar preparación creativa, selección de archivos, configuración, correcc
 | CP-019 | Launcher | Abrir/cerrar sin comandos; instancia única. |
 | CP-020/021 | Herramientas | Independientes; faltante informado, sin fallback silencioso. |
 | CP-022 | Autorización | Rechazar ejecución/gasto no autorizado. |
+| CP-023 | Validación de márgenes | Rechazar valores negativos o áreas útiles inválidas; comprobar límites, conversiones y adaptación a distintas resoluciones. |
+| CP-024 | Edición visual y numérica | Sincronizar campos, reglas y guías arrastrables; comprobar alineación magnética y visibilidad independiente. |
+| CP-025 | Perfiles y persistencia | Guardar, recuperar, modificar y restablecer perfiles; preservar snapshots históricos. |
+| CP-026 | Composición automática | Posicionar elementos restringidos dentro del área segura, detectar conflictos y permitir fondos libres. |
+| CP-027 | Exportación y reutilización | Exportar sin guías ni controles simulados; reutilizar audio, STT y recursos compatibles. |
+| CP-028 | Validación multiplataforma | Revisar visualmente publicaciones en las plataformas objetivo y comprobar advertencias de elementos fuera del área segura. |
 
 #### Definition of Done
 
@@ -645,10 +717,10 @@ GitHub Issues + Projects: Backlog, To Do, In Progress, Review, Done, Deferred y 
 | 010 | Whisper.cpp | 009 | Tiempos y texto revisables. | M |
 | 011 | Imágenes y videos reales | 007/008 | Escena mixta reproducible. | M |
 | 012 | Componer narración/música | 004/009/011 | Mezcla sincronizada. | M |
-| 013 | Exportar reel vertical | 010/012 | Validar 1080×1920 / 30 FPS. | M |
+| 013 | Exportar reel vertical con zona segura configurable | 010/012 | Validar 1080×1920 / 30 FPS, márgenes parametrizables, composición segura y exportación sin guías. | M |
 | 014 | Reutilización y cancelación | 008/013 | No repetir etapa compatible; fallo seguro. | A |
 | 015 | Rendimiento y estabilidad | 013/014 | Mediciones y comparación. | M |
-| 016 | Primer reel representativo | 015 | Revisión audiovisual y exportación real. | A |
+| 016 | Primer reel representativo | 015 | Revisión audiovisual, validación de zonas seguras en plataformas objetivo y exportación real. | A |
 
 B = baja; M = media; A = alta. Todas pendientes. Dependencias orientativas, se pueden ajustar al instalar motores. Si falla un candidato, documentar el bloqueo y probar la alternativa antes de decidir.
 
@@ -669,11 +741,14 @@ B = baja; M = media; A = alta. Todas pendientes. Dependencias orientativas, se p
 | EP-14 | Historias | 0.5 | RF-05/12/14 |
 | EP-15 | Carruseles | 0.6 | RF-05/12/14 |
 | EP-16 | Launcher y diagnóstico | 0.7 | RF-25/28; RNF-03 |
-| EP-17/18 | Testing, rendimiento y documentación | Todas | RNF-01–12; CP-001–022 |
+| EP-17/18 | Testing, rendimiento y documentación | Todas | RNF-01–12; CP-001–028 |
+| EP-19 | Zonas seguras, reglas y guías de composición | 0.2–0.6 | RF-29; RN-28–30; HU-25; CP-023–028 |
+
+EP-19: validar cálculo y composición en POC-013 y POC-016; incorporar campos numéricos, reglas, guías arrastrables, alineación magnética, advertencias y simulación de plataformas en v0.2; administración completa de perfiles reutilizables en v0.4; perfiles para historias en v0.5 y márgenes opcionales para carruseles según plataforma en v0.6.
 
 #### Prioridades transversales
 
-Must: salida válida, revisión y autorización, importación, seguridad local, historial, borrado libre de archivos históricos, presets independientes, tres formatos y uso sin comandos. Should: optimizar aún más el tiempo activo, la calidad de las vistas previas y la eficiencia de la reutilización. La reutilización básica y la vista previa cuando sea viable siguen dentro del MVP. Opcional: rembg avanzado, módulos D3, Lottie adicional, Ollama. No introducir nuevas herramientas sin necesidad medida.
+Must: salida válida, revisión y autorización, importación, seguridad local, historial, borrado libre de archivos históricos, presets independientes, tres formatos, zonas seguras configurables y uso sin comandos. Should: optimizar aún más el tiempo activo, la calidad de las vistas previas y la eficiencia de la reutilización. La reutilización básica y la vista previa cuando sea viable siguen dentro del MVP. Opcional: rembg avanzado, módulos D3, Lottie adicional, Ollama. No introducir nuevas herramientas sin necesidad medida.
 
 El backlog de épicas es la línea base; las Issues de cada versión desglosarán criterios y dependencias. No se ha creado tablero ni repositorio.
 
@@ -715,6 +790,31 @@ IDs ADR de esta edición, no equivalentes uno a uno a D001–D068 del análisis 
 | Launcher | Seleccionar script/exe y gestión de PostgreSQL; inicio/cierre sin detener servicios ajenos. |
 | Contratos y esquema físico | Precisar estados, constraints, snapshots, links de outputs/reviews y migraciones. |
 | Productividad y calidad | Evaluar tiempo humano y total de publicaciones comparables; ajustar metas. |
+
+#### Perfiles iniciales de zonas seguras
+
+Medidas de referencia para un lienzo de 1080 × 1920 px. Todos los valores de la tabla corresponden a distancias desde los bordes del lienzo, no a posiciones absolutas de las guías.
+
+| Perfil | Superior (px) | Inferior (px) | Izquierdo (px) | Derecho (px) | Estado |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Personalizado original | 220 | 360 | 80 | 220 | Experimental |
+| Orgánico equilibrado | 240 | 480 | 80 | 240 | Propuesto |
+| Multiplataforma conservador | 270 | 680 | 120 | 300 | Propuesto |
+
+El perfil personalizado original procede de una configuración manual de Canva: guía vertical izquierda en x = 80 px, derecha en x = 860 px, guía horizontal superior en y = 220 px e inferior en y = 1560 px. Su área útil es de 780 × 1340 px.
+
+Los perfiles restantes son propuestas de diseño, no especificaciones oficiales de las plataformas. El perfil orgánico equilibrado se propone como punto de partida para pruebas de reels orgánicos; no se considera aprobado hasta validar un resultado real. El perfil multiplataforma conservador es una referencia inicial, no una intersección verificada de perfiles oficiales.
+
+Durante la POC-013 se validará la composición mediante márgenes parametrizables. Durante la POC-016 se realizará la evaluación visual de los perfiles utilizando publicaciones representativas en Instagram y TikTok, registrando el dispositivo, el formato y las condiciones de visualización cuando sea posible.
+
+Los reels y las historias requieren considerar controles superpuestos. En carruseles de Instagram los márgenes serán opcionales; en carruseles de otras plataformas se podrán activar cuando existan controles superpuestos o necesidades específicas de composición. Los perfiles particulares se precisarán durante el desarrollo de cada formato.
+
+Las medidas deberán poder actualizarse conforme evolucionen las interfaces de las plataformas. La simulación de controles es orientativa y no garantiza la visibilidad en todos los dispositivos.
+
+Referencias para verificar durante la implementación (orientaciones publicitarias; no equivalen a garantías para contenido orgánico):
+
+- https://www.facebook.com/business/ads-guide/update/video/instagram-reels
+- https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads
 
 #### Control de alcance y fuente
 
