@@ -1,0 +1,30 @@
+﻿{
+    "id":  "valentina-v2",
+    "name":  "Valentina",
+    "version":  2,
+    "gender":  "female",
+    "locale":  "es-419",
+    "language":  "Spanish",
+    "design":  {
+                   "engine":  "VoxCPM2",
+                   "mode":  "voice-design",
+                   "cfg":  2.0,
+                   "prompt":  "A youthful adult female voice, approximately 25 to 30 years old, speaking native neutral Latin American Spanish. Warm, velvety, smooth and clear vocal timbre with a comfortable medium-low pitch. Soft, rounded resonance and a pleasant, slightly deeper feminine tone. Naturally charismatic, approachable, motivating and confident.\n\nExpressive melodic intonation with dynamic but controlled pitch variations. Natural short pauses, clear articulation and meaningful emphasis on key words. Engaging conversational delivery, like a modern female content creator explaining financial concepts to her audience.\n\nPositive and energetic without sounding theatrical or overly sweet. Accurate native Spanish pronunciation and natural rolled R sounds. Avoid high-pitched, shrill, piercing, squeaky or excessively bright vocal qualities. No nasal resonance, vocal fry, childish qualities or robotic rhythm.\n\nClean, dry, professional studio-quality audio without echo or reverberation."
+               },
+    "reference":  {
+                      "path":  "poc/outputs/voice-references/valentina-v2.mp3",
+                      "sha256":  "6FEA5923637D35A76594DE1D88DC830F07690C1C88581393705423FE90FDCC58",
+                      "transcript":  "¿Quieres aprender a ahorrar dinero? Recuerda que mejorar tus finanzas requiere pequeñas decisiones. Empieza hoy y construye un futuro mejor."
+                  },
+    "provenance":  {
+                       "type":  "synthetic",
+                       "provider":  "OpenBMB",
+                       "source":  "VoxCPM hosted demo",
+                       "commercialUseStatus":  "pending_verification"
+                   },
+    "quality":  {
+                    "approved":  true,
+                    "score":  4.89,
+                    "notes":  "Volume normalization approved."
+                }
+}

@@ -1,0 +1,30 @@
+﻿{
+    "id":  "alejandro-v1",
+    "name":  "Alejandro",
+    "version":  1,
+    "gender":  "male",
+    "locale":  "es-419",
+    "language":  "Spanish",
+    "design":  {
+                   "engine":  "VoxCPM2",
+                   "mode":  "voice-design",
+                   "cfg":  2.0,
+                   "prompt":  "A youthful adult male voice with a vocal age of approximately 25 to 30 years, speaking native neutral Latin American Spanish. Smooth, clean, slightly bright vocal timbre with a medium to medium-high pitch and subtle warmth. Naturally charismatic, friendly, expressive and conversational. Dynamic melodic intonation with natural pitch variations, precise emphasis on important words and short, well-timed pauses between ideas. Engaging delivery, like a modern financial education content creator speaking directly to his audience. Clear native pronunciation, accurate Spanish consonants and rolled R sounds. Moderate speaking pace, energetic without rushing. Avoid gravelly texture, raspiness, vocal fry, excessive bass, nasal resonance and traditional radio announcer delivery. Clean, dry, professional studio-quality audio without echo or reverberation."
+               },
+    "reference":  {
+                      "path":  "poc/outputs/voice-references/alejandro-v1.mp3",
+                      "sha256":  "A669A63B4B56113664523334E5EC56B3B18C86FB780392B0D4A538D531FBC979",
+                      "transcript":  "¿Quieres aprender a ahorrar dinero? Recuerda que mejorar tus finanzas requiere pequeñas decisiones. Empieza hoy y construye un futuro mejor."
+                  },
+    "provenance":  {
+                       "type":  "synthetic",
+                       "provider":  "OpenBMB",
+                       "source":  "VoxCPM hosted demo",
+                       "commercialUseStatus":  "pending_verification"
+                   },
+    "quality":  {
+                    "approved":  true,
+                    "score":  4.89,
+                    "notes":  "Mild sibilance. Optional de-essing."
+                }
+}
