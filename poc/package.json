@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "doctor": "tsx src/diagnostics/doctor.ts",
     "render:test": "tsx src/render-test.ts",
-    "render:hyperframes:test": "tsx src/render-hyperframes-test.ts"
+    "render:hyperframes:test": "tsx src/render-hyperframes-test.ts",
+    "subtitles:generate": "tsx src/subtitles/generate-subtitles.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

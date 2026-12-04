@@ -1,0 +1,433 @@
+# Integración de Whisper.cpp
+
+## 1. Propósito
+
+Este documento describe la instalación, configuración y utilización del módulo de transcripción y generación de subtítulos de Kinetik,implementado durante la POC-010.
+
+La decisión tecnológica se encuentra documentada en [ADR-003](../decisions/003-subtitle-engine-selection.md).
+
+## 2. Requisitos
+
+- Windows x64.
+- Procesador compatible con la distribución seleccionada.
+- Node.js y pnpm.
+- FFmpeg y FFprobe disponibles en PATH.
+- Dependencias del workspace instaladas.
+- Aproximadamente 500 MiB de almacenamiento para el modelo y el motor, más el espacio necesario para los archivos generados.
+
+No requiere:
+
+- Python.
+- CUDA.
+- GPU dedicada.
+- CMake.
+- Servicios externos de transcripción.
+- Claves de API.
+
+## 3. Versiones seleccionadas
+
+| Componente | Versión |
+| --- | --- |
+| Whisper.cpp | 1.9.6 |
+| Distribución | b5907 |
+| Plataforma | Windows x64 |
+| Modelo | Small multilingüe |
+| Archivo del modelo | ggml-small.bin |
+| Licencia del motor y modelo | MIT |
+
+## 4. Instalación
+
+Ejecutar los siguientes comandos desde la raíz del repositorio mediante PowerShell.
+
+### 4.1. Crear los directorios
+
+```powershell
+New-Item -ItemType Directory -Force -Path ".\kinetik-data\tools\whisper",".\kinetik-data\models\whisper" | Out-Null
+```
+
+### 4.2. Descargar Whisper.cpp
+
+```powershell
+curl.exe -fL "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip" -o ".\kinetik-data\tools\whisper\whisper-bin-x64.zip"
+```
+
+### 4.3. Verificar la integridad del archivo
+
+```powershell
+Get-FileHash ".\kinetik-data\tools\whisper\whisper-bin-x64.zip" -Algorithm SHA256
+```
+
+SHA256 esperado:
+
+```text
+ECCA07B277D943E9B9F4712856A144B857271A6B333104E511E1988E80DB582B
+```
+
+Continuar únicamente si la huella coincide.
+
+### 4.4. Extraer los archivos
+
+```powershell
+Expand-Archive -LiteralPath ".\kinetik-data\tools\whisper\whisper-bin-x64.zip" -DestinationPath ".\kinetik-data\tools\whisper"
+```
+
+### 4.5. Descargar el modelo Small multilingüe
+
+```powershell
+curl.exe -fL "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin" -o ".\kinetik-data\models\whisper\ggml-small.bin"
+```
+
+### 4.6. Verificar la integridad del modelo
+
+```powershell
+Get-FileHash ".\kinetik-data\models\whisper\ggml-small.bin" -Algorithm SHA256
+```
+
+SHA256 esperado:
+
+```text
+1BE3A9B2063867B937E64E2EC7483364A79917E157FA98C5D94B5C1FFFEA987B
+```
+
+No utilizar el archivo si la huella no coincide.
+
+### 4.7. Verificar la versión del motor
+
+```powershell
+& ".\kinetik-data\tools\whisper\Release\whisper-cli.exe" --version
+```
+
+Resultado esperado:
+
+```text
+whisper.cpp version: 1.9.6
+```
+
+## 5. Estructura de almacenamiento
+
+```text
+kinetik-data/
+├── tools/
+│   └── whisper/
+│       └── Release/
+│           ├── whisper-cli.exe
+│           └── ...
+└── models/
+    └── whisper/
+        └── ggml-small.bin
+```
+
+El directorio kinetik-data se encuentra excluido de Git.
+
+Deben conservarse las bibliotecas DLL incluidas en la distribución original junto al ejecutable.
+
+No es necesario modificar el PATH de Windows.
+
+## 6. Arquitectura del módulo
+
+```text
+poc/src/
+├── media/
+│   ├── ffmpeg.ts
+│   └── ffprobe.ts
+├── process/
+│   └── run-process.ts
+├── schemas/
+│   └── subtitles.schema.ts
+└── subtitles/
+    ├── transcribe-audio.ts
+    ├── normalize-timestamps.ts
+    ├── export-subtitles.ts
+    ├── generate-subtitles.ts
+    ├── normalize-timestamps.test.ts
+    └── export-subtitles.test.ts
+```
+
+El módulo reutiliza las utilidades existentes de ejecución de procesos externos y análisis multimedia.
+
+No incorpora nuevas dependencias de Node.js.
+
+## 7. Flujo de procesamiento
+
+1. Validación de los parámetros de entrada.
+2. Verificación de la disponibilidad y versión de Whisper.cpp.
+3. Reserva de un directorio exclusivo de salida.
+4. Conversión del audio mediante FFmpeg.
+5. Obtención de la duración mediante FFprobe.
+6. Transcripción mediante Whisper.cpp.
+7. Reconstrucción y normalización de las marcas temporales.
+8. Validación del resultado mediante Zod.
+9. Exportación de JSON, SRT y TXT.
+
+El audio original no se modifica.
+
+La conversión prepara un archivo WAV PCM de 16 bits, monofónico y con una frecuencia de muestreo de 16 kHz.
+
+## 8. Métodos de sincronización
+
+### 8.1. DTW
+
+Método predeterminado.
+
+Parámetros específicos de Whisper.cpp:
+
+```text
+-ng -nfa -dtw small
+```
+
+Se utilizan las marcas temporales experimentales de los tokens.
+
+El inicio de visualización de cada palabra se deriva del valor t_dtw de su primer token, multiplicado por 10 para convertir las unidades temporales en milisegundos.
+
+El final se obtiene a partir del inicio de la siguiente palabra. La última palabra finaliza en la duración del audio.
+
+El módulo verifica que DTW se encuentre activado correctamente.
+
+### 8.2. Convencional
+
+Método alternativo.
+
+Parámetros específicos:
+
+```text
+-ng -ml 1 -sow
+```
+
+Utiliza los segmentos y offsets generados por Whisper.cpp.
+
+Ambos métodos comparten el mismo ejecutable y modelo.
+
+## 9. Uso de la CLI
+
+Los comandos siguientes se ejecutan desde la raíz del repositorio.
+
+Las rutas relativas de entrada y salida se interpretan desde el directorio del paquete poc.
+
+### 9.1. Mostrar ayuda
+
+```powershell
+pnpm --filter @kinetik/poc subtitles:generate --help
+```
+
+### 9.2. Generar subtítulos mediante DTW
+
+```powershell
+pnpm --filter @kinetik/poc subtitles:generate --input outputs/alejandro-cli-test.wav --output outputs/subtitles-example-dtw
+```
+
+### 9.3. Generar subtítulos mediante el método convencional
+
+```powershell
+pnpm --filter @kinetik/poc subtitles:generate --input outputs/alejandro-cli-test.wav --output outputs/subtitles-example-conventional --method conventional
+```
+
+### 9.4. Configuración explícita
+
+```powershell
+pnpm --filter @kinetik/poc subtitles:generate --input outputs/alejandro-cli-test.wav --output outputs/subtitles-example-custom --method dtw --language es --threads 8
+```
+
+Cada comando requiere un directorio de salida que todavía no exista.
+
+Los archivos de audio utilizados en estos ejemplos corresponden a resultados locales de la POC-009 y no se incluyen en Git. Pueden sustituirse por otros archivos de audio disponibles.
+
+### 9.5. Parámetros
+
+| Parámetro | Obligatorio | Predeterminado |
+| --- | --- | --- |
+| --input | Sí | Ninguno |
+| --output | Sí | Ninguno |
+| --method | No | dtw |
+| --language | No | es |
+| --threads | No | 8 |
+| --help | No | false |
+
+El módulo está configurado para utilizar CPU.
+
+La evaluación realizada durante esta POC se limita al idioma español.
+
+## 10. Archivos generados
+
+```text
+output-directory/
+├── subtitles.json
+├── subtitles.srt
+├── subtitles.txt
+└── raw/
+    ├── input.wav
+    ├── whisper.json
+    ├── whisper.srt
+    ├── whisper.txt
+    ├── stdout.log
+    └── stderr.log
+```
+
+Los archivos normalizados constituyen el resultado principal del módulo.
+
+El directorio raw conserva los resultados originales de Whisper.cpp para depuración y trazabilidad.
+
+Si el directorio de salida ya existe, la generación se rechaza sin modificar los archivos anteriores.
+
+Si falla una generación después de reservar su directorio, el coordinador intenta eliminar los resultados parciales.
+
+## 11. Contrato JSON
+
+El siguiente ejemplo representa una narración ilustrativa.
+
+```json
+{
+  "schemaVersion": 1,
+  "engine": "whisper.cpp",
+  "engineVersion": "1.9.6",
+  "model": "small",
+  "method": "dtw",
+  "language": "es",
+  "durationMs": 2000,
+  "text": "Hola mundo.",
+  "words": [
+    {
+      "text": "Hola",
+      "startMs": 200,
+      "endMs": 700
+    },
+    {
+      "text": "mundo.",
+      "startMs": 700,
+      "endMs": 2000
+    }
+  ],
+  "warnings": []
+}
+```
+
+El contrato es independiente del método de sincronización y del motor de renderizado.
+
+Todas las marcas temporales se expresan en milisegundos.
+
+## 12. Normalización temporal
+
+El módulo aplica las siguientes reglas:
+
+- Ignorar segmentos vacíos registrando una advertencia.
+- Excluir los tokens internos de control de Whisper.
+- Reconstruir palabras fragmentadas en tokens DTW.
+- Preservar el contenido de la transcripción.
+- Corregir duraciones iguales a cero.
+- Corregir superposiciones e intervalos fuera del audio.
+- Garantizar una duración mínima de visualización de 34 ms.
+- Advertir sobre duraciones originales inferiores a 100 ms.
+- Rechazar reconstrucciones incompletas.
+
+Los ajustes temporales se registran en el resultado JSON.
+
+La duración mínima de 34 ms es una decisión de implementación orientada a videos de 30 FPS, no una medida de precisión acústica.
+
+## 13. Advertencias y errores
+
+El esquema contempla los siguientes códigos de advertencia:
+
+| Código | Significado |
+| --- | --- |
+| EMPTY_SEGMENT | Segmento vacío descartado |
+| INVALID_TIMESTAMP | Intervalo temporal inválido |
+| SHORT_DURATION | Duración original inferior a 100 ms |
+| OVERLAPPING_TIMESTAMPS | Superposición temporal |
+| TIMESTAMP_ADJUSTED | Marca temporal modificada |
+| MISSING_TOKEN_TIMESTAMP | Marca temporal de token ausente |
+
+En la implementación actual, la ausencia de una marca DTW necesaria para reconstruir una palabra produce un error en lugar de una advertencia recuperable.
+
+## 14. Pruebas automatizadas
+
+Verificar TypeScript:
+
+```powershell
+pnpm --filter @kinetik/poc typecheck
+```
+
+Ejecutar las pruebas de subtítulos:
+
+```powershell
+pnpm --filter @kinetik/poc exec tsx --test src/subtitles/normalize-timestamps.test.ts src/subtitles/export-subtitles.test.ts
+```
+
+Ejecutar las pruebas de regresión:
+
+```powershell
+pnpm --filter @kinetik/poc exec tsx --test src/config/load-motion-test-config.test.ts src/subtitles/normalize-timestamps.test.ts src/subtitles/export-subtitles.test.ts
+```
+
+Resultados obtenidos durante la POC:
+
+- 8 pruebas de normalización.
+- 6 pruebas de exportación.
+- 3 pruebas de configuración de plantillas.
+- 17 pruebas aprobadas.
+- 0 pruebas fallidas.
+
+## 15. Rendimiento observado
+
+Entorno:
+
+- AMD Ryzen 7 7730U.
+- 16 GB de RAM.
+- Windows x64.
+- 8 hilos de CPU.
+
+### Generación completa
+
+| Audio | Método | Duración | Procesamiento | Advertencias |
+| --- | --- | ---: | ---: | ---: |
+| Alejandro | DTW | 7,92 s | 4,44 s | 0 |
+| Valentina | DTW | 29,04 s | 7,02 s | 0 |
+| Valentina | Convencional | 29,04 s | 5,92 s | 18 |
+
+### Pico de memoria física observado
+
+| Método | Memoria |
+| --- | ---: |
+| DTW | 954,47 MiB |
+| Convencional | 779,59 MiB |
+
+Estos valores corresponden a las pruebas realizadas y no constituyen garantías de rendimiento para otros equipos.
+
+## 16. Integración futura
+
+Los motores HyperFrames y Remotion podrán consumir el archivo subtitles.json para implementar:
+
+- Subtítulos individuales.
+- Subtítulos tradicionales.
+- Resaltado estilo karaoke.
+- Agrupación configurable de palabras.
+- Animaciones y efectos personalizados.
+
+La aplicación permitirá seleccionar DTW o convencional y regenerar los subtítulos sin regenerar el audio original.
+
+Se contempla conservar ambos resultados para reutilizarlos mientras la narración y la configuración correspondiente no hayan cambiado.
+
+La caché, la edición manual y la integración visual no forman parte de esta POC.
+
+## 17. Limitaciones conocidas
+
+- Las marcas temporales no representan necesariamente los límites acústicos exactos de las palabras.
+- Los intervalos DTW pueden extenderse durante los silencios.
+- El reconocimiento puede modificar la puntuación y la representación de cifras.
+- No se realiza alineación forzada con el guion original.
+- No se garantiza la precisión con todos los acentos, grabaciones ruidosas o idiomas.
+- El módulo puede rechazar salidas que no consiga reconstruir sin pérdida de contenido.
+- No se conservan necesariamente los registros de generaciones fallidas.
+- No se ha repetido la instalación completa en otro equipo.
+
+## 18. Licencias y referencias
+
+Whisper.cpp y los pesos originales de Whisper utilizan la licencia MIT.
+
+Deben respetarse las condiciones de licencia correspondientes, especialmente ante una futura redistribución del motor y modelo.
+
+Referencias:
+
+- https://github.com/ggml-org/whisper.cpp
+- https://github.com/ggml-org/whisper.cpp/releases/tag/b5907
+- https://github.com/openai/whisper
+- https://github.com/openai/whisper/blob/main/LICENSE
+- https://huggingface.co/ggerganov/whisper.cpp
