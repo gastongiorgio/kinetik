@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "visualStyle": "realistic",
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30
+  },
+  "preferences": {
+    "backgroundColor": "#101319",
+    "fit": "cover",
+    "title": {
+      "position": "auto",
+      "size": "auto",
+      "alignment": "center",
+      "color": "#FFFFFF"
+    },
+    "transition": {
+      "type": "fade",
+      "durationFrames": 9
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene-01",
+      "durationFrames": 90,
+      "title": "¿Tu dinero desaparece?",
+      "resource": {
+        "type": "image",
+        "path": "../../kinetik-data/fixtures/media/realistic/scene-01.png",
+        "visualStyle": "realistic"
+      }
+    },
+    {
+      "id": "scene-02",
+      "durationFrames": 120,
+      "title": "Controlá tus gastos",
+      "resource": {
+        "type": "video",
+        "path": "../../kinetik-data/fixtures/media/realistic/source.mp4",
+        "visualStyle": "realistic",
+        "startSeconds": 3
+      }
+    },
+    {
+      "id": "scene-03",
+      "durationFrames": 90,
+      "title": "Empezá a ahorrar hoy",
+      "resource": {
+        "type": "image",
+        "path": "../../kinetik-data/fixtures/media/realistic/scene-03.jpg",
+        "visualStyle": "realistic"
+      }
+    }
+  ]
+}
