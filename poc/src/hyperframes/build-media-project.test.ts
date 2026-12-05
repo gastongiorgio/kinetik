@@ -1,29 +1,11 @@
 import assert from "node:assert/strict";
-
-import {
-    mkdir,
-    mkdtemp,
-    readFile,
-    rm,
-    writeFile,
-} from "node:fs/promises";
-
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
 
-import {
-    test,
-    type TestContext,
-} from "node:test";
-
-import type {
-    PreparedComposition,
-} from "../composition/prepare-composition.js";
-
-import {
-    buildMediaProjectHtml,
-    writeMediaProject,
-} from "./build-media-project.js";
+import type { PreparedComposition } from "../composition/prepare-composition.js";
+import { buildMediaProjectHtml, writeMediaProject } from "./build-media-project.js";
 
 /**
  * Manifiesto sintético independiente de archivos
@@ -33,14 +15,11 @@ function createComposition(): PreparedComposition {
     return {
         schemaVersion: 1,
         visualStyle: "realistic",
-
         width: 720,
         height: 1280,
         fps: 30,
-
         totalFrames: 300,
         durationSeconds: 10,
-
         backgroundColor: "#101319",
 
         titlePreferences: {
@@ -74,16 +53,13 @@ function createComposition(): PreparedComposition {
                 asset: {
                     type: "image",
                     path: "assets/scene-001.png",
-
                     width: 720,
                     height: 1280,
-
                     format: "png",
                     fit: "cover",
                     sizeBytes: 1000,
                 },
             },
-
             {
                 id: "second-scene",
                 index: 1,
@@ -107,30 +83,21 @@ function createComposition(): PreparedComposition {
                 asset: {
                     type: "video",
                     path: "assets/scene-002.mp4",
-
                     streamIndex: 0,
-
                     width: 720,
                     height: 1280,
-
                     aspectRatio: 0.5625,
-
                     durationSeconds: 4,
                     fps: 30,
-
                     codec: "h264",
                     pixelFormat: "yuv420p",
-
                     frameCount: 120,
                     hasAudio: false,
-
                     sizeBytes: 2000,
-
                     fit: "contain",
                     startSeconds: 3,
                 },
             },
-
             {
                 id: "third-scene",
                 index: 2,
@@ -154,10 +121,8 @@ function createComposition(): PreparedComposition {
                 asset: {
                     type: "image",
                     path: "assets/scene-003.png",
-
                     width: 720,
                     height: 1280,
-
                     format: "png",
                     fit: "cover",
                     sizeBytes: 1000,
@@ -172,9 +137,7 @@ function createComposition(): PreparedComposition {
  * la escritura y protección de proyectos.
  */
 async function createProjectFixture(context: TestContext) {
-    const outputDirectory = await mkdtemp(
-        join(tmpdir(), "kinetik-hyperframes-test-"),
-    );
+    const outputDirectory = await mkdtemp(join(tmpdir(), "kinetik-hyperframes-test-"));
 
     context.after(async () => {
         await rm(outputDirectory, {
@@ -186,24 +149,11 @@ async function createProjectFixture(context: TestContext) {
     });
 
     const composition = createComposition();
-
-    const manifestPath = join(
-        outputDirectory,
-        "composition.json",
-    );
-
-    const assetsDirectory = join(
-        outputDirectory,
-        "assets",
-    );
+    const manifestPath = join(outputDirectory, "composition.json");
+    const assetsDirectory = join(outputDirectory, "assets");
 
     await mkdir(assetsDirectory);
-
-    await writeFile(
-        manifestPath,
-        JSON.stringify(composition, null, 2),
-        "utf8",
-    );
+    await writeFile(manifestPath, JSON.stringify(composition, null, 2), "utf8");
 
     // Los archivos son marcadores de prueba.
     // No se utilizan para renderizar.
@@ -222,20 +172,21 @@ async function createProjectFixture(context: TestContext) {
     };
 }
 
+// ============================================================
+// Generación de composiciones multimedia
+// ============================================================
+
 test("buildMediaProjectHtml generates valid root composition attributes", () => {
     const html = buildMediaProjectHtml(createComposition());
 
     assert.match(html, /<!doctype html>/);
     assert.match(html, /data-composition-id="main"/);
-
     assert.match(html, /data-no-timeline/);
     assert.match(html, /data-start="0"/);
     assert.match(html, /data-duration="10"/);
-
     assert.match(html, /data-width="720"/);
     assert.match(html, /data-height="1280"/);
     assert.match(html, /data-fps="30"/);
-
     assert.match(html, /background: #101319;/);
 });
 
@@ -284,13 +235,11 @@ test("buildMediaProjectHtml generates all clips with correct timing and track", 
 
 test("buildMediaProjectHtml starts prepared video playback from zero", () => {
     const html = buildMediaProjectHtml(createComposition());
-
     const video = html.match(/<video\s[^>]+>/)?.[0];
 
     assert.ok(video);
     assert.ok(video.includes('data-media-start="0"'));
     assert.ok(!video.includes('data-media-start="3"'));
-
     assert.match(video, /\bmuted\b/);
     assert.match(video, /\bplaysinline\b/);
     assert.match(video, /preload="auto"/);
@@ -298,7 +247,6 @@ test("buildMediaProjectHtml starts prepared video playback from zero", () => {
 
 test("buildMediaProjectHtml supports a variable number of scenes", () => {
     const composition = createComposition();
-
     const first = composition.scenes[0];
 
     assert.ok(first);
@@ -306,7 +254,6 @@ test("buildMediaProjectHtml supports a variable number of scenes", () => {
     composition.scenes = [
         {
             ...first,
-
             fadeOutFrames: 0,
             fadeOutSeconds: 0,
         },
@@ -316,13 +263,10 @@ test("buildMediaProjectHtml supports a variable number of scenes", () => {
     composition.durationSeconds = 3;
 
     const html = buildMediaProjectHtml(composition);
-
     const clips = Array.from(html.matchAll(/<(?:img|video)\s[^>]+>/g));
 
     assert.equal(clips.length, 1);
-
     assert.match(html, /data-duration="3"/);
-
     assert.doesNotMatch(html, /scene-002\.mp4/);
 });
 
@@ -338,7 +282,6 @@ test("buildMediaProjectHtml rejects invalid asset paths", () => {
 
     for (const path of invalidPaths) {
         const composition = createComposition();
-
         const first = composition.scenes[0];
 
         assert.ok(first);
@@ -347,7 +290,7 @@ test("buildMediaProjectHtml rejects invalid asset paths", () => {
 
         assert.throws(
             () => buildMediaProjectHtml(composition),
-            /Invalid prepared asset path/
+            /Invalid prepared asset path/,
         );
     }
 });
@@ -365,70 +308,44 @@ test("buildMediaProjectHtml rejects invalid background colors", () => {
 
 test("buildMediaProjectHtml is deterministic and preserves its input", () => {
     const composition = createComposition();
-
     const original = structuredClone(composition);
 
     const first = buildMediaProjectHtml(composition);
-
     const second = buildMediaProjectHtml(composition);
 
     assert.equal(first, second);
-
     assert.deepEqual(composition, original);
 });
 
 test("writeMediaProject writes HTML and preserves manifest and assets", async (t) => {
     const prepared = await createProjectFixture(t);
-
     const manifestBefore = await readFile(prepared.manifestPath);
 
-    const assetPaths = prepared.composition.scenes
-        .map((scene) =>
-            join(
-                prepared.outputDirectory,
-                scene.asset.path,
-            ),
-        );
+    const assetPaths = prepared.composition.scenes.map((scene) =>
+        join(prepared.outputDirectory, scene.asset.path)
+    );
 
     const assetsBefore = await Promise.all(assetPaths.map((path) => readFile(path)));
-
     const result = await writeMediaProject(prepared);
 
-    assert.equal(
-        result.projectDirectory,
-        prepared.outputDirectory,
-    );
-
-    assert.equal(
-        result.indexPath,
-        join(prepared.outputDirectory, "index.html"),
-    );
+    assert.equal(result.projectDirectory, prepared.outputDirectory);
+    assert.equal(result.indexPath, join(prepared.outputDirectory, "index.html"));
 
     assert.equal(
         await readFile(result.indexPath, "utf8"),
         buildMediaProjectHtml(prepared.composition),
     );
 
-    assert.deepEqual(
-        await readFile(prepared.manifestPath),
-        manifestBefore,
-    );
+    assert.deepEqual(await readFile(prepared.manifestPath), manifestBefore);
 
-    const assetsAfter = await Promise.all(
-        assetPaths.map((path) => readFile(path)),
-    );
+    const assetsAfter = await Promise.all(assetPaths.map((path) => readFile(path)));
 
-    assert.deepEqual(
-        assetsAfter,
-        assetsBefore,
-    );
+    assert.deepEqual(assetsAfter, assetsBefore);
 });
 
 test("writeMediaProject does not overwrite existing HTML", async (t) => {
     const prepared = await createProjectFixture(t);
-
     const result = await writeMediaProject(prepared);
-
     const original = await readFile(result.indexPath);
 
     prepared.composition.backgroundColor = "#FFFFFF";
@@ -438,8 +355,158 @@ test("writeMediaProject does not overwrite existing HTML", async (t) => {
         { code: "EEXIST" },
     );
 
-    assert.deepEqual(
-        await readFile(result.indexPath),
-        original,
+    assert.deepEqual(await readFile(result.indexPath), original);
+});
+
+// ============================================================
+// Integración del motor de títulos
+// ============================================================
+
+test("titles are disabled by default", async (t) => {
+    const prepared = await createProjectFixture(t);
+    const html = buildMediaProjectHtml(prepared.composition);
+
+    assert.doesNotMatch(html, /class="clip title-clip"/);
+    assert.doesNotMatch(html, /assets\/text-layout\.js/);
+    assert.match(html, /data-no-timeline/);
+
+    const result = await writeMediaProject(prepared);
+
+    assert.equal(await readFile(result.indexPath, "utf8"), html);
+
+    await assert.rejects(
+        readFile(join(prepared.outputDirectory, "assets", "text-layout.js")),
+        { code: "ENOENT" },
+    );
+});
+
+test("enabled titles match scene timing and use an independent track", () => {
+    const composition = createComposition();
+    const html = buildMediaProjectHtml(composition, { includeTitles: true });
+
+    const clips = Array.from(
+        html.matchAll(/<div\s+id="title-scene-\d+"[^>]*>/g),
+        (match) => match[0],
+    );
+
+    assert.equal(clips.length, composition.scenes.length);
+
+    for (const [index, scene] of composition.scenes.entries()) {
+        const clip = clips[index];
+
+        assert.ok(clip);
+        assert.ok(clip.includes(`data-start="${scene.startSeconds}"`));
+        assert.ok(clip.includes(`data-duration="${scene.durationSeconds}"`));
+        assert.ok(clip.includes('data-track-index="1"'));
+        assert.ok(html.includes(`<div class="title-text">${scene.title}</div>`));
+    }
+
+    assert.match(html, /assets\/text-layout\.js/);
+});
+
+test("title preferences are transferred to the generated composition", () => {
+    const composition = createComposition();
+
+    composition.titlePreferences = {
+        position: "bottom",
+        size: "large",
+        alignment: "right",
+        color: "#FACC15",
+    };
+
+    const html = buildMediaProjectHtml(composition, { includeTitles: true });
+
+    assert.match(html, /data-title-position="bottom"/);
+    assert.match(html, /data-title-size="large"/);
+    assert.match(html, /data-title-alignment="right"/);
+    assert.match(html, /data-title-color="#FACC15"/);
+});
+
+test("title content is escaped before insertion into HTML", () => {
+    const composition = createComposition();
+    const first = composition.scenes[0];
+
+    assert.ok(first);
+
+    first.title = `<script>alert("x")</script> & 'texto'`;
+
+    const html = buildMediaProjectHtml(composition, { includeTitles: true });
+    const expected = "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;texto&#39;";
+
+    assert.ok(html.includes(expected));
+    assert.doesNotMatch(html, /<script>alert/);
+});
+
+test("empty titles do not generate timeline clips", () => {
+    const composition = createComposition();
+    const first = composition.scenes[0];
+
+    assert.ok(first);
+
+    first.title = "   ";
+
+    const html = buildMediaProjectHtml(composition, { includeTitles: true });
+
+    assert.doesNotMatch(html, /id="title-scene-001"/);
+    assert.match(html, /id="title-scene-002"/);
+    assert.match(html, /id="title-scene-003"/);
+
+    // El recurso multimedia permanece en la composición.
+    assert.match(html, /id="media-scene-001"/);
+});
+
+test("writeMediaProject copies the original text layout engine", async (t) => {
+    const prepared = await createProjectFixture(t);
+    const source = new URL("../composition/text-layout.js", import.meta.url);
+    const original = await readFile(source);
+
+    const result = await writeMediaProject(prepared, { includeTitles: true });
+
+    const destination = join(prepared.outputDirectory, "assets", "text-layout.js");
+
+    assert.deepEqual(await readFile(destination), original);
+    assert.deepEqual(await readFile(source), original);
+
+    const html = await readFile(result.indexPath, "utf8");
+
+    assert.match(html, /assets\/text-layout\.js/);
+    assert.match(html, /KinetikTitleLayoutResults/);
+});
+
+test("writeMediaProject preserves an existing text layout engine", async (t) => {
+    const prepared = await createProjectFixture(t);
+    const destination = join(prepared.outputDirectory, "assets", "text-layout.js");
+
+    await writeFile(destination, "Existing script", "utf8");
+
+    await assert.rejects(
+        writeMediaProject(prepared, { includeTitles: true }),
+        { code: "EEXIST" },
+    );
+
+    assert.equal(await readFile(destination, "utf8"), "Existing script");
+
+    await assert.rejects(
+        readFile(join(prepared.outputDirectory, "index.html")),
+        { code: "ENOENT" },
+    );
+});
+
+test("writeMediaProject cleans its copied script if HTML creation fails", async (t) => {
+    const prepared = await createProjectFixture(t);
+    const indexPath = join(prepared.outputDirectory, "index.html");
+
+    await writeFile(indexPath, "Existing composition", "utf8");
+
+    await assert.rejects(
+        writeMediaProject(prepared, { includeTitles: true }),
+        { code: "EEXIST" },
+    );
+
+    assert.equal(await readFile(indexPath, "utf8"), "Existing composition");
+
+    await assert.rejects(
+        readFile(join(prepared.outputDirectory, "assets", "text-layout.js")),
+        { code: "ENOENT" },
     );
 });

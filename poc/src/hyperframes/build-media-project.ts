@@ -1,79 +1,261 @@
-import { writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type {
-    CompositionPreparationResult,
-    PreparedComposition,
-    PreparedScene,
+  CompositionPreparationResult,
+  PreparedComposition,
+  PreparedScene,
 } from "../composition/prepare-composition.js";
 
 export interface MediaProjectResult {
-    projectDirectory: string;
-    indexPath: string;
+  projectDirectory: string;
+  indexPath: string;
+}
+
+export interface MediaProjectOptions {
+  includeTitles?: boolean;
 }
 
 /**
- * Genera el HTML de un recurso multimedia
- * utilizando los tiempos del manifiesto.
+ * Protege los textos incorporados al documento HTML.
+ */
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+/**
+ * Genera un recurso multimedia temporizado.
  */
 function buildMediaClip(scene: PreparedScene): string {
-    const assetName = `scene-${String(scene.index + 1).padStart(3, "0")}`;
+  const assetName = `scene-${String(scene.index + 1).padStart(3, "0")}`;
 
-    const extension =
-        scene.asset.type === "image"
-            ? "png"
-            : "mp4";
+  const extension = scene.asset.type === "image" ? "png" : "mp4";
+  const expectedPath = `assets/${assetName}.${extension}`;
 
-    const expectedPath =
-        `assets/${assetName}.${extension}`;
+  if (scene.asset.path !== expectedPath) {
+    throw new Error(`Invalid prepared asset path in scene "${scene.id}".`);
+  }
 
-    // Solo admite rutas generadas por nuestro
-    // orquestador de recursos multimedia.
-    if (scene.asset.path !== expectedPath) {
-        throw new Error(`Invalid prepared asset path in scene "${scene.id}".`);
-    }
+  const attributes = [
+    `id="media-${assetName}"`,
+    'class="clip media-clip"',
+    `data-start="${scene.startSeconds}"`,
+    `data-duration="${scene.durationSeconds}"`,
+    'data-track-index="0"',
+    `src="${scene.asset.path}"`,
+  ].join(" ");
 
-    const attributes = [
-        `id="media-${assetName}"`,
-        'class="clip media-clip"',
-        `data-start="${scene.startSeconds}"`,
-        `data-duration="${scene.durationSeconds}"`,
-        'data-track-index="0"',
-        `src="${scene.asset.path}"`,
-    ].join(" ");
+  if (scene.asset.type === "image") {
+    return `<img ${attributes} alt="" />`;
+  }
 
-    if (scene.asset.type === "image") {
-        return `<img ${attributes} alt="" />`;
-    }
-
-    // El recurso ya fue recortado por FFmpeg.
-    // La reproducción comienza desde el segundo cero.
-    return [
-        `<video ${attributes}`,
-        'data-media-start="0"',
-        'preload="auto"',
-        "muted",
-        "playsinline></video>",
-    ].join(" ");
+  // El recurso ya fue recortado por FFmpeg.
+  return [
+    `<video ${attributes}`,
+    'data-media-start="0"',
+    'preload="auto"',
+    "muted",
+    "playsinline></video>",
+  ].join(" ");
 }
 
 /**
- * Traduce un manifiesto preparado a una composición
- * HTML compatible con HyperFrames.
- *
- * No realiza procesamiento multimedia ni renderizado.
- * Tampoco depende de una cantidad fija de escenas.
+ * Genera un título asociado a una escena.
+ * Los títulos vacíos no generan clips.
  */
-export function buildMediaProjectHtml(composition: PreparedComposition): string {
-    if (!/^#[0-9a-fA-F]{6}$/.test(composition.backgroundColor)) {
-        throw new Error("Invalid composition background color.");
+function buildTitleClip(scene: PreparedScene): string {
+  if (!scene.title.trim()) {
+    return "";
+  }
+
+  const clipId = `title-scene-${String(scene.index + 1).padStart(3, "0")}`;
+
+  return `
+    <div
+      id="${clipId}"
+      class="clip title-clip"
+      data-start="${scene.startSeconds}"
+      data-duration="${scene.durationSeconds}"
+      data-track-index="1"
+    >
+      <div class="title-text">${escapeHtml(scene.title)}</div>
+    </div>`;
+}
+
+/**
+ * Estilos independientes para la capa de títulos.
+ */
+function buildTitleStyles(): string {
+  return `
+    .title-clip {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
     }
 
-    const mediaClips = composition.scenes
-        .map((scene) => `    ${buildMediaClip(scene)}`)
-        .join("\n");
+    .title-text {
+      background: rgba(0, 0, 0, 0.72);
+      border-radius: 12px;
+    }
+  `;
+}
 
-    return `<!doctype html>
+/**
+ * Ejecuta el motor de textos reutilizable.
+ *
+ * Utiliza un contenedor temporal de medición para evitar
+ * depender de la visibilidad temporal de los clips.
+ */
+function buildTitleRuntime(): string {
+  return `
+  <script src="./assets/text-layout.js"></script>
+
+  <script>
+    "use strict";
+
+    (function () {
+      const root = document.getElementById("main");
+      const layoutEngine = globalThis.KinetikTextLayout;
+
+      if (!root || !layoutEngine) {
+        throw new Error("Text layout engine is unavailable.");
+      }
+
+      const width = Number(root.dataset.width);
+      const height = Number(root.dataset.height);
+
+      // Zona segura provisional basada en el perfil de Canva.
+      const left = Math.ceil(width * 80 / 1080);
+      const right = Math.floor(width * 860 / 1080);
+      const top = Math.ceil(height * 220 / 1920);
+      const bottom = Math.floor(height * 1560 / 1920);
+
+      const area = {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+      };
+
+      const preferences = {
+        position: root.dataset.titlePosition,
+        size: root.dataset.titleSize,
+        alignment: root.dataset.titleAlignment,
+        color: root.dataset.titleColor,
+      };
+
+      const results = [];
+
+      // Los clips pueden estar ocultos por el motor visual.
+      // El contenedor temporal permite medirlos igualmente.
+      const fixture = document.createElement("div");
+
+      Object.assign(fixture.style, {
+        position: "absolute",
+        left: "-10000px",
+        top: "0",
+        width: width + "px",
+        height: height + "px",
+        visibility: "hidden",
+        pointerEvents: "none",
+      });
+
+      document.body.appendChild(fixture);
+
+      try {
+        const clips = root.querySelectorAll(".title-clip");
+
+        for (const clip of clips) {
+          const title = clip.querySelector(".title-text");
+
+          if (!title) {
+            continue;
+          }
+
+          const measurable = title.cloneNode(true);
+
+          fixture.appendChild(measurable);
+
+          const result = layoutEngine.layoutTextBlock(
+            measurable,
+            preferences,
+            area,
+          );
+
+          title.style.cssText = measurable.style.cssText;
+          measurable.remove();
+
+          if (!result) {
+            continue;
+          }
+
+          results.push({
+            clipId: clip.id,
+            ...result,
+          });
+
+          if (!result.fits) {
+            console.warn(
+              "[Kinetik] Title layout warning:",
+              clip.id,
+              result.warnings,
+            );
+          }
+        }
+      } finally {
+        fixture.remove();
+      }
+
+      // Resultados disponibles para inspección y pruebas.
+      globalThis.KinetikTitleLayoutResults = {
+        area,
+        results,
+      };
+    })();
+  </script>`;
+}
+
+/**
+ * Traduce el manifiesto a una composición HTML.
+ *
+ * Los títulos son opcionales para conservar la
+ * compatibilidad con las composiciones anteriores.
+ */
+export function buildMediaProjectHtml(
+  composition: PreparedComposition,
+  options: MediaProjectOptions = {},
+): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(composition.backgroundColor)) {
+    throw new Error("Invalid composition background color.");
+  }
+
+  const includeTitles = options.includeTitles ?? false;
+
+  const mediaClips = composition.scenes
+    .map((scene) => `    ${buildMediaClip(scene)}`)
+    .join("\n");
+
+  const titleClips = includeTitles
+    ? composition.scenes.map(buildTitleClip).filter(Boolean).join("\n")
+    : "";
+
+  const titleAttributes = includeTitles
+    ? [
+        `data-title-position="${escapeHtml(composition.titlePreferences.position)}"`,
+        `data-title-size="${escapeHtml(composition.titlePreferences.size)}"`,
+        `data-title-alignment="${escapeHtml(composition.titlePreferences.alignment)}"`,
+        `data-title-color="${escapeHtml(composition.titlePreferences.color)}"`,
+      ].join("\n    ")
+    : "";
+
+  return `<!doctype html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -118,6 +300,8 @@ export function buildMediaProjectHtml(composition: PreparedComposition): string 
       padding: 0;
       border: 0;
     }
+
+    ${includeTitles ? buildTitleStyles() : ""}
   </style>
 </head>
 
@@ -131,33 +315,73 @@ export function buildMediaProjectHtml(composition: PreparedComposition): string 
     data-width="${composition.width}"
     data-height="${composition.height}"
     data-fps="${composition.fps}"
+    ${titleAttributes}
   >
 ${mediaClips}
+${titleClips}
   </div>
+${includeTitles ? buildTitleRuntime() : ""}
 </body>
 </html>
 `;
 }
 
 /**
- * Escribe el proyecto visual dentro del directorio
- * exclusivo de la producción preparada.
+ * Escribe el proyecto sin sobrescribir archivos existentes.
  *
- * Conserva el manifiesto y los recursos existentes.
- * No sobrescribe un proyecto generado anteriormente.
+ * Si los títulos están habilitados, incorpora una copia
+ * local del motor de textos al directorio del proyecto.
  */
-export async function writeMediaProject(prepared: CompositionPreparationResult): Promise<MediaProjectResult> {
-    const indexPath = join(prepared.outputDirectory, "index.html");
+export async function writeMediaProject(
+  prepared: CompositionPreparationResult,
+  options: MediaProjectOptions = {},
+): Promise<MediaProjectResult> {
+  const indexPath = join(prepared.outputDirectory, "index.html");
 
-    const html = buildMediaProjectHtml(prepared.composition);
+  const html = buildMediaProjectHtml(prepared.composition, options);
+
+  const textLayoutPath = join(
+    prepared.outputDirectory,
+    "assets",
+    "text-layout.js",
+  );
+
+  let textLayoutCreated = false;
+
+  try {
+    if (options.includeTitles) {
+      const source = new URL("../composition/text-layout.js", import.meta.url);
+
+      await copyFile(
+        source,
+        textLayoutPath,
+        constants.COPYFILE_EXCL,
+      );
+
+      textLayoutCreated = true;
+    }
 
     await writeFile(indexPath, html, {
-        encoding: "utf8",
-        flag: "wx",
+      encoding: "utf8",
+      flag: "wx",
     });
 
     return {
-        projectDirectory: prepared.outputDirectory,
-        indexPath,
+      projectDirectory: prepared.outputDirectory,
+      indexPath,
     };
+  } catch (error) {
+    if (textLayoutCreated) {
+      try {
+        await rm(textLayoutPath);
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          "Media project generation and cleanup failed.",
+        );
+      }
+    }
+
+    throw error;
+  }
 }
