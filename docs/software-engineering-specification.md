@@ -4,7 +4,7 @@ Aplicación web local para crear, procesar y exportar contenido multimedia media
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.4 — cierre de POC-011 y alcance de validaciones restantes | En ejecución de la POC | 5 de diciembre de 2026 |
+| 1.5 — cierre técnico de la POC v0.1.0 | Validación técnica finalizada con limitaciones documentadas | 5 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y generación incremental de reels, historias y carruseles. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. El repositorio y las pruebas de concepto se encuentran en desarrollo. Las cifras de productividad son metas hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto ha completado sus 16 validaciones técnicas, con limitaciones registradas; la aplicación web y su aceptación integral permanecen pendientes. Las cifras de productividad son metas hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -25,6 +25,8 @@ Edición 1.2 | 04/12/2026 | Ampliación de requisitos: zonas seguras configurabl
 Edición 1.3 | 05/12/2026 | Separación del código fuente y las pruebas, clasificación por tipo y módulo, comandos de ejecución y catálogo de pruebas. Afecta RNF-05, organización del repositorio, estrategia de pruebas y Definition of Done.
 
 Edición 1.4 | 05/12/2026 | Cierre técnico de POC-011, actualización del estado de los motores, criterios de cierre y delimitación de POC-012–016. Se conserva el alcance funcional del MVP y el roadmap de versiones.
+
+Edición 1.5 | 05/12/2026 | Cierre técnico de POC-012–016, ampliación del contrato vertical HD/Full HD, segmentación semántica obligatoria, observaciones de mezcla y medición de rendimiento, actualización del catálogo y política de privacidad documental. Afecta RF-10, RN-20, RNF-11, HU-07, CP-008/009, CP-026 y EP-08/19. Se conservan los requisitos y el roadmap del MVP.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -115,7 +117,7 @@ Autenticación y roles: decisión pendiente, propuesta de aplazamiento bajo acce
 | RF-07 | Guardar un borrador editable por producción; descartar o retomar desde una versión previa. |
 | RF-08 | Previsualizar configuración/escenas cuando sea posible, sin iniciar nuevas operaciones costosas no autorizadas. |
 | RF-09 | Autorizar explícitamente la generación; crear trabajo, mostrar estado, progreso medible y errores. |
-| RF-10 | Generar narración, subtítulos y composición con recursos importados o generados; reutilizar resultados compatibles. |
+| RF-10 | Generar narración, subtítulos y composición con recursos importados o generados; reutilizar resultados compatibles. Todos los subtítulos generados automáticamente utilizarán por defecto una segmentación semántica común, de longitud variable, que preserve texto, orden y marcas temporales por palabra; no agrupar por cantidades fijas de palabras. Aplicar los bloques tanto a la exportación SRT como a la composición, incluidos los futuros estilos de resaltado por palabra. Validar la calidad para cada idioma admitido. |
 | RF-11 | Cancelar un trabajo activo y reintentar creando un trabajo nuevo; conservar resultados válidos. |
 | RF-12 | Generar reels verticales e historias animadas; generar historias estáticas y carruseles con cantidad de diapositivas admitida por plantilla. |
 | RF-13 | Revisar resultado exacto, aprobar o rechazar con notas opcionales; consultar versiones y regenerar sin sobrescribir las anteriores. |
@@ -163,12 +165,12 @@ RF-18 y RF-20 son condiciones expresamente requeridas para el MVP. Generación a
 | RNF-08 | Seguridad | Localhost, credenciales fuera de Git, rutas contenidas, argumentos sin shell, límites de recursos, no código generado arbitrario. |
 | RNF-09 | Costo | Sin compras automáticas; autorización expresa para operaciones pagas si se incorporan. |
 | RNF-10 | Portabilidad | Rutas configurables y APIs de sistema; Windows primero, Docker/WSL opcionales, evitar dependencias innecesarias. |
-| RNF-11 | Trazabilidad | Registrar versiones, configuración histórica, errores y procedencia; logs sin datos privados innecesarios. |
+| RNF-11 | Trazabilidad | Registrar versiones, configuración histórica, errores y procedencia; logs sin datos privados innecesarios. Excluir de Git nombres personales, rutas absolutas personales, identificadores concretos de equipos y procesos, detalles del hardware particular y recursos privados. Documentar resultados técnicos y metodología; conservar informes detallados del entorno fuera del repositorio. |
 | RNF-12 | Licencias | Revisar licencia de motor, modelos, fuentes, recursos y condiciones de redistribución antes del uso correspondiente. |
 
 #### Metas de salida
 
-Pruebas iniciales 720 × 1280 / 10 s; objetivo final reel 1080 × 1920 / 30 s / 30 FPS, MP4 H.264/AAC. Historias estáticas 1080 × 1920; carrusel 1080 × 1350 por diapositiva. Los perfiles reales se validarán con los motores y plataformas.
+Pruebas iniciales 720 × 1280 / 10 s; reel representativo 1080 × 1920 / 30 s / 30 FPS, MP4 H.264/AAC, validado técnicamente y revisado localmente. Historias estáticas 1080 × 1920; carrusel 1080 × 1350 por diapositiva. La validación de plataformas y de los restantes formatos permanece pendiente del MVP.
 
 <a id="sec-05"></a>
 
@@ -204,7 +206,7 @@ El histórico conserva la evidencia de configuración, no garantiza que todos lo
 | RN-17 | Cancelar exige detener el proceso y sus descendientes pertinentes antes de liberar el bloqueo; si falla, registrar error y mantener protección. |
 | RN-18 | Ante reinicio, detectar trabajos no terminales y marcarlos interrumpidos tras verificar que ya no están activos; no reanudarlos silenciosamente. |
 | RN-19 | Reutilizar si hash de entradas/configuración relevante, versión de motor y archivos existentes/integridad coinciden. Forzar regeneración es una elección explícita. |
-| RN-20 | Dependencias por etapa: cambios de voz o texto pueden invalidar subtítulos y tiempos; estilo de subtítulos no invalida transcripción; cambios de copy no renderizado no afectan video. |
+| RN-20 | Dependencias por etapa: cambios de voz o texto pueden invalidar subtítulos y tiempos; cambios exclusivamente visuales de subtítulos no invalidan transcripción ni segmentación compatible; cambios de volumen o música no invalidan la voz original, transcripción ni video si se conservan sus tiempos y demás entradas relevantes; cambios de copy no renderizado no afectan video. Verificar compatibilidad conforme a RN-19. |
 | RN-21 | Reutilizar entre producciones de forma explícita al inicio; no deduplicación global obligatoria ni equivalencia automática entre motores. |
 | RN-22 | No gastar, descargar o cambiar proveedor automáticamente. Un proveedor incompatible se informa y requiere elección. |
 | RN-23 | La ejecución independiente usa los mismos servicios/adaptadores, requiere autorización de generación, pero no aprobación de una producción completa para exportar. |
@@ -232,7 +234,7 @@ La estrategia de caché multimedia pertenece a Kinetik. La caché de compilació
 | HU-04 | Guardar y retomar un borrador. | Al reabrir se conservan datos; una versión aprobada no se altera. | RF-07/13 |
 | HU-05 | Previsualizar antes de renderizar. | Mostrar vista previa disponible sin generar recursos no autorizados. | RF-08 |
 | HU-06 | Revisar una versión generada. | Aprobar o rechazar el resultado exacto; notas opcionales; rechazar no elimina automáticamente. | RF-13 |
-| HU-07 | Regenerar solo lo necesario. | Cambiar estilo de subtítulos reutiliza audio y tiempos compatibles. | RF-10/21 |
+| HU-07 | Regenerar solo lo necesario. | Cambiar estilo de subtítulos reutiliza audio, tiempos y bloques semánticos compatibles; ajustar únicamente la mezcla reutiliza el video y demás etapas compatibles. | RF-10/21 |
 | HU-08 | Combinar animación y video real. | Plantilla admitida incorpora ambos y audio con tiempos compatibles. | RF-10/12 |
 | HU-09 | Exportar una publicación aprobada. | Descargar archivos de la versión exacta y en el orden previsto. | RF-14/27 |
 | HU-10 | Importar y reutilizar medios. | Conservar copia gestionada, registrar metadatos, previsualizar y seleccionar. | RF-15/16 |
@@ -663,12 +665,12 @@ Consultar la [guía y catálogo de pruebas de la POC](../poc/tests/README.md).
 | Integración / API | Vitest, Supertest, PostgreSQL de pruebas, directorios aislados; mocks de proveedores. |
 | Frontend | React Testing Library: formularios, errores, tema y acciones; Playwright en flujos críticos reales. |
 | Multimedia | FFprobe para metadatos; FFmpeg para decodificación; muestras cortas reales y revisión humana. |
-| Rendimiento | Medir tiempo activo/total, CPU, RAM pico, disco, errores; ejecución secuencial en entornos de referencia documentados. |
+| Rendimiento | Medir tiempo activo/total, CPU, RAM pico, disco, errores; ejecución secuencial, con metodología y limitaciones documentadas. Conservar datos particulares del entorno en informes locales. |
 | Usabilidad | Prueba con un operador sin conocimientos técnicos: inicio desde escritorio, generación y exportación sin asistencia. |
 
 #### PoC: criterios de selección
 
-Las comparativas de motores visuales, voz y transcripción se consideran resueltas técnicamente conforme a los ADR correspondientes. Las pruebas restantes verifican mezcla de audio, composición vertical, reutilización, cancelación, rendimiento y una producción representativa integrada. No repetir comparativas ni ampliar catálogos de efectos sin una incertidumbre técnica concreta que impida avanzar.
+Las comparativas de motores visuales, voz y transcripción se consideran resueltas técnicamente conforme a los ADR correspondientes. Las POC-012–016 han completado la validación de mezcla, composición vertical, segmentación semántica, reutilización explícita, cancelación de un árbol controlado, rendimiento experimental y producción representativa. La medición de CPU del renderizado es no concluyente; no se establecen requisitos de hardware ni garantías de rendimiento. La revisión de plataformas permanece pendiente. No repetir comparativas ni ampliar catálogos de efectos sin una incertidumbre técnica concreta que impida avanzar.
 
 #### Productividad: hipótesis, no resultados
 
@@ -687,7 +689,7 @@ Registrar preparación creativa, selección de archivos, configuración, correcc
 | CP-001/002 | Proyecto e importación | Persistir identidad; validar y revisar datos. |
 | CP-003/004 | Medios y validación | Copia, metadatos; rechazar parámetros inválidos. |
 | CP-005/006/007 | Reel, historia, carrusel | MP4/PNG; dimensiones, duración y orden. |
-| CP-008/009 | Reutilización | No repetir audio/STT cuando compatible. |
+| CP-008/009 | Reutilización | No repetir voz, STT ni segmentación cuando sean compatibles; cambiar únicamente la mezcla sin recodificar video compatible, preservar su integridad. |
 | CP-010/011 | Borrado | Final histórico intacto; activo temporalmente bloqueado. |
 | CP-012 | Configuración independiente | Guardar/recuperar sin archivo obligatorio. |
 | CP-013/014/015 | Cancelar, fallar, reiniciar | Proceso realmente detenido; anteriores válidos; interrumpido. |
@@ -699,7 +701,7 @@ Registrar preparación creativa, selección de archivos, configuración, correcc
 | CP-023 | Validación de márgenes | Rechazar valores negativos o áreas útiles inválidas; comprobar límites, conversiones y adaptación a distintas resoluciones. |
 | CP-024 | Edición visual y numérica | Sincronizar campos, reglas y guías arrastrables; comprobar alineación magnética y visibilidad independiente. |
 | CP-025 | Perfiles y persistencia | Guardar, recuperar, modificar y restablecer perfiles; preservar snapshots históricos. |
-| CP-026 | Composición automática | Posicionar elementos restringidos dentro del área segura, detectar conflictos y permitir fondos libres. |
+| CP-026 | Composición automática | Posicionar elementos restringidos dentro del área segura, detectar conflictos y permitir fondos libres. Generar subtítulos a partir de bloques semánticos compartidos con SRT; conservar palabras y marcas individuales, comprobar sincronización y legibilidad. |
 | CP-027 | Exportación y reutilización | Exportar sin guías ni controles simulados; reutilizar audio, STT y recursos compatibles. |
 | CP-028 | Validación multiplataforma | Revisar visualmente publicaciones en las plataformas objetivo y comprobar advertencias de elementos fuera del área segura. |
 
@@ -737,7 +739,7 @@ GitHub Issues + Projects: Backlog, To Do, In Progress, Review, Done, Deferred y 
 
 ### Estado y criterios de aceptación de la PoC
 
-Estado al 5 de diciembre de 2026. Referencia de cierre de POC-011: `a53d1a9`.
+Estado al 5 de diciembre de 2026. Las 16 POC fueron ejecutadas y se consideran cerradas técnicamente dentro de su alcance experimental, con las observaciones y limitaciones explícitas de esta sección. La aceptación del MVP no está cubierta por este cierre.
 
 | POC- | Tarea | Dep. | Aceptación | C. | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -752,11 +754,11 @@ Estado al 5 de diciembre de 2026. Referencia de cierre de POC-011: `a53d1a9`.
 | 009 | Evaluación de TTS local | 003 | Voz en español aceptable y audio reproducible; permisos de referencias pendientes para publicación. | M | Completada técnicamente |
 | 010 | Whisper.cpp | 009 | Tiempos y texto revisables. | M | Completada |
 | 011 | Imágenes y videos reales | 007/008 | Escena mixta reproducible, títulos y transiciones básicas validadas. | M | Completada |
-| 012 | Componer narración/música | 004/009/011 | Mezcla reproducible, narración inteligible, duración alineada y salida audiovisual válida. | M | Pendiente |
-| 013 | Exportar reel vertical con zona segura configurable | 010/012 | Validar 1080×1920 / 30 FPS, márgenes parametrizables, títulos y subtítulos dentro del área útil y exportación sin guías. | M | Pendiente |
-| 014 | Reutilización y cancelación | 008/013 | Reutilizar una etapa compatible sin repetir su procesamiento; cancelar una operación real, comprobar terminación de procesos pertinentes y preservar resultados válidos. | A | Pendiente |
-| 015 | Rendimiento y estabilidad | 013/014 | Registrar tiempos, CPU, RAM pico, espacio y errores del flujo representativo en el equipo de referencia; comparar cuando corresponda. | M | Pendiente |
-| 016 | Primer reel representativo | 015 | Exportar MP4 H.264/AAC de 25–30 s a 1080×1920 / 30 FPS con imágenes, videos, títulos, transiciones básicas, narración, música y subtítulos sincronizados; revisión audiovisual y zonas seguras. | A | Pendiente |
+| 012 | Componer narración/música | 004/009/011 | Mezcla reproducible, narración inteligible, duración alineada y salida audiovisual válida. | M | Completada |
+| 013 | Exportar reel vertical con zona segura configurable | 010/012 | Validar 1080×1920 / 30 FPS, márgenes parametrizables, títulos y subtítulos semánticos dentro del área útil y exportación sin guías. | M | Completada técnicamente |
+| 014 | Reutilización y cancelación | 008/013 | Reutilizar una etapa compatible sin repetir su procesamiento; cancelar una operación real, comprobar terminación de procesos pertinentes y preservar resultados válidos. | A | Completada en árbol controlado |
+| 015 | Rendimiento y estabilidad | 013/014 | Registrar tiempos, CPU, RAM pico, espacio y errores del flujo representativo; comparar cuando corresponda. | M | Cerrada con limitación de CPU |
+| 016 | Primer reel representativo | 015 | Exportar MP4 H.264/AAC de 25–30 s a 1080×1920 / 30 FPS con imágenes, videos, títulos, transiciones básicas, narración, música y subtítulos sincronizados; revisión audiovisual y zonas seguras. | A | Completada con observación sonora |
 
 B = baja; M = media; A = alta. Dependencias orientativas; reutilizar una misma producción para varias validaciones cuando sea viable. Si falla un candidato o una validación crítica, documentar el bloqueo y evaluar una alternativa antes de decidir.
 
@@ -766,21 +768,35 @@ B = baja; M = media; A = alta. Dependencias orientativas; reutilizar una misma p
 - Títulos con posicionamiento automático y manual, tipografía y fondo configurables.
 - Cut y Fade validados; Dissolve y Slide en cuatro direcciones validados experimentalmente.
 - Superposición de dos videos preparados a partir de una misma fuente validada para Dissolve y Slide Left.
-- Última línea base: 95 pruebas unitarias, 69 de integración y 24 de navegador aprobadas; TypeScript sin errores.
+- Línea base al cierre de POC-011: 95 pruebas unitarias, 69 de integración y 24 de navegador aprobadas; TypeScript sin errores.
 
 Consultar el [catálogo de pruebas y validación técnica](../poc/tests/README.md) para resultados, condiciones experimentales y limitaciones. La composición con superposición reduce la duración total; su política definitiva de sincronización queda pendiente. La integración de títulos en Dissolve y Slide no forma parte de este cierre.
 
-#### Alcance restante y condiciones de cierre
+#### Alcance experimental de POC-012–016 y condiciones de cierre
 
 | POC | Límite de implementación experimental |
 | --- | --- |
 | 012 | Una mezcla de narración y música mediante FFmpeg, con niveles adecuados y duración controlada. Sin editor de audio ni procesamiento avanzado. |
-| 013 | Una composición vertical con márgenes configurables, títulos y subtítulos legibles. Sin interfaz de guías, editor visual o gestión de perfiles. |
+| 013 | Una composición vertical con márgenes configurables, títulos y subtítulos semánticos legibles. Agrupación automática común para renderizado y SRT. Sin interfaz de guías, editor visual o gestión de perfiles. |
 | 014 | Una demostración de reutilización compatible y cancelación segura. Sin persistencia, biblioteca definitiva ni infraestructura completa de trabajos. |
 | 015 | Mediciones del flujo representativo y registro de limitaciones. Optimizar solo si existe un bloqueo de viabilidad. |
 | 016 | Integración y revisión de una producción representativa con los componentes ya validados. Sin catálogo adicional de plantillas, efectos ni automatización de la interfaz. |
 
 Cerrar cada POC cuando se resuelva la incertidumbre técnica, se cumpla la aceptación, se aprueben las pruebas pertinentes y se documenten los resultados y limitaciones. Las ampliaciones no necesarias para resolver riesgos técnicos se registrarán en el backlog. No se exige implementar durante la POC la arquitectura definitiva de cada módulo.
+
+#### Cierre de POC-012–016
+
+| POC | Evidencia técnica | Limitación o condición pendiente |
+| --- | --- | --- |
+| 012 | Mezcla FFmpeg con narración y música, 10 s, revisión y decodificación correctas. | Ajustes de mezcla y normalización según voz y recursos. |
+| 013 | Exportación vertical Full HD, dos perfiles de márgenes, posicionamiento automático y agrupación semántica común a SRT y render experimental. | Perfiles no oficiales; UI y validación de plataforma pendientes. |
+| 014 | Reutilización explícita de recursos; cancelación de un árbol Node.js/FFmpeg, verificación de terminación, eliminación parcial e integridad SHA-256 del original. | Cancelación de otros motores, aislamiento, propagación de señales y gestión persistente pendientes. |
+| 015 | Flujo representativo medido: preparación, composición, render y exportación en 85,54 s acumulados con voz y STT reutilizados; estimación de memoria y tamaños de resultados. | CPU del render no concluyente por una muestra anómala; etapas breves sin muestras; sin medición de espacio temporal máximo ni benchmark repetido. |
+| 016 | Reel de 30 s, 1080 × 1920, 900 fotogramas, cinco escenas, títulos, Fade, voz, música y 14 bloques semánticos. Decodificación correcta, hash del flujo de video intacto tras mezcla y evaluación manual 4,67/5. | Volumen de voz bajo (equilibrio sonoro 2/5); revisión en plataformas y permisos de recursos pendientes. |
+
+Línea base final: 112 pruebas unitarias y 76 de integración aprobadas en una misma suite de Node.js (188/188); 24 pruebas de navegador aprobadas en la última validación de POC-013. Inventario: 212 casos en 20 archivos. TypeScript sin errores. Los experimentos manuales no se cuentan como casos automatizados adicionales.
+
+Consultar [producción representativa y rendimiento](integrations/representative-production.md), [gestión de procesos](integrations/process-management.md) y el [catálogo de pruebas](../poc/tests/README.md). Las métricas son resultados experimentales, no garantías universales ni una medición de productividad humana.
 
 #### Mejoras diferidas al MVP
 
@@ -791,8 +807,13 @@ Cerrar cada POC cuando se resuelva la incertidumbre técnica, se cumpla la acept
 | Animaciones independientes de títulos y subtítulos; estilos avanzados de karaoke | EP-08/05; priorizar según necesidad real de producción. |
 | Perfiles reutilizables de animaciones y efectos | EP-12; sujetos a priorización. |
 | Ampliación del catálogo de transiciones | Evolución del producto; no bloquea la primera entrega web. |
+| Segmentación semántica común para todos los subtítulos automáticos, incluyendo futuros estilos de resaltado | EP-05/08; requisito RF-10, reutilizar el agrupador validado; ampliar pruebas lingüísticas según idioma admitido. |
+| Control independiente de volumen de narración y música, normalización de intensidad y previsualización sonora | EP-08/13; permitir ajustar la mezcla sin repetir etapas compatibles. |
+| Integración de zonas seguras y coordenadas manuales dependientes del lienzo | EP-08/19; conservar perfiles configurables y verificar plataformas. |
+| Cancelación integrada, recuperación de trabajos y comprobación automática de compatibilidad de recursos | EP-06/08/11/13; validar motores reales, aislamiento y limpieza segura. |
+| Medición fiable de CPU, memoria y almacenamiento temporal | EP-17/18; mejorar instrumentación cuando sea necesario, sin repetir experimentos sin motivo. |
 
-Estas mejoras no amplían los criterios de cierre de POC-011 ni constituyen por sí solas compromisos de entrega de v0.2. La asignación de detalles a versiones se resolverá en las tareas del MVP.
+Estas mejoras no amplían retrospectivamente los criterios de cierre de la POC ni constituyen por sí solas compromisos de entrega de v0.2. La asignación de detalles a versiones se resolverá en las tareas del MVP.
 
 ### Épicas y trazabilidad del MVP
 
@@ -814,11 +835,11 @@ Estas mejoras no amplían los criterios de cierre de POC-011 ni constituyen por 
 | EP-17/18 | Testing, rendimiento y documentación | Todas | RNF-01–12; CP-001–028 |
 | EP-19 | Zonas seguras, reglas y guías de composición | 0.2–0.6 | RF-29; RN-28–30; HU-25; CP-023–028 |
 
-EP-19: validar cálculo y composición en POC-013 y POC-016; incorporar campos numéricos, reglas, guías arrastrables, alineación magnética, advertencias y simulación de plataformas en v0.2; administración completa de perfiles reutilizables en v0.4; perfiles para historias en v0.5 y márgenes opcionales para carruseles según plataforma en v0.6.
+EP-19: cálculo y composición experimental validados en POC-013 y POC-016; incorporar campos numéricos, reglas, guías arrastrables, alineación magnética, advertencias y simulación de plataformas en v0.2; administración completa de perfiles reutilizables en v0.4; perfiles para historias en v0.5 y márgenes opcionales para carruseles según plataforma en v0.6.
 
 #### Prioridades transversales
 
-Must: salida válida, revisión y autorización, importación, seguridad local, historial, borrado libre de archivos históricos, presets independientes, tres formatos, zonas seguras configurables y uso sin comandos. Should: optimizar aún más el tiempo activo, la calidad de las vistas previas y la eficiencia de la reutilización. La reutilización básica y la vista previa cuando sea viable siguen dentro del MVP. Opcional: rembg avanzado, módulos D3, Lottie adicional, Ollama. No introducir nuevas herramientas sin necesidad medida.
+Must: salida válida, revisión y autorización, importación, seguridad local, historial, borrado libre de archivos históricos, presets independientes, tres formatos, zonas seguras configurables, segmentación semántica de subtítulos automáticos y uso sin comandos. Should: optimizar aún más el tiempo activo, la calidad de las vistas previas y la eficiencia de la reutilización. La reutilización básica y la vista previa cuando sea viable siguen dentro del MVP. Opcional: rembg avanzado, módulos D3, Lottie adicional, Ollama. No introducir nuevas herramientas sin necesidad medida.
 
 El backlog de épicas es la línea base; las Issues de cada versión desglosarán criterios y dependencias. El repositorio privado está operativo. El estado del tablero se verificará al organizar las entregas del MVP.
 
@@ -853,7 +874,7 @@ IDs ADR de esta edición, no equivalentes uno a uno a D001–D068 del análisis 
 | Pendiente / riesgo | Tratamiento |
 | --- | --- |
 | Autenticación y roles | Confirmar aplazamiento bajo localhost. No habilitar acceso remoto/LAN sin diseño y pruebas de seguridad. |
-| Rendimiento del entorno local | Medir render 720p y 1080p, TTS/STT, RAM, disco; elegir motor/quantización con datos. |
+| Rendimiento del entorno local | Mediciones experimentales de TTS/STT y render 720p/1080p disponibles. Mejorar el muestreo de CPU, medir máximos de memoria y espacio temporal, repetir en condiciones comparables y determinar requisitos de hardware cuando corresponda. |
 | Licencias y compatibilidad | Verificar versión, compilación, pesos, recursos y redistribución antes de usar/adoptar. |
 | Integridad FS/BD | Definir y probar reserva, borrado pendiente, reconciliación y trazabilidad final. |
 | Identidad y UI | Ajustar paleta, tipografía, accesibilidad y paneles con datos representativos y pruebas de usabilidad. |
@@ -869,13 +890,13 @@ Medidas de referencia para un lienzo de 1080 × 1920 px. Todos los valores de la
 | --- | ---: | ---: | ---: | ---: | --- |
 | Personalizado original | 220 | 360 | 80 | 220 | Experimental |
 | Orgánico equilibrado | 240 | 480 | 80 | 240 | Propuesto |
-| Multiplataforma conservador | 270 | 680 | 120 | 300 | Propuesto |
+| Multiplataforma conservador | 270 | 680 | 120 | 300 | Validado experimentalmente en composición local |
 
 El perfil personalizado original procede de una configuración manual de Canva: guía vertical izquierda en x = 80 px, derecha en x = 860 px, guía horizontal superior en y = 220 px e inferior en y = 1560 px. Su área útil es de 780 × 1340 px.
 
 Los perfiles restantes son propuestas de diseño, no especificaciones oficiales de las plataformas. El perfil orgánico equilibrado se propone como punto de partida para pruebas de reels orgánicos; no se considera aprobado hasta validar un resultado real. El perfil multiplataforma conservador es una referencia inicial, no una intersección verificada de perfiles oficiales.
 
-Durante la POC-013 se validará la composición mediante márgenes parametrizables. En POC-016 se revisará un reel representativo respecto de las zonas seguras. La comprobación en Instagram y TikTok se realizará cuando sea viable y los recursos estén autorizados para ese uso, registrando dispositivo, formato y condiciones de visualización. Si no se puede realizar, registrar la limitación y conservar la validación de plataforma como pendiente del MVP; no publicar material sin permisos.
+La POC-013 validó márgenes parametrizables y la POC-016 revisó localmente un reel representativo con el perfil conservador (área útil de 660 × 970 px). No se realizó comprobación dentro de Instagram ni TikTok. Esta validación continúa pendiente del MVP y se realizará cuando sea viable con recursos autorizados, registrando las condiciones de visualización sin datos personales. No publicar material sin permisos.
 
 Los reels y las historias requieren considerar controles superpuestos. En carruseles de Instagram los márgenes serán opcionales; en carruseles de otras plataformas se podrán activar cuando existan controles superpuestos o necesidades específicas de composición. Los perfiles particulares se precisarán durante el desarrollo de cada formato.
 
@@ -892,4 +913,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Continuar con POC-012 (mezcla de narración y música) y completar POC-013–016 con el alcance delimitado. Registrar resultados, decisiones y cambios de alcance en la documentación correspondiente. Una vez resueltas las incertidumbres críticas de la POC, iniciar v0.2 con entregas funcionales incrementales. Mantener las condiciones de seguridad, integridad y licencias aplicables antes de utilizar o distribuir el producto.
+Concluir el versionado de la línea base v0.1.0 e iniciar v0.2.0 con entregas funcionales incrementales para el flujo web de reels. Aprovechar los módulos y contratos validados sin trasladar automáticamente la infraestructura experimental. Mantener el alcance del MVP y sus requisitos de seguridad, integridad, privacidad y licencias; resolver las limitaciones técnicas en las tareas correspondientes.

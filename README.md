@@ -20,39 +20,44 @@ La aplicación está orientada al procesamiento local, la reutilización de recu
 
 ## Estado del proyecto
 
-En desarrollo de la prueba de concepto (POC), con versión objetivo `v0.1.0`.
+Validación técnica de la prueba de concepto (POC) `v0.1.0` finalizada, con limitaciones documentadas. Próximo hito: `v0.2.0`, primera aplicación web utilizable para reels.
 
 Última validación técnica: 5 de diciembre de 2026.
 
-- POC-001 a POC-011 completadas técnicamente.
-- POC-012 a POC-016 pendientes.
-- 188 casos de prueba aprobados en la última línea base: 95 unitarios, 69 de integración y 24 de navegador.
+- 16 de 16 POC ejecutadas y evaluadas.
+- 188 pruebas de Node.js aprobadas: 112 unitarias y 76 de integración.
+- 24 pruebas de navegador aprobadas en la última ejecución de su suite (POC-013).
+- Inventario total: 212 casos en 20 archivos de pruebas.
 - TypeScript sin errores.
 
 ### Capacidades validadas
 
 - Configuración multimedia JSON y validación mediante Zod.
-- Renderizado de composiciones verticales con HyperFrames.
+- Renderizado vertical HD y Full HD con HyperFrames.
 - Preparación de imágenes y videos mediante Sharp, FFmpeg y FFprobe.
 - Síntesis de voz local con Qwen3-TTS.
 - Transcripción y marcas temporales por palabra con Whisper.cpp.
-- Posicionamiento y personalización de títulos.
-- Transiciones Cut, Fade, Dissolve y Slide.
-- Superposición experimental de dos segmentos de video.
+- Segmentación semántica automática compartida por la exportación SRT y la composición experimental.
+- Posicionamiento y personalización de títulos; márgenes de zona segura configurables en experimentos.
+- Transiciones Cut y Fade; Dissolve y Slide validadas experimentalmente, incluida la superposición de dos segmentos de video.
+- Mezcla de narración y música, reutilización explícita de recursos y exportación sin recodificar video compatible.
+- Cancelación de un árbol controlado de procesos en Windows, eliminación del resultado parcial y preservación del original.
 
-Las capacidades corresponden a módulos y experimentos de la POC, no a una aplicación web integrada. La publicación de contenido requiere verificar las licencias y los permisos de los recursos utilizados.
+### Producción representativa
 
-### Validaciones pendientes de la POC
-
-| ID | Alcance |
+| Indicador | Resultado |
 | --- | --- |
-| POC-012 | Mezcla de narración y música. |
-| POC-013 | Composición vertical y zonas seguras parametrizables. |
-| POC-014 | Reutilización de recursos compatibles y cancelación segura. |
-| POC-015 | Rendimiento y estabilidad en el equipo de referencia. |
-| POC-016 | Exportación y revisión de un reel representativo integrado. |
+| Resolución / duración / FPS | 1080 × 1920 / 30 s / 30 |
+| Fotogramas | 900 |
+| Escenas | 5 (imágenes y videos) |
+| Títulos / bloques semánticos | 5 / 14 |
+| Formato | MP4, H.264 High y AAC LC |
+| Integridad | Decodificación correcta; flujo de video conservado tras la mezcla |
+| Evaluación audiovisual local | Aprobada con observación sobre el volumen de narración |
 
-La POC se limita a resolver incertidumbres técnicas. Las ampliaciones de funcionalidades que no sean necesarias para su cierre se trasladarán al backlog del MVP o a versiones posteriores.
+Las capacidades corresponden a módulos y experimentos de la POC, no a una aplicación web integrada. La medición de CPU del renderizado fue no concluyente y las mediciones de rendimiento no establecen requisitos mínimos de hardware. La comprobación en plataformas sociales y los permisos de los recursos utilizados permanecen pendientes.
+
+Consultar [producción representativa y rendimiento](docs/integrations/representative-production.md) para conocer las condiciones, los resultados y las limitaciones de la validación.
 
 ## Stack tecnológico
 
@@ -115,8 +120,8 @@ Consultar el [catálogo de pruebas y validación técnica](poc/tests/README.md) 
 
 ## Roadmap
 
-- [ ] v0.1.0 — Prueba de concepto.
-- [ ] v0.1.x — Aprovechamiento de la CLI y plantillas iniciales.
+- [x] v0.1.0 — Validación técnica de la prueba de concepto.
+- [ ] v0.1.x — Aprovechamiento opcional de la CLI y plantillas iniciales.
 - [ ] v0.2.0 — Primera aplicación web utilizable y generación de reels.
 - [ ] v0.3.0 — Proyectos y publicaciones.
 - [ ] v0.4.0 — Biblioteca y herramientas independientes.
@@ -125,12 +130,14 @@ Consultar el [catálogo de pruebas y validación técnica](poc/tests/README.md) 
 - [ ] v0.7.0 — Estabilización y launcher.
 - [ ] v1.0.0 — MVP.
 
-La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechamiento de la CLI no exige ampliar la POC antes de iniciar ese desarrollo.
+La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechamiento de la CLI no exige ampliar la POC antes de iniciar ese desarrollo. Las mejoras y limitaciones se gestionan en el backlog de la especificación de ingeniería.
 
 ## Documentación
 
 - [Especificación de ingeniería de software](docs/software-engineering-specification.md)
 - [Catálogo de pruebas y validación técnica](poc/tests/README.md)
+- [Producción representativa y rendimiento](docs/integrations/representative-production.md)
+- [Ejecución, reutilización y cancelación de procesos](docs/integrations/process-management.md)
 - [Integración de FFmpeg y FFprobe](docs/integrations/ffmpeg.md)
 - [Integración de Remotion](docs/integrations/remotion.md)
 - [Integración de HyperFrames](docs/integrations/hyperframes.md)
@@ -140,6 +147,8 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechami
 - [ADR-001 — Selección del motor visual](docs/decisions/001-visual-engine-selection.md)
 - [ADR-002 — Selección del motor de voz](docs/decisions/002-tts-engine-selection.md)
 - [ADR-003 — Selección del motor de subtítulos](docs/decisions/003-subtitle-engine-selection.md)
+
+Los recursos privados, archivos generados e informes detallados del entorno permanecen fuera del repositorio. Las mediciones documentadas corresponden a resultados experimentales, no a garantías generales de rendimiento.
 
 ## Licencia
 

@@ -12,10 +12,10 @@ Su mantenimiento forma parte de los criterios de finalización de funcionalidade
 
 | Categoría | Archivos | Casos | Aprobados | Fallidos |
 | --- | ---: | ---: | ---: | ---: |
-| Unitarias | 9 | 108 | 108 | 0 |
+| Unitarias | 10 | 112 | 112 | 0 |
 | Integración | 9 | 76 | 76 | 0 |
 | Navegador | 1 | 24 | 24 | 0 |
-| **Total** | **19** | **208** | **208** | **0** |
+| **Total** | **20** | **212** | **212** | **0** |
 
 Última validación automatizada: 5 de diciembre de 2026.
 
@@ -23,7 +23,7 @@ TypeScript: sin errores.
 
 Los resultados corresponden a las últimas ejecuciones registradas. Las cantidades indican casos de prueba, no porcentajes de cobertura de código.
 
-Las pruebas de navegador corresponden a la validación de la POC-013; no se repitieron durante la POC-014 porque no se modificaron componentes visuales.
+Las 188 pruebas de Node.js corresponden a la regresión final de POC-015/016. Las 24 pruebas de navegador corresponden a la última ejecución de POC-013: no se repitieron porque el motor de posicionamiento no cambió. La composición final se verificó adicionalmente mediante HyperFrames y revisión audiovisual.
 
 Las validaciones multimedia de ejecución manual se registran independientemente.
 
@@ -404,6 +404,30 @@ Casos verificados:
 13. Determinismo e inmutabilidad.
 
 Las pruebas utilizan fixtures independientes de archivos de audio y no evalúan comprensión lingüística universal ni precisión acústica.
+
+### 6.10. Resolución del lienzo
+
+**Módulo:** Schemas.
+
+**Pruebas:** [media-canvas.test.ts](unit/schemas/media-canvas.test.ts)
+
+**Código relacionado:**
+
+- [media-test.schema.ts](../src/schemas/media-test.schema.ts)
+- [build-timeline.ts](../src/composition/build-timeline.ts)
+
+**Cantidad:** 4 pruebas.
+
+**Objetivo:** verificar el contrato de resolución vertical y su propagación al planificador temporal sin alterar la compatibilidad existente.
+
+Casos verificados:
+
+1. Compatibilidad con composiciones HD verticales de 720 × 1280.
+2. Compatibilidad con composiciones Full HD verticales de 1080 × 1920.
+3. Rechazo de combinaciones de dimensiones no admitidas.
+4. Rechazo de frecuencias de fotogramas distintas de 30 FPS.
+
+Las pruebas comprueban validación y planificación; la preparación real de los recursos Full HD se verifica en la sección 9.7. El posicionamiento manual conserva los límites del contrato original.
 
 ## 7. Catálogo de pruebas de integración
 
@@ -887,7 +911,7 @@ Los recursos originales, archivos preparados y resultados multimedia se mantiene
 
 **Resultado:** aprobado dentro de las condiciones experimentales evaluadas.
 
-Esta validación no incorpora nuevos casos a la suite automatizada. El inventario permanece en 188 pruebas.
+Esta validación no incorporó nuevos casos a la suite automatizada. El inventario en ese momento era de 188 pruebas.
 
 ### 9.4. POC-012 — Mezcla audiovisual
 
@@ -948,9 +972,9 @@ La V3 registró 9 advertencias estructurales, 2 de tiempo de lectura y una obser
 | Navegador | 24/24 | 252,10 ms |
 | TypeScript | Sin errores | — |
 
-La CLI general generó los 14 bloques esperados de Valentina (78 palabras, 29,04 s, 0 advertencias, 9,096 s de procesamiento total). Su revisión audiovisual se traslada a POC-016.
+La CLI general generó los 14 bloques esperados de Valentina (78 palabras, 29,04 s, 0 advertencias, 9,096 s de procesamiento total). La revisión audiovisual se completó posteriormente en POC-016 (sección 9.7).
 
-**Resultado:** validación técnica aprobada; revisión de plataforma y narración extensa pendientes. Consultar [HyperFrames](../../docs/integrations/hyperframes.md) y [Whisper.cpp](../../docs/integrations/whisper-cpp.md).
+**Resultado:** validación técnica aprobada; revisión de plataforma pendiente. La narración extensa se revisó posteriormente en POC-016. Consultar [HyperFrames](../../docs/integrations/hyperframes.md) y [Whisper.cpp](../../docs/integrations/whisper-cpp.md).
 
 ### 9.6. POC-014 — Reutilización y cancelación
 
@@ -969,7 +993,7 @@ Para validar la cancelación se inició un proceso Node.js que ejecutó FFmpeg s
 | Procesos registrados activos después de cancelar | 0 de 2 |
 | Eliminación del resultado parcial | Aprobada |
 | Integridad del MP4 original (SHA-256) | Verificada |
-| Informe local | `poc/outputs/cancellation-test-7Wm7kE/report.json` |
+| Informe local | `poc/outputs/cancellation-test-*/report.json` |
 
 La existencia de los PID registrados se comprobó independientemente mediante `process.kill(pid, 0)`. La eliminación del archivo parcial se realizó después de verificar la terminación.
 
@@ -994,6 +1018,73 @@ No se registraron fallos, cancelaciones ni omisiones en la suite Node.js. La pru
 
 Consultar [ejecución, reutilización y cancelación de procesos](../../docs/integrations/process-management.md).
 
+### 9.7. POC-015/016 — Rendimiento y producción representativa
+
+**Fecha:** 5 de diciembre de 2026.
+
+**Configuración:** [media-test-representative.json](../configs/media-test-representative.json).
+
+**Experimentos:** [preparación](../experiments/poc-015-prepare.mjs), [composición](../experiments/poc-016-representative.mjs) e [instrumento de medición](../experiments/measure-stage.ps1).
+
+#### Regresión automatizada
+
+| Categoría | Archivos | Aprobadas | Fallidas |
+| --- | ---: | ---: | ---: |
+| Unitarias | 10 | 112 | 0 |
+| Integración | 9 | 76 | 0 |
+| Navegador (POC-013) | 1 | 24 | 0 |
+| **Total** | **20** | **212** | **0** |
+
+| Ejecución | Resultado | Duración |
+| --- | ---: | ---: |
+| Contrato de resolución | 4/4 | 569,34 ms |
+| Suite Node.js | 188/188 | 14,75 s |
+| TypeScript | Sin errores | — |
+
+No se registraron fallos, cancelaciones ni omisiones en la suite Node.js. Las pruebas de navegador conservan el resultado previo; no se cuentan los experimentos de renderizado como nuevos casos automatizados.
+
+#### Validación multimedia
+
+| Indicador | Resultado |
+| --- | --- |
+| Resolución de los cinco recursos preparados y salida | 1080 × 1920 |
+| Fotogramas / FPS / duración | 900 / 30 / 30 s |
+| Videos preparados / fotogramas extraídos | 2 / 354 |
+| Cobertura de extracción / reintentos | 100 % / 0 |
+| Títulos / bloques semánticos | 5 / 14 |
+| Intervalos de Fade | 8 (cuatro de entrada y cuatro de salida) |
+| Área segura experimental | 660 × 970 px |
+| Lint | 0 errores, 21 advertencias estructurales |
+| Runtime y motion | 0 errores, 0 advertencias |
+| Layout | 0 incidencias en 9 muestras |
+| Contraste | 10/10 comprobaciones WCAG AA |
+| Craft | 0 errores, 2 advertencias (ausencia de audio previo a mezcla y tiempo de lectura del último bloque) |
+| Códecs | H.264 High / AAC LC |
+| Tamaño final | 23413666 bytes |
+| Decodificación de ambos flujos | Aprobada |
+| SHA-256 del flujo de video y extradata antes/después de mezcla | Idénticos |
+| Revisión audiovisual manual | 4,67/5; equilibrio sonoro 2/5 |
+
+La narración de 29,04 s y sus 78 palabras se reutilizaron junto con la transcripción. Los 14 bloques se generaron con el mismo segmentador de la exportación SRT. El último subtítulo no presentó una dificultad de lectura en la revisión local pese a la advertencia automatizada.
+
+El volumen de narración fue percibido como bajo. La mezcla completa presentó un nivel medio de -30,0 dBFS y pico de muestra de -13,0 dBFS; estas métricas no corresponden exclusivamente a la voz. Se acepta la observación para el alcance de la POC y se deriva el ajuste de mezcla al MVP.
+
+#### Rendimiento experimental
+
+| Etapa | Tiempo externo | Resultado generado |
+| --- | ---: | ---: |
+| Preparación | 10,60 s | 20209604 bytes |
+| Composición | 0,44 s | 20312596 bytes |
+| Renderizado | 73,89 s | 22670604 bytes |
+| Mezcla y exportación | 0,60 s | 23413666 bytes |
+| Total acumulado | 85,54 s | — |
+
+No incluye síntesis de voz, transcripción, comprobaciones ni trabajo manual. El renderizado interno fue de 68,7 s. Se obtuvieron muestras de memoria durante preparación y renderizado; las etapas breves no produjeron muestras. Una de 74 muestras de CPU de render quedó fuera del rango normalizado; la medición de CPU se considera no concluyente. No se repitió el renderizado para corregir el monitor. Las mediciones no constituyen garantías de rendimiento.
+
+**Resultado:** POC-015 cerrada con limitación de medición; POC-016 aprobada técnicamente y en revisión audiovisual local con observación sonora. No se realizó publicación ni revisión dentro de plataformas. Los permisos de recursos deben verificarse antes de publicar.
+
+Consultar [producción representativa y rendimiento](../../docs/integrations/representative-production.md) para metodología, reproducción y limitaciones.
+
 ## 10. Matriz de regresión
 
 | Cambio realizado | Suites y validaciones relacionadas |
@@ -1005,6 +1096,7 @@ Consultar [ejecución, reutilización y cancelación de procesos](../../docs/int
 | Generación de HTML | build-media-project y generadores afectados |
 | Tipografía y posicionamiento | title-preferences, custom-title-preferences y text-layout |
 | Lectura de configuraciones | load-media-test-config y load-motion-test-config |
+| Resolución de lienzo | media-canvas, build-timeline, prepare-composition y validación multimedia de la sección 9.7 |
 | Procesamiento de imágenes | image y prepare-composition |
 | Procesamiento de videos | video y prepare-composition |
 | Superposición de videos | build-overlap-timeline, build-dissolve-project, build-slide-project y validación multimedia de la sección 9.3 |
@@ -1012,6 +1104,7 @@ Consultar [ejecución, reutilización y cancelación de procesos](../../docs/int
 | Segmentación semántica | segment-subtitles, export-subtitles y revisión audiovisual |
 | Exportación de subtítulos | export-subtitles y segment-subtitles |
 | Ejecución y cancelación de procesos | run-process, suite Node.js y experimento de la sección 9.6 |
+| Producción audiovisual integrada | Validación de la sección 9.7: HyperFrames, FFprobe, decodificación, hash del flujo y revisión manual |
 
 Las modificaciones que afecten la representación visual de textos requieren ejecutar las pruebas de navegador.
 
@@ -1034,7 +1127,7 @@ Los cambios en motores de animación, transiciones o composición multimedia req
 - Incorporar pruebas de regresión al corregir errores reproducibles.
 - Actualizar este catálogo cuando cambien las pruebas.
 - Registrar los resultados y limitaciones de las validaciones multimedia.
-- Excluir del repositorio los recursos privados y resultados generados.
+- Excluir del repositorio los recursos privados, resultados generados, datos personales y detalles particulares del entorno de ejecución.
 
 Antes de registrar cambios funcionales:
 
@@ -1061,7 +1154,7 @@ Consultar la [especificación de ingeniería de software](../../docs/software-en
 | Transición | Imágenes y video | Dos videos | Títulos | Audio integrado |
 | --- | --- | --- | --- | --- |
 | Cut | Validado | Pendiente de validación específica | Validado | Validado (POC-013) |
-| Fade | Validado | Pendiente de validación específica | Validado | Validado (POC-012) |
+| Fade | Validado | Pendiente de validación específica | Validado | Validado (POC-012 y POC-016) |
 | Dissolve | Validado | Validado experimentalmente | Pendiente | Pendiente |
 | Slide | Cuatro direcciones validadas | Left validado experimentalmente | Pendiente | Pendiente |
 
@@ -1074,13 +1167,15 @@ La validación experimental de dos videos corresponde a segmentos independientes
 - No existe una suite E2E automatizada del MVP.
 - Las pruebas estructurales de transiciones no comparan automáticamente los fotogramas renderizados.
 - La evaluación estética y sonora requiere revisión humana.
-- Las validaciones de rendimiento requieren mediciones repetibles de CPU, RAM, disco y tiempo de procesamiento.
+- Las mediciones de rendimiento son experimentales; el muestreo de CPU de renderizado fue no concluyente, no se midió el máximo de espacio temporal y faltan repeticiones controladas.
 
 ### 12.3. Validaciones funcionales pendientes
 
 - Integración de títulos durante Dissolve y Slide.
-- Integración de narración, música y subtítulos en los generadores generales y en transiciones superpuestas.
-- Revisión audiovisual de la narración extensa y del reel representativo (POC-016).
+- Integración de narración, música y subtítulos semánticos en los generadores generales del MVP y en transiciones superpuestas; la composición representativa ya los integra experimentalmente con Fade.
+- Validación del reel en plataformas objetivo con recursos autorizados.
+- Control independiente del volumen de narración y música, normalización de intensidad y previsualización sonora.
+- Integración general de márgenes configurables y coordenadas manuales dependientes del lienzo.
 - Política definitiva de duración de escenas superpuestas.
 - Integración de las transiciones experimentales en un contrato JSON común.
 - Validación de videos superpuestos provenientes de fuentes originales diferentes.
