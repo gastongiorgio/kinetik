@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import type { CompositionPreparationResult, PreparedComposition, PreparedScene } from "../composition/prepare-composition.js";
 import { titlePreferencesSchema } from "../schemas/media-test.schema.js";
+import { buildFadeTransitionPlan, type FadeTransitionPlan } from "./build-fade-transition.js";
 
 export interface MediaProjectResult {
   projectDirectory: string;
@@ -12,6 +13,7 @@ export interface MediaProjectResult {
 
 export interface MediaProjectOptions {
   includeTitles?: boolean;
+  includeTransitions?: boolean;
 }
 
 /**
@@ -87,9 +89,6 @@ function buildTitleClip(scene: PreparedScene): string {
 /**
  * Valida y traslada las preferencias del título
  * a los atributos de la composición HTML.
- *
- * Los valores opcionales ausentes no se incluyen.
- * Los valores numéricos iguales a cero se conservan.
  */
 function buildTitleAttributes(composition: PreparedComposition): string {
   const preferences = titlePreferencesSchema.parse(composition.titlePreferences);
@@ -213,8 +212,6 @@ function buildTitleRuntime(): string {
 
       const results = [];
 
-      // Los clips pueden estar ocultos por el motor visual.
-      // El contenedor temporal permite medirlos igualmente.
       const fixture = document.createElement("div");
 
       Object.assign(fixture.style, {
@@ -243,11 +240,7 @@ function buildTitleRuntime(): string {
 
           fixture.appendChild(measurable);
 
-          const result = layoutEngine.layoutTextBlock(
-            measurable,
-            preferences,
-            area,
-          );
+          const result = layoutEngine.layoutTextBlock(measurable, preferences, area);
 
           title.style.cssText = measurable.style.cssText;
           measurable.remove();
@@ -262,18 +255,13 @@ function buildTitleRuntime(): string {
           });
 
           if (!result.fits) {
-            console.warn(
-              "[Kinetik] Title layout warning:",
-              clip.id,
-              result.warnings,
-            );
+            console.warn("[Kinetik] Title layout warning:", clip.id, result.warnings);
           }
         }
       } finally {
         fixture.remove();
       }
 
-      // Resultados disponibles para inspección y pruebas.
       globalThis.KinetikTitleLayoutResults = {
         area,
         results,
@@ -283,10 +271,125 @@ function buildTitleRuntime(): string {
 }
 
 /**
+ * Obtiene el plan de fundidos cuando las transiciones
+ * están habilitadas y existen animaciones pendientes.
+ *
+ * Los cortes directos no requieren GSAP.
+ */
+function getActiveFadePlan(
+  composition: PreparedComposition,
+  options: MediaProjectOptions,
+): FadeTransitionPlan | undefined {
+  if (!options.includeTransitions) {
+    return undefined;
+  }
+
+  const plan = buildFadeTransitionPlan(composition);
+
+  return plan.cues.length > 0 ? plan : undefined;
+}
+
+/**
+ * Estilos de la capa superior de transición.
+ *
+ * Cubre tanto los recursos multimedia como los títulos.
+ */
+function buildFadeStyles(backgroundColor: string): string {
+  return `
+    .transition-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      opacity: 0;
+      background: ${backgroundColor};
+      pointer-events: none;
+    }
+  `;
+}
+
+/**
+ * Genera una capa temporizada durante toda la producción.
+ */
+function buildFadeClip(plan: FadeTransitionPlan): string {
+  return `
+    <div
+      id="transition-overlay"
+      class="clip transition-overlay"
+      data-start="0"
+      data-duration="${plan.durationSeconds}"
+      data-track-index="2"
+      aria-hidden="true"
+    ></div>`;
+}
+
+/**
+ * Traduce el plan de fundidos a una línea temporal GSAP.
+ *
+ * GSAP se carga previamente dentro de head para evitar
+ * la excepción observada durante HyperFrames Check.
+ *
+ * La animación permanece pausada para permitir que
+ * HyperFrames controle el tiempo de forma determinista.
+ */
+function buildFadeRuntime(plan: FadeTransitionPlan): string {
+  return `
+  <script>
+    "use strict";
+
+    (function () {
+      const gsap = globalThis.gsap;
+      const overlay = document.getElementById("transition-overlay");
+
+      if (!gsap || !overlay) {
+        throw new Error("Fade transition runtime is unavailable.");
+      }
+
+      const plan = ${JSON.stringify(plan)};
+      const timeline = gsap.timeline({ paused: true });
+
+      // Estado inicial completamente transparente.
+      timeline.set(overlay, { opacity: 0 }, 0);
+
+      // Mantiene la duración completa de la composición,
+      // incluso después de finalizar el último fundido.
+      const clock = { progress: 0 };
+
+      timeline.to(clock, {
+        progress: 1,
+        duration: plan.durationSeconds,
+        ease: "none",
+      }, 0);
+
+      for (const cue of plan.cues) {
+        timeline.fromTo(
+          overlay,
+          { opacity: cue.fromOpacity },
+          {
+            opacity: cue.toOpacity,
+            duration: cue.durationSeconds,
+            ease: "none",
+            immediateRender: false,
+          },
+          cue.startSeconds,
+        );
+      }
+
+      // Registra la línea temporal principal de HyperFrames.
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = timeline;
+
+      timeline.seek(0);
+    })();
+  </script>`;
+}
+
+/**
  * Traduce el manifiesto a una composición HTML.
  *
- * Los títulos son opcionales para conservar la
- * compatibilidad con las composiciones anteriores.
+ * Los títulos y transiciones son opcionales para conservar
+ * la compatibilidad con las composiciones anteriores.
  */
 export function buildMediaProjectHtml(
   composition: PreparedComposition,
@@ -297,6 +400,7 @@ export function buildMediaProjectHtml(
   }
 
   const includeTitles = options.includeTitles ?? false;
+  const fadePlan = getActiveFadePlan(composition, options);
 
   const mediaClips = composition.scenes
     .map((scene) => `    ${buildMediaClip(scene)}`)
@@ -306,14 +410,14 @@ export function buildMediaProjectHtml(
     ? composition.scenes.map(buildTitleClip).filter(Boolean).join("\n")
     : "";
 
-  const titleAttributes = includeTitles
-    ? buildTitleAttributes(composition)
-    : "";
+  const titleAttributes = includeTitles ? buildTitleAttributes(composition) : "";
+  const transitionClip = fadePlan ? buildFadeClip(fadePlan) : "";
 
   return `<!doctype html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  ${fadePlan ? '<script src="./assets/gsap.min.js"></script>' : ""}
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1.0"
@@ -357,6 +461,7 @@ export function buildMediaProjectHtml(
     }
 
     ${includeTitles ? buildTitleStyles() : ""}
+    ${fadePlan ? buildFadeStyles(composition.backgroundColor) : ""}
   </style>
 </head>
 
@@ -364,7 +469,7 @@ export function buildMediaProjectHtml(
   <div
     id="main"
     data-composition-id="main"
-    data-no-timeline
+    ${fadePlan ? "" : "data-no-timeline"}
     data-start="0"
     data-duration="${composition.durationSeconds}"
     data-width="${composition.width}"
@@ -374,8 +479,10 @@ export function buildMediaProjectHtml(
   >
 ${mediaClips}
 ${titleClips}
+${transitionClip}
   </div>
 ${includeTitles ? buildTitleRuntime() : ""}
+${fadePlan ? buildFadeRuntime(fadePlan) : ""}
 </body>
 </html>
 `;
@@ -384,8 +491,8 @@ ${includeTitles ? buildTitleRuntime() : ""}
 /**
  * Escribe el proyecto sin sobrescribir archivos existentes.
  *
- * Si los títulos están habilitados, incorpora una copia
- * local del motor de textos al directorio del proyecto.
+ * Incorpora únicamente los scripts locales necesarios
+ * para las funcionalidades habilitadas.
  */
 export async function writeMediaProject(
   prepared: CompositionPreparationResult,
@@ -393,22 +500,33 @@ export async function writeMediaProject(
 ): Promise<MediaProjectResult> {
   const indexPath = join(prepared.outputDirectory, "index.html");
   const html = buildMediaProjectHtml(prepared.composition, options);
+  const fadePlan = getActiveFadePlan(prepared.composition, options);
 
-  const textLayoutPath = join(prepared.outputDirectory, "assets", "text-layout.js");
+  const createdScripts: string[] = [];
 
-  let textLayoutCreated = false;
+  /**
+   * Copia un script y registra los archivos creados
+   * para poder limpiar la operación si falla.
+   */
+  async function copyScript(source: URL, name: string): Promise<void> {
+    const destination = join(prepared.outputDirectory, "assets", name);
+
+    await copyFile(source, destination, constants.COPYFILE_EXCL);
+
+    createdScripts.push(destination);
+  }
 
   try {
     if (options.includeTitles) {
       const source = new URL("../composition/text-layout.js", import.meta.url);
 
-      await copyFile(
-        source,
-        textLayoutPath,
-        constants.COPYFILE_EXCL,
-      );
+      await copyScript(source, "text-layout.js");
+    }
 
-      textLayoutCreated = true;
+    if (fadePlan) {
+      const source = new URL("../../node_modules/gsap/dist/gsap.min.js", import.meta.url);
+
+      await copyScript(source, "gsap.min.js");
     }
 
     await writeFile(indexPath, html, {
@@ -421,15 +539,22 @@ export async function writeMediaProject(
       indexPath,
     };
   } catch (error) {
-    if (textLayoutCreated) {
+    const cleanupErrors: unknown[] = [];
+
+    // Elimina únicamente los scripts creados por esta operación.
+    for (const path of createdScripts.reverse()) {
       try {
-        await rm(textLayoutPath);
+        await rm(path);
       } catch (cleanupError) {
-        throw new AggregateError(
-          [error, cleanupError],
-          "Media project generation and cleanup failed.",
-        );
+        cleanupErrors.push(cleanupError);
       }
+    }
+
+    if (cleanupErrors.length > 0) {
+      throw new AggregateError(
+        [error, ...cleanupErrors],
+        "Media project generation and cleanup failed.",
+      );
     }
 
     throw error;
