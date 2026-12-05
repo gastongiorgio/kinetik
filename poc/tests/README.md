@@ -317,6 +317,61 @@ Casos comprobados:
 
 Estas pruebas no comprueban la precisión acústica del reconocimiento de voz.
 
+### 6.8. Generador Slide — HyperFrames
+
+**Pruebas:** [build-slide-project.test.ts](unit/hyperframes/build-slide-project.test.ts)
+
+**Código relacionado:**
+
+- [build-slide-project.ts](../src/hyperframes/build-slide-project.ts)
+- [build-overlap-timeline.ts](../src/hyperframes/build-overlap-timeline.ts)
+
+**Cantidad:** 17 pruebas.
+
+**Objetivo:** verificar la generación de composiciones HTML con desplazamientos simultáneos entre escenas, conservando la planificación temporal experimental.
+
+Casos comprobados:
+
+1. Desplazamiento correcto hacia la izquierda.
+2. Desplazamiento correcto hacia la derecha.
+3. Desplazamiento correcto hacia arriba.
+4. Desplazamiento correcto hacia abajo.
+5. Utilización de la izquierda como dirección predeterminada.
+6. Conservación de dimensiones y duración planificada, con recorte del contenido fuera del lienzo.
+7. Superposición temporal, pistas independientes y orden de capas.
+8. Compatibilidad con imágenes y reproducción de videos preparados desde el instante cero.
+9. Carga única de GSAP dentro de head antes de inicializar el runtime.
+10. Configuración de animaciones simultáneas para las escenas saliente y entrante.
+11. Ausencia de títulos y audio en el generador experimental.
+12. Rechazo de composiciones sin superposición.
+13. Rechazo de direcciones no admitidas.
+14. Rechazo de escenas con orden inválido.
+15. Rechazo de rutas de recursos multimedia inválidas.
+16. Rechazo de colores de fondo inválidos.
+17. Generación determinista sin modificar la composición original.
+
+**Técnicas de testing aplicadas:**
+
+- Pruebas parametrizadas mediante una tabla de direcciones y desplazamientos esperados.
+- Fixture de composición sintética independiente de archivos multimedia reales.
+- Patrón Arrange, Act, Assert.
+- Pruebas negativas mediante assert.throws.
+- Comprobación de determinismo e inmutabilidad de los datos de entrada.
+
+**Ejecución individual:**
+
+    pnpm --filter @kinetik/poc exec tsx --test tests/unit/hyperframes/build-slide-project.test.ts
+
+**Validación multimedia complementaria:**
+
+Las cuatro direcciones se validaron mediante renderizados reales de una composición de tres escenas: imagen, video e imagen.
+
+Se utilizó una superposición de nueve fotogramas por transición, con una duración total resultante de 282 fotogramas a 30 FPS.
+
+Las pruebas unitarias comprueban el HTML y las instrucciones de animación generadas. No ejecutan GSAP ni renderizan fotogramas.
+
+La integración de títulos, audio y transiciones entre dos videos simultáneos permanece pendiente de validación.
+
 ## 7. Catálogo de pruebas de integración
 
 ### 7.1. Preparación de composiciones — Composition
@@ -549,6 +604,7 @@ Estas pruebas se ejecutan en un navegador real porque las dimensiones del texto 
 | Duración o límites de escenas | build-timeline y build-overlap-timeline |
 | Fundido al fondo | build-fade-transition y fade-transition-integration |
 | Fundido cruzado | build-dissolve-project y build-overlap-timeline |
+| Desplazamiento entre escenas | build-slide-project y build-overlap-timeline |
 | Generación de HTML | build-media-project |
 | Tipografía y posicionamiento | title-preferences, custom-title-preferences y text-layout |
 | Lectura de configuraciones | load-media-test-config y load-motion-test-config |
@@ -648,6 +704,29 @@ TypeScript: sin errores.
 Esta línea base corresponde a la reorganización de pruebas durante la POC-011.
 
 Las cantidades representan casos ejecutados, no porcentajes de cobertura.
+
+### 13.1. Incorporación de Slide
+
+Fecha: 5 de diciembre de 2026.
+
+| Categoría | Archivos | Casos existentes |
+| --- | ---: | ---: |
+| Unitarias | 8 | 95 |
+| Integración | 8 | 69 |
+| Navegador | 1 | 24 |
+| Total | 17 | 188 |
+
+Resultados de la validación de Slide:
+
+- 17 pruebas nuevas aprobadas.
+- 164 pruebas Node.js aprobadas.
+- 0 fallos, cancelaciones u omisiones.
+- TypeScript sin errores.
+- Cuatro direcciones validadas mediante renderizado real.
+
+La suite completa de Node.js tardó aproximadamente 12,18 segundos en el entorno de desarrollo.
+
+Las 24 pruebas de navegador corresponden a la validación independiente del motor de textos.
 
 ## 14. Limitaciones actuales
 
