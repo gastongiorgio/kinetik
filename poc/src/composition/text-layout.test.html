@@ -81,10 +81,7 @@
      * Compara dos valores.
      */
     function equal(actual, expected) {
-      assert(
-        actual === expected,
-        `Expected ${expected}, received ${actual}`,
-      );
+      assert(actual === expected, `Expected ${expected}, received ${actual}`);
     }
 
     /**
@@ -101,9 +98,7 @@
      * Comprueba la presencia de una advertencia.
      */
     function hasWarning(result, code) {
-      return result.warnings.some(
-        (warning) => warning.code === code,
-      );
+      return result.warnings.some((warning) => warning.code === code);
     }
 
     /**
@@ -171,13 +166,13 @@
 
       const startedAt = performance.now();
 
+      // ========================================================
+      // Pruebas de regresión del motor original
+      // ========================================================
+
       test("Short text uses the maximum automatic font size", () => {
         withBlock("Ahorrá más", (element) => {
-          const result = layoutTextBlock(
-            element,
-            preferences,
-            area,
-          );
+          const result = layoutTextBlock(element, preferences, area);
 
           equal(result.fontSize, 64);
           equal(result.fits, true);
@@ -187,37 +182,23 @@
       });
 
       test("Long text reduces font size and wraps correctly", () => {
-        withBlock(
-          "Aprendé a administrar tu dinero todos los meses",
-          (element) => {
-            const result = layoutTextBlock(
-              element,
-              preferences,
-              {
-                ...area,
-                width: 360,
-                height: 500,
-              },
-            );
+        withBlock("Aprendé a administrar tu dinero todos los meses", (element) => {
+          const result = layoutTextBlock(element, preferences, {
+            ...area,
+            width: 360,
+            height: 500,
+          });
 
-            assert(
-              result.fontSize < 64,
-              "Font size was not reduced.",
-            );
+          assert(result.fontSize < 64, "Font size was not reduced.");
+          assert(result.fontSize >= 30, "Font size is below the minimum.");
 
-            assert(
-              result.fontSize >= 30,
-              "Font size is below the minimum.",
-            );
+          assert(
+            result.height > result.fontSize * 1.15 + 24,
+            "Text did not wrap into multiple lines.",
+          );
 
-            assert(
-              result.height > result.fontSize * 1.15 + 24,
-              "Text did not wrap into multiple lines.",
-            );
-
-            equal(result.fits, true);
-          },
-        );
+          equal(result.fits, true);
+        });
       });
 
       test("Automatic mode selects the largest fitting font size", () => {
@@ -227,35 +208,23 @@
             width: 300,
           };
 
-          const result = layoutTextBlock(
-            element,
-            preferences,
-            targetArea,
-          );
+          const result = layoutTextBlock(element, preferences, targetArea);
 
           equal(result.fits, true);
 
-          assert(
-            result.fontSize < 64,
-            "Expected font size reduction.",
-          );
+          assert(result.fontSize < 64, "Expected font size reduction.");
 
           const nextSize = result.fontSize + 1;
 
-          const larger = layoutTextBlock(
-            element,
-            preferences,
-            targetArea,
-            {
-              fontSizes: {
-                min: nextSize,
-                max: nextSize,
-                small: nextSize,
-                medium: nextSize,
-                large: nextSize,
-              },
+          const larger = layoutTextBlock(element, preferences, targetArea, {
+            fontSizes: {
+              min: nextSize,
+              max: nextSize,
+              small: nextSize,
+              medium: nextSize,
+              large: nextSize,
             },
-          );
+          });
 
           equal(larger.fits, false);
         });
@@ -270,14 +239,10 @@
           ];
 
           for (const [size, expected] of presets) {
-            const result = layoutTextBlock(
-              element,
-              {
-                ...preferences,
-                size,
-              },
-              area,
-            );
+            const result = layoutTextBlock(element, {
+              ...preferences,
+              size,
+            }, area);
 
             equal(result.fontSize, expected);
             equal(result.fits, true);
@@ -287,11 +252,7 @@
 
       test("Unbreakable text generates a horizontal overflow warning", () => {
         withBlock("M".repeat(100), (element) => {
-          const result = layoutTextBlock(
-            element,
-            preferences,
-            area,
-          );
+          const result = layoutTextBlock(element, preferences, area);
 
           equal(result.fontSize, 30);
           equal(result.fits, false);
@@ -304,41 +265,30 @@
       });
 
       test("Excessive text generates vertical overflow warnings", () => {
-        withBlock(
-          "Administrá mejor tu dinero ".repeat(30),
-          (element) => {
-            const result = layoutTextBlock(
-              element,
-              preferences,
-              area,
-            );
+        withBlock("Administrá mejor tu dinero ".repeat(30), (element) => {
+          const result = layoutTextBlock(element, preferences, area);
 
-            equal(result.fontSize, 30);
-            equal(result.fits, false);
+          equal(result.fontSize, 30);
+          equal(result.fits, false);
 
-            assert(
-              hasWarning(result, "TEXT_HEIGHT_OVERFLOW"),
-              "Missing height overflow warning.",
-            );
+          assert(
+            hasWarning(result, "TEXT_HEIGHT_OVERFLOW"),
+            "Missing height overflow warning.",
+          );
 
-            assert(
-              hasWarning(result, "TEXT_OUTSIDE_AVAILABLE_AREA"),
-              "Missing outside area warning.",
-            );
-          },
-        );
+          assert(
+            hasWarning(result, "TEXT_OUTSIDE_AVAILABLE_AREA"),
+            "Missing outside area warning.",
+          );
+        });
       });
 
       test("Manual size is preserved even when text overflows", () => {
         withBlock("M".repeat(100), (element) => {
-          const result = layoutTextBlock(
-            element,
-            {
-              ...preferences,
-              size: "large",
-            },
-            area,
-          );
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            size: "large",
+          }, area);
 
           equal(result.fontSize, 60);
           equal(result.fits, false);
@@ -353,22 +303,17 @@
       test("Top, center and bottom positions are calculated correctly", () => {
         withBlock("Finanzas personales", (element) => {
           for (const position of ["top", "center", "bottom"]) {
-            const result = layoutTextBlock(
-              element,
-              {
-                ...preferences,
-                position,
-                size: "medium",
-              },
-              area,
-            );
+            const result = layoutTextBlock(element, {
+              ...preferences,
+              position,
+              size: "medium",
+            }, area);
 
-            const expectedY =
-              position === "top"
-                ? area.y
-                : position === "center"
-                  ? area.y + (area.height - result.height) / 2
-                  : area.y + area.height - result.height;
+            const expectedY = position === "top"
+              ? area.y
+              : position === "center"
+                ? area.y + (area.height - result.height) / 2
+                : area.y + area.height - result.height;
 
             approximately(result.x, area.x);
             approximately(result.y, expectedY);
@@ -383,14 +328,10 @@
       test("Text alignment preferences are respected", () => {
         withBlock("FinanFIT", (element) => {
           for (const alignment of ["left", "center", "right"]) {
-            const result = layoutTextBlock(
-              element,
-              {
-                ...preferences,
-                alignment,
-              },
-              area,
-            );
+            const result = layoutTextBlock(element, {
+              ...preferences,
+              alignment,
+            }, area);
 
             equal(result.alignment, alignment);
             equal(element.style.textAlign, alignment);
@@ -401,22 +342,14 @@
 
       test("Empty text is hidden and can be restored", () => {
         withBlock("   ", (element) => {
-          const empty = layoutTextBlock(
-            element,
-            preferences,
-            area,
-          );
+          const empty = layoutTextBlock(element, preferences, area);
 
           equal(empty, null);
           equal(element.style.display, "none");
 
           element.textContent = "Nuevo título";
 
-          const restored = layoutTextBlock(
-            element,
-            preferences,
-            area,
-          );
+          const restored = layoutTextBlock(element, preferences, area);
 
           equal(element.style.display, "block");
           equal(restored.fits, true);
@@ -427,14 +360,10 @@
         withBlock("Test", (element) => {
           for (const width of [0, -1, NaN, Infinity]) {
             throws(
-              () => layoutTextBlock(
-                element,
-                preferences,
-                {
-                  ...area,
-                  width,
-                },
-              ),
+              () => layoutTextBlock(element, preferences, {
+                ...area,
+                width,
+              }),
               "Invalid text layout area",
             );
           }
@@ -443,29 +372,290 @@
 
       test("Repeated layouts produce identical results", () => {
         withBlock("Empezá a ahorrar hoy", (element) => {
-          const first = layoutTextBlock(
-            element,
-            preferences,
-            area,
-          );
+          const first = layoutTextBlock(element, preferences, area);
+          const second = layoutTextBlock(element, preferences, area);
 
-          const second = layoutTextBlock(
-            element,
-            preferences,
-            area,
-          );
+          equal(JSON.stringify(first), JSON.stringify(second));
+        });
+      });
 
-          equal(
-            JSON.stringify(first),
-            JSON.stringify(second),
+      // ========================================================
+      // Personalización tipográfica y posicionamiento manual
+      // ========================================================
+
+      test("Custom typography preferences are applied", () => {
+        withBlock("FinanFIT", (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            fontFamily: "Georgia",
+            fontWeight: 400,
+            lineHeight: 1.5,
+          }, area);
+
+          equal(result.fontFamily, "Georgia");
+          equal(result.fontWeight, 400);
+          equal(result.lineHeight, 1.5);
+
+          equal(element.style.fontFamily, "Georgia");
+          equal(element.style.fontWeight, "400");
+          equal(element.style.lineHeight, "1.5");
+          equal(result.fits, true);
+        });
+      });
+
+      test("Exact manual font sizes are preserved", () => {
+        withBlock("A", (element) => {
+          for (const fontSize of [12, 42, 75, 100]) {
+            const result = layoutTextBlock(element, {
+              ...preferences,
+              size: "manual",
+              fontSize,
+            }, area);
+
+            equal(result.fontSize, fontSize);
+            equal(element.style.fontSize, `${fontSize}px`);
+            equal(result.fits, true);
+          }
+        });
+      });
+
+      test("Exact manual sizes are not reduced when text overflows", () => {
+        withBlock("M".repeat(30), (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            size: "manual",
+            fontSize: 140,
+          }, area);
+
+          equal(result.fontSize, 140);
+          equal(result.fits, false);
+
+          assert(
+            hasWarning(result, "TEXT_HORIZONTAL_OVERFLOW"),
+            "Missing horizontal overflow warning.",
           );
         });
       });
 
-      const passed = results.filter(
-        (result) => result.passed,
-      ).length;
+      test("Manual coordinates and block width are preserved", () => {
+        withBlock("Ahorrá más", (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            position: "manual",
+            size: "manual",
+            fontSize: 42,
+            x: 80,
+            y: 300,
+            blockWidth: 420,
+          }, area);
 
+          equal(result.x, 80);
+          equal(result.y, 300);
+          approximately(result.width, 420);
+
+          equal(element.style.left, "80px");
+          equal(element.style.top, "300px");
+          equal(element.style.width, "420px");
+          equal(result.fits, true);
+        });
+      });
+
+      test("Manual positions outside the safe area are not corrected", () => {
+        withBlock("A", (element) => {
+          const positions = [
+            { x: 0, y: 300 },
+            { x: 80, y: 0 },
+            { x: 500, y: 300 },
+            { x: 80, y: 1030 },
+          ];
+
+          for (const coordinates of positions) {
+            const result = layoutTextBlock(element, {
+              ...preferences,
+              ...coordinates,
+              position: "manual",
+              size: "manual",
+              fontSize: 36,
+              blockWidth: 200,
+            }, area);
+
+            equal(result.x, coordinates.x);
+            equal(result.y, coordinates.y);
+            equal(result.fits, false);
+
+            assert(
+              hasWarning(result, "TEXT_OUTSIDE_AVAILABLE_AREA"),
+              "Missing outside area warning.",
+            );
+          }
+        });
+      });
+
+      test("Automatic font size respects the space remaining at manual positions", () => {
+        withBlock("A", (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            position: "manual",
+            x: 80,
+            y: 980,
+            blockWidth: 400,
+          }, area);
+
+          equal(result.x, 80);
+          equal(result.y, 980);
+
+          assert(result.fontSize < 64, "Expected automatic font size reduction.");
+          assert(result.fontSize >= 30, "Font size is below the minimum.");
+
+          equal(result.fits, true);
+        });
+      });
+
+      test("Manual font size works with automatic positioning", () => {
+        withBlock("FinanFIT", (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            size: "manual",
+            fontSize: 52,
+          }, area);
+
+          equal(result.fontSize, 52);
+          equal(result.position, "top");
+          approximately(result.x, area.x);
+          approximately(result.y, area.y);
+          equal(result.fits, true);
+        });
+      });
+
+      test("Custom block widths are centered in automatic positions", () => {
+        withBlock("Ahorrá", (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            blockWidth: 300,
+            size: "medium",
+          }, area);
+
+          approximately(result.width, 300);
+          approximately(result.x, area.x + (area.width - 300) / 2);
+
+          equal(result.fits, true);
+        });
+      });
+
+      test("Oversized block widths are preserved and reported", () => {
+        withBlock("Ahorrá", (element) => {
+          const result = layoutTextBlock(element, {
+            ...preferences,
+            blockWidth: 600,
+          }, area);
+
+          approximately(result.width, 600);
+          equal(result.fits, false);
+
+          assert(
+            hasWarning(result, "TEXT_OUTSIDE_AVAILABLE_AREA"),
+            "Missing outside area warning.",
+          );
+        });
+      });
+
+      test("Background colors, opacity and border radius are applied", () => {
+        withBlock("FinanFIT", (element) => {
+          for (const backgroundOpacity of [0, 0.65, 1]) {
+            const result = layoutTextBlock(element, {
+              ...preferences,
+              backgroundColor: "#101319",
+              backgroundOpacity,
+              borderRadius: 16,
+            }, area);
+
+            equal(result.backgroundColor, "#101319");
+            equal(result.backgroundOpacity, backgroundOpacity);
+            equal(result.borderRadius, 16);
+            equal(element.style.borderRadius, "16px");
+
+            const expected = backgroundOpacity === 1
+              ? "rgb(16, 19, 25)"
+              : `rgba(16, 19, 25, ${backgroundOpacity})`;
+
+            equal(element.style.backgroundColor, expected);
+          }
+        });
+      });
+
+      test("Invalid manual and visual preferences are rejected", () => {
+        withBlock("FinanFIT", (element) => {
+          const invalid = [
+            [{ size: "manual" }, "Invalid manual font size"],
+            [{ size: "manual", fontSize: 201 }, "Invalid manual font size"],
+            [{ size: "manual", fontSize: 42.5 }, "Invalid manual font size"],
+            [{ size: "auto", fontSize: 42 }, "fontSize requires manual"],
+            [{ position: "manual", x: 80 }, "Invalid manual text position"],
+            [{ position: "manual", x: -1, y: 300 }, "Invalid manual text position"],
+            [{ position: "auto", y: 300 }, "Coordinates require manual"],
+            [{ blockWidth: 24 }, "Invalid text block width"],
+            [{ fontFamily: "" }, "Invalid typography preferences"],
+            [{ fontWeight: 350 }, "Invalid typography preferences"],
+            [{ lineHeight: 0.5 }, "Invalid typography preferences"],
+            [{ backgroundColor: "red" }, "Invalid text background preferences"],
+            [{ backgroundOpacity: 1.5 }, "Invalid text background preferences"],
+            [{ borderRadius: -1 }, "Invalid text background preferences"],
+          ];
+
+          for (const [custom, message] of invalid) {
+            throws(
+              () => layoutTextBlock(element, {
+                ...preferences,
+                ...custom,
+              }, area),
+              message,
+            );
+          }
+        });
+      });
+
+      test("Switching from manual customization restores automatic defaults", () => {
+        withBlock("Ahorrá más", (element) => {
+          const original = layoutTextBlock(element, preferences, area);
+
+          layoutTextBlock(element, {
+            ...preferences,
+            position: "manual",
+            size: "manual",
+            fontSize: 42,
+            fontFamily: "Georgia",
+            fontWeight: 400,
+            lineHeight: 1.5,
+            x: 100,
+            y: 400,
+            blockWidth: 300,
+            backgroundColor: "#FFFFFF",
+            backgroundOpacity: 0,
+            borderRadius: 0,
+          }, area);
+
+          const restored = layoutTextBlock(element, preferences, area);
+
+          equal(JSON.stringify(restored), JSON.stringify(original));
+
+          equal(restored.fontFamily, "Arial, sans-serif");
+          equal(restored.fontWeight, 700);
+          equal(restored.lineHeight, 1.15);
+          equal(restored.backgroundColor, "#000000");
+          equal(restored.backgroundOpacity, 0.72);
+          equal(restored.borderRadius, 12);
+
+          approximately(restored.x, area.x);
+          approximately(restored.y, area.y);
+          approximately(restored.width, area.width);
+        });
+      });
+
+      // ========================================================
+      // Informe de resultados
+      // ========================================================
+
+      const passed = results.filter((result) => result.passed).length;
       const failed = results.length - passed;
 
       const lines = results.map((result) => {
@@ -488,8 +678,7 @@
 
       report.textContent = lines.join("\n");
 
-      document.title =
-        `Kinetik - ${passed}/${results.length} tests passed`;
+      document.title = `Kinetik - ${passed}/${results.length} tests passed`;
 
       report.style.borderLeft =
         `4px solid ${failed === 0 ? "#22C55E" : "#EF4444"}`;
