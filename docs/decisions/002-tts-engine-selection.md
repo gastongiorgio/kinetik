@@ -1,4 +1,4 @@
-﻿# ADR-002: Selección del motor de síntesis de voz
+# ADR-002: Selección del motor de síntesis de voz
 
 ## Estado
 
@@ -58,8 +58,6 @@ Qwen/Qwen3-TTS-12Hz-0.6B-Base
 
 ## Entorno de evaluación
 
-- Procesador: AMD Ryzen 7 7730U
-- Memoria RAM: 16 GB
 - Sistema operativo: Windows
 - Generación mediante CPU
 

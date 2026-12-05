@@ -964,7 +964,6 @@ Para validar la cancelación se inició un proceso Node.js que ejecutó FFmpeg s
 
 | Indicador | Resultado |
 | --- | --- |
-| PID principal / FFmpeg | 20148 / 19764 |
 | Tamaño parcial observado | 117124 bytes |
 | Tiempo de confirmación | 390 ms |
 | Procesos registrados activos después de cancelar | 0 de 2 |

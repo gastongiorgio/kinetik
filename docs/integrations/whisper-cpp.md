@@ -373,8 +373,6 @@ Tras la POC-013: 8 pruebas de normalización, 13 de segmentación y 8 de exporta
 
 Entorno:
 
-- AMD Ryzen 7 7730U.
-- 16 GB de RAM.
 - Windows x64.
 - 8 hilos de CPU.
 

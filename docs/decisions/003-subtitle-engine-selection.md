@@ -19,8 +19,6 @@ Debe proporcionar marcas temporales por palabra que permitan implementar diferen
 ## Entorno de evaluación
 
 - Sistema operativo: Windows x64.
-- Procesador: AMD Ryzen 7 7730U.
-- Memoria RAM: 16 GB.
 - Hilos de procesamiento: 8.
 - Procesamiento mediante CPU.
 - GPU desactivada.

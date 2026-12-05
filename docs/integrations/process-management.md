@@ -68,8 +68,6 @@ Fecha: 5 de diciembre de 2026.
 Entorno:
 
 - Windows x64.
-- AMD Ryzen 7 7730U.
-- 16 GB de RAM.
 - Node.js 24.
 - FFmpeg 9.1.
 
@@ -95,8 +93,6 @@ El experimento reserva un directorio exclusivo para cada ejecución.
 
 | Indicador | Resultado |
 | --- | --- |
-| PID del proceso principal | 20148 |
-| PID de FFmpeg | 19764 |
 | Tamaño parcial observado | 117124 bytes |
 | Tiempo de confirmación de cancelación | 390 ms |
 | Proceso principal activo después de cancelar | No |
