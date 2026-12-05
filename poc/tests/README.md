@@ -13,15 +13,17 @@ Su mantenimiento forma parte de los criterios de finalización de funcionalidade
 | Categoría | Archivos | Casos | Aprobados | Fallidos |
 | --- | ---: | ---: | ---: | ---: |
 | Unitarias | 9 | 108 | 108 | 0 |
-| Integración | 8 | 71 | 71 | 0 |
+| Integración | 9 | 76 | 76 | 0 |
 | Navegador | 1 | 24 | 24 | 0 |
-| **Total** | **18** | **203** | **203** | **0** |
+| **Total** | **19** | **208** | **208** | **0** |
 
 Última validación automatizada: 5 de diciembre de 2026.
 
 TypeScript: sin errores.
 
 Los resultados corresponden a las últimas ejecuciones registradas. Las cantidades indican casos de prueba, no porcentajes de cobertura de código.
+
+Las pruebas de navegador corresponden a la validación de la POC-013; no se repitieron durante la POC-014 porque no se modificaron componentes visuales.
 
 Las validaciones multimedia de ejecución manual se registran independientemente.
 
@@ -62,6 +64,7 @@ La estrategia tecnológica prevista para el MVP se encuentra en la [especificaci
     │   │   ├── config/
     │   │   ├── hyperframes/
     │   │   ├── media/
+    │   │   ├── process/
     │   │   └── subtitles/
     │   ├── browser/
     │   │   └── composition/
@@ -604,6 +607,28 @@ Casos verificados:
 7. Exportación JSON, SRT y TXT conservando UTF-8.
 8. Protección de archivos existentes contra sobrescritura.
 
+### 7.9. Ejecución de procesos externos
+
+**Módulo:** Process.
+
+**Pruebas:** [run-process.test.ts](integration/process/run-process.test.ts)
+
+**Código:** [run-process.ts](../src/process/run-process.ts)
+
+**Cantidad:** 5 pruebas.
+
+**Objetivo:** verificar el contrato del ejecutor común y la cancelación opcional de un proceso activo.
+
+Casos verificados:
+
+1. Captura de stdout, stderr y código de salida satisfactorio.
+2. Rechazo de ejecuciones con código de salida distinto de cero.
+3. Rechazo de ejecutables inexistentes.
+4. Rechazo de una señal previamente cancelada sin iniciar el proceso.
+5. Cancelación de un proceso activo en Windows.
+
+La quinta prueba se omite en otras plataformas. La terminación de descendientes y la limpieza de archivos parciales se verifican mediante el experimento multimedia de la sección 9.6.
+
 ## 8. Catálogo de pruebas de navegador
 
 ### 8.1. Motor de posicionamiento de textos
@@ -927,6 +952,49 @@ La CLI general generó los 14 bloques esperados de Valentina (78 palabras, 29,04
 
 **Resultado:** validación técnica aprobada; revisión de plataforma y narración extensa pendientes. Consultar [HyperFrames](../../docs/integrations/hyperframes.md) y [Whisper.cpp](../../docs/integrations/whisper-cpp.md).
 
+### 9.6. POC-014 — Reutilización y cancelación
+
+**Fecha:** 5 de diciembre de 2026.
+
+**Experimento:** [poc-014-cancellation.mjs](../experiments/poc-014-cancellation.mjs).
+
+La reutilización explícita de narración, transcripción y audio mezclado se demostró durante la POC-013. La incorporación del audio existente a la V3 se realizó sin recodificación en 0,02 s.
+
+Para validar la cancelación se inició un proceso Node.js que ejecutó FFmpeg sobre el MP4 aprobado de la POC-013. Se solicitó la cancelación mediante AbortSignal después de comprobar que los dos procesos estaban activos y que el archivo parcial contenía datos.
+
+| Indicador | Resultado |
+| --- | --- |
+| PID principal / FFmpeg | 20148 / 19764 |
+| Tamaño parcial observado | 117124 bytes |
+| Tiempo de confirmación | 390 ms |
+| Procesos registrados activos después de cancelar | 0 de 2 |
+| Eliminación del resultado parcial | Aprobada |
+| Integridad del MP4 original (SHA-256) | Verificada |
+| Informe local | `poc/outputs/cancellation-test-7Wm7kE/report.json` |
+
+La existencia de los PID registrados se comprobó independientemente mediante `process.kill(pid, 0)`. La eliminación del archivo parcial se realizó después de verificar la terminación.
+
+#### Regresión automatizada
+
+| Categoría | Archivos | Aprobadas | Fallidas |
+| --- | ---: | ---: | ---: |
+| Unitarias | 9 | 108 | 0 |
+| Integración | 9 | 76 | 0 |
+| Navegador (POC-013) | 1 | 24 | 0 |
+| **Total** | **19** | **208** | **0** |
+
+| Ejecución | Resultado | Duración |
+| --- | ---: | ---: |
+| Pruebas del ejecutor | 5/5 | 1375,04 ms |
+| Suite Node.js | 184/184 | 13,55 s |
+| TypeScript | Sin errores | — |
+
+No se registraron fallos, cancelaciones ni omisiones en la suite Node.js. La prueba de cancelación es específica de Windows. Las pruebas de navegador no se repitieron.
+
+**Resultado:** aprobado para el árbol de procesos controlado evaluado. La cancelación directa de HyperFrames, Chromium y Qwen3-TTS, los procesos desacoplados y la propagación de señales a todos los coordinadores permanecen pendientes del MVP. No se ha validado una política general de limpieza ni una caché automática.
+
+Consultar [ejecución, reutilización y cancelación de procesos](../../docs/integrations/process-management.md).
+
 ## 10. Matriz de regresión
 
 | Cambio realizado | Suites y validaciones relacionadas |
@@ -944,6 +1012,7 @@ La CLI general generó los 14 bloques esperados de Valentina (78 palabras, 29,04
 | Marcas temporales de subtítulos | normalize-timestamps |
 | Segmentación semántica | segment-subtitles, export-subtitles y revisión audiovisual |
 | Exportación de subtítulos | export-subtitles y segment-subtitles |
+| Ejecución y cancelación de procesos | run-process, suite Node.js y experimento de la sección 9.6 |
 
 Las modificaciones que afecten la representación visual de textos requieren ejecutar las pruebas de navegador.
 
@@ -1016,6 +1085,8 @@ La validación experimental de dos videos corresponde a segmentos independientes
 - Política definitiva de duración de escenas superpuestas.
 - Integración de las transiciones experimentales en un contrato JSON común.
 - Validación de videos superpuestos provenientes de fuentes originales diferentes.
+- Propagación de cancelación a los coordinadores y validación de árboles de procesos de los motores reales.
+- Gestión automática de reutilización, resultados parciales y recuperación de trabajos.
 - Validación integral de los flujos de creación y exportación desde la futura interfaz.
 
 Las pruebas y validaciones se ampliarán conforme avance la implementación de Kinetik.
