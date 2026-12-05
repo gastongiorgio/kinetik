@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Este documento describe la instalación, configuración y utilización del módulo de transcripción y generación de subtítulos de Kinetik,implementado durante la POC-010.
+Este documento describe la instalación, configuración y utilización del módulo de transcripción y generación de subtítulos de Kinetik, implementado durante la POC-010 y ampliado durante la POC-013 con segmentación semántica automática.
 
 La decisión tecnológica se encuentra documentada en [ADR-003](../decisions/003-subtitle-engine-selection.md).
 
@@ -137,6 +137,7 @@ poc/src/
 └── subtitles/
     ├── transcribe-audio.ts
     ├── normalize-timestamps.ts
+    ├── segment-subtitles.ts
     ├── export-subtitles.ts
     └── generate-subtitles.ts
 ```
@@ -155,7 +156,8 @@ No incorpora nuevas dependencias de Node.js.
 6. Transcripción mediante Whisper.cpp.
 7. Reconstrucción y normalización de las marcas temporales.
 8. Validación del resultado mediante Zod.
-9. Exportación de JSON, SRT y TXT.
+9. Segmentación semántica de las palabras normalizadas para SRT.
+10. Exportación de JSON, SRT y TXT.
 
 El audio original no se modifica.
 
@@ -262,6 +264,12 @@ output-directory/
 
 Los archivos normalizados constituyen el resultado principal del módulo.
 
+- JSON: transcripción, palabras y marcas temporales individuales; conserva el contrato de versión 1.
+- SRT: bloques semánticos de longitud variable, con intervalos derivados de las palabras originales.
+- TXT: transcripción completa sin marcas temporales.
+
+Los resultados anteriores a la POC-013 pueden contener SRT por palabra. Su regeneración no exige una nueva narración; el exportador puede consumir el JSON normalizado existente.
+
 El directorio raw conserva los resultados originales de Whisper.cpp para depuración y trazabilidad.
 
 Si el directorio de salida ya existe, la generación se rechaza sin modificar los archivos anteriores.
@@ -348,22 +356,18 @@ pnpm --filter @kinetik/poc typecheck
 Ejecutar las pruebas de subtítulos:
 
 ```powershell
-pnpm --filter @kinetik/poc exec tsx --test tests/unit/subtitles/normalize-timestamps.test.ts tests/integration/subtitles/export-subtitles.test.ts
+pnpm --filter @kinetik/poc exec tsx --test tests/unit/subtitles/normalize-timestamps.test.ts tests/unit/subtitles/segment-subtitles.test.ts tests/integration/subtitles/export-subtitles.test.ts
 ```
 
 Ejecutar las pruebas de regresión:
 
 ```powershell
-pnpm --filter @kinetik/poc exec tsx --test tests/integration/config/load-motion-test-config.test.ts tests/unit/subtitles/normalize-timestamps.test.ts tests/integration/subtitles/export-subtitles.test.ts
+pnpm --filter @kinetik/poc exec tsx --test tests/integration/config/load-motion-test-config.test.ts tests/unit/subtitles/normalize-timestamps.test.ts tests/unit/subtitles/segment-subtitles.test.ts tests/integration/subtitles/export-subtitles.test.ts
 ```
 
-Resultados obtenidos durante la POC:
+Resultados históricos de la POC-010: 8 pruebas de normalización, 6 de exportación y 3 de configuración; 17 aprobadas.
 
-- 8 pruebas de normalización.
-- 6 pruebas de exportación.
-- 3 pruebas de configuración de plantillas.
-- 17 pruebas aprobadas.
-- 0 pruebas fallidas.
+Tras la POC-013: 8 pruebas de normalización, 13 de segmentación y 8 de exportación; 29 casos de subtítulos. La regresión completa registró 179 casos de Node.js y 24 de navegador aprobados, sin fallos. TypeScript sin errores.
 
 ## 15. Rendimiento observado
 
@@ -381,6 +385,9 @@ Entorno:
 | Alejandro | DTW | 7,92 s | 4,44 s | 0 |
 | Valentina | DTW | 29,04 s | 7,02 s | 0 |
 | Valentina | Convencional | 29,04 s | 5,92 s | 18 |
+| Valentina (POC-013, SRT semántico) | DTW | 29,04 s | 9,096 s | 0 |
+
+La última ejecución registró 8,689 s de transcripción, 78 palabras y 14 bloques semánticos. La diferencia de 407 ms incluye las demás etapas de la CLI, no solo la segmentación.
 
 ### Pico de memoria física observado
 
@@ -391,21 +398,43 @@ Entorno:
 
 Estos valores corresponden a las pruebas realizadas y no constituyen garantías de rendimiento para otros equipos.
 
-## 16. Integración futura
+## 16. Segmentación semántica e integración visual
 
-Los motores HyperFrames y Remotion podrán consumir el archivo subtitles.json para implementar:
+Desde la POC-013, `segment-subtitles.ts` constituye la lógica común de agrupación utilizada por el exportador SRT y la composición experimental de HyperFrames.
 
-- Subtítulos individuales.
-- Subtítulos tradicionales.
-- Resaltado estilo karaoke.
-- Agrupación configurable de palabras.
-- Animaciones y efectos personalizados.
+La segmentación por unidades de sentido es el comportamiento predeterminado obligatorio para los subtítulos automáticos en español. La cantidad de palabras de cada bloque es variable y no depende de un estilo visual.
 
-La aplicación permitirá seleccionar DTW o convencional y regenerar los subtítulos sin regenerar el audio original.
+El agrupador utiliza programación dinámica y reglas de puntuación, conectores, continuidad gramatical, cantidades, longitud, duración y separaciones temporales disponibles. No modifica la transcripción ni los tiempos originales y devuelve índices de las palabras que integran cada bloque.
 
-Se contempla conservar ambos resultados para reutilizarlos mientras la narración y la configuración correspondiente no hayan cambiado.
+| Parámetro experimental | Valor |
+| --- | --- |
+| Longitud objetivo | 24 caracteres |
+| Longitud máxima | 48 caracteres, salvo palabra individual más extensa |
+| Duración mínima preferida | 1000 ms |
+| Duración máxima preferida | 3500 ms |
+| Separación temporal preferida | 250 ms |
+| Separación temporal obligatoria | 600 ms |
 
-La caché, la edición manual y la integración visual no forman parte de esta POC.
+Las duraciones son preferencias, no recortes. Los intervalos DTW normalizados suelen ser consecutivos; no permiten identificar por sí solos pausas acústicas reales.
+
+### 16.1. Validación
+
+| Narración | Palabras | Bloques | Resultado |
+| --- | ---: | ---: | --- |
+| Alejandro | 17 | 5 | Pruebas unitarias y evaluación audiovisual aprobadas |
+| Valentina | 78 | 14 | Pruebas unitarias y generación SRT aprobadas; revisión audiovisual pendiente de POC-016 |
+
+La generación de Valentina se reprodujo mediante la CLI general, sin configuración específica de agrupación:
+
+```powershell
+pnpm --filter @kinetik/poc subtitles:generate --input outputs/qwen-valentina-v2-long-test.wav --output outputs/subtitles-semantic-valentina
+```
+
+### 16.2. Integración prevista en el MVP
+
+Los renderizadores utilizarán los mismos bloques semánticos para subtítulos tradicionales, animados y karaoke. Los índices de palabras permiten recuperar las marcas individuales para el resaltado.
+
+Se prevé edición manual de bloques, configuración visual y reutilización de resultados compatibles. Cambiar el estilo no requiere repetir la transcripción. La caché persistente y la integración general con todos los generadores todavía no están implementadas.
 
 ## 17. Limitaciones conocidas
 
@@ -417,6 +446,9 @@ La caché, la edición manual y la integración visual no forman parte de esta P
 - El módulo puede rechazar salidas que no consiga reconstruir sin pérdida de contenido.
 - No se conservan necesariamente los registros de generaciones fallidas.
 - No se ha repetido la instalación completa en otro equipo.
+- La segmentación es heurística y puede producir cortes lingüísticos imperfectos; la calidad fuera del español no está validada.
+- No existe detección acústica independiente de pausas ni medición efectiva del ajuste de texto dentro del agrupador.
+- La revisión audiovisual de la narración extensa de Valentina queda pendiente de la POC-016.
 
 ## 18. Licencias y referencias
 

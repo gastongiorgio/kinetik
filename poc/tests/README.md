@@ -12,10 +12,10 @@ Su mantenimiento forma parte de los criterios de finalización de funcionalidade
 
 | Categoría | Archivos | Casos | Aprobados | Fallidos |
 | --- | ---: | ---: | ---: | ---: |
-| Unitarias | 8 | 95 | 95 | 0 |
-| Integración | 8 | 69 | 69 | 0 |
+| Unitarias | 9 | 108 | 108 | 0 |
+| Integración | 8 | 71 | 71 | 0 |
 | Navegador | 1 | 24 | 24 | 0 |
-| **Total** | **17** | **188** | **188** | **0** |
+| **Total** | **18** | **203** | **203** | **0** |
 
 Última validación automatizada: 5 de diciembre de 2026.
 
@@ -115,7 +115,7 @@ Las rutas utilizadas con este comando son relativas al directorio poc.
 - FFmpeg y FFprobe disponibles en PATH.
 - Navegador compatible con las pruebas del motor de textos.
 
-Las pruebas existentes de normalización y exportación de subtítulos no requieren ejecutar Whisper.cpp.
+Las pruebas existentes de normalización, segmentación y exportación de subtítulos no requieren ejecutar Whisper.cpp.
 
 Las pruebas unitarias de generación de composiciones no requieren archivos multimedia reales ni renderizados mediante HyperFrames.
 
@@ -372,6 +372,36 @@ Los resultados multimedia se registran en las secciones 9.2 y 9.3.
 
 La integración de títulos y audio permanece pendiente.
 
+### 6.9. Segmentación semántica de subtítulos
+
+**Módulo:** Subtitles.
+
+**Pruebas:** [segment-subtitles.test.ts](unit/subtitles/segment-subtitles.test.ts)
+
+**Código:** [segment-subtitles.ts](../src/subtitles/segment-subtitles.ts)
+
+**Cantidad:** 13 pruebas.
+
+**Objetivo:** verificar la agrupación automática de palabras por unidades de sentido, conservando la integridad y sincronización de la transcripción.
+
+Casos verificados:
+
+1. Agrupación de Alejandro en cinco bloques esperados.
+2. Agrupación de Valentina en catorce bloques esperados.
+3. Separación de oraciones independientes.
+4. Conservación de cantidades decimales y porcentajes.
+5. Conservación de separaciones temporales extensas.
+6. Compatibilidad con una palabra individual.
+7. Conservación de palabras que exceden el límite de caracteres.
+8. Respeto del límite de caracteres en bloques ordinarios.
+9. Rechazo de entrada vacía.
+10. Rechazo de intervalos temporales inválidos.
+11. Rechazo de intervalos superpuestos.
+12. Rechazo de texto vacío.
+13. Determinismo e inmutabilidad.
+
+Las pruebas utilizan fixtures independientes de archivos de audio y no evalúan comprensión lingüística universal ni precisión acústica.
+
 ## 7. Catálogo de pruebas de integración
 
 ### 7.1. Preparación de composiciones
@@ -559,18 +589,20 @@ Casos verificados:
 
 **Código:** [export-subtitles.ts](../src/subtitles/export-subtitles.ts)
 
-**Cantidad:** 6 pruebas.
+**Cantidad:** 8 pruebas.
 
-**Objetivo:** verificar la generación y exportación de subtítulos en formatos reutilizables.
+**Objetivo:** verificar la exportación de JSON, SRT semántico y TXT en formatos reutilizables.
 
 Casos verificados:
 
 1. Formato correcto de marcas temporales SRT.
 2. Rechazo de marcas temporales inválidas.
-3. Generación de documentos SRT por palabra.
-4. Rechazo de datos de subtítulos inválidos.
-5. Exportación JSON, SRT y TXT conservando UTF-8.
-6. Protección de archivos existentes contra sobrescritura.
+3. Generación de SRT mediante bloques semánticos.
+4. Exportación de múltiples bloques conservando sus intervalos y datos originales.
+5. Aplicación de la segmentación con DTW y convencional.
+6. Rechazo de datos de subtítulos inválidos.
+7. Exportación JSON, SRT y TXT conservando UTF-8.
+8. Protección de archivos existentes contra sobrescritura.
 
 ## 8. Catálogo de pruebas de navegador
 
@@ -832,6 +864,69 @@ Los recursos originales, archivos preparados y resultados multimedia se mantiene
 
 Esta validación no incorpora nuevos casos a la suite automatizada. El inventario permanece en 188 pruebas.
 
+### 9.4. POC-012 — Mezcla audiovisual
+
+**Fecha:** 5 de diciembre de 2026.
+
+La composición V7 (720 x 1280, 30 FPS, 10 s, imágenes, video, títulos y Fade) se combinó con narración de Alejandro y música de fondo mediante FFmpeg. Se utilizaron ganancias de 1,00 y 0,12, respectivamente.
+
+| Indicador | Resultado |
+| --- | --- |
+| Duración de audio y video | 10 s |
+| Códecs | H.264 / AAC LC |
+| Tiempo de mezcla | 0,29 s |
+| Nivel medio / pico de muestra | -20,2 / -3,9 dBFS |
+| Decodificación y revisión audiovisual | Aprobadas |
+
+No se agregaron pruebas automatizadas. Consultar [integración FFmpeg](../../docs/integrations/ffmpeg.md) para el comando y las limitaciones.
+
+### 9.5. POC-013 — Composición vertical y subtítulos semánticos
+
+**Fecha:** 5 de diciembre de 2026.
+
+**Experimento:** [poc-013-safe-area.mjs](../experiments/poc-013-safe-area.mjs).
+
+Se validaron dos configuraciones de márgenes y se corrigió el desbordamiento de títulos del perfil conservador mediante el modo automático del motor de textos. La V3 sustituyó la agrupación fija de tres palabras por segmentación semántica.
+
+| Indicador | V2 | V3 |
+| --- | ---: | ---: |
+| Resolución | 1080 x 1920 | 1080 x 1920 |
+| Fotogramas / FPS | 300 / 30 | 300 / 30 |
+| Duración | 10 s | 10 s |
+| Bloques de subtítulos | 6 | 5 |
+| Tiempo de renderizado | 29,3 s | 28,3 s |
+| Procesamiento de audio | 0,26 s | 0,02 s (reutilización) |
+| Tamaño MP4 final (bytes) | 7017982 | 6999494 |
+| Errores de runtime | 0 | 0 |
+| Advertencias de zona segura | 0 | 0 |
+| Contraste WCAG AA (muestras) | 8/8 | 8/8 |
+| Revisión audiovisual | Aprobada con observación semántica | Aprobada |
+
+En V3, FFmpeg copió los flujos de video y audio sin recodificarlos. El video y el audio duran 10 s; la decodificación completa no mostró errores. Se conservaron las 17 palabras de Alejandro.
+
+La V3 registró 9 advertencias estructurales, 2 de tiempo de lectura y una observación de cobertura de rostro. Los recursos visuales preparados a 720 x 1280 se escalaron al lienzo de 1080 x 1920. Los márgenes son experimentales, no oficiales.
+
+#### Regresión automatizada
+
+| Categoría | Archivos | Aprobadas | Fallidas |
+| --- | ---: | ---: | ---: |
+| Unitarias | 9 | 108 | 0 |
+| Integración | 8 | 71 | 0 |
+| Navegador | 1 | 24 | 0 |
+| **Total** | **18** | **203** | **0** |
+
+| Ejecución | Resultado | Duración |
+| --- | --- | ---: |
+| Segmentación | 13/13 | 422,02 ms |
+| Exportación | 8/8 | 534,95 ms |
+| Suite Node.js | 179/179 | 12,89 s |
+| Navegador | 24/24 | 252,10 ms |
+| TypeScript | Sin errores | — |
+
+La CLI general generó los 14 bloques esperados de Valentina (78 palabras, 29,04 s, 0 advertencias, 9,096 s de procesamiento total). Su revisión audiovisual se traslada a POC-016.
+
+**Resultado:** validación técnica aprobada; revisión de plataforma y narración extensa pendientes. Consultar [HyperFrames](../../docs/integrations/hyperframes.md) y [Whisper.cpp](../../docs/integrations/whisper-cpp.md).
+
 ## 10. Matriz de regresión
 
 | Cambio realizado | Suites y validaciones relacionadas |
@@ -847,7 +942,8 @@ Esta validación no incorpora nuevos casos a la suite automatizada. El inventari
 | Procesamiento de videos | video y prepare-composition |
 | Superposición de videos | build-overlap-timeline, build-dissolve-project, build-slide-project y validación multimedia de la sección 9.3 |
 | Marcas temporales de subtítulos | normalize-timestamps |
-| Exportación de subtítulos | export-subtitles |
+| Segmentación semántica | segment-subtitles, export-subtitles y revisión audiovisual |
+| Exportación de subtítulos | export-subtitles y segment-subtitles |
 
 Las modificaciones que afecten la representación visual de textos requieren ejecutar las pruebas de navegador.
 
@@ -896,8 +992,8 @@ Consultar la [especificación de ingeniería de software](../../docs/software-en
 
 | Transición | Imágenes y video | Dos videos | Títulos | Audio integrado |
 | --- | --- | --- | --- | --- |
-| Cut | Validado | Pendiente de validación específica | Validado | Pendiente |
-| Fade | Validado | Pendiente de validación específica | Validado | Pendiente |
+| Cut | Validado | Pendiente de validación específica | Validado | Validado (POC-013) |
+| Fade | Validado | Pendiente de validación específica | Validado | Validado (POC-012) |
 | Dissolve | Validado | Validado experimentalmente | Pendiente | Pendiente |
 | Slide | Cuatro direcciones validadas | Left validado experimentalmente | Pendiente | Pendiente |
 
@@ -915,8 +1011,8 @@ La validación experimental de dos videos corresponde a segmentos independientes
 ### 12.3. Validaciones funcionales pendientes
 
 - Integración de títulos durante Dissolve y Slide.
-- Integración de narración, música y subtítulos.
-- Sincronización completa de elementos multimedia.
+- Integración de narración, música y subtítulos en los generadores generales y en transiciones superpuestas.
+- Revisión audiovisual de la narración extensa y del reel representativo (POC-016).
 - Política definitiva de duración de escenas superpuestas.
 - Integración de las transiciones experimentales en un contrato JSON común.
 - Validación de videos superpuestos provenientes de fuentes originales diferentes.
