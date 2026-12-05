@@ -4,17 +4,17 @@ Aplicación web local para crear, procesar y exportar contenido multimedia media
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.3 — organización y estrategia de pruebas | Propuesto para validación final | 5 de diciembre de 2026 |
+| 1.4 — cierre de POC-011 y alcance de validaciones restantes | En ejecución de la POC | 5 de diciembre de 2026 |
 
 ### Propósito
 
-Unificar el análisis de requisitos, las decisiones de ingeniería, el diseño visual, la estrategia de pruebas y el backlog antes de iniciar la prueba de concepto (PoC).
+Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la estrategia de pruebas y el backlog de Kinetik, manteniendo la trazabilidad de la planificación y de las validaciones técnicas.
 
 ### Alcance de esta línea base
 
 Instalación inicial en Windows, uso cotidiano sin comandos y generación incremental de reels, historias y carruseles. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados.
 
-Documento de planificación, no versión 1.0 del software. No se han ejecutado benchmarks, pruebas de motores ni creado el repositorio. Las cifras de productividad son metas, no resultados.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. El repositorio y las pruebas de concepto se encuentran en desarrollo. Las cifras de productividad son metas hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -23,6 +23,8 @@ Edición 1.1 | 01/12/2026 | Revisión editorial: enfoque exclusivo en el product
 Edición 1.2 | 04/12/2026 | Ampliación de requisitos: zonas seguras configurables, guías visuales, perfiles reutilizables y composición automática. Afecta RF-29, RN-28–30, HU-25, CP-023–028, POC-013, POC-016 y EP-19.
 
 Edición 1.3 | 05/12/2026 | Separación del código fuente y las pruebas, clasificación por tipo y módulo, comandos de ejecución y catálogo de pruebas. Afecta RNF-05, organización del repositorio, estrategia de pruebas y Definition of Done.
+
+Edición 1.4 | 05/12/2026 | Cierre técnico de POC-011, actualización del estado de los motores, criterios de cierre y delimitación de POC-012–016. Se conserva el alcance funcional del MVP y el roadmap de versiones.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -42,7 +44,7 @@ Edición 1.3 | 05/12/2026 | Separación del código fuente y las pruebas, clasif
 
 Cambios futuros: registrar fecha, versión, decisión y requisitos afectados; conservar versiones previas.
 
-> Conversión a Markdown del documento maestro v1.1. Se conserva el estado de planificación de la edición original; los avances posteriores se registran por separado. Los diagramas originales se mantienen como imágenes.
+> Conversión a Markdown del documento maestro v1.1. Se conserva la línea base de requisitos y diseño; el estado de las validaciones se actualiza en esta especificación y se detalla en los ADR, documentos de integración y catálogo de pruebas. Los diagramas originales se mantienen como imágenes.
 
 <a id="sec-01"></a>
 
@@ -81,8 +83,8 @@ El alcance inicial es una aplicación local independiente del nicho o finalidad 
 
 | Etapa | Incluido |
 | --- | --- |
-| PoC v0.1.0 | CLI, configuración JSON, validación Zod, escenas fijas 2D, narración local, mezcla y MP4; comparar motor visual y TTS. Probar reutilización, importación real, errores, cancelación y medidas. Sin GUI, BD, auth ni Docker. |
-| v0.1.x utilizable | Plantillas iniciales, recursos locales y exportación por comandos, si la PoC es satisfactoria. Una producción representativa revisada. |
+| PoC v0.1.0 | CLI, configuración JSON, validación Zod, composición representativa con imágenes, videos, títulos, narración local, subtítulos, mezcla y MP4. Validar motores, reutilización, importación real, errores, cancelación y rendimiento. Sin GUI, BD, auth ni Docker. |
+| v0.1.x utilizable | Aprovechar la CLI y las plantillas iniciales si permiten producir contenido con calidad suficiente. No ampliar la CLI como producto independiente ni convertir su perfeccionamiento en un requisito previo a v0.2. |
 | MVP v1.0.0 | Web local: proyectos, publicaciones manual/importadas, reels, historias estáticas/animadas, carruseles, plantillas parametrizables, revisión, versiones, biblioteca, configuraciones independientes, herramientas, zonas seguras configurables, exportación y launcher. |
 | Futuro | Editor visual libre, 3D complejo, IA generativa local pesada, clonación vocal, APIs pagas, publicación automática, analítica, flujos configurables, colas paralelas, SaaS, instalación integral y multiplataforma. |
 
@@ -514,26 +516,28 @@ PoC: instalación manual nativa. MVP: acceso directo, iniciar solo servicios nec
 | Calidad | ESLint, Prettier | Biome. |
 | Gestión | pnpm Workspaces, Git, GitHub | npm; Turborepo si necesario; Nx, Yarn, Bun candidatos. |
 
-Stack de diseño, no dependencias instaladas. Confirmar versiones, interoperabilidad ESM/decoradores y compilaciones nativas durante implementación.
+Stack previsto para la aplicación web. Confirmar versiones, interoperabilidad ESM/decoradores y compilaciones nativas durante la implementación del MVP. Las dependencias de la POC se registran en los manifiestos del workspace.
 
 ### Stack aprobado: producción multimedia e IA
 
 | Área | Prioridad | Candidatos / criterio |
 | --- | --- | --- |
-| Render visual | Remotion vs HyperFrames | PoC equivalente; elegir uno. Revideo, Motion Canvas, Editly como alternativas. |
-| Animación | Funciones nativas y SVG | GSAP si aporta valor; Anime.js, Motion alternativas. |
+| Render visual | HyperFrames 0.10.8 | Seleccionado en la POC; Remotion como alternativa evaluada. Ver ADR-001. |
+| Animación | GSAP, funciones nativas y SVG | GSAP validado en transiciones experimentales; otras bibliotecas solo si se justifica. |
 | Vectorial | SVG, imágenes importadas, Lottie | Rive posterior; revisar licencia de archivos. |
 | 3D / partículas | No obligatorio | Three.js/R3F; PixiJS, Konva, Canvas API; solo cuando se justifique. |
 | Gráficos | SVG propio; módulos D3 si necesarios | Recharts y Chart.js alternativas. |
 | Multimedia | FFmpeg + FFprobe | MoviePy, Editly, GStreamer. |
-| Voz | Kokoro vs Piper | Sherpa-onnx candidato Node; probar licencia y voz. |
-| STT / subtítulos | Whisper.cpp, base/small multilingüe | Faster-Whisper si necesario; WhisperX, Whisper, Vosk, Sherpa-onnx, MFA. |
+| Voz | Qwen3-TTS local | Motor seleccionado técnicamente; referencias de voz sujetas a verificación de permisos de uso. Ver ADR-002. |
+| STT / subtítulos | Whisper.cpp, modelo small multilingüe | Seleccionado técnicamente; alineación temporal por palabra. Ver ADR-003. |
 | Imagen | Sharp; rembg previa validación | ImageMagick, Pillow, ONNX Runtime, Real-ESRGAN. |
 | Generación imagen | ChatGPT externo + importar | SD/FLUX, ComfyUI, stable-diffusion.cpp experimentales. |
 | Generación texto | ChatGPT externo + importar JSON | Ollama/Qwen3 4B/8B opcional; llama.cpp, LM Studio. |
 | Composición audio | FFmpeg, TTS local, música importada | Revisar procedencia y licencia de audio. |
 
 Candidatos adicionales conservados: Blender, Manim, Playwright como alternativa técnica de render, OpenVoice, Coqui y servicios de IA externos bajo autorización. Ninguno exige integración simultánea. Cada adaptador expone capacidades reales; las plantillas de motores distintos no son automáticamente portables.
+
+Decisiones de selección: [motor visual](decisions/001-visual-engine-selection.md), [motor de voz](decisions/002-tts-engine-selection.md) y [motor de subtítulos](decisions/003-subtitle-engine-selection.md). La selección técnica no sustituye las verificaciones de licencias y procedencia necesarias para publicar contenido o distribuir el software.
 
 ### Licencias y criterios de selección
 
@@ -664,7 +668,7 @@ Consultar la [guía y catálogo de pruebas de la POC](../poc/tests/README.md).
 
 #### PoC: criterios de selección
 
-Misma escena de 10 s y mismos recursos en Remotion/HyperFrames; medir facilidad, calidad, tiempo, consumo y estabilidad. Escuchar Kokoro/Piper con el mismo guion en español, números y porcentajes. Probar Whisper.cpp base/small, corregir desajustes; comparar Faster-Whisper solo si necesario. Validar salida vertical de 30 s y manejo de recursos reales.
+Las comparativas de motores visuales, voz y transcripción se consideran resueltas técnicamente conforme a los ADR correspondientes. Las pruebas restantes verifican mezcla de audio, composición vertical, reutilización, cancelación, rendimiento y una producción representativa integrada. No repetir comparativas ni ampliar catálogos de efectos sin una incertidumbre técnica concreta que impida avanzar.
 
 #### Productividad: hipótesis, no resultados
 
@@ -725,34 +729,70 @@ Un operador sin conocimientos técnicos abre Kinetik desde escritorio, seleccion
 | v0.7.0 | Estabilización | Launcher, diagnóstico, usabilidad y pruebas integrales. |
 | v1.0.0 | MVP | Uso cotidiano real; tres formatos, biblioteca, configuración, revisión y exportación. |
 
-Los identificadores de versión son hitos previstos y se ajustarán según resultados. v0.2 requiere una base mínima de proyecto e importación directa de recursos; v0.3/v0.4 completan los módulos. No esperar v1.0 para publicar contenido: aprovechar el CLI si satisface la calidad.
+Los identificadores de versión son hitos previstos y se ajustarán según resultados. v0.2 es la primera entrega web utilizable de reels y requiere una base mínima de proyecto e importación directa de recursos; v0.3/v0.4 completan los módulos. Implementar flujos funcionales incrementales desde la interfaz hasta la persistencia y el procesamiento, sin esperar a completar todos los módulos del backend. No esperar v1.0 para producir contenido: aprovechar la CLI si satisface la calidad y los permisos de uso correspondientes. La v0.1.x no exige ampliar la infraestructura experimental antes de iniciar v0.2.
 
 #### Gestión
 
 GitHub Issues + Projects: Backlog, To Do, In Progress, Review, Done, Deferred y Discarded (motivo). Cada tarea tendrá descripción, prioridad, complejidad, versión, dependencias, aceptación y vínculo a commits. Git privado al inicio; público solo tras revisar recursos, secretos, historial y licencias.
 
-### Tareas iniciales de la PoC
+### Estado y criterios de aceptación de la PoC
 
-| POC- | Tarea | Dep. | Aceptación | C. |
-| --- | --- | --- | --- | --- |
-| 001 | Repo privado, Git y README | — | Repositorio listo; sin datos privados. | B |
-| 002 | Node LTS, TS, pnpm | 001 | Entorno y lockfile reproducibles. | B |
-| 003 | CLI/workspace mínimo | 002 | Comando base y Vitest. | B |
-| 004 | FFmpeg/FFprobe y doctor | 002 | Detectar binarios y capacidades. | B |
-| 005 | Escena Remotion | 003/004 | MP4 vertical 10 s. | M |
-| 006 | Escena HyperFrames equivalente | 003/004 | Misma entrada y perfil. | M |
-| 007 | Comparación visual | 005/006 | Registrar resultados, seleccionar motor. | M |
-| 008 | JSON + Zod | 007 | Configuración válida/ inválida probada. | M |
-| 009 | Evaluar Kokoro/Piper | 003 | Voz ES elegible; audio reproducible. | M |
-| 010 | Whisper.cpp | 009 | Tiempos y texto revisables. | M |
-| 011 | Imágenes y videos reales | 007/008 | Escena mixta reproducible. | M |
-| 012 | Componer narración/música | 004/009/011 | Mezcla sincronizada. | M |
-| 013 | Exportar reel vertical con zona segura configurable | 010/012 | Validar 1080×1920 / 30 FPS, márgenes parametrizables, composición segura y exportación sin guías. | M |
-| 014 | Reutilización y cancelación | 008/013 | No repetir etapa compatible; fallo seguro. | A |
-| 015 | Rendimiento y estabilidad | 013/014 | Mediciones y comparación. | M |
-| 016 | Primer reel representativo | 015 | Revisión audiovisual, validación de zonas seguras en plataformas objetivo y exportación real. | A |
+Estado al 5 de diciembre de 2026. Referencia de cierre de POC-011: `a53d1a9`.
 
-B = baja; M = media; A = alta. Todas pendientes. Dependencias orientativas, se pueden ajustar al instalar motores. Si falla un candidato, documentar el bloqueo y probar la alternativa antes de decidir.
+| POC- | Tarea | Dep. | Aceptación | C. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| 001 | Repo privado, Git y README | — | Repositorio listo; sin datos privados. | B | Completada |
+| 002 | Node LTS, TS, pnpm | 001 | Entorno y lockfile reproducibles. | B | Completada |
+| 003 | CLI/workspace mínimo | 002 | Comando base y ejecución de pruebas con Node.js Test Runner. | B | Completada |
+| 004 | FFmpeg/FFprobe y doctor | 002 | Detectar binarios y capacidades. | B | Completada |
+| 005 | Escena Remotion | 003/004 | MP4 vertical 10 s. | M | Completada |
+| 006 | Escena HyperFrames equivalente | 003/004 | Misma entrada y perfil. | M | Completada |
+| 007 | Comparación visual | 005/006 | Registrar resultados, seleccionar motor. | M | Completada |
+| 008 | JSON + Zod | 007 | Configuración válida e inválida probada. | M | Completada |
+| 009 | Evaluación de TTS local | 003 | Voz en español aceptable y audio reproducible; permisos de referencias pendientes para publicación. | M | Completada técnicamente |
+| 010 | Whisper.cpp | 009 | Tiempos y texto revisables. | M | Completada |
+| 011 | Imágenes y videos reales | 007/008 | Escena mixta reproducible, títulos y transiciones básicas validadas. | M | Completada |
+| 012 | Componer narración/música | 004/009/011 | Mezcla reproducible, narración inteligible, duración alineada y salida audiovisual válida. | M | Pendiente |
+| 013 | Exportar reel vertical con zona segura configurable | 010/012 | Validar 1080×1920 / 30 FPS, márgenes parametrizables, títulos y subtítulos dentro del área útil y exportación sin guías. | M | Pendiente |
+| 014 | Reutilización y cancelación | 008/013 | Reutilizar una etapa compatible sin repetir su procesamiento; cancelar una operación real, comprobar terminación de procesos pertinentes y preservar resultados válidos. | A | Pendiente |
+| 015 | Rendimiento y estabilidad | 013/014 | Registrar tiempos, CPU, RAM pico, espacio y errores del flujo representativo en el equipo de referencia; comparar cuando corresponda. | M | Pendiente |
+| 016 | Primer reel representativo | 015 | Exportar MP4 H.264/AAC de 25–30 s a 1080×1920 / 30 FPS con imágenes, videos, títulos, transiciones básicas, narración, música y subtítulos sincronizados; revisión audiovisual y zonas seguras. | A | Pendiente |
+
+B = baja; M = media; A = alta. Dependencias orientativas; reutilizar una misma producción para varias validaciones cuando sea viable. Si falla un candidato o una validación crítica, documentar el bloqueo y evaluar una alternativa antes de decidir.
+
+#### Cierre de POC-011
+
+- Preparación de imágenes y videos reales, planificación temporal y exportación MP4 validadas.
+- Títulos con posicionamiento automático y manual, tipografía y fondo configurables.
+- Cut y Fade validados; Dissolve y Slide en cuatro direcciones validados experimentalmente.
+- Superposición de dos videos preparados a partir de una misma fuente validada para Dissolve y Slide Left.
+- Última línea base: 95 pruebas unitarias, 69 de integración y 24 de navegador aprobadas; TypeScript sin errores.
+
+Consultar el [catálogo de pruebas y validación técnica](../poc/tests/README.md) para resultados, condiciones experimentales y limitaciones. La composición con superposición reduce la duración total; su política definitiva de sincronización queda pendiente. La integración de títulos en Dissolve y Slide no forma parte de este cierre.
+
+#### Alcance restante y condiciones de cierre
+
+| POC | Límite de implementación experimental |
+| --- | --- |
+| 012 | Una mezcla de narración y música mediante FFmpeg, con niveles adecuados y duración controlada. Sin editor de audio ni procesamiento avanzado. |
+| 013 | Una composición vertical con márgenes configurables, títulos y subtítulos legibles. Sin interfaz de guías, editor visual o gestión de perfiles. |
+| 014 | Una demostración de reutilización compatible y cancelación segura. Sin persistencia, biblioteca definitiva ni infraestructura completa de trabajos. |
+| 015 | Mediciones del flujo representativo y registro de limitaciones. Optimizar solo si existe un bloqueo de viabilidad. |
+| 016 | Integración y revisión de una producción representativa con los componentes ya validados. Sin catálogo adicional de plantillas, efectos ni automatización de la interfaz. |
+
+Cerrar cada POC cuando se resuelva la incertidumbre técnica, se cumpla la aceptación, se aprueben las pruebas pertinentes y se documenten los resultados y limitaciones. Las ampliaciones no necesarias para resolver riesgos técnicos se registrarán en el backlog. No se exige implementar durante la POC la arquitectura definitiva de cada módulo.
+
+#### Mejoras diferidas al MVP
+
+| Mejora | Destino previsto |
+| --- | --- |
+| Extracción de un módulo compartido de títulos y unificación de generadores | EP-05/08; integrar cuando se requiera en la aplicación web. |
+| Títulos asociados a Dissolve y Slide; contrato JSON común para transiciones | EP-08; resolver sincronización y duración antes de integrar transiciones superpuestas con narración. |
+| Animaciones independientes de títulos y subtítulos; estilos avanzados de karaoke | EP-08/05; priorizar según necesidad real de producción. |
+| Perfiles reutilizables de animaciones y efectos | EP-12; sujetos a priorización. |
+| Ampliación del catálogo de transiciones | Evolución del producto; no bloquea la primera entrega web. |
+
+Estas mejoras no amplían los criterios de cierre de POC-011 ni constituyen por sí solas compromisos de entrega de v0.2. La asignación de detalles a versiones se resolverá en las tareas del MVP.
 
 ### Épicas y trazabilidad del MVP
 
@@ -780,7 +820,7 @@ EP-19: validar cálculo y composición en POC-013 y POC-016; incorporar campos n
 
 Must: salida válida, revisión y autorización, importación, seguridad local, historial, borrado libre de archivos históricos, presets independientes, tres formatos, zonas seguras configurables y uso sin comandos. Should: optimizar aún más el tiempo activo, la calidad de las vistas previas y la eficiencia de la reutilización. La reutilización básica y la vista previa cuando sea viable siguen dentro del MVP. Opcional: rembg avanzado, módulos D3, Lottie adicional, Ollama. No introducir nuevas herramientas sin necesidad medida.
 
-El backlog de épicas es la línea base; las Issues de cada versión desglosarán criterios y dependencias. No se ha creado tablero ni repositorio.
+El backlog de épicas es la línea base; las Issues de cada versión desglosarán criterios y dependencias. El repositorio privado está operativo. El estado del tablero se verificará al organizar las entregas del MVP.
 
 <a id="sec-15"></a>
 
@@ -798,7 +838,7 @@ El backlog de épicas es la línea base; las Issues de cada versión desglosará
 | ADR-06 | Reutilización por entradas/configuración | Aprobado; verificar archivos, hashes y versiones. |
 | ADR-07 | Borrado histórico y presets independientes | Aprobado; no retención obligatoria de bytes. |
 | ADR-08 | Stack web TS | Aprobado: React/Vite, NestJS, Zod, TanStack, Axios, Zustand. |
-| ADR-09 | Motor visual y TTS | Comparativas aprobadas; elección del motor aún abierta. |
+| ADR-09 | Motor visual y TTS | HyperFrames y Qwen3-TTS seleccionados técnicamente; consultar los ADR específicos y condiciones de licencias. |
 | ADR-10 | Multimedia y STT | FFmpeg/FFprobe, Sharp, Whisper.cpp prioritarios; rembg condicional. |
 | ADR-11 | IA local opcional | ChatGPT externo; importación; sin APIs pagas ni agentes obligatorios. |
 | ADR-12 | pnpm Workspaces | Aprobado; npm alternativa; Turborepo/Nx cuando se justifique. |
@@ -835,7 +875,7 @@ El perfil personalizado original procede de una configuración manual de Canva: 
 
 Los perfiles restantes son propuestas de diseño, no especificaciones oficiales de las plataformas. El perfil orgánico equilibrado se propone como punto de partida para pruebas de reels orgánicos; no se considera aprobado hasta validar un resultado real. El perfil multiplataforma conservador es una referencia inicial, no una intersección verificada de perfiles oficiales.
 
-Durante la POC-013 se validará la composición mediante márgenes parametrizables. Durante la POC-016 se realizará la evaluación visual de los perfiles utilizando publicaciones representativas en Instagram y TikTok, registrando el dispositivo, el formato y las condiciones de visualización cuando sea posible.
+Durante la POC-013 se validará la composición mediante márgenes parametrizables. En POC-016 se revisará un reel representativo respecto de las zonas seguras. La comprobación en Instagram y TikTok se realizará cuando sea viable y los recursos estén autorizados para ese uso, registrando dispositivo, formato y condiciones de visualización. Si no se puede realizar, registrar la limitación y conservar la validación de plataforma como pendiente del MVP; no publicar material sin permisos.
 
 Los reels y las historias requieren considerar controles superpuestos. En carruseles de Instagram los márgenes serán opcionales; en carruseles de otras plataformas se podrán activar cuando existan controles superpuestos o necesidades específicas de composición. Los perfiles particulares se precisarán durante el desarrollo de cada formato.
 
@@ -852,4 +892,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Validar la línea base documental y resolver las discrepancias relevantes. Después iniciar POC-001 a POC-004 (repositorio privado, entorno y FFmpeg) sin crear toda la estructura del MVP. Registrar resultados, decisiones y cambios de alcance en Issues y ADR. La etapa 17 es implementación, aún no iniciada.
+Continuar con POC-012 (mezcla de narración y música) y completar POC-013–016 con el alcance delimitado. Registrar resultados, decisiones y cambios de alcance en la documentación correspondiente. Una vez resueltas las incertidumbres críticas de la POC, iniciar v0.2 con entregas funcionales incrementales. Mantener las condiciones de seguridad, integridad y licencias aplicables antes de utilizar o distribuir el producto.
