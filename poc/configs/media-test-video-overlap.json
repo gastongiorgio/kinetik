@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "visualStyle": "realistic",
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30
+  },
+  "preferences": {
+    "backgroundColor": "#101319",
+    "fit": "cover",
+    "title": {
+      "position": "auto",
+      "size": "auto",
+      "alignment": "center",
+      "color": "#FFFFFF"
+    },
+    "transition": {
+      "type": "fade",
+      "durationFrames": 9
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene-01",
+      "durationFrames": 90,
+      "title": "Primer video",
+      "resource": {
+        "type": "video",
+        "path": "../../kinetik-data/fixtures/media/realistic/source.mp4",
+        "visualStyle": "realistic",
+        "startSeconds": 0
+      }
+    },
+    {
+      "id": "scene-02",
+      "durationFrames": 120,
+      "title": "Segundo video",
+      "resource": {
+        "type": "video",
+        "path": "../../kinetik-data/fixtures/media/realistic/source.mp4",
+        "visualStyle": "realistic",
+        "startSeconds": 3
+      }
+    }
+  ]
+}

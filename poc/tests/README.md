@@ -1,31 +1,53 @@
-# Kinetik — Guía y catálogo de pruebas
+# Kinetik — Catálogo de pruebas y validación técnica
 
-## 1. Propósito
+## 1. Alcance
 
-Este documento describe las pruebas de la POC de Kinetik, los módulos que verifican, los comportamientos esperados y los procedimientos para ejecutarlas.
+Documentación de las pruebas automatizadas y validaciones multimedia correspondientes a la prueba de concepto (POC) de Kinetik.
 
-Su objetivo es facilitar el desarrollo, la depuración, el mantenimiento y la prevención de regresiones.
+El catálogo identifica los módulos evaluados, los comportamientos verificados, los procedimientos de ejecución y los resultados obtenidos.
 
-El catálogo debe actualizarse cuando se incorporen, modifiquen o eliminen pruebas.
+Su mantenimiento forma parte de los criterios de finalización de funcionalidades y correcciones del proyecto.
 
-## 2. Tecnologías
+## 2. Estado actual
 
-- Node.js 24.
-- Node.js Test Runner (node:test).
-- Node.js Assert (node:assert/strict).
-- TypeScript.
-- TSX.
-- pnpm.
-- Zod.
-- Sharp.
-- FFmpeg y FFprobe.
-- Navegador web para las pruebas del motor de textos.
+| Categoría | Archivos | Casos | Aprobados | Fallidos |
+| --- | ---: | ---: | ---: | ---: |
+| Unitarias | 8 | 95 | 95 | 0 |
+| Integración | 8 | 69 | 69 | 0 |
+| Navegador | 1 | 24 | 24 | 0 |
+| **Total** | **17** | **188** | **188** | **0** |
 
-Durante la POC se utiliza el ejecutor de pruebas nativo de Node.js.
+Última validación automatizada: 5 de diciembre de 2026.
 
-Vitest, React Testing Library, Supertest y Playwright se evaluarán e incorporarán progresivamente durante el MVP.
+TypeScript: sin errores.
 
-## 3. Organización
+Los resultados corresponden a las últimas ejecuciones registradas. Las cantidades indican casos de prueba, no porcentajes de cobertura de código.
+
+Las validaciones multimedia de ejecución manual se registran independientemente.
+
+## 3. Entorno y dependencias
+
+| Tecnología | Aplicación |
+| --- | --- |
+| Node.js 24 | Entorno de ejecución. |
+| node:test | Ejecución de pruebas automatizadas. |
+| node:assert/strict | Comprobación de resultados. |
+| TypeScript | Implementación y verificación estática. |
+| TSX | Ejecución de archivos TypeScript. |
+| pnpm | Gestión de dependencias y comandos del workspace. |
+| Zod | Validación de contratos y configuraciones. |
+| Sharp | Procesamiento de imágenes. |
+| FFmpeg | Procesamiento y normalización multimedia. |
+| FFprobe | Inspección de metadatos multimedia. |
+| GSAP | Animaciones y transiciones. |
+| HyperFrames 0.10.8 | Validación y renderizado de composiciones HTML. |
+| Navegador web | Validación del motor de posicionamiento de textos. |
+
+Las dependencias y sus versiones se administran mediante los manifiestos del workspace y el archivo pnpm-lock.yaml.
+
+La estrategia tecnológica prevista para el MVP se encuentra en la [especificación de ingeniería de software](../../docs/software-engineering-specification.md).
+
+## 4. Organización
 
     poc/
     ├── src/
@@ -47,99 +69,61 @@ Vitest, React Testing Library, Supertest y Playwright se evaluarán e incorporar
     ├── package.json
     └── tsconfig.json
 
-El directorio src contiene el código funcional.
+Las pruebas se mantienen separadas del código funcional y se organizan por alcance y módulo.
 
-El directorio tests contiene las pruebas, clasificadas por tipo y módulo.
+- unit/: planificadores, generadores, contratos y funciones independientes.
+- integration/: interacción entre módulos, dependencias multimedia y sistema de archivos.
+- browser/: comportamientos dependientes del DOM y del motor de representación visual.
 
-Los nombres de los módulos se conservan en ambas estructuras para facilitar la localización de sus pruebas.
-
-## 4. Tipos de pruebas
-
-### 4.1. Unitarias
-
-Comprueban funciones, cálculos, validaciones y comportamientos aislados.
-
-Ejemplo: verificar que tres escenas de 90, 120 y 90 fotogramas produzcan una duración total de 300 fotogramas.
-
-Ubicación: tests/unit/
-
-### 4.2. Integración
-
-Comprueban la colaboración entre módulos, bibliotecas, herramientas externas y el sistema de archivos.
-
-Ejemplo: procesar un video con FFmpeg y verificar su resolución, duración y formato.
-
-Ubicación: tests/integration/
-
-Algunas suites contienen comprobaciones unitarias y de integración. Se clasifican según el alcance general del archivo.
-
-### 4.3. Navegador
-
-Comprueban comportamientos que necesitan un navegador real, su DOM y su motor de representación visual.
-
-Ejemplo: medir el espacio ocupado por un texto y comprobar que su tamaño se ajuste al área disponible.
-
-Ubicación: tests/browser/
-
-### 4.4. Regresión
-
-Comprueban que un comportamiento previamente correcto continúe funcionando después de modificar el software.
-
-También permiten reproducir las condiciones de un error previamente corregido.
-
-Las pruebas de regresión pueden ser unitarias, de integración o de navegador.
-
-### 4.5. E2E
-
-Comprueban un flujo completo desde la perspectiva del usuario.
-
-Ejemplo futuro: crear una publicación, incorporar recursos, configurar escenas y exportar un video desde la interfaz.
-
-Todavía no existe una suite E2E automatizada de la aplicación completa.
+Las suites que combinan diferentes niveles de comprobación se clasifican según el alcance general del archivo.
 
 ## 5. Ejecución
 
 Todos los comandos se ejecutan desde la raíz del repositorio.
 
+### 5.1. Comandos disponibles
+
 | Comando | Responsabilidad |
 | --- | --- |
 | `pnpm test` | Ejecutar pruebas unitarias y de integración. |
-| `pnpm test:unit` | Ejecutar únicamente pruebas unitarias. |
-| `pnpm test:integration` | Ejecutar únicamente pruebas de integración. |
+| `pnpm test:unit` | Ejecutar pruebas unitarias. |
+| `pnpm test:integration` | Ejecutar pruebas de integración. |
 | `pnpm test:browser` | Abrir las pruebas HTML en el navegador. |
-| `pnpm typecheck` | Comprobar los tipos de TypeScript. |
+| `pnpm typecheck` | Verificar los tipos de TypeScript. |
 | `pnpm doctor` | Diagnosticar el entorno de ejecución. |
 
 Las suites generales de Node.js utilizan `--test-concurrency=1` para ejecutar los archivos secuencialmente y reducir la competencia por recursos multimedia.
 
 El comando `pnpm test` no incluye las pruebas de navegador.
 
-El comando `pnpm test:browser` abre el HTML en el navegador predeterminado de Windows. Las pruebas se ejecutan automáticamente, pero sus resultados deben verificarse visualmente.
+El comando `pnpm test:browser` abre el HTML en el navegador predeterminado de Windows. Los casos se ejecutan automáticamente, pero su resultado debe comprobarse visualmente.
 
-### 5.1. Ejecutar un archivo específico
+### 5.2. Ejecución por archivo
 
     pnpm --filter @kinetik/poc exec tsx --test tests/unit/hyperframes/build-overlap-timeline.test.ts
 
-Las rutas son relativas al directorio poc.
+Las rutas utilizadas con este comando son relativas al directorio poc.
 
-### 5.2. Ejecutar un caso específico
+### 5.3. Ejecución por nombre de prueba
 
     pnpm --filter @kinetik/poc exec tsx --test --test-name-pattern="overlap timeline calculates the reduced composition duration" tests/unit/hyperframes/build-overlap-timeline.test.ts
 
-El parámetro test-name-pattern permite seleccionar casos mediante su nombre.
-
-### 5.3. Requisitos
+### 5.4. Requisitos
 
 - Dependencias del workspace instaladas.
 - Node.js y pnpm compatibles con las versiones del proyecto.
-- FFmpeg y FFprobe disponibles en PATH para las pruebas multimedia.
-- Navegador compatible para las pruebas de textos.
+- FFmpeg y FFprobe disponibles en PATH.
+- Navegador compatible con las pruebas del motor de textos.
 
-Las pruebas existentes de normalización y exportación de subtítulos no requieren ejecutar el modelo de Whisper.cpp.
+Las pruebas existentes de normalización y exportación de subtítulos no requieren ejecutar Whisper.cpp.
+
+Las pruebas unitarias de generación de composiciones no requieren archivos multimedia reales ni renderizados mediante HyperFrames.
 
 ## 6. Catálogo de pruebas unitarias
 
-### 6.1. Planificador temporal — Composition
+### 6.1. Planificador temporal
+
+**Módulo:** Composition.
 
 **Pruebas:** [build-timeline.test.ts](unit/composition/build-timeline.test.ts)
 
@@ -150,9 +134,9 @@ Las pruebas existentes de normalización y exportación de subtítulos no requie
 
 **Cantidad:** 16 pruebas.
 
-**Objetivo:** garantizar que las escenas tengan una planificación temporal precisa y una configuración válida.
+**Objetivo:** verificar la planificación temporal de escenas y la validación de configuraciones multimedia.
 
-Casos comprobados:
+Casos verificados:
 
 1. Cálculo de la duración total.
 2. Límites consecutivos de las escenas.
@@ -171,7 +155,9 @@ Casos comprobados:
 15. Rechazo de composiciones vacías.
 16. Resultados deterministas sin modificar la configuración original.
 
-### 6.2. Planificador Fade — HyperFrames
+### 6.2. Planificador Fade
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [build-fade-transition.test.ts](unit/hyperframes/build-fade-transition.test.ts)
 
@@ -179,9 +165,9 @@ Casos comprobados:
 
 **Cantidad:** 10 pruebas.
 
-**Objetivo:** garantizar que el fundido al fondo se planifique correctamente sin alterar la duración total.
+**Objetivo:** verificar la planificación de fundidos al fondo sin alterar la duración de la composición.
 
-Casos comprobados:
+Casos verificados:
 
 1. Conservación de la duración de la composición.
 2. Generación de los intervalos internos esperados.
@@ -194,7 +180,9 @@ Casos comprobados:
 9. Precisión con duraciones fraccionarias en segundos.
 10. Resultados deterministas sin modificar los datos originales.
 
-### 6.3. Planificador de superposiciones — HyperFrames
+### 6.3. Planificador de superposiciones
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [build-overlap-timeline.test.ts](unit/hyperframes/build-overlap-timeline.test.ts)
 
@@ -202,9 +190,9 @@ Casos comprobados:
 
 **Cantidad:** 12 pruebas.
 
-**Objetivo:** calcular la convivencia temporal de dos escenas para transiciones como Dissolve y futuras animaciones.
+**Objetivo:** verificar la planificación temporal compartida por las transiciones Dissolve y Slide.
 
-Casos comprobados:
+Casos verificados:
 
 1. Cálculo de la duración reducida de la composición.
 2. Límites temporales correctos de las escenas.
@@ -219,9 +207,11 @@ Casos comprobados:
 11. Rechazo de configuraciones temporales inválidas.
 12. Resultados deterministas sin modificar los datos originales.
 
-Limitación: el planificador experimental reduce la duración total. La política definitiva de sincronización con narraciones todavía debe resolverse.
+**Limitación:** el planificador experimental reduce la duración total de la composición. La política definitiva de sincronización con narraciones permanece pendiente.
 
-### 6.4. Generador Dissolve — HyperFrames
+### 6.4. Generador Dissolve
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [build-dissolve-project.test.ts](unit/hyperframes/build-dissolve-project.test.ts)
 
@@ -231,7 +221,7 @@ Limitación: el planificador experimental reduce la duración total. La polític
 
 **Objetivo:** verificar la generación de composiciones HTML con fundidos cruzados entre escenas.
 
-Casos comprobados:
+Casos verificados:
 
 1. Uso de la duración temporal reducida.
 2. Superposición temporal y pistas independientes.
@@ -239,15 +229,27 @@ Casos comprobados:
 4. Compatibilidad con imágenes y videos preparados.
 5. Carga única de GSAP dentro de head antes del runtime.
 6. Transferencia del plan de superposición al runtime.
-7. Ausencia de títulos y audio en el experimento inicial.
+7. Ausencia de títulos y audio en el generador experimental.
 8. Rechazo de composiciones sin superposición.
 9. Rechazo de escenas con orden inválido.
 10. Rechazo de rutas multimedia y colores inválidos.
 11. Generación determinista sin modificar la composición original.
 
-Estas pruebas comprueban la generación del HTML y la configuración del runtime. No renderizan ni comparan automáticamente los fotogramas del video.
+**Validaciones multimedia complementarias:**
 
-### 6.5. Personalización de títulos — HyperFrames
+- Imagen a video.
+- Video a imagen.
+- Video a video mediante segmentos independientes de una misma fuente.
+
+Estas pruebas unitarias verifican la estructura HTML y la configuración del runtime. No ejecutan GSAP ni comparan fotogramas renderizados.
+
+La validación de videos superpuestos se registra en la sección 9.3.
+
+La integración de títulos y audio permanece pendiente.
+
+### 6.5. Personalización de títulos
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [custom-title-preferences.test.ts](unit/hyperframes/custom-title-preferences.test.ts)
 
@@ -255,9 +257,9 @@ Estas pruebas comprueban la generación del HTML y la configuración del runtime
 
 **Cantidad:** 6 pruebas.
 
-**Objetivo:** verificar que las preferencias de títulos se transfieran correctamente a las composiciones HTML.
+**Objetivo:** verificar la transferencia de preferencias de títulos a las composiciones HTML.
 
-Casos comprobados:
+Casos verificados:
 
 1. Transferencia de preferencias personalizadas a atributos HTML.
 2. Conservación de valores iguales a cero.
@@ -266,7 +268,9 @@ Casos comprobados:
 5. Rechazo de preferencias inválidas.
 6. Conservación de la composición original.
 
-### 6.6. Validación de preferencias de títulos — Schemas
+### 6.6. Validación de preferencias de títulos
+
+**Módulo:** Schemas.
 
 **Pruebas:** [title-preferences.test.ts](unit/schemas/title-preferences.test.ts)
 
@@ -274,9 +278,9 @@ Casos comprobados:
 
 **Cantidad:** 15 pruebas.
 
-**Objetivo:** impedir que configuraciones de títulos inválidas lleguen al motor visual.
+**Objetivo:** validar los contratos de configuración de títulos antes de su utilización por el motor visual.
 
-Casos comprobados:
+Casos verificados:
 
 1. Conservación de valores predeterminados anteriores.
 2. Compatibilidad con configuraciones preestablecidas anteriores.
@@ -294,7 +298,9 @@ Casos comprobados:
 14. Rechazo de configuraciones de fondo inválidas.
 15. Rechazo de propiedades desconocidas.
 
-### 6.7. Normalización de subtítulos — Subtitles
+### 6.7. Normalización de subtítulos
+
+**Módulo:** Subtitles.
 
 **Pruebas:** [normalize-timestamps.test.ts](unit/subtitles/normalize-timestamps.test.ts)
 
@@ -302,9 +308,9 @@ Casos comprobados:
 
 **Cantidad:** 8 pruebas.
 
-**Objetivo:** obtener marcas temporales válidas y utilizables por el futuro motor de subtítulos.
+**Objetivo:** verificar la normalización y reconstrucción de marcas temporales de subtítulos.
 
-Casos comprobados:
+Casos verificados:
 
 1. Conservación de marcas convencionales válidas.
 2. Descarte de segmentos vacíos con advertencia.
@@ -315,9 +321,11 @@ Casos comprobados:
 7. Rechazo de reconstrucciones DTW incompletas.
 8. Rechazo de audios demasiado cortos para todas las palabras.
 
-Estas pruebas no comprueban la precisión acústica del reconocimiento de voz.
+Estas pruebas no evalúan la precisión acústica del reconocimiento de voz.
 
-### 6.8. Generador Slide — HyperFrames
+### 6.8. Generador Slide
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [build-slide-project.test.ts](unit/hyperframes/build-slide-project.test.ts)
 
@@ -328,9 +336,9 @@ Estas pruebas no comprueban la precisión acústica del reconocimiento de voz.
 
 **Cantidad:** 17 pruebas.
 
-**Objetivo:** verificar la generación de composiciones HTML con desplazamientos simultáneos entre escenas, conservando la planificación temporal experimental.
+**Objetivo:** verificar la generación de composiciones HTML con desplazamientos simultáneos entre escenas.
 
-Casos comprobados:
+Casos verificados:
 
 1. Desplazamiento correcto hacia la izquierda.
 2. Desplazamiento correcto hacia la derecha.
@@ -350,31 +358,25 @@ Casos comprobados:
 16. Rechazo de colores de fondo inválidos.
 17. Generación determinista sin modificar la composición original.
 
-**Técnicas de testing aplicadas:**
+**Validaciones multimedia complementarias:**
 
-- Pruebas parametrizadas mediante una tabla de direcciones y desplazamientos esperados.
-- Fixture de composición sintética independiente de archivos multimedia reales.
-- Patrón Arrange, Act, Assert.
-- Pruebas negativas mediante assert.throws.
-- Comprobación de determinismo e inmutabilidad de los datos de entrada.
+- Slide Left con imágenes y video.
+- Slide Right con imágenes y video.
+- Slide Up con imágenes y video.
+- Slide Down con imágenes y video.
+- Slide Left con dos videos superpuestos.
 
-**Ejecución individual:**
+Las pruebas unitarias verifican la estructura HTML, el plan temporal y las instrucciones de animación generadas. No ejecutan GSAP ni comparan fotogramas renderizados.
 
-    pnpm --filter @kinetik/poc exec tsx --test tests/unit/hyperframes/build-slide-project.test.ts
+Los resultados multimedia se registran en las secciones 9.2 y 9.3.
 
-**Validación multimedia complementaria:**
-
-Las cuatro direcciones se validaron mediante renderizados reales de una composición de tres escenas: imagen, video e imagen.
-
-Se utilizó una superposición de nueve fotogramas por transición, con una duración total resultante de 282 fotogramas a 30 FPS.
-
-Las pruebas unitarias comprueban el HTML y las instrucciones de animación generadas. No ejecutan GSAP ni renderizan fotogramas.
-
-La integración de títulos, audio y transiciones entre dos videos simultáneos permanece pendiente de validación.
+La integración de títulos y audio permanece pendiente.
 
 ## 7. Catálogo de pruebas de integración
 
-### 7.1. Preparación de composiciones — Composition
+### 7.1. Preparación de composiciones
+
+**Módulo:** Composition.
 
 **Pruebas:** [prepare-composition.test.ts](integration/composition/prepare-composition.test.ts)
 
@@ -384,7 +386,7 @@ La integración de títulos, audio y transiciones entre dos videos simultáneos 
 
 **Objetivo:** verificar la preparación conjunta de recursos multimedia y manifiestos.
 
-Casos comprobados:
+Casos verificados:
 
 1. Preparación de recursos y generación de un manifiesto portable.
 2. Conservación de los recursos y configuraciones originales.
@@ -394,7 +396,9 @@ Casos comprobados:
 
 **Dependencias:** Sharp, FFmpeg, FFprobe y sistema de archivos.
 
-### 7.2. Configuración multimedia — Config
+### 7.2. Configuración multimedia
+
+**Módulo:** Config.
 
 **Pruebas:** [load-media-test-config.test.ts](integration/config/load-media-test-config.test.ts)
 
@@ -402,9 +406,9 @@ Casos comprobados:
 
 **Cantidad:** 9 pruebas.
 
-**Objetivo:** comprobar la lectura y validación de configuraciones multimedia reales.
+**Objetivo:** verificar la lectura, resolución de recursos y validación de configuraciones multimedia.
 
-Casos comprobados:
+Casos verificados:
 
 1. Resolución de rutas relativas de recursos.
 2. Conservación del JSON original.
@@ -416,7 +420,9 @@ Casos comprobados:
 8. Rechazo de JSON malformado.
 9. Rechazo de archivos de configuración inexistentes.
 
-### 7.3. Configuración de animaciones — Config
+### 7.3. Configuración de animaciones
+
+**Módulo:** Config.
 
 **Pruebas:** [load-motion-test-config.test.ts](integration/config/load-motion-test-config.test.ts)
 
@@ -424,9 +430,9 @@ Casos comprobados:
 
 **Cantidad:** 3 pruebas.
 
-**Objetivo:** verificar la carga de configuraciones para la plantilla experimental Motion Test.
+**Objetivo:** verificar la carga de configuraciones de la plantilla experimental Motion Test.
 
-Casos comprobados:
+Casos verificados:
 
 1. Carga de la configuración predeterminada.
 2. Carga de la configuración alternativa.
@@ -434,7 +440,9 @@ Casos comprobados:
 
 **Recursos:** archivos motion-test de poc/configs/.
 
-### 7.4. Generador multimedia — HyperFrames
+### 7.4. Generador multimedia
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [build-media-project.test.ts](integration/hyperframes/build-media-project.test.ts)
 
@@ -442,9 +450,9 @@ Casos comprobados:
 
 **Cantidad:** 17 pruebas.
 
-**Objetivo:** comprobar la generación de composiciones HTML y la preparación de sus archivos auxiliares.
+**Objetivo:** verificar la generación de composiciones HTML y la preparación de sus archivos auxiliares.
 
-Casos comprobados:
+Casos verificados:
 
 1. Atributos válidos del contenedor principal.
 2. Intervalos temporales y pistas correctas de los clips.
@@ -464,7 +472,9 @@ Casos comprobados:
 16. Protección de motores de textos existentes.
 17. Limpieza del script copiado cuando falla la creación del HTML.
 
-### 7.5. Integración de Fade — HyperFrames
+### 7.5. Integración de Fade
+
+**Módulo:** HyperFrames.
 
 **Pruebas:** [fade-transition-integration.test.ts](integration/hyperframes/fade-transition-integration.test.ts)
 
@@ -477,7 +487,7 @@ Casos comprobados:
 
 **Objetivo:** verificar la integración entre el planificador Fade, la composición multimedia y GSAP.
 
-Casos comprobados:
+Casos verificados:
 
 1. Transiciones desactivadas por defecto.
 2. Cortes directos sin necesidad de una línea temporal GSAP.
@@ -492,7 +502,9 @@ Casos comprobados:
 
 La tercera prueba protege contra una regresión relacionada con el orden de carga de GSAP detectada durante la POC-011.
 
-### 7.6. Procesamiento de imágenes — Media
+### 7.6. Procesamiento de imágenes
+
+**Módulo:** Media.
 
 **Pruebas:** [image.test.ts](integration/media/image.test.ts)
 
@@ -500,9 +512,9 @@ La tercera prueba protege contra una regresión relacionada con el orden de carg
 
 **Cantidad:** 8 pruebas.
 
-**Objetivo:** garantizar la inspección y preparación correcta de imágenes mediante Sharp.
+**Objetivo:** verificar la inspección y preparación de imágenes mediante Sharp.
 
-Casos comprobados:
+Casos verificados:
 
 1. Obtención de metadatos PNG normalizados.
 2. Compatibilidad con imágenes JPEG.
@@ -513,7 +525,9 @@ Casos comprobados:
 7. Rechazo de formatos no admitidos.
 8. Protección de archivos existentes y recursos originales.
 
-### 7.7. Procesamiento de videos — Media
+### 7.7. Procesamiento de videos
+
+**Módulo:** Media.
 
 **Pruebas:** [video.test.ts](integration/media/video.test.ts)
 
@@ -521,9 +535,9 @@ Casos comprobados:
 
 **Cantidad:** 11 pruebas.
 
-**Objetivo:** comprobar el procesamiento y la normalización de videos mediante FFmpeg y FFprobe.
+**Objetivo:** verificar el procesamiento y la normalización de videos mediante FFmpeg y FFprobe.
 
-Casos comprobados:
+Casos verificados:
 
 1. Obtención de metadatos normalizados.
 2. Ajuste contain y normalización del resultado.
@@ -537,7 +551,9 @@ Casos comprobados:
 10. Rechazo de extensiones no admitidas.
 11. Protección de originales y resultados existentes.
 
-### 7.8. Exportación de subtítulos — Subtitles
+### 7.8. Exportación de subtítulos
+
+**Módulo:** Subtitles.
 
 **Pruebas:** [export-subtitles.test.ts](integration/subtitles/export-subtitles.test.ts)
 
@@ -545,9 +561,9 @@ Casos comprobados:
 
 **Cantidad:** 6 pruebas.
 
-**Objetivo:** verificar la creación y exportación de subtítulos en formatos reutilizables.
+**Objetivo:** verificar la generación y exportación de subtítulos en formatos reutilizables.
 
-Casos comprobados:
+Casos verificados:
 
 1. Formato correcto de marcas temporales SRT.
 2. Rechazo de marcas temporales inválidas.
@@ -558,7 +574,9 @@ Casos comprobados:
 
 ## 8. Catálogo de pruebas de navegador
 
-### 8.1. Motor de posicionamiento de textos — Composition
+### 8.1. Motor de posicionamiento de textos
+
+**Módulo:** Composition.
 
 **Pruebas:** [text-layout.test.html](browser/composition/text-layout.test.html)
 
@@ -566,9 +584,9 @@ Casos comprobados:
 
 **Cantidad:** 24 pruebas.
 
-**Objetivo:** verificar el comportamiento real del motor de medición, posicionamiento y personalización de textos.
+**Objetivo:** verificar el comportamiento del motor de medición, posicionamiento y personalización de textos en un navegador real.
 
-Casos comprobados:
+Casos verificados:
 
 1. Uso del tamaño automático máximo para textos cortos.
 2. Reducción del tamaño y ajuste de línea en textos largos.
@@ -595,149 +613,313 @@ Casos comprobados:
 23. Rechazo de preferencias manuales y visuales inválidas.
 24. Restauración de valores automáticos después de personalizaciones.
 
-Estas pruebas se ejecutan en un navegador real porque las dimensiones del texto dependen de su motor de representación.
+**Ejecución:**
 
-## 9. ¿Qué pruebas ejecutar según el cambio?
+    pnpm test:browser
 
-| Cambio realizado | Pruebas relacionadas |
-| --- | --- |
-| Duración o límites de escenas | build-timeline y build-overlap-timeline |
-| Fundido al fondo | build-fade-transition y fade-transition-integration |
-| Fundido cruzado | build-dissolve-project y build-overlap-timeline |
-| Desplazamiento entre escenas | build-slide-project y build-overlap-timeline |
-| Generación de HTML | build-media-project |
-| Tipografía y posicionamiento | title-preferences, custom-title-preferences y text-layout |
-| Lectura de configuraciones | load-media-test-config y load-motion-test-config |
-| Procesamiento de imágenes | image y prepare-composition |
-| Procesamiento de videos | video y prepare-composition |
-| Marcas temporales de subtítulos | normalize-timestamps |
-| Exportación de subtítulos | export-subtitles |
+La ejecución requiere un navegador real debido a la dependencia del motor de representación visual y las mediciones del DOM.
 
-Antes de registrar cambios importantes se recomienda ejecutar la suite completa y comprobar TypeScript.
+## 9. Historial de validaciones
 
-Si el cambio afecta la representación visual de textos, ejecutar también las pruebas de navegador.
+### 9.1. Reorganización de las pruebas
 
-## 10. Cómo funciona una prueba
+**Fecha:** 5 de diciembre de 2026.
 
-Una prueba suele organizarse mediante el patrón Arrange, Act, Assert (AAA):
+**Commit de referencia:** 8933a0b.
 
-1. Arrange: preparar los datos.
-2. Act: ejecutar la función o comportamiento.
-3. Assert: comparar el resultado real con el resultado esperado.
-
-Ejemplo ilustrativo:
-
-    import assert from "node:assert/strict";
-    import { test } from "node:test";
-
-    test("calculates the total duration", () => {
-      const durations = [90, 120, 90];
-      const total = durations.reduce((sum, frames) => sum + frames, 0);
-
-      assert.equal(total, 300);
-    });
-
-El ejemplo comprueba que el resultado obtenido coincide con el esperado.
-
-No forma parte de las pruebas existentes de Kinetik.
-
-## 11. Interpretación de resultados
-
-| Indicador | Significado |
-| --- | --- |
-| pass | Pruebas aprobadas. |
-| fail | Pruebas fallidas. |
-| cancelled | Pruebas canceladas. |
-| skipped | Pruebas omitidas. |
-| todo | Pruebas marcadas como pendientes. |
-| duration_ms | Tiempo de ejecución en milisegundos. |
-
-El indicador suites puede ser cero aunque existan pruebas ejecutadas, porque actualmente se utilizan casos test sin agrupar necesariamente mediante describe.
-
-Una prueba fallida no debe ignorarse ni modificarse solamente para obtener un resultado exitoso.
-
-Procedimiento recomendado:
-
-1. Identificar el caso que falló.
-2. Leer su resultado esperado y resultado real.
-3. Localizar el archivo de prueba correspondiente.
-4. Ejecutarlo de manera aislada.
-5. Identificar la causa del error.
-6. Corregir el código o actualizar justificadamente la expectativa.
-7. Ejecutar nuevamente las pruebas afectadas.
-8. Ejecutar la suite completa para detectar regresiones.
-
-## 12. Convenciones de desarrollo
-
-- Mantener las pruebas separadas del código fuente.
-- Conservar los nombres de los módulos en los directorios de pruebas.
-- Utilizar el sufijo .test.ts para pruebas TypeScript.
-- Utilizar el sufijo .test.html para las pruebas HTML actuales.
-- Escribir nombres de pruebas descriptivos en inglés.
-- Mantener comentarios y documentación en español.
-- Probar comportamientos válidos, errores y casos límite.
-- Evitar dependencias entre casos de prueba.
-- No modificar recursos originales.
-- Utilizar directorios temporales aislados para operaciones sobre archivos.
-- Limpiar recursos temporales al finalizar.
-- Evitar dependencias innecesarias de servicios externos.
-- Incorporar pruebas de regresión al corregir errores reproducibles.
-- Actualizar este catálogo cuando cambien las pruebas.
-
-Durante el MVP, cada aplicación o paquete del monorepositorio conservará sus propias pruebas en un directorio tests/.
-
-Las pruebas transversales de la aplicación completa podrán organizarse en el directorio tests/ de la raíz del repositorio.
-
-## 13. Línea base de validación
-
-Fecha: 5 de diciembre de 2026.
+**Alcance:** separación de código funcional y pruebas, clasificación por módulo, actualización de rutas, configuración de TypeScript y comandos de ejecución.
 
 | Categoría | Archivos | Aprobadas | Fallidas |
 | --- | ---: | ---: | ---: |
 | Unitarias | 7 | 78 | 0 |
 | Integración | 8 | 69 | 0 |
 | Navegador | 1 | 24 | 0 |
-| Total | 16 | 171 | 0 |
+| **Total** | **16** | **171** | **0** |
 
 TypeScript: sin errores.
 
-Esta línea base corresponde a la reorganización de pruebas durante la POC-011.
+La reorganización conservó la totalidad de los casos existentes sin incorporar dependencias adicionales.
 
-Las cantidades representan casos ejecutados, no porcentajes de cobertura.
+### 9.2. Incorporación de Slide
 
-### 13.1. Incorporación de Slide
+**Fecha:** 5 de diciembre de 2026.
 
-Fecha: 5 de diciembre de 2026.
+**Alcance:** generación experimental de transiciones Slide en cuatro direcciones y pruebas de regresión.
 
-| Categoría | Archivos | Casos existentes |
+#### Resultados automatizados
+
+| Categoría | Archivos | Aprobadas | Fallidas |
+| --- | ---: | ---: | ---: |
+| Unitarias | 8 | 95 | 0 |
+| Integración | 8 | 69 | 0 |
+| Navegador | 1 | 24 | 0 |
+| **Total** | **17** | **188** | **0** |
+
+| Ejecución | Resultado | Duración |
+| --- | --- | ---: |
+| Pruebas específicas de Slide | 17/17 | 394,92 ms |
+| Pruebas unitarias completas | 95/95 | 2,60 s |
+| Suite completa de Node.js | 164/164 | 12,18 s |
+| Pruebas de navegador | 24/24 | 239,10 ms |
+| TypeScript | Sin errores | — |
+
+No se registraron fallos, cancelaciones ni omisiones en las pruebas de Node.js.
+
+#### Validación multimedia
+
+**Configuración:**
+
+- Tres escenas: imagen, video e imagen.
+- Resolución: 720 x 1280.
+- FPS: 30.
+- Duración original: 300 fotogramas.
+- Superposición: 9 fotogramas por transición.
+- Duración resultante: 282 fotogramas.
+- Motor: HyperFrames 0.10.8.
+- Renderizado por software con dos workers.
+- Sin títulos ni audio.
+
+| Dirección | Evaluación visual | Tiempo de renderizado |
+| --- | --- | ---: |
+| Left | Aprobada | 21,7 s |
+| Right | Aprobada | 22,1 s |
+| Up | Aprobada | 22,4 s |
+| Down | Aprobada | 21,7 s |
+
+Los cuatro resultados conservaron:
+
+- Resolución vertical de 720 x 1280.
+- Frecuencia de 30 FPS.
+- Duración de 9,4 segundos.
+- Códec H.264.
+- Formato de píxel yuv420p.
+
+Las cuatro direcciones superaron las comprobaciones de lint y runtime.
+
+Durante la primera comprobación de Slide Down se registró una advertencia de inicialización por superar el tiempo límite de 45 segundos. La validación se repitió con un límite de 90 segundos y finalizó correctamente. La causa exacta de la advertencia inicial no fue determinada.
+
+Los tiempos corresponden a ejecuciones individuales del entorno de desarrollo y no constituyen un benchmark formal.
+
+### 9.3. Transiciones entre videos superpuestos
+
+**Fecha:** 5 de diciembre de 2026.
+
+**Tipo:** validación de integración multimedia de ejecución manual.
+
+**Configuración:** [media-test-video-overlap.json](../configs/media-test-video-overlap.json)
+
+**Objetivo:** verificar el procesamiento simultáneo de dos recursos de video durante las transiciones Dissolve y Slide Left.
+
+#### Recursos y configuración
+
+Se utilizaron dos segmentos independientes del mismo video original.
+
+| Parámetro | Video 1 | Video 2 |
 | --- | ---: | ---: |
-| Unitarias | 8 | 95 |
-| Integración | 8 | 69 |
-| Navegador | 1 | 24 |
-| Total | 17 | 188 |
+| Inicio en la fuente original | 0 s | 3 s |
+| Duración | 3 s | 4 s |
+| Fotogramas preparados | 90 | 120 |
+| Resolución | 720 x 1280 | 720 x 1280 |
+| FPS | 30 | 30 |
+| Códec | H.264 | H.264 |
+| Formato de píxel | yuv420p | yuv420p |
+| Audio | No | No |
 
-Resultados de la validación de Slide:
+Configuración del renderizado:
 
-- 17 pruebas nuevas aprobadas.
-- 164 pruebas Node.js aprobadas.
-- 0 fallos, cancelaciones u omisiones.
-- TypeScript sin errores.
-- Cuatro direcciones validadas mediante renderizado real.
+- HyperFrames 0.10.8.
+- Dos workers.
+- Renderizado por software.
+- Superposición de nueve fotogramas.
+- Sin títulos ni audio.
 
-La suite completa de Node.js tardó aproximadamente 12,18 segundos en el entorno de desarrollo.
+#### Planificación temporal
 
-Las 24 pruebas de navegador corresponden a la validación independiente del motor de textos.
+| Escena | Inicio | Fin exclusivo | Duración |
+| --- | ---: | ---: | ---: |
+| Video 1 | 0 | 90 | 90 fotogramas |
+| Video 2 | 81 | 201 | 120 fotogramas |
 
-## 14. Limitaciones actuales
+La superposición comprende los fotogramas 81 a 89, ambos inclusive.
+
+| Parámetro | Valor |
+| --- | ---: |
+| Duración original | 210 fotogramas |
+| Duración original en segundos | 7 s |
+| Superposición | 9 fotogramas |
+| Duración de la transición | 0,3 s |
+| Duración resultante | 201 fotogramas |
+| Duración resultante en segundos | 6,7 s |
+
+#### Módulos involucrados
+
+- [prepare-composition.ts](../src/composition/prepare-composition.ts)
+- [video.ts](../src/media/video.ts)
+- [build-overlap-timeline.ts](../src/hyperframes/build-overlap-timeline.ts)
+- [build-dissolve-project.ts](../src/hyperframes/build-dissolve-project.ts)
+- [build-slide-project.ts](../src/hyperframes/build-slide-project.ts)
+
+#### Procedimiento de validación
+
+1. Cargar la configuración multimedia.
+2. Preparar los dos segmentos mediante FFmpeg.
+3. Verificar los recursos preparados mediante FFprobe.
+4. Generar las composiciones Dissolve y Slide Left.
+5. Ejecutar HyperFrames lint.
+6. Ejecutar HyperFrames check.
+7. Renderizar ambas composiciones.
+8. Verificar las métricas de extracción y captura.
+9. Inspeccionar los resultados mediante FFprobe.
+10. Evaluar visualmente los videos exportados.
+
+La configuración JSON utiliza Fade para mantener la compatibilidad con el contrato multimedia existente. Las transiciones Dissolve y Slide se seleccionan mediante sus generadores experimentales.
+
+#### Resultados
+
+| Indicador | Dissolve | Slide Left |
+| --- | ---: | ---: |
+| Videos identificados | 2 | 2 |
+| Videos procesados | 2 | 2 |
+| Fotogramas extraídos | 210 | 210 |
+| Cobertura mínima de extracción | 100% | 100% |
+| Reintentos de extracción | 0 | 0 |
+| Fotogramas finales | 201 | 201 |
+| Duración | 6,7 s | 6,7 s |
+| Resolución | 720 x 1280 | 720 x 1280 |
+| FPS | 30 | 30 |
+| Códec | H.264 | H.264 |
+| Formato de píxel | yuv420p | yuv420p |
+| Tiempo de extracción | 0,884 s | 0,865 s |
+| Tiempo de captura | 17,798 s | 17,879 s |
+| Tiempo de renderizado | 20,3 s | 20,4 s |
+| Errores de lint | 0 | 0 |
+| Advertencias de lint | 0 | 0 |
+| Errores de runtime | 0 | 0 |
+| Advertencias de runtime | 0 | 0 |
+| Incidencias de layout | 0 | 0 |
+| Errores de motion | 0 | 0 |
+| Evaluación visual | Aprobada | Aprobada |
+
+Ambos generadores completaron la validación sin modificaciones adicionales.
+
+Los resultados coincidieron con la planificación temporal y las características multimedia esperadas.
+
+#### Archivos generados
+
+    poc/outputs/
+    ├── composition-video-overlap-prepared/
+    ├── composition-video-overlap-dissolve/
+    ├── composition-video-overlap-slide/
+    ├── video-overlap-dissolve.mp4
+    └── video-overlap-slide.mp4
+
+Los recursos originales, archivos preparados y resultados multimedia se mantienen localmente y no forman parte del repositorio.
+
+#### Observaciones y limitaciones
+
+- Dissolve resultó poco perceptible debido a la similitud visual de los segmentos utilizados.
+- Slide Left presentó un desplazamiento correcto entre los dos videos.
+- No se detectaron defectos visuales durante la revisión manual.
+- El compilador informó intervalos extensos entre fotogramas clave, de aproximadamente tres y cuatro segundos.
+- No se realizaron mediciones de consumo máximo de RAM.
+- No se realizaron múltiples repeticiones para evaluar el rendimiento.
+- No se validaron videos provenientes de fuentes originales diferentes.
+- No se validaron Slide Right, Up y Down con dos videos superpuestos.
+- No se realizó una comparación automática de fotogramas renderizados.
+- La integración de títulos y audio permanece pendiente.
+
+**Resultado:** aprobado dentro de las condiciones experimentales evaluadas.
+
+Esta validación no incorpora nuevos casos a la suite automatizada. El inventario permanece en 188 pruebas.
+
+## 10. Matriz de regresión
+
+| Cambio realizado | Suites y validaciones relacionadas |
+| --- | --- |
+| Duración o límites de escenas | build-timeline y build-overlap-timeline |
+| Fundido al fondo | build-fade-transition y fade-transition-integration |
+| Fundido cruzado | build-dissolve-project y build-overlap-timeline |
+| Desplazamiento entre escenas | build-slide-project y build-overlap-timeline |
+| Generación de HTML | build-media-project y generadores afectados |
+| Tipografía y posicionamiento | title-preferences, custom-title-preferences y text-layout |
+| Lectura de configuraciones | load-media-test-config y load-motion-test-config |
+| Procesamiento de imágenes | image y prepare-composition |
+| Procesamiento de videos | video y prepare-composition |
+| Superposición de videos | build-overlap-timeline, build-dissolve-project, build-slide-project y validación multimedia de la sección 9.3 |
+| Marcas temporales de subtítulos | normalize-timestamps |
+| Exportación de subtítulos | export-subtitles |
+
+Las modificaciones que afecten la representación visual de textos requieren ejecutar las pruebas de navegador.
+
+Los cambios en motores de animación, transiciones o composición multimedia requieren complementar las pruebas estructurales con renderizados reales.
+
+## 11. Criterios de mantenimiento y aceptación
+
+- Mantener las pruebas separadas del código funcional.
+- Conservar la organización por módulo y alcance.
+- Utilizar el sufijo .test.ts para pruebas TypeScript.
+- Utilizar el sufijo .test.html para las pruebas HTML existentes.
+- Mantener nombres descriptivos en inglés.
+- Mantener comentarios y documentación en español.
+- Incorporar pruebas acordes con el alcance y riesgo de cada modificación.
+- Evitar dependencias entre casos de prueba.
+- Proteger recursos originales y resultados existentes.
+- Utilizar directorios temporales aislados cuando corresponda.
+- Limpiar los recursos temporales al finalizar.
+- Evitar dependencias innecesarias de servicios externos.
+- Incorporar pruebas de regresión al corregir errores reproducibles.
+- Actualizar este catálogo cuando cambien las pruebas.
+- Registrar los resultados y limitaciones de las validaciones multimedia.
+- Excluir del repositorio los recursos privados y resultados generados.
+
+Antes de registrar cambios funcionales:
+
+1. Ejecutar las pruebas específicas de los módulos afectados.
+2. Ejecutar la suite completa de Node.js.
+3. Comprobar TypeScript.
+4. Ejecutar las pruebas de navegador cuando corresponda.
+5. Validar los resultados multimedia cuando corresponda.
+6. Actualizar la documentación afectada.
+7. Revisar los cambios preparados para el commit.
+
+Las pruebas fallidas deben analizarse y resolverse antes de integrar cambios relacionados.
+
+Durante el MVP, cada aplicación o paquete del monorepositorio conservará sus propias pruebas en un directorio tests/.
+
+Las pruebas transversales de la aplicación completa podrán organizarse en el directorio tests/ de la raíz del repositorio.
+
+Consultar la [especificación de ingeniería de software](../../docs/software-engineering-specification.md) para conocer los criterios generales de aceptación y Definition of Done.
+
+## 12. Estado y limitaciones
+
+### 12.1. Estado de las transiciones
+
+| Transición | Imágenes y video | Dos videos | Títulos | Audio integrado |
+| --- | --- | --- | --- | --- |
+| Cut | Validado | Pendiente de validación específica | Validado | Pendiente |
+| Fade | Validado | Pendiente de validación específica | Validado | Pendiente |
+| Dissolve | Validado | Validado experimentalmente | Pendiente | Pendiente |
+| Slide | Cuatro direcciones validadas | Left validado experimentalmente | Pendiente | Pendiente |
+
+La validación experimental de dos videos corresponde a segmentos independientes de una misma fuente original.
+
+### 12.2. Limitaciones de la infraestructura de pruebas
 
 - No existe una medición formal de cobertura de código.
-- Las pruebas de navegador requieren comprobar visualmente su informe.
+- Las pruebas de navegador requieren comprobación visual de su informe.
 - No existe una suite E2E automatizada del MVP.
-- La calidad estética de videos renderizados todavía requiere evaluación visual.
-- Las pruebas HTML de transiciones no comparan automáticamente fotogramas renderizados.
-- La calidad y naturalidad de las voces requieren evaluación auditiva.
-- La precisión acústica de los subtítulos requiere validaciones adicionales.
-- La sincronización completa entre escenas, narración, música y subtítulos todavía debe validarse.
-- No se garantiza la ausencia de errores únicamente por aprobar las pruebas existentes.
+- Las pruebas estructurales de transiciones no comparan automáticamente los fotogramas renderizados.
+- La evaluación estética y sonora requiere revisión humana.
+- Las validaciones de rendimiento requieren mediciones repetibles de CPU, RAM, disco y tiempo de procesamiento.
 
-Las nuevas pruebas se incorporarán progresivamente según las funcionalidades y riesgos de cada etapa.
+### 12.3. Validaciones funcionales pendientes
+
+- Integración de títulos durante Dissolve y Slide.
+- Integración de narración, música y subtítulos.
+- Sincronización completa de elementos multimedia.
+- Política definitiva de duración de escenas superpuestas.
+- Integración de las transiciones experimentales en un contrato JSON común.
+- Validación de videos superpuestos provenientes de fuentes originales diferentes.
+- Validación integral de los flujos de creación y exportación desde la futura interfaz.
+
+Las pruebas y validaciones se ampliarán conforme avance la implementación de Kinetik.
