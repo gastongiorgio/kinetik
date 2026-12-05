@@ -3,8 +3,8 @@ import { test } from "node:test";
 import {
   mediaTestSchema,
   type MediaTestConfig,
-} from "../schemas/media-test.schema.js";
-import { buildTimeline } from "./build-timeline.js";
+} from "../../../src/schemas/media-test.schema.js";
+import { buildTimeline } from "../../../src/composition/build-timeline.js";
 
 /**
  * Genera una configuración válida e independiente

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
     normalizeSubtitles,
     type NormalizeSubtitlesOptions,
-} from "./normalize-timestamps.js";
+} from "../../../src/subtitles/normalize-timestamps.js";
 
 const options: NormalizeSubtitlesOptions = {
     engineVersion: "1.9.6",

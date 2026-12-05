@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import sharp from "sharp";
-import { runProcess } from "../process/run-process.js";
-import { prepareComposition } from "./prepare-composition.js";
+import { runProcess } from "../../../src/process/run-process.js";
+import { prepareComposition } from "../../../src/composition/prepare-composition.js";
 
 // Evita bloqueos de archivos temporales durante
 // las pruebas de Sharp en Windows.

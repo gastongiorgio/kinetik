@@ -9,7 +9,11 @@
     "doctor": "tsx src/diagnostics/doctor.ts",
     "render:test": "tsx src/render-test.ts",
     "render:hyperframes:test": "tsx src/render-hyperframes-test.ts",
-    "subtitles:generate": "tsx src/subtitles/generate-subtitles.ts"
+    "subtitles:generate": "tsx src/subtitles/generate-subtitles.ts",
+    "test": "tsx --test --test-concurrency=1 \"tests/unit/**/*.test.ts\" \"tests/integration/**/*.test.ts\"",
+    "test:unit": "tsx --test --test-concurrency=1 \"tests/unit/**/*.test.ts\"",
+    "test:integration": "tsx --test --test-concurrency=1 \"tests/integration/**/*.test.ts\"",
+    "test:browser": "powershell -NoProfile -Command \"Start-Process -FilePath (Resolve-Path 'tests/browser/composition/text-layout.test.html').Path\""
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

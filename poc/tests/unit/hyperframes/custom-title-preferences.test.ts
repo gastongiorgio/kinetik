@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { PreparedComposition } from "../composition/prepare-composition.js";
-import { buildMediaProjectHtml } from "./build-media-project.js";
+import type { PreparedComposition } from "../../../src/composition/prepare-composition.js";
+import { buildMediaProjectHtml } from "../../../src/hyperframes/build-media-project.js";
 
 /**
  * Composición sintética para comprobar las preferencias

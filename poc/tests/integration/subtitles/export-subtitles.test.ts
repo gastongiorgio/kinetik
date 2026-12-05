@@ -8,12 +8,12 @@ import {
     buildSrt,
     exportSubtitles,
     formatSrtTimestamp,
-} from "./export-subtitles.js";
+} from "../../../src/subtitles/export-subtitles.js";
 
 import {
     subtitlesSchema,
     type Subtitles,
-} from "../schemas/subtitles.schema.js";
+} from "../../../src/schemas/subtitles.schema.js";
 
 const subtitles: Subtitles = {
     schemaVersion: 1,

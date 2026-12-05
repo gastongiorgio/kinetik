@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildOverlapTimeline } from "./build-overlap-timeline.js";
+import { buildOverlapTimeline } from "../../../src/hyperframes/build-overlap-timeline.js";
 
 /**
  * Composición equivalente a la prueba multimedia

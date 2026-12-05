@@ -4,7 +4,7 @@ Aplicación web local para crear, procesar y exportar contenido multimedia media
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.2 — ampliación de requisitos | Propuesto para validación final | 4 de diciembre de 2026 |
+| 1.3 — organización y estrategia de pruebas | Propuesto para validación final | 5 de diciembre de 2026 |
 
 ### Propósito
 
@@ -21,6 +21,8 @@ Documento de planificación, no versión 1.0 del software. No se han ejecutado b
 Edición 1.1 | 01/12/2026 | Revisión editorial: enfoque exclusivo en el producto, ejemplos genéricos y métricas independientes del contexto de uso.
 
 Edición 1.2 | 04/12/2026 | Ampliación de requisitos: zonas seguras configurables, guías visuales, perfiles reutilizables y composición automática. Afecta RF-29, RN-28–30, HU-25, CP-023–028, POC-013, POC-016 y EP-19.
+
+Edición 1.3 | 05/12/2026 | Separación del código fuente y las pruebas, clasificación por tipo y módulo, comandos de ejecución y catálogo de pruebas. Afecta RNF-05, organización del repositorio, estrategia de pruebas y Definition of Done.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -476,6 +478,16 @@ Rutas provisionales. Definir códigos 400/404/409/422 según caso, manejo de ide
 
 pnpm Workspaces, un lockfile, Node LTS compatible, dependencias declaradas por paquete, .env.example, no node_modules ni datos privados en Git. Crear carpetas conforme se necesiten. Scripts propuestos: dev, build, test, lint, typecheck, poc, doctor, db:migrate.
 
+### Organización del código y las pruebas
+
+Cada aplicación o paquete del monorepositorio mantendrá su código funcional en `src/` y sus pruebas en `tests/`. Los directorios de pruebas conservarán los nombres de los módulos del código fuente para facilitar su localización.
+
+Las pruebas se clasificarán en `unit/`, `integration/`, `browser/`, `e2e/` o `performance/`, según corresponda. Los directorios se crearán únicamente cuando sean necesarios.
+
+Las pruebas transversales que involucren varias aplicaciones o paquetes podrán ubicarse en `tests/` en la raíz del monorepositorio. No se requiere un paquete independiente para las pruebas de cada módulo.
+
+La organización aplicada durante la POC se documenta en la [guía y catálogo de pruebas](../poc/tests/README.md).
+
 ![Launcher](assets/launcher.png)
 
 PoC: instalación manual nativa. MVP: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
@@ -621,6 +633,24 @@ La manipulación de guías y elementos se limitará a las capacidades admitidas 
 
 ## 14 — Pruebas
 
+### Convenciones de organización y ejecución
+
+- Mantener las pruebas separadas del código funcional y clasificadas por tipo y módulo.
+- Utilizar nombres descriptivos en inglés y el sufijo `.test.ts` o `.test.tsx` para pruebas TypeScript.
+- Conservar el sufijo `.test.html` para las pruebas HTML existentes de la POC.
+- Verificar comportamientos válidos, errores, casos límite y regresiones.
+- Utilizar recursos de prueba aislados y proteger los archivos originales.
+- Mantener un catálogo actualizado que identifique los módulos, casos comprobados, dependencias y comandos de ejecución.
+- Ejecutar las pruebas afectadas y las regresiones correspondientes antes de registrar cambios.
+
+Durante la POC se utiliza Node.js Test Runner con TypeScript y TSX, además de pruebas HTML ejecutadas en un navegador real. Vitest, React Testing Library, Supertest y Playwright corresponden a la estrategia prevista para el MVP.
+
+Los comandos disponibles durante la POC son `pnpm test`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:browser` y `pnpm typecheck`.
+
+`pnpm test` ejecuta las pruebas unitarias y de integración. Las pruebas de navegador se abren mediante un comando independiente y requieren verificar visualmente su informe.
+
+Consultar la [guía y catálogo de pruebas de la POC](../poc/tests/README.md).
+
 ### Plan de verificación y productividad
 
 | Nivel | Estrategia |
@@ -671,7 +701,7 @@ Registrar preparación creativa, selección de archivos, configuración, correcc
 
 #### Definition of Done
 
-Cumple requisitos y aceptación; respeta arquitectura y reglas; pruebas correspondientes pasan; maneja errores sin regresiones conocidas; documentación necesaria y commits versionados. En medios, además revisión estética, sonora y sincronización. No exigir cobertura 100% ni TDD estricto.
+Cumple requisitos y aceptación; respeta arquitectura y reglas; pruebas correspondientes pasan; maneja errores sin regresiones conocidas; documentación necesaria y commits versionados. En medios, además revisión estética, sonora y sincronización. Las funcionalidades nuevas y las correcciones deben incorporar o actualizar las pruebas correspondientes según su alcance y riesgo. Mantener actualizado el catálogo de pruebas cuando cambien los casos comprobados. No exigir cobertura 100% ni TDD estricto.
 
 #### Aceptación integral
 

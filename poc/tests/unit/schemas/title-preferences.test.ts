@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { titlePreferencesSchema } from "./media-test.schema.js";
+import { titlePreferencesSchema } from "../../../src/schemas/media-test.schema.js";
 
 test("title preferences preserve previous default values", () => {
   const result = titlePreferencesSchema.parse({});

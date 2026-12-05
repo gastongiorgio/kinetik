@@ -21,6 +21,10 @@
     "typecheck": "pnpm -r run typecheck",
     "doctor": "pnpm --filter @kinetik/poc run doctor",
     "render:test": "pnpm --filter @kinetik/poc run render:test",
-    "render:hyperframes:test": "pnpm --filter @kinetik/poc run render:hyperframes:test"
+    "render:hyperframes:test": "pnpm --filter @kinetik/poc run render:hyperframes:test",
+    "test": "pnpm --filter @kinetik/poc run test",
+    "test:unit": "pnpm --filter @kinetik/poc run test:unit",
+    "test:integration": "pnpm --filter @kinetik/poc run test:integration",
+    "test:browser": "pnpm --filter @kinetik/poc run test:browser"
   }
 }

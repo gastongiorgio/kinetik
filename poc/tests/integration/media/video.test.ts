@@ -11,11 +11,11 @@ import {
   test,
   type TestContext,
 } from "node:test";
-import { runProcess } from "../process/run-process.js";
+import { runProcess } from "../../../src/process/run-process.js";
 import {
   inspectVideo,
   prepareVideo,
-} from "./video.js";
+} from "../../../src/media/video.js";
 
 /**
  * Crea un directorio temporal independiente

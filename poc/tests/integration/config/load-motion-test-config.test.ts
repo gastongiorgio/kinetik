@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadMotionTestConfig } from "./load-motion-test-config.js";
+import { loadMotionTestConfig } from "../../../src/config/load-motion-test-config.js";
 
 /**
  * Resuelve la ruta absoluta de una configuración de prueba.
@@ -10,7 +10,7 @@ import { loadMotionTestConfig } from "./load-motion-test-config.js";
  * @returns Ruta absoluta del archivo.
  */
 function getConfigPath(fileName: string): string {
-  return fileURLToPath(new URL(`../../configs/${fileName}`, import.meta.url));
+  return fileURLToPath(new URL(`../../../configs/${fileName}`, import.meta.url));
 }
 
 test("loads the default configuration", async () => {

@@ -4,9 +4,9 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { CompositionPreparationResult, PreparedComposition, PreparedScene } from "../composition/prepare-composition.js";
-import { buildFadeTransitionPlan } from "./build-fade-transition.js";
-import { buildMediaProjectHtml, writeMediaProject } from "./build-media-project.js";
+import type { CompositionPreparationResult, PreparedComposition, PreparedScene } from "../../../src/composition/prepare-composition.js";
+import { buildFadeTransitionPlan } from "../../../src/hyperframes/build-fade-transition.js";
+import { buildMediaProjectHtml, writeMediaProject } from "../../../src/hyperframes/build-media-project.js";
 
 /**
  * Crea una composición sintética de dos escenas
@@ -303,8 +303,8 @@ test("writeMediaProject copies both local scripts and preserves resources", asyn
     includeTransitions: true,
   });
 
-  const gsapSource = new URL("../../node_modules/gsap/dist/gsap.min.js", import.meta.url);
-  const layoutSource = new URL("../composition/text-layout.js", import.meta.url);
+  const gsapSource = new URL("../../../node_modules/gsap/dist/gsap.min.js", import.meta.url);
+  const layoutSource = new URL("../../../src/composition/text-layout.js", import.meta.url);
 
   const gsapPath = join(prepared.outputDirectory, "assets", "gsap.min.js");
   const layoutPath = join(prepared.outputDirectory, "assets", "text-layout.js");

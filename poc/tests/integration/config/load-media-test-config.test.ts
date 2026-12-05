@@ -12,7 +12,7 @@ import {
   test,
   type TestContext,
 } from "node:test";
-import { loadMediaTestConfig } from "./load-media-test-config.js";
+import { loadMediaTestConfig } from "../../../src/config/load-media-test-config.js";
 
 /**
  * Prepara un entorno temporal independiente

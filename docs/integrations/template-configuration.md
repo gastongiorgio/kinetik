@@ -33,7 +33,7 @@ Los contratos de configuración permanecen independientes del motor visual para 
 | --- | --- |
 | motion-test.schema.ts | Definición y validación del contrato. |
 | load-motion-test-config.ts | Lectura y validación de archivos JSON. |
-| load-motion-test-config.test.ts | Pruebas automatizadas. |
+| [load-motion-test-config.test.ts](../../poc/tests/integration/config/load-motion-test-config.test.ts) | Pruebas automatizadas de integración. |
 | index.html | Declaración de variables y estructura visual. |
 | animation.js | Personalización y animaciones. |
 | render-video.ts | Adaptación y ejecución de HyperFrames. |
@@ -84,7 +84,7 @@ La configuración inválida debe ser rechazada antes de iniciar el motor visual,
 ### Pruebas automatizadas
 
 ```powershell
-pnpm --filter "@kinetik/poc" exec tsx --test src/config/load-motion-test-config.test.ts
+pnpm --filter "@kinetik/poc" exec tsx --test tests/integration/config/load-motion-test-config.test.ts
 ```
 
 ## Resultados

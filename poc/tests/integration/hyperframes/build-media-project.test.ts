@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import type { PreparedComposition } from "../composition/prepare-composition.js";
-import { buildMediaProjectHtml, writeMediaProject } from "./build-media-project.js";
+import type { PreparedComposition } from "../../../src/composition/prepare-composition.js";
+import { buildMediaProjectHtml, writeMediaProject } from "../../../src/hyperframes/build-media-project.js";
 
 /**
  * Manifiesto sintético independiente de archivos
@@ -457,7 +457,7 @@ test("empty titles do not generate timeline clips", () => {
 
 test("writeMediaProject copies the original text layout engine", async (t) => {
     const prepared = await createProjectFixture(t);
-    const source = new URL("../composition/text-layout.js", import.meta.url);
+    const source = new URL("../../../src/composition/text-layout.js", import.meta.url);
     const original = await readFile(source);
 
     const result = await writeMediaProject(prepared, { includeTitles: true });

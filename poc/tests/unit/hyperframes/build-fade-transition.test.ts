@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildFadeTransitionPlan } from "./build-fade-transition.js";
+import { buildFadeTransitionPlan } from "../../../src/hyperframes/build-fade-transition.js";
 
 /**
  * Línea temporal sintética equivalente a la

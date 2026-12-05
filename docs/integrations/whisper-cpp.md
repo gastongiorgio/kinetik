@@ -138,9 +138,7 @@ poc/src/
     ├── transcribe-audio.ts
     ├── normalize-timestamps.ts
     ├── export-subtitles.ts
-    ├── generate-subtitles.ts
-    ├── normalize-timestamps.test.ts
-    └── export-subtitles.test.ts
+    └── generate-subtitles.ts
 ```
 
 El módulo reutiliza las utilidades existentes de ejecución de procesos externos y análisis multimedia.
@@ -339,6 +337,8 @@ En la implementación actual, la ausencia de una marca DTW necesaria para recons
 
 ## 14. Pruebas automatizadas
 
+Las pruebas se organizan por tipo y módulo fuera del código fuente. Consultar la [guía y catálogo de pruebas](../../poc/tests/README.md) para conocer los casos comprobados y los comandos disponibles.
+
 Verificar TypeScript:
 
 ```powershell
@@ -348,13 +348,13 @@ pnpm --filter @kinetik/poc typecheck
 Ejecutar las pruebas de subtítulos:
 
 ```powershell
-pnpm --filter @kinetik/poc exec tsx --test src/subtitles/normalize-timestamps.test.ts src/subtitles/export-subtitles.test.ts
+pnpm --filter @kinetik/poc exec tsx --test tests/unit/subtitles/normalize-timestamps.test.ts tests/integration/subtitles/export-subtitles.test.ts
 ```
 
 Ejecutar las pruebas de regresión:
 
 ```powershell
-pnpm --filter @kinetik/poc exec tsx --test src/config/load-motion-test-config.test.ts src/subtitles/normalize-timestamps.test.ts src/subtitles/export-subtitles.test.ts
+pnpm --filter @kinetik/poc exec tsx --test tests/integration/config/load-motion-test-config.test.ts tests/unit/subtitles/normalize-timestamps.test.ts tests/integration/subtitles/export-subtitles.test.ts
 ```
 
 Resultados obtenidos durante la POC:

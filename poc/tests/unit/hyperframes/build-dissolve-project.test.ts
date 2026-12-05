@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { PreparedComposition, PreparedScene } from "../composition/prepare-composition.js";
-import { buildDissolveProject } from "./build-dissolve-project.js";
-import { buildOverlapTimeline } from "./build-overlap-timeline.js";
+import type { PreparedComposition, PreparedScene } from "../../../src/composition/prepare-composition.js";
+import { buildDissolveProject } from "../../../src/hyperframes/build-dissolve-project.js";
+import { buildOverlapTimeline } from "../../../src/hyperframes/build-overlap-timeline.js";
 
 /**
  * Crea una composición sintética equivalente a
