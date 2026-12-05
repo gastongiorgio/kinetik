@@ -1,0 +1,77 @@
+{
+    "schemaVersion": 1,
+    "visualStyle": "realistic",
+    "canvas": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+    },
+    "preferences": {
+        "backgroundColor": "#101319",
+        "fit": "cover",
+        "title": {
+            "position": "auto",
+            "size": "auto",
+            "alignment": "center",
+            "color": "#FACC15"
+        },
+        "transition": {
+            "type": "fade",
+            "durationFrames": 9
+        }
+    },
+    "scenes": [
+        {
+            "id": "scene-01",
+            "durationFrames": 128,
+            "title": "¿A dónde va tu dinero?",
+            "resource": {
+                "type": "image",
+                "path": "../../kinetik-data/fixtures/media/realistic/scene-01.png",
+                "visualStyle": "realistic"
+            }
+        },
+        {
+            "id": "scene-02",
+            "durationFrames": 135,
+            "title": "Controlá tus gastos",
+            "resource": {
+                "type": "video",
+                "path": "../../kinetik-data/fixtures/media/realistic/source.mp4",
+                "visualStyle": "realistic",
+                "startSeconds": 0
+            }
+        },
+        {
+            "id": "scene-03",
+            "durationFrames": 216,
+            "title": "Ahorrá el 10%",
+            "resource": {
+                "type": "image",
+                "path": "../../kinetik-data/fixtures/media/realistic/scene-03.jpg",
+                "visualStyle": "realistic"
+            }
+        },
+        {
+            "id": "scene-04",
+            "durationFrames": 219,
+            "title": "Construí tu futuro",
+            "resource": {
+                "type": "video",
+                "path": "../../kinetik-data/fixtures/media/realistic/source.mp4",
+                "visualStyle": "realistic",
+                "startSeconds": 3.9
+            }
+        },
+        {
+            "id": "scene-05",
+            "durationFrames": 202,
+            "title": "Empezá hoy",
+            "resource": {
+                "type": "image",
+                "path": "../../kinetik-data/fixtures/media/realistic/scene-01.png",
+                "visualStyle": "realistic"
+            }
+        }
+    ]
+}

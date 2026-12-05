@@ -178,20 +178,26 @@ export const mediaSceneSchema = z.strictObject({
 });
 
 /**
- * Contrato de configuración multimedia de la PoC.
+ * Contrato de configuración multimedia de la POC.
  *
- * Mantiene la resolución y los FPS utilizados
- * durante las pruebas anteriores de HyperFrames.
+ * Admite composiciones verticales HD y Full HD a 30 FPS.
  */
 export const mediaTestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   visualStyle: visualStyleSchema,
 
-  canvas: z.strictObject({
-    width: z.literal(720),
-    height: z.literal(1280),
-    fps: z.literal(30),
-  }),
+  canvas: z.union([
+    z.strictObject({
+      width: z.literal(720),
+      height: z.literal(1280),
+      fps: z.literal(30)
+    }),
+    z.strictObject({
+      width: z.literal(1080),
+      height: z.literal(1920),
+      fps: z.literal(30)
+    })
+  ]),
 
   preferences: z.strictObject({
     backgroundColor: colorSchema.default("#101319"),
