@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 
 export function NotFoundPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+    <main className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-6 text-center">
       <p className="text-sm font-medium text-primary">Error 404</p>
 
       <h1 className="text-2xl font-semibold">Página no encontrada</h1>

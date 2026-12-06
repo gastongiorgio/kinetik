@@ -1,42 +1,26 @@
-import { ThemeToggle } from '@/components/theme/theme-toggle';
-import { ThemeProvider } from '@/theme/theme-provider';
-import './App.css';
-
 export default function App() {
   return (
-    <ThemeProvider>
-      <main className="app bg-background text-foreground">
-        <section className="relative w-full max-w-md space-y-5 rounded-xl border bg-card p-8 text-card-foreground">
-          <div className="absolute top-3 right-3">
-            <ThemeToggle />
-          </div>
+    <main className="mx-auto w-full max-w-5xl space-y-6 p-6 lg:p-8">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">Kinetik</h1>
 
-          <img
-            src="/kinetik-icon.png"
-            alt=""
-            width={64}
-            height={64}
-            className="mx-auto size-16 rounded-xl"
-          />
+        <p className="text-muted-foreground">
+          Plataforma de producción multimedia.
+        </p>
+      </div>
 
-          <h1 className="text-3xl font-semibold tracking-tight">Kinetik</h1>
+      <section className="space-y-3 rounded-xl border bg-card p-6 text-card-foreground">
+        <h2 className="text-lg font-semibold">Inicio</h2>
 
-          <p className="text-muted-foreground">
-            Plataforma de producción multimedia.
-          </p>
+        <p className="text-muted-foreground">
+          Seleccioná un módulo del menú lateral para acceder a su espacio de
+          trabajo.
+        </p>
 
-          <div className="flex items-center justify-center gap-2 border-t pt-5">
-            <span
-              className="size-2 rounded-full bg-success"
-              aria-hidden="true"
-            />
-
-            <p className="text-xs text-muted-foreground">
-              Entorno de desarrollo
-            </p>
-          </div>
-        </section>
-      </main>
-    </ThemeProvider>
+        <p className="border-t pt-4 text-xs text-muted-foreground">
+          Entorno de desarrollo
+        </p>
+      </section>
+    </main>
   );
 }
