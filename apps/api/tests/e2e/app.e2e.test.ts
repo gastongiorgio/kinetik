@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -21,6 +22,14 @@ describe('AppController (e2e)', () => {
       .get('/')
       .expect(200)
       .expect('Hello World!');
+  });
+
+  it('loads validated test configuration', () => {
+    const configService = app.get(ConfigService);
+
+    expect(configService.getOrThrow<number>('PORT')).toBe(3000);
+    expect(configService.getOrThrow<number>('DB_PORT')).toBe(5432);
+    expect(configService.getOrThrow<string>('DB_NAME')).toBe('kinetik_test');
   });
 
   afterEach(async () => {

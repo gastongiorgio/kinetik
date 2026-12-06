@@ -37,6 +37,18 @@ Ejecutar los siguientes comandos desde la raíz del repositorio.
 | `pnpm --filter @kinetik/api run validate` | Ejecutar todas las validaciones del backend. |
 | `pnpm --filter @kinetik/api run format` | Aplicar el formato de código. |
 
+## Configuración del entorno
+
+Crear un archivo `.env` dentro de `apps/api/` utilizando `.env.example` como plantilla.
+
+Completar las credenciales correspondientes a la instalación local de PostgreSQL.
+
+Las variables se cargan mediante ConfigModule y se validan con Zod antes de iniciar la aplicación.
+
+El archivo `.env` es privado y no debe incorporarse al control de versiones.
+
+Las pruebas E2E utilizan variables de entorno independientes de la configuración local.
+
 ## Servidor local
 
 El servidor escucha por defecto en `http://127.0.0.1:3000`.
