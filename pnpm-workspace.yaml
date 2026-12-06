@@ -1,9 +1,12 @@
 packages:
-  - "apps/*"
-  - "packages/*"
-  - "poc"
+  - apps/*
+  - packages/*
+  - poc
 
 allowBuilds:
   esbuild: false
+
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
 
 sharedWorkspaceLockfile: true

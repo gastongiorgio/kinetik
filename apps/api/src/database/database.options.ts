@@ -1,0 +1,32 @@
+import { fileURLToPath } from 'node:url';
+import type { DataSourceOptions } from 'typeorm';
+import type { EnvironmentVariables } from '../config/env.schema.js';
+
+type DatabaseEnvironment = Pick<
+  EnvironmentVariables,
+  'DB_HOST' | 'DB_PORT' | 'DB_NAME' | 'DB_USER' | 'DB_PASSWORD'
+>;
+
+const migrationsPath = fileURLToPath(
+  new URL('../../../../database/migrations/', import.meta.url)
+).replaceAll('\\', '/');
+
+export function createDatabaseOptions(config: DatabaseEnvironment) {
+  return {
+    type: 'postgres',
+    host: config.DB_HOST,
+    port: config.DB_PORT,
+    database: config.DB_NAME,
+    username: config.DB_USER,
+    password: config.DB_PASSWORD,
+    synchronize: false,
+    dropSchema: false,
+    migrationsRun: false,
+    installExtensions: false,
+    logging: false,
+    connectTimeoutMS: 5000,
+    migrations: [`${migrationsPath}*.js`],
+    migrationsTableName: 'migrations',
+    migrationsTransactionMode: 'all'
+  } satisfies DataSourceOptions;
+}

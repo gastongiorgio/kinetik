@@ -1,0 +1,370 @@
+# Kinetik API
+
+Backend y API REST de Kinetik, desarrollado con NestJS y TypeScript como parte del monorepositorio administrado mediante pnpm Workspaces.
+
+## Estado de implementación
+
+La infraestructura inicial del backend está implementada.
+
+Actualmente proporciona configuración validada del entorno, conexión con PostgreSQL, infraestructura de migraciones, comprobación de disponibilidad y pruebas automatizadas.
+
+Los módulos funcionales del dominio multimedia se incorporarán incrementalmente.
+
+## Stack tecnológico
+
+- Node.js 24
+- NestJS 12
+- Express
+- TypeScript 6
+- PostgreSQL 17
+- TypeORM
+- Zod
+- Vitest
+- Supertest
+- ESLint
+- Prettier
+
+## Estructura
+
+| Directorio | Responsabilidad |
+| --- | --- |
+| `src/` | Código fuente de la aplicación. |
+| `src/config/` | Configuración y validación de variables de entorno. |
+| `src/database/` | Opciones de persistencia y DataSource de desarrollo y pruebas. |
+| `src/health/` | Comprobación de disponibilidad del backend y PostgreSQL. |
+| `tests/unit/` | Pruebas unitarias. |
+| `tests/e2e/` | Pruebas de extremo a extremo. |
+| `../../database/migrations/` | Migraciones versionadas del esquema PostgreSQL. |
+
+## Instalación
+
+Ejecutar desde la raíz del monorepositorio:
+
+```powershell
+pnpm install --frozen-lockfile
+```
+
+Las dependencias se administran mediante pnpm Workspaces. No se mantiene un archivo de bloqueo independiente para el backend.
+
+## Configuración del entorno
+
+Crear un archivo `.env` dentro de `apps/api/` utilizando `.env.example` como plantilla.
+
+Crear un archivo `.env.test` utilizando `.env.test.example` como plantilla.
+
+Completar las credenciales correspondientes a cada instalación local de PostgreSQL.
+
+Las variables se cargan mediante ConfigModule y se validan con Zod antes de iniciar la aplicación.
+
+Los archivos `.env` y `.env.test` son privados y no deben incorporarse al control de versiones.
+
+Las pruebas E2E utilizan variables de entorno independientes de la configuración local.
+
+## Base de datos
+
+Kinetik utiliza PostgreSQL y TypeORM.
+
+### Entorno de desarrollo
+
+- Host: `127.0.0.1`.
+- Puerto: `5432`.
+- Base de datos: `kinetik`.
+- Usuario: `kinetik_app`.
+- Archivo de configuración: `.env`.
+
+### Entorno de pruebas
+
+- Host: `127.0.0.1`.
+- Puerto: `5432`.
+- Base de datos: `kinetik_test`.
+- Usuario: `kinetik_test`.
+- Archivo de configuración: `.env.test`.
+
+Los usuarios de desarrollo y pruebas no deben tener permisos de conexión sobre la base de datos del otro entorno.
+
+La aplicación valida que las pruebas automatizadas utilicen exclusivamente la configuración de persistencia destinada a pruebas.
+
+### Configuración inicial de PostgreSQL
+
+Estas instrucciones se aplican a instalaciones nuevas. No volver a crear usuarios o bases de datos que ya existan.
+
+Iniciar una sesión administrativa mediante `psql`:
+
+```powershell
+psql -h 127.0.0.1 -p 5432 -U postgres -d postgres
+```
+
+Crear los usuarios de aplicación sin privilegios administrativos:
+
+```sql
+CREATE ROLE kinetik_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+
+CREATE ROLE kinetik_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+```
+
+Asignar contraseñas independientes mediante los comandos interactivos de `psql`:
+
+```text
+\password kinetik_app
+\password kinetik_test
+```
+
+Crear las bases de datos correspondientes:
+
+```sql
+CREATE DATABASE kinetik OWNER kinetik_app ENCODING 'UTF8';
+
+CREATE DATABASE kinetik_test OWNER kinetik_test ENCODING 'UTF8';
+```
+
+Restringir los permisos de conexión:
+
+```sql
+REVOKE CONNECT ON DATABASE kinetik FROM PUBLIC;
+REVOKE CONNECT ON DATABASE kinetik_test FROM PUBLIC;
+
+GRANT CONNECT ON DATABASE kinetik TO kinetik_app;
+GRANT CONNECT ON DATABASE kinetik_test TO kinetik_test;
+```
+
+Estas operaciones deben realizarse mediante una cuenta administrativa, no mediante los usuarios de la aplicación.
+
+Si `psql` no está disponible en el PATH, utilizar el cliente SQL incluido en la instalación de PostgreSQL.
+
+Completar las contraseñas correspondientes en los archivos privados de configuración. No escribir contraseñas reales en ejemplos, scripts versionados ni documentación.
+
+### Configuración de persistencia
+
+Las opciones de conexión de TypeORM se centralizan en `src/database/database.options.ts`.
+
+La aplicación NestJS y las herramientas de migración utilizan estas opciones compartidas.
+
+Los DataSource utilizados por las herramientas de migración son:
+
+- `src/database/data-source.ts`: conexión de desarrollo.
+- `src/database/data-source-test.ts`: conexión de pruebas.
+
+Cada DataSource valida explícitamente el entorno y el destino de la conexión correspondiente.
+
+### Gestión del esquema
+
+La sincronización automática, la eliminación automática del esquema y la ejecución automática de migraciones están deshabilitadas.
+
+El esquema de la base de datos se administra mediante migraciones versionadas.
+
+Las migraciones se almacenan en `database/migrations/`, dentro de la raíz del monorepositorio.
+
+Se utiliza JavaScript ESM para las migraciones y TypeScript para el código de la aplicación.
+
+TypeORM registra las migraciones ejecutadas en la tabla `migrations`.
+
+Las migraciones se ejecutan utilizando transacciones y deben verificarse en la base de datos de pruebas antes de aplicarse sobre la base de desarrollo.
+
+### Flujo de trabajo de migraciones
+
+1. Crear una migración con un nombre descriptivo en inglés.
+2. Implementar las operaciones `up()` y `down()`.
+3. Revisar el código y las operaciones SQL correspondientes.
+4. Consultar las migraciones pendientes en la base de datos de pruebas.
+5. Aplicar las migraciones en la base de datos de pruebas.
+6. Ejecutar las validaciones automatizadas.
+7. Verificar la reversión cuando sea posible.
+8. Aplicar nuevamente las migraciones en pruebas y validar el estado final.
+9. Aplicar las migraciones sobre la base de desarrollo mediante una operación explícita.
+
+Ejemplo de creación:
+
+```powershell
+pnpm db:create ../../database/migrations/CreateProjects
+```
+
+La ruta se interpreta desde `apps/api/`, porque la CLI se ejecuta dentro del paquete del backend.
+
+Las migraciones ya aplicadas no deben modificarse retroactivamente.
+
+Las operaciones destructivas requieren una revisión previa y, cuando corresponda, una copia de seguridad de los datos.
+
+Consultar también la [documentación de migraciones](../../database/migrations/README.md).
+
+## Servidor local
+
+Iniciar desde la raíz del repositorio:
+
+```powershell
+pnpm dev:api
+```
+
+El servidor escucha por defecto en `http://127.0.0.1:3000` y está restringido a la interfaz loopback.
+
+El puerto se obtiene de la configuración validada del entorno.
+
+PostgreSQL debe estar disponible para completar la inicialización del backend.
+
+## API REST
+
+### Endpoints disponibles
+
+| Método | Ruta | Responsabilidad |
+| --- | --- | --- |
+| GET | `/` | Comprobación básica del servidor. |
+| GET | `/health` | Comprobación de disponibilidad del backend y PostgreSQL. |
+
+### GET /
+
+Devuelve HTTP 200 con el texto `Hello World!`.
+
+Este endpoint corresponde a la comprobación inicial del servidor y no constituye una operación funcional del dominio.
+
+### GET /health
+
+Comprueba que el DataSource esté inicializado y ejecuta una consulta `SELECT 1` mediante TypeORM.
+
+La consulta no modifica datos ni depende de tablas funcionales de Kinetik.
+
+#### Servicio disponible
+
+Código HTTP 200.
+
+```json
+{
+  "status": "ok",
+  "database": "up"
+}
+```
+
+#### Base de datos no disponible
+
+Código HTTP 503.
+
+```json
+{
+  "status": "error",
+  "database": "down"
+}
+```
+
+El endpoint utiliza la cabecera `Cache-Control: no-store` para evitar el almacenamiento de respuestas de disponibilidad.
+
+Las respuestas no incluyen credenciales, configuraciones internas ni detalles de excepciones.
+
+La comprobación se limita actualmente a la disponibilidad del backend y PostgreSQL. No verifica los motores multimedia ni otros servicios.
+
+Si PostgreSQL no está disponible durante la inicialización del backend, el servidor puede no llegar a aceptar conexiones HTTP.
+
+Actualmente no se establece un timeout independiente para la consulta de salud en el backend.
+
+### Comprobación manual
+
+Con el servidor iniciado:
+
+```powershell
+Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:3000/health"
+```
+
+La respuesta esperada con PostgreSQL disponible contiene `status: ok` y `database: up`.
+
+## Comunicación con el frontend
+
+Durante el desarrollo, la aplicación web utiliza el proxy de Vite para acceder a la API REST.
+
+La petición `/api/health` del frontend se reenvía a `/health` en NestJS.
+
+El frontend realiza comprobaciones periódicas de disponibilidad mediante Axios y TanStack Query.
+
+No se requiere habilitar CORS para esta comunicación mediante el proxy local.
+
+La configuración actual no constituye un despliegue de producción.
+
+## Comandos
+
+Ejecutar desde la raíz del repositorio.
+
+| Comando | Descripción |
+| --- | --- |
+| `pnpm dev:api` | Iniciar el servidor en desarrollo. |
+| `pnpm build:api` | Compilar el backend. |
+| `pnpm start:api` | Ejecutar el backend compilado. |
+| `pnpm validate:api` | Ejecutar todas las validaciones del backend. |
+| `pnpm test:api` | Ejecutar las pruebas unitarias. |
+| `pnpm test:api:e2e` | Ejecutar las pruebas de extremo a extremo. |
+| `pnpm format:api` | Aplicar el formato de código. |
+| `pnpm check` | Ejecutar las validaciones generales del monorepositorio. |
+
+### Comandos de base de datos
+
+| Comando | Descripción |
+| --- | --- |
+| `pnpm db:create ../../database/migrations/NombreMigracion` | Crear una migración JavaScript ESM. |
+| `pnpm db:status` | Consultar las migraciones de desarrollo. |
+| `pnpm db:migrate` | Ejecutar las migraciones pendientes en desarrollo. |
+| `pnpm db:revert` | Revertir la última migración ejecutada en desarrollo. |
+| `pnpm db:status:test` | Consultar las migraciones de pruebas. |
+| `pnpm db:migrate:test` | Ejecutar las migraciones pendientes en pruebas. |
+| `pnpm db:revert:test` | Revertir la última migración ejecutada en pruebas. |
+
+Los comandos que necesitan un DataSource compilan previamente el backend para utilizar la configuración actualizada.
+
+## Pruebas automatizadas
+
+El backend utiliza Vitest y Supertest.
+
+Las pruebas unitarias no requieren una conexión con PostgreSQL.
+
+Las pruebas E2E requieren que el servidor PostgreSQL esté disponible y que la base de datos de pruebas esté correctamente configurada.
+
+Las pruebas automatizadas no deben utilizar ni modificar los datos reales de Kinetik.
+
+El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desarrollo.
+
+### Inventario de pruebas
+
+Última validación: 6 de diciembre de 2026.
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| Configuración del entorno | 24 |
+| Opciones de persistencia | 6 |
+| AppController | 1 |
+| HealthService | 3 |
+| Pruebas E2E | 6 |
+| Total | 40 |
+
+Las pruebas de HealthService comprueban una conexión disponible, un DataSource no inicializado y un fallo durante la consulta.
+
+Las pruebas E2E verifican la configuración de pruebas, la conexión real con PostgreSQL, las restricciones de modificación automática del esquema y las respuestas HTTP del endpoint de salud.
+
+El escenario E2E de indisponibilidad de PostgreSQL utiliza un fallo simulado de la consulta para evitar detener el servicio de base de datos.
+
+## Arquitectura
+
+El backend se desarrolla como un monolito modular, siguiendo las decisiones establecidas en la especificación de ingeniería de Kinetik.
+
+La persistencia utiliza PostgreSQL y TypeORM, con configuraciones independientes para desarrollo y pruebas.
+
+La infraestructura de migraciones está centralizada y los cambios del esquema se incorporarán junto con los módulos funcionales correspondientes.
+
+El módulo Health separa la responsabilidad HTTP del controlador y la comprobación de disponibilidad realizada por el servicio.
+
+Los motores multimedia y las operaciones de procesamiento se integrarán incrementalmente mediante los mecanismos definidos en la especificación de ingeniería.
+
+## Seguridad
+
+- Validar las variables de entorno antes de iniciar la aplicación.
+- Restringir el servidor a la interfaz loopback.
+- Mantener las configuraciones privadas fuera del repositorio.
+- Separar los entornos de desarrollo y pruebas.
+- Utilizar usuarios de base de datos sin privilegios administrativos.
+- Evitar exponer información interna en las respuestas HTTP.
+- Administrar los cambios de esquema mediante migraciones explícitas.
+- Respetar las políticas de seguridad de dependencias del monorepositorio.
+
+## Documentación
+
+- [Documentación general de Kinetik](../../README.md).
+- [Especificación de ingeniería de software](../../docs/software-engineering-specification.md).
+- [Migraciones de base de datos](../../database/migrations/README.md).
+- [Instrucciones de desarrollo](./AGENTS.md).
+
+## Licencia
+
+Software propietario. Sin licencia de distribución pública.
