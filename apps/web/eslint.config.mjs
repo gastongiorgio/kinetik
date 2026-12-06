@@ -7,7 +7,12 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig([
   {
-    ignores: ['dist/**', 'coverage/**', 'node_modules/**']
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'node_modules/**',
+      'src/routeTree.gen.ts'
+    ]
   },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -22,6 +27,18 @@ export default defineConfig([
       parserOptions: {
         tsconfigRootDir: import.meta.dirname
       }
+    }
+  },
+  {
+    files: ['src/routes/**/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': [
+        'error',
+        {
+          allowConstantExport: true,
+          allowExportNames: ['Route']
+        }
+      ]
     }
   },
   {
