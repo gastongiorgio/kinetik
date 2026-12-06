@@ -35,6 +35,13 @@
     "check": "pnpm run validate && pnpm run git:check",
     "dev:api": "pnpm --filter @kinetik/api run start:dev",
     "build:api": "pnpm --filter @kinetik/api run build",
-    "start:api": "pnpm --filter @kinetik/api run start:prod"
+    "start:api": "pnpm --filter @kinetik/api run start:prod",
+    "db:create": "pnpm --filter @kinetik/api run db:create",
+    "db:status": "pnpm --filter @kinetik/api run db:status",
+    "db:migrate": "pnpm --filter @kinetik/api run db:migrate",
+    "db:revert": "pnpm --filter @kinetik/api run db:revert",
+    "db:status:test": "pnpm --filter @kinetik/api run db:status:test",
+    "db:migrate:test": "pnpm --filter @kinetik/api run db:migrate:test",
+    "db:revert:test": "pnpm --filter @kinetik/api run db:revert:test"
   }
 }

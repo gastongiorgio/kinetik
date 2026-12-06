@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { validateEnv } from './config/env.schema.js';
 import type { EnvironmentVariables } from './config/env.schema.js';
+import { createDatabaseOptions } from './database/database.options.js';
 
 @Module({
   imports: [
@@ -22,20 +23,15 @@ import type { EnvironmentVariables } from './config/env.schema.js';
       useFactory: (
         config: ConfigService<EnvironmentVariables, true>
       ): TypeOrmModuleOptions => ({
-        type: 'postgres',
-        host: config.getOrThrow('DB_HOST', { infer: true }),
-        port: config.getOrThrow('DB_PORT', { infer: true }),
-        database: config.getOrThrow('DB_NAME', { infer: true }),
-        username: config.getOrThrow('DB_USER', { infer: true }),
-        password: config.getOrThrow('DB_PASSWORD', { infer: true }),
+        ...createDatabaseOptions({
+          DB_HOST: config.getOrThrow('DB_HOST', { infer: true }),
+          DB_PORT: config.getOrThrow('DB_PORT', { infer: true }),
+          DB_NAME: config.getOrThrow('DB_NAME', { infer: true }),
+          DB_USER: config.getOrThrow('DB_USER', { infer: true }),
+          DB_PASSWORD: config.getOrThrow('DB_PASSWORD', { infer: true })
+        }),
         autoLoadEntities: true,
-        synchronize: false,
-        dropSchema: false,
-        migrationsRun: false,
-        installExtensions: false,
-        logging: false,
-        retryAttempts: 1,
-        connectTimeoutMS: 5000
+        retryAttempts: 1
       })
     })
   ],
