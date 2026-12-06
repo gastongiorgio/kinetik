@@ -4,6 +4,14 @@ Aplicación web de Kinetik, desarrollada con React y TypeScript como parte de un
 
 Su objetivo es proporcionar una interfaz de trabajo para la generación, automatización, edición y procesamiento de contenido multimedia.
 
+## Estado de implementación
+
+La infraestructura inicial del frontend está implementada.
+
+Actualmente incluye un sistema de diseño, navegación tipada, temas claro y oscuro, espacios de trabajo iniciales y comunicación HTTP con el backend.
+
+Las funcionalidades de producción multimedia se incorporarán incrementalmente. Los espacios de trabajo pendientes identifican explícitamente su estado de implementación.
+
 ## Stack tecnológico
 
 | Tecnología | Versión |
@@ -12,6 +20,16 @@ Su objetivo es proporcionar una interfaz de trabajo para la generación, automat
 | React | 19.3.1 |
 | TypeScript | 6.0.2 |
 | Vite | 8.4.1 |
+| Tailwind CSS | 4.3.5 |
+| shadcn/ui | 4.24.1 |
+| Radix UI | 1.8.2 |
+| Lucide React | 1.88.0 |
+| Geist Variable | 5.3.0 |
+| TanStack Router | 1.171.0 |
+| TanStack Router Plugin | 1.170.1 |
+| TanStack Query | 5.108.5 |
+| Axios | 1.22.0 |
+| Zod | 4.6.7 |
 | ESLint | 10.16.0 |
 | Prettier | 3.10.2 |
 | Vitest | 5.1.2 |
@@ -21,43 +39,222 @@ Su objetivo es proporcionar una interfaz de trabajo para la generación, automat
 | User Event | 14.6.14 |
 | jsdom | 31.0.1 |
 
+Las tecnologías previstas que todavía no son necesarias para las funcionalidades actuales se incorporarán incrementalmente.
+
+Las versiones exactas de las dependencias se administran mediante `package.json` y el archivo de bloqueo compartido del monorepositorio.
+
 ## Estructura
 
-- `src/`: código fuente de la aplicación.
-- `src/App.tsx`: componente principal.
-- `src/main.tsx`: punto de entrada de React.
-- `src/index.css`: estilos globales.
-- `src/App.css`: estilos iniciales de la aplicación.
-- `public/`: recursos públicos estáticos.
-- `tests/unit/`: pruebas unitarias y de componentes.
-- `tests/setup.ts`: configuración compartida de pruebas.
-- `vite.config.ts`: configuración de Vite y Vitest.
-- `eslint.config.mjs`: configuración de análisis estático.
-- `coverage/`: informes generados de cobertura de código.
+| Archivo o directorio | Responsabilidad |
+| --- | --- |
+| `src/main.tsx` | Punto de entrada de React y proveedores globales. |
+| `src/App.tsx` | Página de inicio. |
+| `src/index.css` | Estilos globales y sistema de diseño. |
+| `src/router.ts` | Configuración y creación del router. |
+| `src/routeTree.gen.ts` | Árbol de rutas generado automáticamente. |
+| `src/routes/` | Declaraciones y configuración de las rutas. |
+| `src/pages/` | Componentes visuales de las páginas. |
+| `src/components/layout/` | Estructura compartida e indicador de conexión. |
+| `src/components/theme/` | Controles relacionados con el tema visual. |
+| `src/components/ui/` | Componentes reutilizables de interfaz. |
+| `src/components/errors/` | Componentes para estados de error. |
+| `src/theme/` | Contexto, proveedor y persistencia del tema. |
+| `src/lib/api/` | Cliente HTTP y operaciones de acceso a la API. |
+| `src/lib/utils.ts` | Utilidades compartidas. |
+| `public/` | Recursos públicos estáticos. |
+| `tests/unit/` | Pruebas unitarias y de componentes. |
+| `tests/setup.ts` | Configuración compartida de pruebas. |
+| `vite.config.ts` | Configuración de Vite, Vitest y proxy HTTP. |
+| `eslint.config.mjs` | Configuración de análisis estático. |
+| `components.json` | Configuración de shadcn/ui. |
+| `coverage/` | Informes generados de cobertura de código. |
 
 ## Instalación
 
 Ejecutar desde la raíz del repositorio:
 
-```bash
-pnpm install
+```powershell
+pnpm install --frozen-lockfile
 ```
 
 Las dependencias se administran mediante pnpm Workspaces. No se mantiene un archivo de bloqueo independiente para el frontend.
 
 ## Desarrollo
 
-Ejecutar desde la raíz del repositorio:
+Iniciar el frontend desde la raíz del repositorio:
 
-```bash
-pnpm --filter @kinetik/web run dev
+```powershell
+pnpm dev:web
 ```
 
 El servidor de desarrollo estará disponible en `http://127.0.0.1:5173`.
 
+Para habilitar la comunicación con la API, iniciar el backend desde otra terminal:
+
+```powershell
+pnpm dev:api
+```
+
+La configuración de PostgreSQL y del backend se encuentra documentada en [Kinetik API](../api/README.md).
+
 La vista previa de la aplicación compilada utiliza `http://127.0.0.1:4173`.
 
-Ambos servidores utilizan puertos fijos y están restringidos a la interfaz loopback.
+Ambos servidores de Vite utilizan puertos fijos y están restringidos a la interfaz loopback.
+
+El frontend puede iniciar y mantener su navegación aunque el backend no esté disponible.
+
+## Navegación
+
+La aplicación utiliza TanStack Router mediante rutas basadas en archivos.
+
+### Rutas disponibles
+
+| Ruta | Módulo |
+| --- | --- |
+| `/` | Inicio |
+| `/projects` | Proyectos |
+| `/resources` | Biblioteca de recursos |
+| `/productions` | Producciones |
+| `/templates` | Plantillas |
+| `/tools` | Herramientas |
+| `/settings` | Configuración |
+
+Las rutas inexistentes muestran una página de error 404 con una opción para regresar al inicio.
+
+La estructura principal se comparte mediante la ruta raíz y el componente `AppShell`.
+
+Los enlaces del menú lateral utilizan la información de navegación del router para representar el estado activo.
+
+### Generación del árbol de rutas
+
+TanStack Router genera automáticamente `src/routeTree.gen.ts` a partir del contenido de `src/routes/`.
+
+Este archivo se mantiene versionado para permitir las comprobaciones de TypeScript desde un repositorio recién clonado.
+
+No debe modificarse manualmente.
+
+Se encuentra excluido de las comprobaciones de ESLint y de las operaciones de Prettier.
+
+Después de incorporar o modificar rutas, iniciar Vite para actualizar el árbol generado antes de ejecutar las validaciones.
+
+## Diseño e interfaz
+
+Kinetik utiliza Graphite Blue como identidad visual.
+
+La interfaz está orientada principalmente al trabajo desde equipos de escritorio.
+
+El sistema de diseño utiliza Tailwind CSS, shadcn/ui, Radix UI, Lucide y la tipografía Geist Variable.
+
+Los colores, superficies, bordes, estados y demás valores compartidos se definen mediante variables CSS en `src/index.css`.
+
+### Estructura principal
+
+- Menú lateral con navegación entre módulos.
+- Identidad visual y logotipo de Kinetik.
+- Barra superior compartida.
+- Indicador de disponibilidad del backend.
+- Selector de tema.
+- Área de trabajo correspondiente a la ruta activa.
+
+Los componentes deben vincularse con funcionalidades reales y representar explícitamente los estados pendientes de implementación.
+
+### Temas
+
+La aplicación implementa los temas claro y oscuro.
+
+El tema predeterminado es oscuro.
+
+La preferencia se almacena en `localStorage` mediante la clave `kinetik.theme`.
+
+El tema se aplica antes de montar la aplicación React y se mantiene durante la navegación y las recargas.
+
+El proveedor de temas se encuentra integrado en la estructura compartida de la aplicación.
+
+### Referencia visual
+
+El objetivo visual y funcional del editor de producciones se encuentra documentado en la siguiente imagen:
+
+![Referencia visual del editor de Kinetik](../../docs/assets/kinetik-editor-reference.webp)
+
+La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales.
+
+La referencia visual representa el objetivo del producto y no el estado actual de implementación.
+
+Las funcionalidades relacionadas con suscripciones, planes premium y comercialización de la aplicación quedan fuera del alcance actual.
+
+## Comunicación HTTP
+
+La comunicación con el backend utiliza Axios y TanStack Query.
+
+### Cliente HTTP
+
+El cliente Axios se configura de forma centralizada en `src/lib/api/client.ts`.
+
+| Configuración | Valor |
+| --- | --- |
+| URL base | `/api` |
+| Timeout HTTP | 5000 ms |
+| Formato esperado | JSON |
+
+Las operaciones de acceso a la API deben utilizar el cliente compartido y validar las respuestas mediante Zod cuando corresponda.
+
+### Proxy de desarrollo
+
+Vite reenvía las peticiones dirigidas al prefijo `/api` hacia `http://127.0.0.1:3000`.
+
+El prefijo se elimina antes de reenviar la petición.
+
+Ejemplo:
+
+```text
+Frontend: GET /api/health
+Backend:  GET /health
+```
+
+La comunicación mediante el proxy mantiene las peticiones del navegador en el mismo origen durante el desarrollo.
+
+La configuración actual utiliza el puerto predeterminado del backend y no constituye un despliegue de producción.
+
+### Estado del servidor
+
+TanStack Query administra las consultas asíncronas y sus estados.
+
+El `QueryClientProvider` se configura en el punto de entrada de React para proporcionar acceso al cliente desde toda la aplicación.
+
+El estado del servidor no debe duplicarse innecesariamente en el estado global del cliente.
+
+### Indicador de conexión
+
+El componente `ConnectionStatus` comprueba la disponibilidad del backend mediante `GET /api/health`.
+
+La respuesta exitosa debe cumplir el contrato validado por Zod:
+
+```json
+{
+  "status": "ok",
+  "database": "up"
+}
+```
+
+| Estado | Significado |
+| --- | --- |
+| Comprobando conexión | Todavía no se obtuvo un resultado de la consulta inicial. |
+| Conectado | El backend respondió correctamente y PostgreSQL está disponible. |
+| Servicio no disponible | La petición falló o la respuesta recibida no es válida. |
+
+La comprobación se realiza periódicamente cada 10 segundos mientras la aplicación está visible.
+
+No se realizan reintentos inmediatos después de un fallo.
+
+Las consultas pueden ejecutarse aunque el navegador no tenga acceso a Internet, debido a que la aplicación se comunica con un servicio local.
+
+La consulta también se actualiza al recuperar el foco de la ventana.
+
+Los errores tienen prioridad sobre los datos previamente almacenados en la caché, evitando representar una conexión exitosa después de una comprobación fallida.
+
+La recuperación del servicio se detecta mediante nuevas comprobaciones sin requerir una recarga manual.
+
+El indicador no representa la disponibilidad de los motores multimedia.
 
 ## Comandos
 
@@ -65,17 +262,17 @@ Todos los comandos se ejecutan desde la raíz del repositorio.
 
 | Comando | Descripción |
 | --- | --- |
-| `pnpm --filter @kinetik/web run dev` | Iniciar el servidor de desarrollo. |
-| `pnpm --filter @kinetik/web run build` | Comprobar los tipos y compilar la aplicación. |
-| `pnpm --filter @kinetik/web run preview` | Previsualizar la aplicación compilada. |
+| `pnpm dev:web` | Iniciar el servidor de desarrollo. |
+| `pnpm build:web` | Comprobar los tipos y compilar la aplicación. |
+| `pnpm preview:web` | Previsualizar la aplicación compilada. |
+| `pnpm format:web` | Aplicar el formato de código. |
+| `pnpm test:web` | Ejecutar las pruebas automatizadas. |
+| `pnpm test:web:watch` | Ejecutar las pruebas en modo observación. |
+| `pnpm test:web:cov` | Generar informes de cobertura. |
+| `pnpm validate:web` | Ejecutar todas las validaciones del frontend. |
 | `pnpm --filter @kinetik/web run typecheck` | Comprobar los tipos de TypeScript. |
 | `pnpm --filter @kinetik/web run lint` | Ejecutar ESLint. |
-| `pnpm --filter @kinetik/web run format` | Aplicar el formato de código. |
 | `pnpm --filter @kinetik/web run format:check` | Comprobar el formato de código. |
-| `pnpm --filter @kinetik/web run test` | Ejecutar las pruebas automatizadas. |
-| `pnpm --filter @kinetik/web run test:watch` | Ejecutar las pruebas en modo observación. |
-| `pnpm --filter @kinetik/web run test:cov` | Generar informes de cobertura. |
-| `pnpm --filter @kinetik/web run validate` | Ejecutar todas las validaciones del frontend. |
 
 ## Pruebas automatizadas
 
@@ -83,11 +280,34 @@ El frontend utiliza Vitest como ejecutor de pruebas, React Testing Library para 
 
 Las pruebas utilizan importaciones explícitas de las funciones proporcionadas por Vitest.
 
-Jest DOM proporciona comprobaciones adicionales sobre los elementos de la interfaz. User Event está disponible para simular interacciones del usuario.
+Jest DOM proporciona comprobaciones adicionales sobre los elementos de la interfaz. User Event permite simular interacciones del usuario.
 
 La limpieza de los componentes renderizados se realiza automáticamente después de cada prueba mediante la configuración compartida.
 
+Las pruebas de navegación utilizan historiales en memoria.
+
+Las pruebas que utilizan TanStack Query disponen de clientes independientes y simulan las respuestas HTTP o las operaciones de acceso a la API.
+
 Las pruebas de componentes no requieren iniciar el backend ni PostgreSQL.
+
+### Inventario de pruebas
+
+Última validación: 6 de diciembre de 2026.
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| App | 2 |
+| Button | 5 |
+| Theme | 6 |
+| Router | 11 |
+| ConnectionStatus | 5 |
+| Total | 29 |
+
+Las pruebas verifican el renderizado inicial, las interacciones de componentes, la persistencia del tema, la navegación, los estados de error y la disponibilidad del backend.
+
+Las pruebas del indicador simulan las peticiones HTTP y verifican la recuperación mediante una actualización explícita de la consulta.
+
+La comunicación real mediante el proxy y la actualización periódica del indicador se verifican manualmente en el navegador.
 
 ## Cobertura de código
 
@@ -105,38 +325,29 @@ Los informes generados no deben incorporarse al control de versiones.
 
 El frontend utiliza componentes funcionales de React y TypeScript en modo estricto.
 
-La comunicación con el backend se realizará mediante una API REST.
+Las declaraciones de rutas se mantienen separadas de los componentes visuales cuando corresponda.
 
-La navegación, la gestión del estado, los contratos compartidos y el sistema de diseño se incorporarán incrementalmente según la especificación de ingeniería de software.
+La estructura compartida de la interfaz se administra mediante el componente `AppShell`.
+
+El acceso a la API REST se centraliza en el cliente HTTP.
+
+Los contratos compartidos y los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
 
 El procesamiento multimedia y la ejecución de operaciones pesadas corresponden al backend.
 
-## Diseño e interfaz
-
-Kinetik utiliza Graphite Blue como identidad visual de referencia y contempla los temas claro y oscuro.
-
-La interfaz está orientada principalmente al trabajo desde equipos de escritorio.
-
-El objetivo visual y funcional del editor de producciones se encuentra documentado en la siguiente imagen:
-
-![Referencia visual del editor de Kinetik](../../docs/assets/kinetik-editor-reference.webp)
-
-La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales.
-
-La referencia visual representa el objetivo del producto y no el estado actual de implementación.
-
-Las funcionalidades relacionadas con suscripciones, planes premium y comercialización de la aplicación quedan fuera del alcance actual.
-
 ## Seguridad y privacidad
 
-No almacenar credenciales, secretos ni configuraciones privadas del backend en el código del frontend.
-
-No acceder directamente a PostgreSQL, al sistema de archivos local ni a los motores de procesamiento multimedia.
-
-La comunicación con los servicios locales debe realizarse mediante los mecanismos definidos por la arquitectura de Kinetik.
+- No almacenar credenciales, secretos ni configuraciones privadas del backend en el código del frontend.
+- No acceder directamente a PostgreSQL, al sistema de archivos local ni a los motores de procesamiento multimedia.
+- Utilizar los mecanismos de comunicación definidos por la arquitectura de Kinetik.
+- Validar las respuestas recibidas desde la API.
+- No incorporar servicios externos sin autorización.
+- Respetar las políticas de seguridad de dependencias del monorepositorio.
 
 ## Documentación
 
+- [Documentación general de Kinetik](../../README.md).
+- [Backend y API REST](../api/README.md).
 - [Especificación de ingeniería de software](../../docs/software-engineering-specification.md).
 - [Instrucciones de desarrollo](./AGENTS.md).
 - [Referencia visual del editor](../../docs/assets/kinetik-editor-reference.webp).
