@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { validateEnv } from './config/env.schema.js';
 import type { EnvironmentVariables } from './config/env.schema.js';
 import { createDatabaseOptions } from './database/database.options.js';
+import { HealthModule } from './health/health.module.js';
 
 @Module({
   imports: [
@@ -33,7 +34,8 @@ import { createDatabaseOptions } from './database/database.options.js';
         autoLoadEntities: true,
         retryAttempts: 1
       })
-    })
+    }),
+    HealthModule
   ],
   controllers: [AppController],
   providers: [AppService]
