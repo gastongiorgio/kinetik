@@ -8,6 +8,7 @@ import {
   Settings,
   Wrench
 } from 'lucide-react';
+import { ConnectionStatus } from '@/components/layout/connection-status';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { ThemeProvider } from '@/theme/theme-provider';
 
@@ -101,10 +102,13 @@ export function AppShell() {
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="flex min-h-16 items-center justify-between gap-4 border-b bg-card px-6 text-card-foreground">
+          <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-card px-6 py-3 text-card-foreground">
             <span className="text-sm font-medium">Espacio de trabajo</span>
 
-            <ThemeToggle />
+            <div className="flex items-center gap-4">
+              <ConnectionStatus />
+              <ThemeToggle />
+            </div>
           </header>
 
           <div className="min-w-0 flex-1">

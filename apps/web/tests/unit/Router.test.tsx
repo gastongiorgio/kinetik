@@ -1,31 +1,60 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getHealth } from '@/lib/api/health';
 import { createAppRouter } from '@/router';
 import { THEME_STORAGE_KEY } from '@/theme/theme';
 
-function renderRouter(path: string) {
-  const router = createAppRouter(
-    createMemoryHistory({
-      initialEntries: [path]
-    })
-  );
-
-  render(<RouterProvider router={router} />);
-
-  return router;
-}
+vi.mock('@/lib/api/health', () => ({
+  getHealth: vi.fn()
+}));
 
 describe('Router', () => {
+  let queryClient: QueryClient;
+
+  function renderRouter(path: string) {
+    const router = createAppRouter(
+      createMemoryHistory({
+        initialEntries: [path]
+      })
+    );
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    );
+
+    return router;
+  }
+
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.classList.remove('dark');
 
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          gcTime: 0
+        }
+      }
+    });
+
+    vi.mocked(getHealth).mockReset();
+    vi.mocked(getHealth).mockResolvedValue({
+      status: 'ok',
+      database: 'up'
+    });
   });
 
   afterEach(() => {
+    cleanup();
+    queryClient.clear();
     vi.restoreAllMocks();
     localStorage.clear();
     document.documentElement.classList.remove('dark');
