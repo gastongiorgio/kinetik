@@ -22,6 +22,17 @@ export default defineConfig([
     }
   },
   {
+    files: ['tests/**/*.{ts,tsx}'],
+    extends: [
+      js.configs.recommended,
+      tseslint.configs.recommended,
+      reactHooks.configs.flat.recommended
+    ],
+    languageOptions: {
+      globals: globals.browser
+    }
+  },
+  {
     files: ['vite.config.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
