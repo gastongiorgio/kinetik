@@ -1,4 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { defineConfig } from 'vitest/config';
+
+const testEnv = parseEnv(
+  readFileSync(new URL('./.env.test', import.meta.url), 'utf8')
+);
+
+if (!testEnv.DB_PASSWORD) {
+  throw new Error('DB_PASSWORD must be configured in .env.test');
+}
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
@@ -13,7 +23,7 @@ export default defineConfig({
       DB_PORT: '5432',
       DB_NAME: 'kinetik_test',
       DB_USER: 'kinetik_test',
-      DB_PASSWORD: 'test-password'
+      DB_PASSWORD: testEnv.DB_PASSWORD
     }
   }
 });

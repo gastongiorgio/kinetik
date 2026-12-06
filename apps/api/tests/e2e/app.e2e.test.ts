@@ -1,8 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
+import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module.js';
 
 describe('AppController (e2e)', () => {
@@ -32,7 +33,32 @@ describe('AppController (e2e)', () => {
     expect(configService.getOrThrow<string>('DB_NAME')).toBe('kinetik_test');
   });
 
+  it('connects to the isolated PostgreSQL test database', async () => {
+    const dataSource = app.get(DataSource);
+
+    expect(dataSource.isInitialized).toBe(true);
+
+    const result = await dataSource.query(
+      'SELECT current_database() AS database, current_user AS username'
+    );
+
+    expect(result).toEqual([
+      {
+        database: 'kinetik_test',
+        username: 'kinetik_test'
+      }
+    ]);
+  });
+
+  it('disables automatic database schema modifications', () => {
+    const dataSource = app.get(DataSource);
+
+    expect(dataSource.options.synchronize).toBe(false);
+    expect(dataSource.options.dropSchema).toBe(false);
+    expect(dataSource.options.migrationsRun).toBe(false);
+  });
+
   afterEach(async () => {
-    await app.close();
+    await app?.close();
   });
 });

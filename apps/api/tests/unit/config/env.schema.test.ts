@@ -92,7 +92,7 @@ describe('validateEnv', () => {
         DB_PASSWORD: 'private-test-password',
         PORT: 'invalid'
       })
-    ).not.toThrow('private-test-password');
+    ).toThrow(/^Variables de entorno invalidas: PORT$/);
   });
 
   it('does not modify the original configuration', () => {
@@ -101,5 +101,40 @@ describe('validateEnv', () => {
     validateEnv(config);
 
     expect(config).toEqual(validConfig);
+  });
+
+  it('accepts an isolated test database configuration', () => {
+    const result = validateEnv({
+      ...validConfig,
+      NODE_ENV: 'test'
+    });
+
+    expect(result.DB_NAME).toBe('kinetik_test');
+    expect(result.DB_USER).toBe('kinetik_test');
+  });
+
+  it.each([
+    ['DB_NAME', 'kinetik'],
+    ['DB_USER', 'kinetik_app'],
+    ['DB_HOST', '192.0.2.1'],
+    ['DB_PORT', '5433']
+  ])('rejects unsafe test configuration for %s', (key, value) => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        NODE_ENV: 'test',
+        [key]: value
+      })
+    ).toThrow('Invalid test database configuration');
+  });
+
+  it('prevents automated tests from using development mode', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        VITEST: 'true',
+        NODE_ENV: 'development'
+      })
+    ).toThrow('Automated tests require NODE_ENV=test');
   });
 });

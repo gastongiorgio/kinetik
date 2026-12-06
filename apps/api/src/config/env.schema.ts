@@ -35,5 +35,19 @@ export function validateEnv(
     );
   }
 
+  if (config.VITEST === 'true' && result.data.NODE_ENV !== 'test') {
+    throw new Error('Automated tests require NODE_ENV=test');
+  }
+
+  if (
+    result.data.NODE_ENV === 'test' &&
+    (result.data.DB_NAME !== 'kinetik_test' ||
+      result.data.DB_USER !== 'kinetik_test' ||
+      result.data.DB_HOST !== '127.0.0.1' ||
+      result.data.DB_PORT !== 5432)
+  ) {
+    throw new Error('Invalid test database configuration');
+  }
+
   return result.data;
 }
