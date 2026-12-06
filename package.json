@@ -25,6 +25,16 @@
     "test": "pnpm --filter @kinetik/poc run test",
     "test:unit": "pnpm --filter @kinetik/poc run test:unit",
     "test:integration": "pnpm --filter @kinetik/poc run test:integration",
-    "test:browser": "pnpm --filter @kinetik/poc run test:browser"
+    "test:browser": "pnpm --filter @kinetik/poc run test:browser",
+    "validate": "pnpm run validate:api && pnpm run validate:poc",
+    "validate:api": "pnpm --filter @kinetik/api run validate",
+    "validate:poc": "pnpm --filter @kinetik/poc run typecheck && pnpm --filter @kinetik/poc run test",
+    "git:check": "git status -sb && git --no-pager diff HEAD --stat && git diff --check && git diff --cached --check && git --no-pager log -5 --oneline",
+    "git:sync": "git fetch origin && pnpm run git:check",
+    "git:check:poc": "git --no-pager diff --exit-code v0.1.0 -- poc/ && git status --short -- poc/",
+    "check": "pnpm run validate && pnpm run git:check",
+    "dev:api": "pnpm --filter @kinetik/api run start:dev",
+    "build:api": "pnpm --filter @kinetik/api run build",
+    "start:api": "pnpm --filter @kinetik/api run start:prod"
   }
 }
