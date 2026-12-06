@@ -18,7 +18,10 @@ export default defineConfig([
       reactRefresh.configs.vite()
     ],
     languageOptions: {
-      globals: globals.browser
+      globals: globals.browser,
+      parserOptions: {
+        tsconfigRootDir: import.meta.dirname
+      }
     }
   },
   {
@@ -29,14 +32,20 @@ export default defineConfig([
       reactHooks.configs.flat.recommended
     ],
     languageOptions: {
-      globals: globals.browser
+      globals: globals.browser,
+      parserOptions: {
+        tsconfigRootDir: import.meta.dirname
+      }
     }
   },
   {
     files: ['vite.config.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
-      globals: globals.node
+      globals: globals.node,
+      parserOptions: {
+        tsconfigRootDir: import.meta.dirname
+      }
     }
   }
 ]);
