@@ -4,11 +4,18 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHealth } from '@/lib/api/health';
+import { getProjects } from '@/lib/api/projects';
 import { createAppRouter } from '@/router';
 import { THEME_STORAGE_KEY } from '@/theme/theme';
 
 vi.mock('@/lib/api/health', () => ({
   getHealth: vi.fn()
+}));
+
+vi.mock('@/lib/api/projects', () => ({
+  getProjects: vi.fn(),
+  getProject: vi.fn(),
+  createProject: vi.fn()
 }));
 
 describe('Router', () => {
@@ -50,6 +57,9 @@ describe('Router', () => {
       status: 'ok',
       database: 'up'
     });
+
+    vi.mocked(getProjects).mockReset();
+    vi.mocked(getProjects).mockResolvedValue([]);
   });
 
   afterEach(() => {

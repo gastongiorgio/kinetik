@@ -12,7 +12,7 @@ function ModulePage({ title, description }: ModulePageProps) {
         <p className="text-muted-foreground">{description}</p>
       </div>
 
-      <section className="space-y-2 rounded-xl border bg-card p-6 text-card-foreground">
+      <section className="workspace-panel space-y-2 rounded-xl border bg-card p-6 text-card-foreground">
         <h2 className="text-sm font-semibold">Pendiente de implementación</h2>
 
         <p className="text-sm text-muted-foreground">
@@ -21,15 +21,6 @@ function ModulePage({ title, description }: ModulePageProps) {
         </p>
       </section>
     </main>
-  );
-}
-
-export function ProjectsPage() {
-  return (
-    <ModulePage
-      title="Proyectos"
-      description="Organizá tus proyectos y su contenido multimedia."
-    />
   );
 }
 

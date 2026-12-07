@@ -102,7 +102,7 @@ export function AppShell() {
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-card px-6 py-3 text-card-foreground">
+          <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-toolbar px-6 py-3 text-card-foreground">
             <span className="text-sm font-medium">Espacio de trabajo</span>
 
             <div className="flex items-center gap-4">
