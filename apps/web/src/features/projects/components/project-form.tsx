@@ -21,7 +21,7 @@ const initialValues: ProjectFormValues = {
 };
 
 const fieldClassName =
-  'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive';
+  'w-full rounded-lg border border-input bg-field-surface px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive';
 
 export function ProjectForm() {
   const creation = useCreateProject();
@@ -100,7 +100,7 @@ export function ProjectForm() {
   return (
     <section
       aria-labelledby="new-project-heading"
-      className="min-w-0 space-y-5 rounded-xl border bg-card p-5 text-card-foreground"
+      className="workspace-panel min-w-0 space-y-5 rounded-xl border bg-card p-5 text-card-foreground"
     >
       <div className="space-y-1">
         <h2 id="new-project-heading" className="text-lg font-semibold">

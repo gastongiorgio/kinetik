@@ -62,8 +62,8 @@ function ProjectCard({ project, selected, onSelect }: ProjectCardProps) {
   return (
     <article
       className={cn(
-        'min-w-0 space-y-4 rounded-xl border bg-card p-4',
-        selected && 'border-primary bg-accent/20'
+        'workspace-panel min-w-0 space-y-4 rounded-xl border bg-card p-4',
+        selected && 'workspace-selected border-primary bg-accent/20'
       )}
     >
       <div className="flex items-start gap-3">
@@ -118,7 +118,10 @@ function SelectedProject({ id, onClear }: { id: string; onClear: () => void }) {
   return (
     <section
       aria-labelledby="selected-project-heading"
-      className="min-w-0 space-y-3 rounded-xl border bg-card p-5 text-card-foreground"
+      className={cn(
+        'workspace-panel min-w-0 space-y-3 rounded-xl border bg-card p-5 text-card-foreground',
+        project.isSuccess && 'workspace-selected-summary'
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="selected-project-heading" className="text-sm font-semibold">
@@ -211,7 +214,7 @@ export function ProjectsPage() {
           onClear={() => selectProject(null)}
         />
       ) : projects.isSuccess ? (
-        <section className="rounded-xl border bg-card p-5 text-card-foreground">
+        <section className="workspace-panel rounded-xl border bg-card p-5 text-card-foreground">
           <p className="text-sm font-medium">Ningún proyecto seleccionado</p>
 
           <p className="mt-1 text-sm text-muted-foreground">
@@ -253,7 +256,7 @@ export function ProjectsPage() {
           </div>
 
           {projects.isError ? (
-            <div className="space-y-3 rounded-xl border bg-card p-5">
+            <div className="workspace-panel space-y-3 rounded-xl border bg-card p-5">
               <p role="alert" className="text-sm text-destructive">
                 No se pudieron cargar los proyectos.
               </p>
@@ -272,7 +275,7 @@ export function ProjectsPage() {
               </Button>
             </div>
           ) : projects.isPending ? (
-            <div className="rounded-xl border bg-card p-6">
+            <div className="workspace-panel rounded-xl border bg-card p-6">
               <p role="status" className="text-sm text-muted-foreground">
                 Cargando proyectos...
               </p>

@@ -8,25 +8,25 @@
 :root {
   color-scheme: light;
 
-  --background: #f4f6f9;
-  --foreground: #172033;
+  --background: #eeece7;
+  --foreground: #202b3c;
 
-  --card: #ffffff;
-  --card-foreground: #172033;
+  --card: #fcfbf8;
+  --card-foreground: #202b3c;
 
-  --popover: #ffffff;
-  --popover-foreground: #172033;
+  --popover: #fcfbf8;
+  --popover-foreground: #202b3c;
 
   --primary: #2563eb;
   --primary-foreground: #ffffff;
 
-  --secondary: #e9edf3;
-  --secondary-foreground: #172033;
+  --secondary: #e5e9ef;
+  --secondary-foreground: #202b3c;
 
-  --muted: #e9edf3;
+  --muted: #e5e8ed;
   --muted-foreground: #526176;
 
-  --accent: #e0eaff;
+  --accent: #e1ebfc;
   --accent-foreground: #1e40af;
 
   --destructive: #b91c1c;
@@ -41,8 +41,8 @@
   --info: #1d4ed8;
   --info-foreground: #ffffff;
 
-  --border: #cbd5e1;
-  --input: #64748b;
+  --border: #d5dae1;
+  --input: #7a8797;
   --ring: #2563eb;
 
   --chart-1: #2563eb;
@@ -51,17 +51,24 @@
   --chart-4: #7c3aed;
   --chart-5: #db2777;
 
-  --sidebar: #ffffff;
-  --sidebar-foreground: #172033;
+  --sidebar: #e2e7ee;
+  --sidebar-foreground: #202b3c;
   --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e0eaff;
+  --sidebar-accent: #ceddf5;
   --sidebar-accent-foreground: #1e40af;
-  --sidebar-border: #cbd5e1;
+  --sidebar-border: #cdd5df;
   --sidebar-ring: #2563eb;
 
-  --canvas: #e2e8f0;
-  --canvas-foreground: #172033;
+  --canvas: #dce1e8;
+  --canvas-foreground: #202b3c;
+
+  --toolbar: #f8f7f4;
+  --field-surface: #f1f0ec;
+  --selected-surface: #e1ebfc;
+  --selected-border: #b8cef1;
+
+  --panel-shadow: 0 1px 2px rgb(32 43 60 / 4%), 0 4px 12px rgb(32 43 60 / 6%);
 
   --radius: 0.5rem;
 }
@@ -123,6 +130,13 @@
 
   --canvas: #090d13;
   --canvas-foreground: #e8edf5;
+
+  --toolbar: #161d27;
+  --field-surface: #0d1117;
+  --selected-surface: #1c3355;
+  --selected-border: #3b82f6;
+
+  --panel-shadow: none;
 }
 
 @theme inline {
@@ -184,6 +198,11 @@
   --color-canvas: var(--canvas);
   --color-canvas-foreground: var(--canvas-foreground);
 
+  --color-toolbar: var(--toolbar);
+  --color-field-surface: var(--field-surface);
+  --color-selected-surface: var(--selected-surface);
+  --color-selected-border: var(--selected-border);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -217,4 +236,20 @@
   #root {
     min-height: 100vh;
   }
+}
+
+/* Superficies compartidas del espacio de trabajo. */
+
+.workspace-panel {
+  box-shadow: var(--panel-shadow);
+}
+
+:root:not(.dark) .workspace-selected {
+  background-color: var(--selected-surface);
+  border-color: var(--primary);
+}
+
+:root:not(.dark) .workspace-selected-summary {
+  background-color: var(--selected-surface);
+  border-color: var(--selected-border);
 }
