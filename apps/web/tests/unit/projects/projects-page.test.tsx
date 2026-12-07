@@ -1,0 +1,444 @@
+import type { Project } from '@kinetik/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { projectKeys } from '@/features/projects/hooks/use-projects';
+import { apiClient } from '@/lib/api/client';
+import { ProjectsPage } from '@/pages/projects-page';
+
+const storageKey = 'kinetik.selectedProjectId';
+
+const project: Project = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  name: 'Proyecto educativo',
+  description: 'Contenido educativo de prueba.',
+  niche: 'Educación',
+  status: 'ACTIVE',
+  createdAt: '2026-12-07T12:00:00.000Z',
+  updatedAt: '2026-12-07T12:00:00.000Z'
+};
+
+describe('ProjectsPage', () => {
+  let queryClient: QueryClient;
+
+  function renderPage() {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <ProjectsPage />
+      </QueryClientProvider>
+    );
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          gcTime: 0
+        },
+        mutations: {
+          retry: false,
+          gcTime: 0
+        }
+      }
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('shows the loading state while retrieving projects', () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(
+      () => new Promise<never>(() => {})
+    );
+
+    renderPage();
+
+    expect(screen.getByText('Cargando proyectos...')).toBeInTheDocument();
+  });
+
+  it('shows an empty state when no projects exist', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    renderPage();
+
+    expect(
+      await screen.findByText('Todavía no tenés proyectos')
+    ).toBeInTheDocument();
+  });
+
+  it('lists projects and allows selecting and deselecting one', async () => {
+    const user = userEvent.setup();
+
+    const request = vi
+      .spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({
+        data: [project]
+      })
+      .mockResolvedValue({
+        data: project
+      });
+
+    renderPage();
+
+    const selectButton = await screen.findByRole('button', {
+      name: `Seleccionar ${project.name}`
+    });
+
+    expect(selectButton).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(selectButton);
+
+    const selectedSection = await screen.findByRole('region', {
+      name: 'Proyecto seleccionado'
+    });
+
+    expect(
+      await within(selectedSection).findByText(project.name)
+    ).toBeInTheDocument();
+
+    expect(selectButton).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(project.id);
+
+    expect(request).toHaveBeenCalledWith(
+      `/projects/${project.id}`,
+      expect.objectContaining({
+        signal: expect.anything()
+      })
+    );
+
+    await user.click(
+      within(selectedSection).getByRole('button', {
+        name: 'Quitar selección'
+      })
+    );
+
+    expect(localStorage.getItem(storageKey)).toBeNull();
+
+    expect(
+      screen.getByText('Ningún proyecto seleccionado')
+    ).toBeInTheDocument();
+  });
+
+  it('restores a previously selected project', async () => {
+    localStorage.setItem(storageKey, project.id);
+
+    vi.spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({
+        data: [project]
+      })
+      .mockResolvedValue({
+        data: project
+      });
+
+    renderPage();
+
+    const selectedSection = await screen.findByRole('region', {
+      name: 'Proyecto seleccionado'
+    });
+
+    expect(
+      await within(selectedSection).findByText(project.name)
+    ).toBeInTheDocument();
+  });
+
+  it('does not select a project absent from the list', async () => {
+    localStorage.setItem(storageKey, project.id);
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    renderPage();
+
+    expect(
+      await screen.findByText('Ningún proyecto seleccionado')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Proyecto seleccionado'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows recovering from a list request failure', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get')
+      .mockRejectedValueOnce(new Error('Connection failed'))
+      .mockResolvedValue({
+        data: [project]
+      });
+
+    renderPage();
+
+    expect(
+      await screen.findByText('No se pudieron cargar los proyectos.')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reintentar listado'
+      })
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: project.name
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('does not show stale projects after a failed refresh', async () => {
+    const request = vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: [project]
+    });
+
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', {
+        name: project.name
+      })
+    ).toBeInTheDocument();
+
+    request.mockRejectedValue(new Error('Connection lost'));
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: projectKeys.list()
+      });
+    });
+
+    expect(
+      await screen.findByText('No se pudieron cargar los proyectos.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('heading', {
+        name: project.name
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('creates a project and refreshes the displayed list', async () => {
+    const user = userEvent.setup();
+
+    const createdProject: Project = {
+      ...project,
+      description: null
+    };
+
+    vi.spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({
+        data: []
+      })
+      .mockResolvedValue({
+        data: [createdProject]
+      });
+
+    const postRequest = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      data: createdProject
+    });
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Nombre' }),
+      ` ${project.name} `
+    );
+
+    await user.type(screen.getByLabelText('Nicho'), ' Educación ');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear proyecto'
+      })
+    );
+
+    expect(
+      await screen.findByText('Proyecto creado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(
+      await screen.findByRole('heading', {
+        name: project.name
+      })
+    ).toBeInTheDocument();
+
+    expect(postRequest).toHaveBeenCalledTimes(1);
+
+    expect(postRequest).toHaveBeenCalledWith('/projects', {
+      name: project.name,
+      description: null,
+      niche: 'Educación'
+    });
+
+    expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('');
+  });
+
+  it('rejects an empty project name', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    const postRequest = vi.spyOn(apiClient, 'post');
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear proyecto'
+      })
+    );
+
+    expect(
+      screen.getByText('Ingresá un nombre para el proyecto.')
+    ).toBeInTheDocument();
+
+    expect(postRequest).not.toHaveBeenCalled();
+  });
+
+  it('rejects fields exceeding their maximum lengths', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    const postRequest = vi.spyOn(apiClient, 'post');
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nombre' }), {
+      target: { value: 'a'.repeat(121) }
+    });
+
+    fireEvent.change(screen.getByLabelText('Descripción'), {
+      target: { value: 'a'.repeat(2001) }
+    });
+
+    fireEvent.change(screen.getByLabelText('Nicho'), {
+      target: { value: 'a'.repeat(121) }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear proyecto'
+      })
+    );
+
+    expect(
+      screen.getByText('El nombre no puede superar los 120 caracteres.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText('La descripción no puede superar los 2000 caracteres.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText('El nicho no puede superar los 120 caracteres.')
+    ).toBeInTheDocument();
+
+    expect(postRequest).not.toHaveBeenCalled();
+  });
+
+  it('preserves form values after a failed creation', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    const postRequest = vi
+      .spyOn(apiClient, 'post')
+      .mockRejectedValue(new Error('Creation failed'));
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Nombre' }),
+      project.name
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear proyecto'
+      })
+    );
+
+    expect(
+      await screen.findByText(/No se pudo confirmar la creación del proyecto/)
+    ).toBeInTheDocument();
+
+    expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue(
+      project.name
+    );
+
+    expect(postRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows recovering from a selected project request failure', async () => {
+    const user = userEvent.setup();
+
+    localStorage.setItem(storageKey, project.id);
+
+    vi.spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({
+        data: [project]
+      })
+      .mockRejectedValueOnce(new Error('Project request failed'))
+      .mockResolvedValue({
+        data: project
+      });
+
+    renderPage();
+
+    expect(
+      await screen.findByText('No se pudo consultar el proyecto seleccionado.')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reintentar consulta'
+      })
+    );
+
+    const selectedSection = screen.getByRole('region', {
+      name: 'Proyecto seleccionado'
+    });
+
+    expect(
+      await within(selectedSection).findByText(project.name)
+    ).toBeInTheDocument();
+  });
+});

@@ -24,15 +24,6 @@ function ModulePage({ title, description }: ModulePageProps) {
   );
 }
 
-export function ProjectsPage() {
-  return (
-    <ModulePage
-      title="Proyectos"
-      description="Organizá tus proyectos y su contenido multimedia."
-    />
-  );
-}
-
 export function ResourcesPage() {
   return (
     <ModulePage
