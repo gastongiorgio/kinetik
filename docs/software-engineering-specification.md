@@ -643,8 +643,6 @@ La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, 
 
 La validación registrada al cierre de la base incluyó 34 pruebas unitarias de API, 6 e2e de API, 29 de web y 188 de POC (257 en total), además de tipado, formato, análisis estático y compilación. Las 24 pruebas de navegador históricas de la POC no se contabilizan como recién ejecutadas en esta validación. Estos resultados no acreditan el funcionamiento del editor ni la aceptación de los módulos pendientes.
 
-![Launcher](assets/launcher.png)
-
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
 
 <a id="sec-11"></a>
@@ -727,9 +725,8 @@ Estas referencias son puntos de comprobación, no una nueva auditoría de licenc
 
 Dirección aprobada: Graphite Studio + simplicidad de Slate + azul eléctrico. Estética propia de un estudio multimedia, inspirada de manera general en herramientas profesionales sin replicar su identidad. Modo claro y oscuro con persistencia local; la base utiliza contexto de tema, Zustand se reserva para estado cliente compartido cuando se justifique. Colores de cada proyecto independientes de la interfaz.
 
-![Graphite blue](assets/graphite-blue.png)
-
 Referencia visual conceptual con datos genéricos: estudio Graphite Blue, navegación lateral, biblioteca, vista previa central, secuencia inferior y panel de configuración. No representa una interfaz implementada. La referencia objetivo del editor se complementa con la siguiente imagen, aprobada como dirección visual y funcional a largo plazo, sin las funciones comerciales de planes o suscripciones del software.
+
 ![Referencia objetivo del editor Kinetik](assets/kinetik-editor-reference.webp)
 
 | Token | Oscuro | Claro |
@@ -758,9 +755,9 @@ Tipografía propuesta: Inter. Verificar contraste, legibilidad y accesibilidad d
 | Configuración | Tema, preferencias globales, proveedores/modelos, rutas, diagnóstico y disponibilidad de motores. |
 | Plantillas | Composiciones, componentes, estilos, presets, variables, perfiles y flujos reutilizables. |
 
-[Organización conceptual del editor visual](diagrams/editor-layout.md) · [Wireframe inicial v1.5 (referencia histórica)](assets/wireframe-produccion.png)
+[Organización conceptual del editor visual](diagrams/editor-layout.md)
 
-El esquema funcional vigente conserva recursos a la izquierda, lienzo y vista previa al centro, propiedades a la derecha y escenas/capas/timeline en la parte inferior, con adaptación táctil progresiva. No exige la totalidad de controles avanzados en v0.2. El wireframe inicial es una referencia histórica.
+El esquema funcional vigente conserva recursos a la izquierda, lienzo y vista previa al centro, propiedades a la derecha y escenas/capas/timeline en la parte inferior, con adaptación táctil progresiva. No exige la totalidad de controles avanzados en v0.2.
 
 Flujo individual: crear desde cero, plantilla, producción previa, datos importados o instrucciones → preparar y editar composición → reproducir vista previa → generar explícitamente → visualizar archivo final y corregir si es necesario → confirmar/exportar. La preparación automática no salta el editor. No exigir una aprobación previa formal. Flujo por lotes: elegir formato, cantidad y contexto → preparar borradores → previsualizar y personalizar individualmente o aplicar cambios colectivos → seleccionar piezas → renderizar → visualizar y exportar resultados. El usuario puede generar solo parte del lote, volver a editar y conservar resultados válidos.
 
