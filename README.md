@@ -247,7 +247,7 @@ Kinetik utiliza el sistema de diseño Graphite Blue, con temas claro y oscuro.
 
 La interfaz incorpora navegación lateral, una barra superior compartida y espacios de trabajo independientes para cada módulo.
 
-El [esquema del editor](docs/diagrams/editor-layout.md) describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas. El esquema no representa el estado actual de implementación.
+La [referencia visual del editor](docs/assets/kinetik-editor-reference.webp) representa el objetivo visual y funcional de Kinetik, no el estado actual de implementación. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
 
 ## Verificación
 
@@ -342,6 +342,7 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechami
 - [Migraciones de base de datos](database/migrations/README.md)
 - [Especificación de ingeniería de software](docs/software-engineering-specification.md)
 - [Diagramas de ingeniería](docs/diagrams/README.md)
+- [Referencia visual del editor](docs/assets/kinetik-editor-reference.webp)
 - [Organización del editor](docs/diagrams/editor-layout.md)
 
 ### Validación e integraciones multimedia
