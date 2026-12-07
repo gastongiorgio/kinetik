@@ -72,13 +72,13 @@ function ProjectCard({ project, selected, onSelect }: ProjectCardProps) {
         </div>
 
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="font-semibold break-words">{project.name}</h3>
+          <h3 className="font-semibold wrap-break-word">{project.name}</h3>
 
           <ProjectStatusLabel status={project.status} />
         </div>
       </div>
 
-      <p className="text-sm break-words text-muted-foreground">
+      <p className="text-sm wrap-break-word text-muted-foreground">
         {project.description || 'Sin descripción'}
       </p>
 
@@ -159,11 +159,11 @@ function SelectedProject({ id, onClear }: { id: string; onClear: () => void }) {
           </div>
 
           <div className="min-w-0 space-y-1">
-            <p className="text-lg font-semibold break-words">
+            <p className="text-lg font-semibold wrap-break-word">
               {project.data.name}
             </p>
 
-            <p className="text-sm break-words text-muted-foreground">
+            <p className="text-sm wrap-break-word text-muted-foreground">
               {project.data.description || 'Sin descripción'}
             </p>
 
