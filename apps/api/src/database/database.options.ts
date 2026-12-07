@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { DataSourceOptions } from 'typeorm';
 import type { EnvironmentVariables } from '../config/env.schema.js';
+import { ProjectEntity } from '../projects/infrastructure/persistence/project.entity.js';
 
 type DatabaseEnvironment = Pick<
   EnvironmentVariables,
@@ -25,6 +26,7 @@ export function createDatabaseOptions(config: DatabaseEnvironment) {
     installExtensions: false,
     logging: false,
     connectTimeoutMS: 5000,
+    entities: [ProjectEntity],
     migrations: [`${migrationsPath}*.js`],
     migrationsTableName: 'migrations',
     migrationsTransactionMode: 'all'
