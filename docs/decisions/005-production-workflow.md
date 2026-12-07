@@ -1,0 +1,68 @@
+# ADR-005 — Flujo de producción, previsualización y automatización
+
+## Estado
+
+Aceptada como decisión de diseño. Implementación incremental pendiente.
+
+## Fecha
+
+2026-12-07.
+
+## Contexto
+
+La producción multimedia consume tiempo y recursos de procesamiento. Kinetik debe permitir modificar una composición antes de generar su archivo definitivo y reutilizar etapas compatibles para evitar trabajo repetitivo. La producción por lotes debe aportar ahorro real sin perder coherencia creativa ni personalización individual.
+
+La POC validó experimentalmente reutilización, cancelación y un flujo audiovisual representativo. No validó todavía el editor interactivo, la cola persistente ni el procesamiento completo de lotes desde la web.
+
+## Alternativas consideradas
+
+- Renderizar directamente cada publicación y corregir después el resultado.
+- Exigir un circuito formal de aprobación previa separado de la edición.
+- Preparar composiciones previsualizables y editables, con generación definitiva explícita y revisión posterior del archivo.
+
+## Decisión
+
+Adoptar el tercer flujo. La interacción con el editor y su vista previa constituye la revisión humana previa; no exigir un estado formal de aprobación adicional ni comprobar que el usuario reprodujo toda la vista previa. El clic explícito de generar autoriza la revisión concreta del borrador y sus entradas efectivas.
+
+La preparación de recursos intermedios, como imágenes, narración y subtítulos, es independiente del render definitivo y puede realizarse antes bajo la autorización correspondiente. La vista previa debe representar fielmente la composición; las aproximaciones y limitaciones se informan y no alteran silenciosamente la salida.
+
+Tras el procesamiento, el usuario visualiza el resultado exacto y puede volver al editor o confirmarlo para exportar. La confirmación puede integrarse en la acción de exportación. El éxito técnico de un trabajo no implica aceptación creativa.
+
+## Producción individual y por lotes
+
+Cada lote pertenece a un proyecto y contiene publicaciones distintas de un mismo formato. Comparte buyer persona cuando corresponda, estrategia comercial y criterios visuales y narrativos; permite variaciones de composición y personalizaciones individuales. Una campaña puede agrupar lotes de diferentes formatos.
+
+Preparar los borradores, permitir su revisión y edición individual, y renderizar solo las piezas seleccionadas mediante acción explícita. Los cambios colectivos se limitan a la selección, conservan personalizaciones compatibles y muestran conflictos e impacto antes de aplicarse. Cada producción conserva su historial y sus resultados propios.
+
+Comenzar con flujos predefinidos configurables, etapas opcionales y puntos de intervención. La automatización no puede omitir la vista previa ni la acción explícita de render final. Un constructor visual de operaciones conectables queda para después del MVP.
+
+## Ejecución y recuperación
+
+- NestJS coordina procesos externos locales y adaptadores fuera del hilo de atención HTTP; respuesta 202 y consulta de estado. No crear inicialmente un servicio worker autónomo.
+- Una operación pesada simultánea en la primera entrega. Al incorporar lotes, persistir trabajos pendientes autorizados, ejecutarlos secuencialmente y gestionar prioridades. Ampliar concurrencia solo tras validar recursos.
+- Registrar snapshots, revisiones, estados, progreso medible y errores. Mantener PENDING, RUNNING, COMPLETED, FAILED, CANCELLED e INTERRUPTED; un reintento crea otro trabajo.
+- Conservar resultados válidos ante fallos, continuar piezas independientes o detener el lote según política y gravedad. Pausar en puntos seguros y no ejecutar dependencias fallidas como válidas.
+- Verificar terminación efectiva de procesos activos y descendientes pertinentes antes de liberar reservas; informar límites de cancelación de proveedores externos. Cancelar pendientes sin iniciar procesos.
+- Reconciliar tras interrupción y permitir continuar explícitamente; no reiniciar silenciosamente operaciones interrumpidas, pagas o que transmitan datos privados.
+
+## Regeneración selectiva y recursos
+
+Registrar dependencias por etapa, hash de entradas normalizadas, parámetros relevantes, identidad e integridad de archivos y versión del motor. Reutilizar solo resultados existentes y compatibles; permitir forzar regeneración explícita. Un ajuste puramente visual no debe repetir síntesis o transcripción compatible. Un cambio de voz o guion puede afectar tiempos, subtítulos, mezcla y composición. Un cambio de mezcla no obliga a recodificar video compatible.
+
+Importar medios desde el editor, biblioteca o herramientas independientes; validar y ofrecer adaptación autorizada cuando sea posible. Conservar originales externos y permitir uso exclusivo en producción o reutilización. Las salidas finales son autónomas respecto de la biblioteca; eliminar archivos históricos no destruye versiones finales. Coordinar reservas y reconciliación entre persistencia y almacenamiento.
+
+## Consecuencias y validación
+
+La previsualización, el versionado y las dependencias aumentan el trabajo de implementación, pero permiten corregir antes de renderizar y evitan repetir operaciones válidas. No garantizar ahorro ni rendimiento sin medir publicaciones representativas.
+
+Validar primero el flujo individual completo en v0.2; incorporar lotes de reels en v0.4 y extender a historias y carruseles en v0.5–0.6. Medir trabajo humano activo, tiempo total, correcciones, reutilización, costos y calidad contra un flujo manual equivalente. Mantener entregas verticales funcionales y documentar cambios de prioridad. La ejecución remota queda sujeta a ADR-007 y no bloquea el MVP local.
+
+## Referencias
+
+- [Especificación de ingeniería v1.6](../software-engineering-specification.md): RF-07–15/18–21/31/32/38/39/41; RN-03–06/10–26/31–35/41/43; RNF-01/02/07/13; EP-08/21; decisiones consolidadas ADR-05/06/07/17/18/21/22.
+- [ADR-004 — Modelo común de composición](004-composition-model.md).
+- [ADR-007 — Estrategia de despliegue](007-deployment-strategy.md).
+- [Gestión de procesos](../integrations/process-management.md).
+- [Producción representativa](../integrations/representative-production.md).
+
+La numeración de los archivos ADR es independiente de los identificadores del registro consolidado de decisiones de la especificación.
