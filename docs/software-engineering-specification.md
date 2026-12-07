@@ -28,7 +28,7 @@ Edición 1.4 | 05/12/2026 | Cierre técnico de POC-011, actualización del estad
 
 Edición 1.5 | 05/12/2026 | Cierre técnico de POC-012–016, ampliación del contrato vertical HD/Full HD, segmentación semántica obligatoria, observaciones de mezcla y medición de rendimiento, actualización del catálogo y política de privacidad documental. Afecta RF-10, RN-20, RNF-11, HU-07, CP-008/009, CP-026 y EP-08/19. Se conservan los requisitos y el roadmap del MVP.
 
-Edición 1.6 | 07/12/2026 | Consolidación de la visión generalista, editor visual híbrido, previsualización editable obligatoria antes del render final, contexto creativo por proyecto, lotes homogéneos, plantillas visuales, IA opcional multiproveedor, flujos reutilizables, persistencia versionada y roadmap incremental. Se conservan los identificadores previos y la evidencia de la POC; se amplían RF, RN, RNF, HU, CP y EP. Se actualiza el estado de la base web. Se incorpora portabilidad local/cloud, diseño responsive y táctil, procesamiento desacoplado, almacenamiento intercambiable, seguridad remota y equivalencia funcional y de calidad como objetivos verificables (RF-43–46, RNF-17–19, RN-45–50, HU-24/38–40, CP-045–051, EP-24/25 y ADR-23–25). Los diagramas afectados de v1.5 permanecen identificados como referencias anteriores hasta su actualización en esta revisión documental.
+Edición 1.6 | 07/12/2026 | Consolidación de la visión generalista, editor visual híbrido, previsualización editable obligatoria antes del render final, contexto creativo por proyecto, lotes homogéneos, plantillas visuales, IA opcional multiproveedor, flujos reutilizables, persistencia versionada y roadmap incremental. Se conservan los identificadores previos y la evidencia de la POC; se amplían RF, RN, RNF, HU, CP y EP. Se actualiza el estado de la base web. Se incorpora portabilidad local/cloud, diseño responsive y táctil, procesamiento desacoplado, almacenamiento intercambiable, seguridad remota y equivalencia funcional y de calidad como objetivos verificables (RF-43–46, RNF-17–19, RN-45–50, HU-24/38–40, CP-045–051, EP-24/25 y ADR-23–25). Se incorporan fuentes editables de los diagramas técnicos en `docs/diagrams/`; los PNG de v1.5 se conservan como referencias históricas.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -48,7 +48,7 @@ Edición 1.6 | 07/12/2026 | Consolidación de la visión generalista, editor vis
 
 Cambios futuros: registrar fecha, versión, decisión y requisitos afectados; conservar versiones previas.
 
-> Documento maestro en Markdown. La descripción normativa de esta edición prevalece sobre los diagramas gráficos identificados como correspondientes a v1.5. Los ADR específicos, documentos de integración y catálogo de pruebas conservan la evidencia técnica histórica. Los diagramas se revisarán por separado, con fuentes editables versionadas, sin alterar la evidencia de la POC.
+> Documento maestro en Markdown. Los [diagramas de ingeniería](diagrams/README.md) contienen las fuentes Mermaid versionables de esta edición; la descripción normativa y los ADR vigentes prevalecen sobre las representaciones conceptuales. Los PNG técnicos de v1.5 se conservan como referencias históricas. Los documentos de integración y el catálogo de pruebas mantienen la evidencia técnica de la POC.
 
 <a id="sec-01"></a>
 
@@ -397,7 +397,7 @@ Eliminación activa: dado un recurso bloqueado por un trabajo, al solicitar elim
 
 ### Modelo de clases: producción
 
-[Diagrama de clases de producción — referencia v1.5 pendiente de actualización](assets/uml-clases-produccion.png)
+[Modelo conceptual de clases de producción](diagrams/production-class-model.md)
 
 #### Responsabilidades y límites
 
@@ -413,34 +413,11 @@ CompositionDocument incluye versión de esquema, formato, dimensiones y perfil t
 
 La escena es una unidad de organización temporal o estática; las pistas permiten continuidad a través de escenas. Una página estática no exige duración ni FPS. Las coordenadas, unidades temporales, orden de capas, interpolación, mezcla y capacidades se precisarán en los contratos de cada entrega; se mantiene el sistema de referencia del lienzo definido para zonas seguras. El frontend puede aplicar operaciones de edición y mantener historial de sesión; el backend valida la composición, sus referencias y la revisión persistida.
 
-```mermaid
-classDiagram
-    Project "1" --> "0..*" Publication
-    Project "1" --> "0..*" Production
-    Project "1" --> "0..*" ProductionBatch
-    Campaign "0..1" <-- "0..*" Publication
-    Series "0..1" <-- "0..*" Publication
-    Publication "0..1" <-- "0..*" Production
-    ProductionBatch "0..1" <-- "0..*" Production
-    Production "1" --> "0..1" ProductionDraft
-    Production "1" --> "0..*" ProductionVersion
-    ProductionDraft --> CompositionDocument
-    ProductionVersion --> CompositionDocument : snapshot
-    CompositionDocument "1" --> "0..*" Scene
-    CompositionDocument "1" --> "0..*" Track
-    Scene "1" --> "0..*" LayerElement
-    Template "1" --> "1..*" TemplateVersion
-    TemplateVersion --> CompositionDocument : when applicable
-    ProductionVersion "1" --> "0..*" Output
-    ProductionVersion "1" --> "0..*" Review
-    ProductionVersion "1" --> "0..*" Export
-```
-
 Diagrama conceptual abreviado; las cardinalidades de composición dependen del formato válido y las relaciones de persistencia se precisarán por módulo. Una producción puede reutilizar una plantilla sin depender de su existencia futura.
 
 ### Modelo de clases: recursos y ejecución
 
-[Diagrama de clases de recursos — referencia v1.5 pendiente de actualización](assets/uml-clases-recursos.png)
+[Modelo conceptual de clases de recursos y ejecución](diagrams/resource-class-model.md)
 
 #### Identidad y procedencia
 
@@ -448,7 +425,7 @@ MediaAsset es el registro lógico; AssetFile identifica bytes específicos. Un r
 
 GenerationConfig es editable e independiente. Su vínculo con un recurso no sustituye el snapshot de ejecución. ToolExecution conserva parámetros y versión, puede referenciar otra ejecución reutilizada y mantiene estado técnico separado de evaluación creativa.
 
-Relaciones opcionales hacia Project para recursos/configuraciones globales; omitidas del dibujo para legibilidad. Referencias históricas hacia archivos son anulables.
+Las relaciones hacia Project son opcionales para recursos/configuraciones globales. Las referencias históricas hacia archivos son anulables.
 
 WorkflowDefinition describe etapas, dependencias y opciones admitidas; BatchExecution y ProductionJob coordinan operaciones individuales de un lote o generación, sin exigir un worker autónomo inicial. ProviderCapability y ModelDescriptor declaran capacidades, parámetros y disponibilidad; ToolExecution registra la identidad y el contexto efectivos de la operación. Los nombres son conceptuales y no obligan a crear clases o tablas separadas para cada concepto.
 
@@ -458,29 +435,15 @@ WorkflowDefinition describe etapas, dependencias y opciones admitidas; BatchExec
 
 ### Actividad de producción y revisión
 
-[Actividad de producción — referencia v1.5 pendiente de actualización](assets/actividad-produccion.png)
+[Actividad de producción individual y por lotes](diagrams/production-activity.md)
 
 El flujo normal se basa en la preparación y previsualización editable antes de renderizar. No existe una aprobación previa separada obligatoria. El usuario decide cuándo generar la composición seleccionada. Los recursos intermedios pueden prepararse antes, dentro de su autorización. Un trabajo fallido no elimina una versión anterior válida.
-
-```mermaid
-flowchart TD
-    A[Crear individual o lote de un formato] --> B[Preparar borradores y recursos]
-    B --> C[Editor y vista previa editable]
-    C -->|Modificar o importar recursos| B
-    C -->|Generar piezas seleccionadas| D[Capturar revisiones e iniciar trabajos autorizados]
-    D --> E[Procesamiento y validación técnica]
-    E -->|Error| F[Informar y conservar resultados válidos]
-    F --> C
-    E -->|Resultado válido| G[Visualizar resultado final]
-    G -->|Corregir| C
-    G -->|Confirmar y exportar| H[Exportar versión exacta]
-```
 
 En un lote, la preparación puede completarse para todas las piezas antes de editarlas; cada una conserva su composición independiente. Los trabajos definitivos de las piezas seleccionadas se programan secuencialmente. La aplicación informa el progreso y permite volver al editor, reintentar fallos o continuar las piezas independientes conforme a la política del lote.
 
 ### Secuencia: generación y cancelación
 
-[Secuencia de generación — referencia v1.5 pendiente de actualización](assets/secuencia-generacion.png)
+[Secuencia de generación, seguimiento y cancelación](diagrams/generation-sequence.md)
 
 #### Flujo normal y alternativa
 
@@ -494,11 +457,11 @@ Una solicitud de cancelación debe distinguir trabajos pendientes de activos: lo
 
 ### Estados de trabajo y revisión
 
-[Estados de trabajo — referencia v1.5; estados técnicos conservados](assets/estados-trabajo.png)
+[Estados técnicos de trabajo](diagrams/job-states.md)
 
 Los estados terminales no se reabren. El nuevo intento registra un nuevo trabajo, vinculado a su versión/configuración. La solicitud de cancelación puede registrarse separadamente hasta confirmar que el proceso terminó. La reconciliación tras reinicio debe evitar dejar procesos huérfanos o liberar recursos en uso. El estado de un lote se deriva de sus trabajos y de su política de ejecución; pausa, espera de intervención y progreso agregado son conceptos de orquestación, no sustituyen los estados técnicos de cada trabajo.
 
-[Estados de revisión — referencia v1.5 pendiente de actualización](assets/estados-revision.png)
+[Revisión de producción y evaluación de configuraciones](diagrams/review-states.md)
 
 Configuración: puede existir no probada. Producción: borrador previsualizable, acción de generación, resultado técnicamente válido y revisión creativa. La revisión previa es la experiencia de edición, no un estado de aprobación obligatorio. Confirmar el resultado puede integrarse en exportar. Modificar una configuración aprobada crea una variante evaluable y no altera la evidencia anterior. Las notas son opcionales.
 
@@ -526,9 +489,9 @@ PostgreSQL relacional, identificadores UUID, fechas TIMESTAMPTZ y JSONB para com
 | reviews | id PK; version_id FK; status; notes; reviewed_at |
 | exports | id PK; version_id FK; format; options JSONB; destination; status; created_at |
 
-[Modelo entidad–relación de contenido — referencia v1.5 pendiente de actualización](assets/er-contenido.png)
+[Modelo entidad–relación conceptual de contenido](diagrams/content-er-model.md)
 
-Aristas del padre al dependiente en el diagrama anterior; discontinuas = FK opcional. Unicidad (production_id, version_number) y (version_id, order_index). Las nuevas relaciones se precisarán en la actualización del modelo conceptual y las migraciones por módulo. Para cloud, incorporar el modelo de identidad, membresía y autorización antes de desplegar; no asumir que el identificador de proyecto por sí solo constituye control de acceso.
+El diagrama utiliza cardinalidades entidad–relación para representar las asociaciones obligatorias y opcionales; las relaciones nuevas son conceptuales. Unicidad (production_id, version_number) y (version_id, order_index). Las nuevas relaciones se precisarán en la actualización del modelo conceptual y las migraciones por módulo. Para cloud, incorporar el modelo de identidad, membresía y autorización antes de desplegar; no asumir que el identificador de proyecto por sí solo constituye control de acceso.
 
 ### Modelo entidad–relación: medios y trabajos
 
@@ -542,7 +505,7 @@ Aristas del padre al dependiente en el diagrama anterior; discontinuas = FK opci
 | tool_executions | id PK; job_id nullable; generation_config_id nullable; tool_key; provider_key; model_key opcional; provider_version; config_snapshot; input_hash; status; reused_from nullable; review_status; notes; error; timestamps |
 | execution_files | id PK; execution_id FK; asset_file_id nullable; direction INPUT/OUTPUT; purpose; original_metadata JSONB |
 
-[Modelo entidad–relación de medios — referencia v1.5 pendiente de actualización](assets/er-medios.png)
+[Modelo entidad–relación conceptual de medios y trabajos](diagrams/media-er-model.md)
 
 ON DELETE SET NULL en referencias históricas a archivos y configuraciones editables. Nunca cascada desde biblioteca hacia outputs. Validar referencias JSON de borradores. En diseño físico agregar mecanismo inequívoco de identificación de ejecución final, evaluación de configuración y recuperación de borrado.
 
@@ -597,32 +560,9 @@ Clave de etapa = hash de entradas normalizadas, parámetros relevantes, identida
 
 ### Monolito modular y dependencias
 
-[Arquitectura — referencia v1.5 pendiente de actualización](assets/arquitectura.png)
+[Arquitectura lógica y dependencias](diagrams/architecture.md)
 
 Las capas de presentación y aplicación coordinan casos de uso. El dominio no depende de NestJS, TypeORM ni binarios. Infraestructura implementa puertos; la composición de dependencias se realiza mediante DI. El diagrama distingue dependencia conceptual e interacción en ejecución.
-
-```mermaid
-flowchart TD
-    WEB[React responsive: editor, proyectos, biblioteca y lotes] -->|REST| API[NestJS: monolito modular]
-    WEB -. contratos compartidos .-> CONTRACTS[TypeScript / Zod]
-    API -. contratos compartidos .-> CONTRACTS
-    API --> PROJECTS[Projects / Content]
-    API --> PRODUCTION[Production / Configurations]
-    API --> LIBRARY[Library]
-    API --> PROCESSING[Processing / Tools / Delivery]
-    PROJECTS --> DB[(PostgreSQL)]
-    PRODUCTION --> DB
-    LIBRARY --> DB
-    PROCESSING --> DB
-    LIBRARY --> FILES[Puerto de almacenamiento]
-    PROCESSING --> FILES
-    FILES --> DISK[Local: sistema de archivos]
-    FILES --> OBJECTS[Cloud: objetos durables]
-    PROCESSING --> ADAPTERS[Adaptadores de ejecución y capacidades]
-    ADAPTERS --> LOCAL[Local: procesos del equipo]
-    ADAPTERS --> CLOUD[Cloud: capacidad remota independiente]
-    ADAPTERS --> REMOTE[Proveedores externos autorizados]
-```
 
 Vista de responsabilidades e interacción, no de dependencias directas entre capas. El editor y el renderizador comparten el contrato de composición y la interpretación de propiedades; los adaptadores traducen a los motores admitidos. La persistencia y los archivos no dependen del proveedor elegido.
 
@@ -639,22 +579,7 @@ Patrones: Repository, Adapter, Strategy, DI; Facade solo cuando simplifique. Sin
 
 Separar responsabilidades de almacenamiento y ejecución mediante puertos y adaptadores incorporados por necesidad funcional. El adaptador inicial de almacenamiento usa el sistema de archivos local; un futuro adaptador cloud utilizará almacenamiento durable de objetos o equivalente. Los contratos gestionan identificadores, metadatos, lectura/escritura, integridad y eliminación, sin exponer rutas físicas a la interfaz. La coordinación de trabajos depende de capacidades de ejecución, no de comandos de Windows en el dominio. Mantener los detalles de procesos, temporales, binarios y modelos en infraestructura.
 
-```mermaid
-flowchart TD
-    subgraph LOCAL[Despliegue local inicial]
-        LWEB[Navegador en PC] --> LAPI[NestJS local]
-        LAPI --> LDB[(PostgreSQL local)]
-        LAPI --> LFILES[Archivos locales]
-        LAPI --> LEXEC[Procesos del equipo]
-    end
-    subgraph CLOUD[Despliegue cloud autónomo futuro]
-        CWEB[Navegador PC, celular o tablet] -->|HTTPS y sesión| CAPI[NestJS remoto]
-        CAPI --> CDB[(PostgreSQL gestionado)]
-        CAPI --> CFILES[Almacenamiento durable]
-        CAPI --> CEXEC[Procesamiento remoto]
-        CEXEC --> CFILES
-    end
-```
+[Modalidades de despliegue local y cloud](diagrams/deployment.md)
 
 Los dos despliegues comparten código y contratos, no una dependencia operativa entre instalaciones. El navegador puede editar y previsualizar mediante capacidades del dispositivo; el procesamiento definitivo se coordina por el entorno correspondiente, sin obligar al celular a ejecutar modelos pesados ni exigir una PC personal encendida. En cloud, los trabajos y sus estados deben persistir y desacoplarse del ciclo de vida de una petición HTTP y de la sesión del navegador. Evaluar procesos/servicios persistentes o workers remotos cuando se definan los límites del alojamiento; no asumir que una función serverless breve sirve para renderizar lotes. Validar compatibilidad de binarios, fuentes, modelos, sistema operativo, temporales, recursos y seguridad antes de seleccionar infraestructura.
 
@@ -833,9 +758,9 @@ Tipografía propuesta: Inter. Verificar contraste, legibilidad y accesibilidad d
 | Configuración | Tema, preferencias globales, proveedores/modelos, rutas, diagnóstico y disponibilidad de motores. |
 | Plantillas | Composiciones, componentes, estilos, presets, variables, perfiles y flujos reutilizables. |
 
-![Wireframe produccion](assets/wireframe-produccion.png)
+[Organización conceptual del editor visual](diagrams/editor-layout.md) · [Wireframe inicial v1.5 (referencia histórica)](assets/wireframe-produccion.png)
 
-Wireframe funcional inicial (referencia v1.5): izquierda recursos, centro lienzo y vista previa, derecha propiedades, abajo secuencia de escenas. Evolucionar hacia un editor visual de capas y timeline multipista, sin exigir la totalidad de controles avanzados en v0.2.
+El esquema funcional vigente conserva recursos a la izquierda, lienzo y vista previa al centro, propiedades a la derecha y escenas/capas/timeline en la parte inferior, con adaptación táctil progresiva. No exige la totalidad de controles avanzados en v0.2. El wireframe inicial es una referencia histórica.
 
 Flujo individual: crear desde cero, plantilla, producción previa, datos importados o instrucciones → preparar y editar composición → reproducir vista previa → generar explícitamente → visualizar archivo final y corregir si es necesario → confirmar/exportar. La preparación automática no salta el editor. No exigir una aprobación previa formal. Flujo por lotes: elegir formato, cantidad y contexto → preparar borradores → previsualizar y personalizar individualmente o aplicar cambios colectivos → seleccionar piezas → renderizar → visualizar y exportar resultados. El usuario puede generar solo parte del lote, volver a editar y conservar resultados válidos.
 
@@ -1190,7 +1115,7 @@ Los IDs ADR-01–25 son identificadores del registro consolidado de la especific
 | Proveedores de IA | Validar capacidad, calidad, licencias, permisos de API y recursos, costos y datos autorizados al incorporar cada integración; mantener importación externa como alternativa. |
 | Viabilidad del despliegue cloud | Evaluar alojamiento frontend/API, PostgreSQL, almacenamiento durable, capacidad de render e IA, permisos de uso, cuotas, costos, disponibilidad y respaldo. No se ha seleccionado infraestructura ni validado ejecución cloud; no garantizar gratuidad o rendimiento igual al local. |
 | Experiencia móvil y continuidad | Validar navegadores, controles táctiles, fluidez, transferencias, calidad equivalente, conflictos entre sesiones y recuperación de trabajos remotos. No hay editor móvil ni acceso cloud implementados todavía. |
-| Revisión documental | Actualizar las fuentes de diagramas y archivos gráficos afectados, ADR específicos cuando corresponda y README/AGENTS. La descripción v1.6 prevalece sobre referencias v1.5 expresamente marcadas. |
+| Revisión documental | Revisar visualización de las fuentes Mermaid versionadas y mantener su coherencia con la especificación, los ADR y README/AGENTS. Los PNG técnicos de v1.5 son históricos; la descripción v1.6 prevalece. |
 
 #### Perfiles iniciales de zonas seguras
 
@@ -1219,7 +1144,7 @@ Referencias para verificar durante la implementación (orientaciones publicitari
 
 #### Control de alcance y fuente
 
-La especificación consolida los requisitos, reglas y decisiones de arquitectura vigentes. Se conservan los identificadores anteriores y se incorporan otros sin establecer equivalencia individual con inventarios preliminares. Los diagramas marcados como v1.5 son referencias anteriores, no el diseño normativo actual; los diagramas Mermaid de esta edición son propuestas conceptuales en texto, aún pendientes de verificación gráfica. Actualizar los archivos fuente y gráficos de ingeniería por separado y ajustar contratos y esquema físico durante la implementación. Conservar la referencia visual objetivo, los registros de validaciones y la independencia de la POC.
+La especificación consolida los requisitos, reglas y decisiones de arquitectura vigentes. Se conservan los identificadores anteriores y se incorporan otros sin establecer equivalencia individual con inventarios preliminares. Los diagramas vigentes son fuentes Mermaid conceptuales en `docs/diagrams/`; su visualización se comprobará en GitHub y los contratos y el esquema físico se ajustarán durante la implementación. Los PNG técnicos de v1.5 son referencias históricas. Conservar la dirección visual objetivo, los registros de validaciones y la independencia de la POC.
 
 #### Siguiente paso
 
