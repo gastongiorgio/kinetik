@@ -6,7 +6,7 @@ Este paquete contiene el frontend de Kinetik y forma parte de un monorepositorio
 
 Consultar `../../docs/software-engineering-specification.md` antes de introducir cambios de arquitectura o funcionalidades.
 
-Consultar el README del frontend para conocer las tecnologías, convenciones y funcionalidades implementadas.
+Consultar el README del frontend para conocer las tecnologías, convenciones y funcionalidades implementadas. Consultar `../../docs/decisions/` y `../../docs/diagrams/`; la especificación v1.6 y los ADR vigentes prevalecen sobre referencias históricas.
 
 ## Tecnologías
 
@@ -53,11 +53,13 @@ Incorporar las dependencias adicionales aprobadas en la especificación únicame
 - No presentar datos ficticios como información real.
 - No incorporar controles sin una funcionalidad implementada, salvo que su estado pendiente esté indicado explícitamente.
 
-La referencia visual del editor se encuentra en `../../docs/assets/kinetik-editor-reference.webp`.
+La organización objetivo del editor se encuentra en `../../docs/diagrams/editor-layout.md`.
 
 Construir la interfaz incrementalmente, incorporando controles vinculados con funcionalidades reales.
 
-Priorizar una experiencia de producción multimedia optimizada para escritorio.
+Priorizar una experiencia de producción multimedia completa y optimizada para escritorio durante el MVP local. Diseñar interfaces responsive y accesibles desde el inicio: evitar dependencias exclusivas de hover, ratón o teclado; utilizar controles táctiles cuando corresponda y adaptar paneles y navegación progresivamente. Mantener independientes el tamaño del lienzo y el zoom de la vista previa; no reducir la calidad de salida según el dispositivo.
+
+La validación móvil integral y el despliegue cloud autónomo se evaluarán después de completar y validar el MVP local. Mantener una única aplicación web; no implementar una aplicación móvil nativa ni acceso dependiente de una PC personal encendida. No incorporar autenticación remota, servicios cloud o infraestructura específica de alojamiento por anticipado.
 
 No incorporar funcionalidades de comercialización, suscripciones ni planes premium durante el desarrollo del MVP.
 
@@ -84,7 +86,7 @@ No incorporar funcionalidades de comercialización, suscripciones ni planes prem
 
 - Utilizar el cliente Axios compartido en `src/lib/api/client.ts`.
 - Utilizar rutas relativas al prefijo `/api`.
-- Mantener el proxy de Vite para la comunicación local durante el desarrollo.
+- Mantener el proxy de Vite para la comunicación local durante el desarrollo. No fijar hosts locales en componentes; concentrar la configuración de comunicación en la infraestructura HTTP.
 - Validar las respuestas de la API mediante Zod cuando corresponda.
 - Utilizar TanStack Query para administrar el estado del servidor.
 - No duplicar el estado del servidor en el estado global del cliente.
@@ -105,6 +107,16 @@ La orquestación de operaciones pesadas corresponde al backend.
 Mantener los contratos compartidos separados de las implementaciones cuando se incorpore el paquete de contratos.
 
 Priorizar la implementación incremental de funcionalidades utilizables.
+
+## Editor y flujo de producción
+
+- Compartir contratos de composición versionados e independientes del renderizador al incorporarlos; modelar escenas, capas, pistas, recursos y propiedades según capacidades implementadas.
+- Separar estado transitorio del editor e historial de edición del estado del servidor y los borradores persistidos. No introducir estado global sin necesidad; mantener revisiones y tratar conflictos sin sobrescribir cambios silenciosamente.
+- Mantener una vista previa editable representativa de la composición antes del render final; mostrar limitaciones, recursos faltantes y diferencias conocidas. Guardar o editar no debe disparar automáticamente el render definitivo.
+- Permitir generación explícita de las revisiones seleccionadas, individual o por lote homogéneo. La revisión ocurre en el editor, sin aprobación formal previa adicional. Mantener estado de trabajos y errores independiente de la sesión del componente.
+- Permitir importación de medios externos, edición, reutilización y regeneración selectiva mediante contratos de API. No exponer rutas de archivos del servidor ni ejecutar motores pesados desde React.
+- Conservar dimensiones, orden, tiempos y configuración de salida independientemente del dispositivo. Las guías de zona segura, reglas y controles simulados son exclusivos del editor.
+- Revisar y confirmar el resultado exacto para exportar; no sustituir archivos ni proveedores automáticamente. No iniciar gastos, descargas ni transferencias privadas sin autorización.
 
 ## Seguridad y privacidad
 
@@ -136,6 +148,8 @@ Priorizar la implementación incremental de funcionalidades utilizables.
 - Mantener las pruebas de componentes independientes del backend y PostgreSQL.
 - Limpiar los recursos y restaurar las simulaciones después de cada prueba.
 - No ocultar errores de consola de forma indiscriminada.
+- Verificar comportamientos de edición, guardado, conflictos, selección de lotes y autorización de render cuando se implementen.
+- Complementar pruebas de componentes con comprobaciones visuales de diseño adaptable, controles táctiles, accesibilidad, ambos temas y fidelidad de vista previa según la funcionalidad. No considerar jsdom una validación real del navegador móvil.
 
 ## Validación
 
@@ -159,7 +173,7 @@ Complementar las pruebas automatizadas con comprobaciones visuales y funcionales
 - Evitar ampliar el alcance de una rama con funcionalidades no relacionadas.
 - Cuando los cambios se proporcionen como instrucciones manuales, indicar comandos de PowerShell compatibles con el entorno de desarrollo.
 - Proporcionar comandos explícitos de creación de directorios y archivos nuevos.
-- Proporcionar el contenido completo de los archivos que deban crearse o modificarse manualmente.
+- Proporcionar el contenido completo de los archivos que deban crearse o modificarse manualmente; entregar cada archivo por separado e indicar su ruta exacta de destino cuando se utilicen archivos descargables.
 - Evitar sobrescribir archivos existentes accidentalmente.
 - Mantener actualizada la documentación correspondiente.
 
