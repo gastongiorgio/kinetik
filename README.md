@@ -1,12 +1,12 @@
 # Kinetik
 
-Plataforma modular de generación, automatización y procesamiento de contenido multimedia.
+Aplicación web generalista de edición visual, producción multimedia y automatización de contenido digital, inicialmente local.
 
 ## Descripción
 
-Kinetik busca simplificar la producción de contenido audiovisual mediante motores multimedia, plantillas parametrizables y herramientas de automatización.
+Kinetik busca reducir el trabajo activo y el tiempo total de producción de reels, historias y carruseles mediante un editor visual común, recursos reutilizables, plantillas editables y automatización progresiva. Permite partir de un lienzo vacío, una plantilla, una producción previa, datos importados o instrucciones para IA.
 
-La aplicación está orientada al procesamiento local, la reutilización de recursos y configuraciones y la revisión de los resultados antes de su exportación.
+La visión incluye producción individual y por lotes de publicaciones de un mismo formato, con contexto creativo compartido y personalización individual. La composición se prepara y previsualiza como borrador editable antes de autorizar el render definitivo; el resultado exacto se revisa antes de exportar. La IA es opcional y los recursos externos pueden importarse sin depender de un proveedor concreto.
 
 El proyecto utiliza un monorepositorio que contiene una prueba de concepto multimedia independiente, una aplicación web y una API REST.
 
@@ -16,7 +16,9 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 - Generar reels, historias y carruseles.
 - Integrar motores de procesamiento mediante adaptadores.
 - Facilitar la reutilización de recursos y configuraciones.
-- Priorizar el procesamiento local.
+- Priorizar el procesamiento local y las alternativas gratuitas compatibles, sin gastos no autorizados.
+- Mantener libertad creativa mediante escenas, capas y pistas temporales editables.
+- Conservar una única aplicación web adaptable a distintos dispositivos, preparada para un futuro despliegue cloud autónomo.
 - Proporcionar una interfaz accesible y personalizable.
 - Mantener una arquitectura extensible y mantenible.
 
@@ -145,7 +147,15 @@ La aplicación se desarrolla como un monolito modular con arquitectura por capas
 
 La comunicación entre el frontend y el backend utiliza una API REST. La persistencia relacional corresponde a PostgreSQL mediante TypeORM.
 
-La arquitectura prevista contempla la integración de motores multimedia mediante adaptadores, el almacenamiento local de archivos y paquetes compartidos cuando resulten necesarios.
+La arquitectura prevista contempla un modelo de composición común, validado y versionado, independiente del renderizador; adaptadores de capacidades multimedia e IA; persistencia relacional con JSONB para composiciones y configuraciones; y archivos gestionados fuera de PostgreSQL. Los contratos compartidos, adaptadores y módulos se incorporarán cuando las unidades funcionales los requieran. No se trasladará automáticamente el código experimental de la POC.
+
+### Estrategia de despliegue
+
+La prioridad es completar y validar el MVP en la PC con procesamiento y almacenamiento locales. Desde v0.2 se contemplan contratos portables, rutas configurables, desacoplamiento del procesamiento y diseño responsive y táctil progresivo.
+
+Después de validar el MVP local se evaluará un despliegue cloud autónomo, accesible desde navegadores de computadoras, celulares y tablets sin depender de una PC personal encendida. Se priorizarán alternativas gratuitas compatibles con el uso previsto. No se selecciona ningún proveedor ni se implementará infraestructura cloud durante el MVP. La equivalencia funcional y de calidad es un objetivo de validación; los tiempos de procesamiento y la gratuidad no están garantizados. La eventual comercialización del software y el alojamiento de pago se evaluarán por separado si se decide avanzar en esa dirección. No se prevé una aplicación móvil nativa.
+
+Consultar [ADR-007](docs/decisions/007-deployment-strategy.md) y el [diagrama de despliegue](docs/diagrams/deployment.md).
 
 ### Estructura del repositorio
 
@@ -155,6 +165,7 @@ La arquitectura prevista contempla la integración de motores multimedia mediant
 | `apps/web/` | Aplicación web. |
 | `database/migrations/` | Migraciones versionadas de PostgreSQL. |
 | `docs/` | Especificación de ingeniería, decisiones y documentación técnica. |
+| `docs/diagrams/` | Diagramas técnicos editables en Mermaid. |
 | `poc/` | Prueba de concepto multimedia independiente. |
 
 ### Comunicación entre componentes
@@ -236,9 +247,7 @@ Kinetik utiliza el sistema de diseño Graphite Blue, con temas claro y oscuro.
 
 La interfaz incorpora navegación lateral, una barra superior compartida y espacios de trabajo independientes para cada módulo.
 
-El objetivo visual y funcional del editor se encuentra disponible en la [referencia de diseño](docs/assets/kinetik-editor-reference.webp).
-
-La referencia representa la interfaz objetivo del producto y no el estado actual de implementación.
+La [referencia visual del editor](docs/assets/kinetik-editor-reference.webp) representa el objetivo visual y funcional de Kinetik, no el estado actual de implementación. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
 
 ## Verificación
 
@@ -313,13 +322,14 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Backend, persistencia y migraciones.
   - [x] Frontend, sistema de diseño y navegación.
   - [x] Comunicación entre frontend y backend.
-  - [ ] Implementación del primer flujo funcional de producción de reels.
-- [ ] v0.3.0 — Proyectos y publicaciones.
-- [ ] v0.4.0 — Biblioteca y herramientas independientes.
-- [ ] v0.5.0 — Generación de historias.
-- [ ] v0.6.0 — Generación de carruseles.
-- [ ] v0.7.0 — Estabilización y launcher.
-- [ ] v1.0.0 — MVP.
+  - [ ] Implementación del primer flujo funcional de producción de reels: proyecto básico, importación de recursos, editor y vista previa, render autorizado, revisión y exportación.
+- [ ] v0.3.0 — Proyectos, identidad, contexto creativo, campañas, series, publicaciones e importación.
+- [ ] v0.4.0 — Biblioteca, plantillas, variables, perfiles, herramientas independientes, reutilización y primeros lotes de reels.
+- [ ] v0.5.0 — Historias estáticas y animadas, edición y lotes.
+- [ ] v0.6.0 — Carruseles editables, adaptación de formatos y lotes.
+- [ ] v0.7.0 — Integración, rendimiento, recuperación, diagnóstico, launcher y estabilización.
+- [ ] v1.0.0 — MVP local completo y validado mediante uso real en la PC.
+- [ ] Posterior al MVP — Evaluar viabilidad del despliegue cloud autónomo y validar el acceso multidispositivo.
 
 La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechamiento de la CLI no exige ampliar la POC antes de iniciar ese desarrollo. Las mejoras y limitaciones se gestionan en el backlog de la especificación de ingeniería.
 
@@ -331,7 +341,9 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechami
 - [Aplicación web](apps/web/README.md)
 - [Migraciones de base de datos](database/migrations/README.md)
 - [Especificación de ingeniería de software](docs/software-engineering-specification.md)
+- [Diagramas de ingeniería](docs/diagrams/README.md)
 - [Referencia visual del editor](docs/assets/kinetik-editor-reference.webp)
+- [Organización del editor](docs/diagrams/editor-layout.md)
 
 ### Validación e integraciones multimedia
 
@@ -350,6 +362,10 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechami
 - [ADR-001 — Selección del motor visual](docs/decisions/001-visual-engine-selection.md)
 - [ADR-002 — Selección del motor de voz](docs/decisions/002-tts-engine-selection.md)
 - [ADR-003 — Selección del motor de subtítulos](docs/decisions/003-subtitle-engine-selection.md)
+- [ADR-004 — Modelo de composición](docs/decisions/004-composition-model.md)
+- [ADR-005 — Flujo de producción](docs/decisions/005-production-workflow.md)
+- [ADR-006 — Integración de proveedores](docs/decisions/006-provider-integration.md)
+- [ADR-007 — Estrategia de despliegue](docs/decisions/007-deployment-strategy.md)
 
 Los recursos privados, archivos generados e informes detallados del entorno permanecen fuera del repositorio. Las mediciones documentadas corresponden a resultados experimentales, no a garantías generales de rendimiento.
 

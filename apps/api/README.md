@@ -8,7 +8,7 @@ La infraestructura inicial del backend está implementada.
 
 Actualmente proporciona configuración validada del entorno, conexión con PostgreSQL, infraestructura de migraciones, comprobación de disponibilidad y pruebas automatizadas.
 
-Los módulos funcionales del dominio multimedia se incorporarán incrementalmente.
+Los módulos funcionales de proyectos, contenido, producción, biblioteca y procesamiento se incorporarán incrementalmente. La infraestructura actual no implementa todavía edición, generación de medios, trabajos persistentes, lotes ni despliegue cloud.
 
 ## Stack tecnológico
 
@@ -347,6 +347,23 @@ El módulo Health separa la responsabilidad HTTP del controlador y la comprobaci
 
 Los motores multimedia y las operaciones de procesamiento se integrarán incrementalmente mediante los mecanismos definidos en la especificación de ingeniería.
 
+### Responsabilidades previstas
+
+- Separar dominio, casos de uso, persistencia e infraestructura según necesidad, con puertos y adaptadores sin abstracciones prematuras.
+- Utilizar PostgreSQL para relaciones e integridad y JSONB validado y versionado para composiciones, contexto y configuraciones; definir entidades y migraciones por unidad funcional.
+- Gestionar binarios fuera de la BD mediante claves de almacenamiento y rutas configurables. Verificar integridad, preservar originales y salidas finales independientes y reconciliar fallos entre almacenamiento y BD.
+- Compartir contratos de composición independientes del motor; persistir revisiones de borrador y snapshots históricos inmutables. Detectar conflictos de escritura sin sobrescribir cambios silenciosamente.
+- Separar orquestación de trabajos de HTTP. Preparar recursos antes de renderizar, exigir generación explícita de revisiones previsualizables y mantener estado, cancelación efectiva, reutilización compatible y recuperación. Una operación pesada activa inicialmente; incorporar lotes secuenciales cuando corresponda.
+- Integrar capacidades multimedia e IA mediante adaptadores con selección explícita, registro de procedencia, autorización de costos y transferencias privadas y sin sustitución silenciosa de proveedor.
+
+Estas responsabilidades son objetivos de implementación, no servicios ya disponibles.
+
+### Portabilidad y despliegue
+
+El MVP se ejecutará y validará localmente en Windows. El dominio no debe depender de rutas físicas, procesos de Windows ni proveedores concretos. La implementación inicial de almacenamiento y ejecución será local; las interfaces se definirán al necesitarlas. Las particularidades del sistema operativo pertenecen a infraestructura.
+
+Después del MVP se evaluará un despliegue cloud autónomo con PostgreSQL remoto, almacenamiento durable y procesamiento adecuado, sin una PC personal encendida. La API conservará sus contratos; la autenticación, autorización, HTTPS, aislamiento, cuotas y gestión de sesiones deberán implementarse y validarse antes de habilitar acceso remoto. No introducir ahora servicios cloud, workers distribuidos ni dependencias específicas de alojamiento. Consultar [ADR-007](../../docs/decisions/007-deployment-strategy.md).
+
 ## Seguridad
 
 - Validar las variables de entorno antes de iniciar la aplicación.
@@ -363,6 +380,10 @@ Los motores multimedia y las operaciones de procesamiento se integrarán increme
 - [Documentación general de Kinetik](../../README.md).
 - [Especificación de ingeniería de software](../../docs/software-engineering-specification.md).
 - [Migraciones de base de datos](../../database/migrations/README.md).
+- [Diagramas de ingeniería](../../docs/diagrams/README.md).
+- [Modelo de composición](../../docs/decisions/004-composition-model.md).
+- [Flujo de producción](../../docs/decisions/005-production-workflow.md).
+- [Integración de proveedores](../../docs/decisions/006-provider-integration.md).
 - [Instrucciones de desarrollo](./AGENTS.md).
 
 ## Licencia

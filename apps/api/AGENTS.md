@@ -4,6 +4,7 @@
 
 - Consultar `docs/software-engineering-specification.md` desde la raíz del repositorio.
 - Consultar el README del backend para conocer la infraestructura implementada.
+- Consultar `docs/decisions/` y `docs/diagrams/` desde la raíz del repositorio. La especificación v1.6 y los ADR vigentes prevalecen sobre los diagramas históricos.
 - Respetar los requisitos, decisiones de arquitectura y convenciones documentadas.
 - No introducir cambios de arquitectura o dependencias sin justificación.
 - Diferenciar las funcionalidades implementadas de las funcionalidades previstas.
@@ -32,6 +33,14 @@
 - Priorizar la implementación incremental de funcionalidades utilizables.
 - No trasladar código experimental de la POC sin revisar su responsabilidad, calidad y adecuación a la arquitectura.
 
+## Alcance y portabilidad
+
+- Priorizar completar y validar el MVP local en la PC; mantener acceso local por loopback.
+- Preparar contratos portables y límites de almacenamiento y ejecución cuando los módulos los necesiten; implementar únicamente los adaptadores locales necesarios.
+- No acoplar el dominio a rutas absolutas, archivos físicos, herramientas de Windows, proveedores ni alojamiento específico. Encapsular particularidades del sistema operativo en infraestructura.
+- Diferir cloud autónomo, autenticación remota, almacenamiento remoto, workers distribuidos y servicios de alojamiento hasta después del MVP local. No implementar acceso remoto dependiente de una PC personal encendida ni una app móvil nativa.
+- No contratar servicios ni introducir gastos, proveedores o infraestructura anticipada. La comercialización del software queda fuera del MVP.
+
 ## Persistencia
 
 - Utilizar PostgreSQL y TypeORM.
@@ -42,6 +51,10 @@
 - Verificar las migraciones en la base de datos de pruebas antes de aplicarlas en desarrollo.
 - No modificar retroactivamente migraciones ya aplicadas.
 - Revisar las operaciones destructivas y realizar copias de seguridad cuando corresponda.
+- Diseñar entidades y migraciones por funcionalidad; utilizar JSONB validado y versionado para documentos de composición y configuración cuando corresponda.
+- Mantener binarios fuera de PostgreSQL, con claves de almacenamiento gestionadas, integridad verificable, originales externos intactos y salidas finales independientes de la biblioteca.
+- Coordinar operaciones de archivos y BD mediante reserva, intención y reconciliación; no asumir atomicidad entre ambos sistemas.
+- Controlar revisiones de borradores para detectar escrituras concurrentes; preservar snapshots y versiones históricas inmutables. No bloquear el borrado de recursos por uso histórico; advertir impacto y proteger usos activos.
 
 ## API REST
 
@@ -51,6 +64,17 @@
 - No exponer detalles internos, credenciales ni información sensible en las respuestas.
 - Mantener la comprobación de disponibilidad mediante `GET /health`.
 - No representar como disponibles servicios que no hayan sido comprobados.
+
+## Composición y procesamiento
+
+- Mantener el contrato de composición común, validado y versionado, independiente del motor; no ejecutar código arbitrario recibido o generado por IA.
+- Separar preparación de recursos y vista previa del render definitivo. Exigir una acción explícita sobre la revisión previsualizable seleccionada; no crear una aprobación previa redundante.
+- Desacoplar la ejecución de operaciones pesadas de la atención HTTP; responder 202 cuando se acepte un trabajo asíncrono y ofrecer consulta de estado. No declarar finalizado un trabajo antes de validar sus salidas.
+- Mantener una operación pesada activa inicialmente; incorporar trabajos persistentes y lotes homogéneos secuenciales cuando se implementen. Respetar selecciones, revisiones, dependencias y políticas de error.
+- Verificar cancelación efectiva y procesos descendientes antes de liberar recursos; detectar interrupciones y exigir acción explícita para recuperar cuando corresponda.
+- Reutilizar etapas solo si coinciden entradas, parámetros relevantes, versiones e integridad; permitir regeneración selectiva. Mantener segmentación semántica común de subtítulos para SRT y composición.
+- Seleccionar motores y proveedores según capacidad y preferencia autorizada; informar faltantes, sin fallback silencioso, descargas, gastos ni transmisión de datos privados no autorizados.
+- Registrar procedencia, versiones, configuración efectiva y resultados sin secretos; revisar licencias antes del uso correspondiente. Exportar resultados exactos confirmados sin sobrescribirlos ni regenerarlos innecesariamente.
 
 ## Convenciones
 
@@ -82,6 +106,8 @@
 - Utilizar exclusivamente la base de datos de pruebas para las pruebas E2E.
 - No ejecutar operaciones de prueba sobre datos reales de desarrollo.
 - Ejecutar las validaciones antes de registrar cambios.
+- Incorporar pruebas de reglas de negocio, conflictos de revisión, contratos, integridad de almacenamiento y recuperación conforme se implementen; utilizar recursos aislados y adaptadores simulados cuando corresponda.
+- Complementar las pruebas de procesamiento con salidas reales, comprobaciones de integridad y revisión audiovisual cuando sea necesario. No presentar validaciones futuras como ejecutadas.
 
 ## Validación
 
@@ -106,7 +132,7 @@ No considerar una funcionalidad validada hasta obtener los resultados de las com
 - Mantener el alcance de cada rama y evitar incorporar funcionalidades no relacionadas.
 - Cuando los cambios se proporcionen como instrucciones manuales, indicar comandos de PowerShell compatibles con el entorno de desarrollo.
 - Proporcionar comandos explícitos de creación de directorios y archivos nuevos.
-- Proporcionar el contenido completo de los archivos que deban crearse o modificarse manualmente.
+- Proporcionar el contenido completo de los archivos que deban crearse o modificarse manualmente; entregar cada archivo por separado e indicar su ruta exacta de destino cuando se utilicen archivos descargables.
 - Evitar sobrescribir archivos existentes accidentalmente.
 - Mantener actualizada la documentación correspondiente.
 

@@ -211,3 +211,9 @@ Estas funcionalidades no forman parte de la implementación actual de la POC-010
 - https://github.com/openai/whisper
 - https://huggingface.co/ggerganov/whisper.cpp
 - https://github.com/openai/whisper/blob/main/LICENSE
+
+## Aclaración de vigencia — 2026-12-07
+
+Se conservan Whisper.cpp Small multilingüe, DTW como método predeterminado y el método convencional como alternativa seleccionable. Los grupos de dos o tres palabras descritos anteriormente corresponden a pruebas experimentales; no representan la política automática vigente.
+
+Tras el cierre de POC-013 y POC-016, RF-10 y RN-20 de la [especificación de ingeniería](../software-engineering-specification.md) establecen la segmentación semántica común de longitud variable como comportamiento predeterminado de los subtítulos generados automáticamente. Debe preservar texto, orden y marcas temporales por palabra y utilizarse tanto en SRT como en composición, incluidos futuros estilos de resaltado. Los cambios exclusivamente visuales no invalidan la transcripción ni los bloques compatibles. La configuración de cantidades fijas de palabras indicada en la evolución futura no sustituye este requisito. Consultar [ADR-005](005-production-workflow.md) y [ADR-006](006-provider-integration.md).

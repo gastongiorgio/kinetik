@@ -111,3 +111,9 @@ estabilidad, integración multimedia o mantenimiento.
 - https://www.remotion.dev/docs/
 - https://www.remotion.dev/license
 - https://gsap.com/docs/v3/
+
+## Aclaración de vigencia — 2026-12-07
+
+La selección técnica de HyperFrames como motor principal se conserva tras el cierre de la POC v0.1.0; Remotion permanece como alternativa técnica. Los resultados y limitaciones anteriores corresponden al benchmark original. Las validaciones posteriores se documentan en la [producción representativa](../integrations/representative-production.md) y en la [especificación de ingeniería](../software-engineering-specification.md); no demuestran por sí solas fidelidad de un editor interactivo ni viabilidad cloud.
+
+La selección automática descrita en las implicaciones arquitectónicas se limita a resolver una preferencia compatible y mostrar el motor efectivo antes de autorizar la ejecución. Si el motor seleccionado no está disponible o es incompatible, informar y requerir una elección explícita; no sustituirlo silenciosamente. Las composiciones utilizarán un contrato común independiente del motor. Consultar [ADR-004](004-composition-model.md) y [ADR-006](006-provider-integration.md).

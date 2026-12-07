@@ -1,0 +1,29 @@
+# Arquitectura lógica y dependencias
+
+Diseño objetivo del monolito modular. La base web existe; los módulos y puertos se incorporarán por unidades funcionales.
+
+```mermaid
+flowchart TD
+    WEB["React / Vite: interfaz y editor"] -->|REST| HTTP["NestJS: controladores"]
+    WEB -.-> CONTRACTS["Contratos compartidos TypeScript / Zod"]
+    HTTP -.-> CONTRACTS
+    HTTP --> APP["Casos de uso por módulo"]
+    APP --> DOMAIN["Dominio: reglas y modelo de composición"]
+    APP --> PORTS["Puertos de persistencia, archivos y ejecución"]
+    INFRA["Infraestructura: repositorios y adaptadores"] -. implementa .-> PORTS
+    INFRA --> DB[("PostgreSQL / TypeORM")]
+    INFRA --> STORAGE["Almacenamiento gestionado"]
+    INFRA --> EXEC["Procesos multimedia y proveedores autorizados"]
+```
+
+## Criterios de interpretación
+
+- Projects y Content gestionan proyectos, identidad, contexto y planificación.
+- Production y Processing gestionan composición, borradores, versiones, trabajos y lotes.
+- Library y Configurations gestionan recursos, plantillas, perfiles y configuraciones; Tools y Delivery gestionan capacidades, diagnóstico y exportación.
+- Los adaptadores de infraestructura implementan los puertos definidos por las necesidades de aplicación/dominio. Las flechas hacia infraestructura representan relaciones de implementación, no una dependencia del dominio respecto de NestJS, TypeORM o motores.
+- El editor y los renderizadores interpretan un contrato común. No incorporar un worker autónomo ni adaptadores cloud hasta que sean necesarios.
+
+## Trazabilidad
+
+[Especificación v1.6](../software-engineering-specification.md) · §§ 07–08, 11; RNF-05/10/14; [ADR-004](../decisions/004-composition-model.md), [ADR-006](../decisions/006-provider-integration.md), [ADR-007](../decisions/007-deployment-strategy.md).
