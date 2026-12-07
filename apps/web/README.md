@@ -2,7 +2,7 @@
 
 Aplicación web de Kinetik, desarrollada con React y TypeScript como parte de un monorepositorio administrado mediante pnpm Workspaces.
 
-Su objetivo es proporcionar una interfaz de trabajo para la generación, automatización, edición y procesamiento de contenido multimedia.
+Su objetivo es proporcionar una interfaz de trabajo común para edición visual, generación, automatización y producción individual o por lotes de contenido multimedia.
 
 ## Estado de implementación
 
@@ -141,7 +141,7 @@ Después de incorporar o modificar rutas, iniciar Vite para actualizar el árbol
 
 Kinetik utiliza Graphite Blue como identidad visual.
 
-La interfaz está orientada principalmente al trabajo desde equipos de escritorio.
+La prioridad del MVP es una experiencia de producción multimedia completa en la PC. Las interfaces se diseñarán de manera responsive y accesible desde el inicio, evitando dependencias exclusivas de ratón, hover o tamaños fijos de pantalla. La adaptación táctil progresiva no exige completar la validación móvil integral durante el MVP.
 
 El sistema de diseño utiliza Tailwind CSS, shadcn/ui, Radix UI, Lucide y la tipografía Geist Variable.
 
@@ -172,13 +172,7 @@ El proveedor de temas se encuentra integrado en la estructura compartida de la a
 
 ### Referencia visual
 
-El objetivo visual y funcional del editor de producciones se encuentra documentado en la siguiente imagen:
-
-![Referencia visual del editor de Kinetik](../../docs/assets/kinetik-editor-reference.webp)
-
-La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales.
-
-La referencia visual representa el objetivo del producto y no el estado actual de implementación.
+El [esquema del editor de producciones](../../docs/diagrams/editor-layout.md) describe la organización visual y funcional objetivo. La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales. El esquema no representa el estado actual de implementación.
 
 Las funcionalidades relacionadas con suscripciones, planes premium y comercialización de la aplicación quedan fuera del alcance actual.
 
@@ -335,6 +329,20 @@ Los contratos compartidos y los mecanismos adicionales de gestión del estado se
 
 El procesamiento multimedia y la ejecución de operaciones pesadas corresponden al backend.
 
+### Editor y estado de producción previstos
+
+- Utilizar un modelo de composición compartido, independiente del renderizador, con escenas o páginas, capas y pistas temporales según formato. Mantener separadas las dimensiones del lienzo y la escala de visualización.
+- Permitir edición desde cero, plantillas, producciones previas y datos importados. Integrar recursos, texto, animaciones, narración, subtítulos y zonas seguras progresivamente.
+- Mostrar una vista previa editable representativa antes de autorizar el render definitivo. La preparación de recursos intermedios es una operación distinta; no iniciar render final automáticamente al editar o guardar.
+- Diferenciar estado de servidor (TanStack Query), estado transitorio del editor e historial de cambios, y borradores persistidos. Incorporar Zustand u otros mecanismos aprobados solo cuando aporten valor. Guardar revisiones y tratar conflictos de edición sin pérdida silenciosa de cambios.
+- Preparar lotes homogéneos, permitir revisar y editar cada pieza, aplicar cambios colectivos a selecciones y renderizar únicamente las revisiones seleccionadas mediante acción explícita. Consultar estado y resultados desde la API; revisar y exportar la versión exacta.
+
+### Acceso multidispositivo previsto
+
+La aplicación será una única web, sin aplicación móvil nativa. La distribución de controles podrá adaptarse mediante paneles, zoom y controles táctiles, sin modificar composición, tiempos, resolución ni calidad de exportación. Evitar fijar direcciones de servicios locales en componentes; mantener el cliente HTTP centralizado y los contratos independientes del despliegue.
+
+El acceso desde celulares y tablets mediante un despliegue cloud autónomo se evaluará después de completar y validar el MVP local. No dependerá de una PC personal encendida. La autenticación remota, continuidad de trabajos, transferencias y equivalencia funcional y de calidad deberán validarse en esa etapa. No incorporar infraestructura cloud ni comercialización durante el MVP.
+
 ## Seguridad y privacidad
 
 - No almacenar credenciales, secretos ni configuraciones privadas del backend en el código del frontend.
@@ -350,7 +358,10 @@ El procesamiento multimedia y la ejecución de operaciones pesadas corresponden 
 - [Backend y API REST](../api/README.md).
 - [Especificación de ingeniería de software](../../docs/software-engineering-specification.md).
 - [Instrucciones de desarrollo](./AGENTS.md).
-- [Referencia visual del editor](../../docs/assets/kinetik-editor-reference.webp).
+- [Organización del editor](../../docs/diagrams/editor-layout.md).
+- [Modelo de composición](../../docs/decisions/004-composition-model.md).
+- [Flujo de producción](../../docs/decisions/005-production-workflow.md).
+- [Estrategia de despliegue](../../docs/decisions/007-deployment-strategy.md).
 
 ## Licencia
 
