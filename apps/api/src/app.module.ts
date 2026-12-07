@@ -8,6 +8,7 @@ import { validateEnv } from './config/env.schema.js';
 import type { EnvironmentVariables } from './config/env.schema.js';
 import { createDatabaseOptions } from './database/database.options.js';
 import { HealthModule } from './health/health.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 
 @Module({
   imports: [
@@ -35,7 +36,8 @@ import { HealthModule } from './health/health.module.js';
         retryAttempts: 1
       })
     }),
-    HealthModule
+    HealthModule,
+    ProjectsModule
   ],
   controllers: [AppController],
   providers: [AppService]
