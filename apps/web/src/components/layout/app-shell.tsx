@@ -8,6 +8,7 @@ import {
   Settings,
   Wrench
 } from 'lucide-react';
+
 import { ConnectionStatus } from '@/components/layout/connection-status';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { ThemeProvider } from '@/theme/theme-provider';
@@ -54,7 +55,7 @@ export function AppShell() {
   return (
     <ThemeProvider>
       <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="flex flex-col border-b bg-sidebar text-sidebar-foreground lg:border-r lg:border-b-0">
+        <aside className="kinetik-sidebar flex flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:border-r lg:border-b-0">
           <div className="flex items-center gap-3 border-b border-sidebar-border p-5">
             <img
               src="/kinetik-icon.png"
@@ -73,7 +74,7 @@ export function AppShell() {
             aria-label="Navegación principal"
             className="flex-1 space-y-3 p-3"
           >
-            <p className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <p className="px-3 text-xs font-medium tracking-wide text-sidebar-muted-foreground uppercase">
               Espacio de trabajo
             </p>
 
@@ -86,9 +87,10 @@ export function AppShell() {
                     activeProps={{
                       'aria-current': 'page'
                     }}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground"
+                    className="kinetik-navigation-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground"
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
+
                     <span>{label}</span>
                   </Link>
                 </li>
@@ -97,7 +99,9 @@ export function AppShell() {
           </nav>
 
           <div className="border-t border-sidebar-border p-4">
-            <p className="text-xs text-muted-foreground">Aplicación local</p>
+            <p className="text-xs text-sidebar-muted-foreground">
+              Aplicación local
+            </p>
           </div>
         </aside>
 
