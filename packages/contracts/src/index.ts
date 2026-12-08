@@ -7,3 +7,4 @@ export * from './compositions/composition-temporal-elements.schema.js';
 export * from './compositions/composition-tracks.schema.js';
 export * from './compositions/composition-resources.schema.js';
 export * from './compositions/composition-safe-area.schema.js';
+export * from './compositions/composition-document.schema.js';
