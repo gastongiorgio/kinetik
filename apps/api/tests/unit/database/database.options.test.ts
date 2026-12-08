@@ -1,4 +1,6 @@
 import { createDatabaseOptions } from '../../../src/database/database.options.js';
+import { ProductionEntity } from '../../../src/productions/infrastructure/persistence/production.entity.js';
+import { ProjectEntity } from '../../../src/projects/infrastructure/persistence/project.entity.js';
 
 const databaseConfig = {
   DB_HOST: '127.0.0.1',
@@ -27,6 +29,12 @@ describe('createDatabaseOptions', () => {
     expect(options.dropSchema).toBe(false);
     expect(options.migrationsRun).toBe(false);
     expect(options.installExtensions).toBe(false);
+  });
+
+  it('registers the application persistence entities', () => {
+    const options = createDatabaseOptions(databaseConfig);
+
+    expect(options.entities).toEqual([ProjectEntity, ProductionEntity]);
   });
 
   it('configures the shared migrations directory', () => {
