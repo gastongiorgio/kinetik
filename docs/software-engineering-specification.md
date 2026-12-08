@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.6 — consolidación de la visión del producto | Línea base funcional y técnica aprobada; desarrollo de v0.2.0 en curso | 7 de diciembre de 2026 |
+| 1.7 — reorganización incremental de entregas | Línea base funcional y técnica aprobada; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119); los módulos funcionales y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. Los restantes módulos funcionales y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -29,6 +29,8 @@ Edición 1.4 | 05/12/2026 | Cierre técnico de POC-011, actualización del estad
 Edición 1.5 | 05/12/2026 | Cierre técnico de POC-012–016, ampliación del contrato vertical HD/Full HD, segmentación semántica obligatoria, observaciones de mezcla y medición de rendimiento, actualización del catálogo y política de privacidad documental. Afecta RF-10, RN-20, RNF-11, HU-07, CP-008/009, CP-026 y EP-08/19. Se conservan los requisitos y el roadmap del MVP.
 
 Edición 1.6 | 07/12/2026 | Consolidación de la visión generalista, editor visual híbrido, previsualización editable obligatoria antes del render final, contexto creativo por proyecto, lotes homogéneos, plantillas visuales, IA opcional multiproveedor, flujos reutilizables, persistencia versionada y roadmap incremental. Se conservan los identificadores previos y la evidencia de la POC; se amplían RF, RN, RNF, HU, CP y EP. Se actualiza el estado de la base web. Se incorpora portabilidad local/cloud, diseño responsive y táctil, procesamiento desacoplado, almacenamiento intercambiable, seguridad remota y equivalencia funcional y de calidad como objetivos verificables (RF-43–46, RNF-17–19, RN-45–50, HU-24/38–40, CP-045–051, EP-24/25 y ADR-23–25). Se incorporan fuentes editables de los diagramas técnicos en `docs/diagrams/`; los PNG de v1.5 se conservan como referencias históricas.
+
+Edición 1.7 | 08/12/2026 | Reorganización incremental de las entregas para adelantar las capacidades compartidas de reels, historias y carruseles sin ampliar el alcance del MVP. Actualización del estado de Projects, contratos compartidos y validaciones. Se conservan los requisitos, reglas de negocio, arquitectura, decisiones técnicas y evidencia de la POC.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -639,9 +641,9 @@ La organización aplicada durante la POC se documenta en la [guía y catálogo d
 
 #### Estado de la base de aplicación
 
-La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, configuración de entorno, TypeORM/PostgreSQL y comprobación de salud de la base) y `apps/web` (React/Vite, navegación inicial, tema persistente, cliente HTTP y monitoreo de salud). La base de desarrollo y la de pruebas están separadas; existen comandos de migración y validación, sin entidades de dominio ni migraciones funcionales iniciales. Los paquetes compartidos se crearán cuando el primer módulo los necesite.
+La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, configuración de entorno, TypeORM/PostgreSQL y comprobación de salud de la base) y `apps/web` (React/Vite, navegación inicial, tema persistente, cliente HTTP y monitoreo de salud). La base de desarrollo y la de pruebas están separadas; existen comandos de migración y validación. El módulo inicial de Projects incorpora dominio, repositorio, casos de uso, API REST, persistencia TypeORM, migración PostgreSQL y workspace web. El paquete `packages/contracts` contiene los primeros contratos Zod compartidos.
 
-La validación registrada al cierre de la base incluyó 34 pruebas unitarias de API, 6 e2e de API, 29 de web y 188 de POC (257 en total), además de tipado, formato, análisis estático y compilación. Las 24 pruebas de navegador históricas de la POC no se contabilizan como recién ejecutadas en esta validación. Estos resultados no acreditan el funcionamiento del editor ni la aceptación de los módulos pendientes.
+La validación registrada al cierre de Projects incluyó 17 pruebas de contratos compartidos, 54 unitarias de API, 23 e2e de API, 55 de web y 188 de POC (337 en total), además de tipado, formato, análisis estático y compilación. Tras el ajuste final de estilos se aprobaron nuevamente las 55 pruebas de web y se verificó que main conserva el contenido validado. Las 24 pruebas de navegador históricas de la POC no se contabilizan como recién ejecutadas en esta validación. Estos resultados no acreditan el funcionamiento del editor ni la aceptación de los módulos pendientes.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
 
@@ -925,16 +927,16 @@ Primera entrega v0.2: un operador crea un reel desde la interfaz, importa recurs
 | --- | --- | --- |
 | v0.1.0 | PoC | CLI y comparativas, salida real 10 s → 30 s; reutilización, diagnóstico básico. |
 | v0.1.x | CLI utilizable | Plantillas iniciales y primer reel representativo revisado y exportado. |
-| v0.2.0 | Primer editor de reels | Base web, proyecto mínimo, importación directa, lienzo/plantilla inicial, escenas y capas editables, controles temporales básicos, vista previa audiovisual, narración/subtítulos, zonas seguras, borradores/versiones, trabajos y MP4. Diseño adaptable y límites de infraestructura portables desde las primeras funcionalidades. |
+| v0.2.0 | Primera producción multimedia utilizable | Base web, proyecto mínimo, gestión común de reels, historias y carruseles, composición y borradores compartidos, importación directa, lienzo inicial, escenas y capas editables, zonas seguras, vista previa y exportación. Mantener como objetivo el primer reel completo con controles temporales básicos, narración/subtítulos, versiones, trabajos y MP4. Adelantar historias estáticas y carruseles básicos si las capacidades comunes lo permiten sin bloquear el flujo de reels. Diseño adaptable y contratos portables. |
 | v0.3.0 | Proyectos y contenido | Marca, contexto creativo, buyer personas, estrategia, publicaciones, campañas/series e importación de datos validada. |
 | v0.4.0 | Reutilización y lotes de reels | Biblioteca completa, configuraciones independientes, plantillas visuales y variables, perfiles creativos, herramientas, flujos predefinidos, preparación y render explícito de lotes homogéneos, recuperación y cambios colectivos básicos. |
-| v0.5.0 | Historias | Edición, previsualización, secuencias estáticas/animadas, adaptación compatible, producción individual y por lotes, PNG/MP4. |
-| v0.6.0 | Carruseles | Páginas editables de cantidad variable, estilos compartidos, reordenamiento, producción individual y por lotes, imágenes ordenadas. |
+| v0.5.0 | Consolidación de historias | Completar las capacidades pendientes de edición, previsualización, secuencias estáticas/animadas, adaptación compatible, producción individual y por lotes, PNG/MP4. Aprovechar las capacidades adelantadas en entregas anteriores. |
+| v0.6.0 | Consolidación de carruseles | Completar las capacidades pendientes de páginas editables de cantidad variable, estilos compartidos, reordenamiento, producción individual y por lotes, imágenes ordenadas. Aprovechar las capacidades adelantadas en entregas anteriores. |
 | v0.7.0 | Integración y estabilización | Consolidar lotes, editor, recuperación, rendimiento y productividad; proveedores adicionales si son viables, launcher local, diagnóstico, pruebas integrales y revisión de experiencia responsive/táctil y preparación para cloud. |
 | v1.0.0 | MVP local | Uso cotidiano real de los tres formatos, individual y por lotes, con edición, previsualización, reutilización, importación, revisión y exportación, calidad y productividad verificadas; base portable y diseño multidispositivo progresivo. No requiere alojamiento cloud operativo. |
 | v1.x+ | Evolución avanzada y cloud | Editor y animaciones avanzadas, nuevas capacidades y formatos, multiproveedor ampliado, constructor visual de flujos y despliegue cloud autónomo con acceso multidispositivo y equivalencia funcional/de calidad, sujeto a validaciones técnicas, de seguridad y económicas. |
 
-Los identificadores son hitos previstos, ajustables mediante decisiones documentadas cuando la experiencia real justifique adelantar o reorganizar funcionalidades. v0.2 es la primera entrega web utilizable: validar tempranamente la representación común de la composición y su fidelidad entre editor y HyperFrames, sin exigir una timeline multipista avanzada. v0.3 y v0.4 completan contexto, reutilización y lotes de reels; historias y carruseles reutilizan la arquitectura y amplían las capacidades según formato. El MVP incorpora edición visual y lotes de los tres formatos, no exige todos los modelos generativos ni un constructor visual de flujos.
+Los identificadores son hitos previstos, ajustables mediante decisiones documentadas cuando la experiencia real justifique adelantar o reorganizar funcionalidades. v0.2 es la primera entrega web utilizable: validar tempranamente la representación común de la composición y su fidelidad entre editor y HyperFrames, sin exigir una timeline multipista avanzada. Implementar primero las capacidades realmente compartidas por reels, historias y carruseles, y extender progresivamente las específicas de cada formato. Adelantar la producción estática cuando resulte viable, sin retrasar innecesariamente el primer reel completo. v0.3 y v0.4 completan contexto, reutilización y lotes de reels; v0.5 y v0.6 consolidan las capacidades pendientes de historias y carruseles. El MVP incorpora edición visual y lotes de los tres formatos, no exige todos los modelos generativos ni un constructor visual de flujos.
 
 Implementar entregas verticales desde contratos y persistencia hasta backend, interfaz y pruebas, sin esperar a completar todo el dominio. No esperar v1.0 para producir contenido; utilizar v0.2 cuando su calidad y permisos sean suficientes. La CLI de la POC puede servir como referencia o alternativa si resulta útil, pero no ampliar infraestructura experimental como requisito previo. Las zonas seguras conservan la distribución de EP-19; cualquier aplazamiento de controles acordados debe documentarse expresamente.
 
@@ -1036,8 +1038,8 @@ Estas mejoras no amplían retrospectivamente los criterios de cierre de la POC n
 | EP-11 | Biblioteca multimedia | 0.2 importación mínima; 0.4 completo | RF-15–19/21 |
 | EP-12 | Configuraciones, plantillas y perfiles reutilizables | 0.4 | RF-20–22/33/35/37 |
 | EP-13 | Herramientas independientes | 0.4 | RF-23–27/36 |
-| EP-14 | Historias individuales y por lotes | 0.5 | RF-05/08/12/14/30–32/39/42 |
-| EP-15 | Carruseles individuales y por lotes | 0.6 | RF-05/08/12/14/30–32/39/42 |
+| EP-14 | Historias individuales y por lotes | 0.2 individual según viabilidad; 0.5 consolidación y lotes | RF-05/08/12/14/30–32/39/42 |
+| EP-15 | Carruseles individuales y por lotes | 0.2 individual según viabilidad; 0.6 consolidación y lotes | RF-05/08/12/14/30–32/39/42 |
 | EP-16 | Launcher y diagnóstico | 0.7 | RF-25/28; RNF-03 |
 | EP-17/18 | Testing, rendimiento, productividad y documentación | Todas | RNF-01–19; CP-001–051; RF-41 |
 | EP-19 | Zonas seguras, reglas y guías de composición | 0.2–0.6 | RF-29; RN-28–30; HU-25; CP-023–028 |
@@ -1087,7 +1089,7 @@ El backlog de épicas es la línea base; las tareas funcionales desglosarán cri
 | ADR-19 | Contexto y reutilización | Aprobado; preferencias por ámbito, perfiles creativos, plantillas versionadas e independencia de las producciones; actualización voluntaria. |
 | ADR-20 | Persistencia híbrida y evolución | Aprobado; entidades relacionales, composiciones JSONB validadas y versionadas, migraciones explícitas y snapshots históricos inmutables. |
 | ADR-21 | Coordinación de procesamiento | Aprobado; NestJS coordina procesos externos locales, lógica de ejecución separada y extracción de worker solo si se justifica; ejecución cloud autónoma posterior según ADR-23/24. |
-| ADR-22 | Entregas funcionales incrementales | Aprobado; primer editor utilizable en v0.2, lotes de reels en v0.4, historias y carruseles por etapas; MVP con los tres formatos, cambios de orden documentados. |
+| ADR-22 | Entregas funcionales incrementales | Aprobado; base común para reels, historias y carruseles desde v0.2, capacidades específicas incrementales, primer reel completo como objetivo de v0.2 y producción estática anticipada según viabilidad. Lotes de reels en v0.4 y consolidación de historias y carruseles en v0.5–0.6. MVP con los tres formatos; evitar sobreingeniería y documentar cambios de prioridad. |
 | ADR-23 | Una aplicación web, dos despliegues autónomos | Aprobado; local y cloud independiente de PC personal, misma base de código; sin modalidad híbrida dependiente de equipo personal ni app móvil nativa. MVP inicialmente local. |
 | ADR-24 | Almacenamiento y procesamiento portables | Aprobado; puertos/adaptadores con implementación local inicial y remota posterior; PostgreSQL compatible, archivos fuera de BD, trabajos durables en cloud. Proveedores por viabilidad, priorizar alternativas gratuitas compatibles y sin gastos no autorizados. |
 | ADR-25 | Experiencia multidispositivo y seguridad cloud | Aprobado; responsive y táctil desde inicio, paridad funcional y calidad objetivo, rendimiento sujeto a medición; autenticación, autorización, HTTPS y aislamiento antes de acceso cloud; control de revisiones entre dispositivos. |
@@ -1112,7 +1114,7 @@ Los IDs ADR-01–25 son identificadores del registro consolidado de la especific
 | Proveedores de IA | Validar capacidad, calidad, licencias, permisos de API y recursos, costos y datos autorizados al incorporar cada integración; mantener importación externa como alternativa. |
 | Viabilidad del despliegue cloud | Evaluar alojamiento frontend/API, PostgreSQL, almacenamiento durable, capacidad de render e IA, permisos de uso, cuotas, costos, disponibilidad y respaldo. No se ha seleccionado infraestructura ni validado ejecución cloud; no garantizar gratuidad o rendimiento igual al local. |
 | Experiencia móvil y continuidad | Validar navegadores, controles táctiles, fluidez, transferencias, calidad equivalente, conflictos entre sesiones y recuperación de trabajos remotos. No hay editor móvil ni acceso cloud implementados todavía. |
-| Revisión documental | Revisar visualización de las fuentes Mermaid versionadas y mantener su coherencia con la especificación, los ADR y README/AGENTS. Los PNG técnicos de v1.5 son históricos; la descripción v1.6 prevalece. |
+| Revisión documental | Revisar visualización de las fuentes Mermaid versionadas y mantener su coherencia con la especificación, los ADR y README/AGENTS. Los PNG técnicos de v1.5 son históricos; la descripción normativa vigente prevalece. |
 
 #### Perfiles iniciales de zonas seguras
 
@@ -1145,4 +1147,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Completar la actualización documental v1.6 (diagramas, ADR, README e instrucciones de desarrollo), revisar consistencia y privacidad e integrar los cambios documentales en main mediante commits atómicos. Retomar v0.2.0 con módulos funcionales verticales: proyecto mínimo y contratos/persistencia necesarios, importación de recursos, modelo de composición, editor y validación temprana de previsualización frente al render definitivo. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects integrado en main, continuar v0.2.0 mediante entregas funcionales verticales: gestión común de producciones de reel, historia y carrusel; modelo de composición y borradores; importación de recursos; editor visual compartido y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

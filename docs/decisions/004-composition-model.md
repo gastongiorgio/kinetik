@@ -6,7 +6,7 @@ Aceptada como decisión de diseño. Implementación incremental pendiente.
 
 ## Fecha
 
-2026-12-07.
+2026-12-07. Actualización de la estrategia incremental: 2026-12-08.
 
 ## Contexto
 
@@ -47,14 +47,14 @@ No se han fijado aún el contrato físico definitivo, las unidades temporales, l
 
 ## Implementación y validación
 
-- v0.2: contrato inicial, editor de reels, borrador, escenas y capas básicas, previsualización y render compatibles.
+- v0.2: gestión común de reels, historias y carruseles; contrato inicial de composición, borradores, escenas o páginas y capas básicas. Priorizar capacidades compartidas, validar tempranamente la fidelidad entre previsualización y render, y completar el primer reel utilizable. Adelantar historias estáticas y carruseles básicos cuando resulte viable sin retrasar el flujo audiovisual.
 - v0.3–0.4: contexto, plantillas y configuraciones reutilizables, variables y primeros lotes.
-- v0.5–0.7: adaptación a historias, carruseles y controles temporales ampliados; estabilización antes de v1.0.
+- v0.5–0.7: consolidación de las capacidades pendientes de historias y carruseles, adaptación entre formatos, lotes y controles temporales ampliados; estabilización antes de v1.0.
 - Verificar recuperación, conflictos de revisión, migración de esquemas, invariantes de versiones y fidelidad entre vista previa y salida real. Los controles avanzados se incorporarán según el roadmap.
 
 ## Referencias
 
-- [Especificación de ingeniería v1.6](../software-engineering-specification.md): RF-05–08/20/29/30/33–35/42; RN-03/28–30/36–38/42; RNF-05/06/13/14/16; EP-19/20/23; decisiones consolidadas ADR-16/19/20.
+- [Especificación de ingeniería v1.7](../software-engineering-specification.md): RF-05–08/20/29/30/33–35/42; RN-03/28–30/36–38/42; RNF-05/06/13/14/16; EP-19/20/23; decisiones consolidadas ADR-16/19/20.
 - [ADR-001 — Selección del motor visual](001-visual-engine-selection.md).
 - [ADR-005 — Flujo de producción](005-production-workflow.md).
 
