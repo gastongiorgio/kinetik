@@ -1,10 +1,19 @@
 import { z } from 'zod';
 
+import {
+  compositionDurationMsSchema,
+  compositionStartMsSchema,
+  isCompositionTimeRangeSafe
+} from './composition-time.schema.js';
+
+import { compositionTemporalElementSchema } from './composition-temporal-elements.schema.js';
+
 import { compositionVisualElementSchema } from './composition-visual-elements.schema.js';
 
-export const compositionDurationMsSchema = z.number().int().positive();
-
-export const compositionStartMsSchema = z.number().int().nonnegative();
+export {
+  compositionDurationMsSchema,
+  compositionStartMsSchema
+} from './composition-time.schema.js';
 
 const compositionContainerNameSchema = z
   .string()
@@ -18,10 +27,34 @@ export const compositionStaticLayerSchema = z.strictObject({
   element: compositionVisualElementSchema
 });
 
-export const compositionTemporalLayerSchema =
-  compositionStaticLayerSchema.extend({
+export const compositionTemporalLayerSchema = z
+  .strictObject({
+    element: compositionTemporalElementSchema,
     startMs: compositionStartMsSchema,
     durationMs: compositionDurationMsSchema
+  })
+  .superRefine((layer, ctx) => {
+    if (!isCompositionTimeRangeSafe(layer.startMs, layer.durationMs)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['durationMs'],
+        message: 'Layer time range exceeds the safe integer range.'
+      });
+    }
+
+    if (
+      layer.element.type === 'VIDEO' &&
+      !isCompositionTimeRangeSafe(
+        layer.element.properties.sourceStartMs,
+        layer.durationMs
+      )
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['element', 'properties', 'sourceStartMs'],
+        message: 'Video source time range exceeds the safe integer range.'
+      });
+    }
   });
 
 const compositionContainerShape = {
