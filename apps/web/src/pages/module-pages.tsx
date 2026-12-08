@@ -33,15 +33,6 @@ export function ResourcesPage() {
   );
 }
 
-export function ProductionsPage() {
-  return (
-    <ModulePage
-      title="Producciones"
-      description="Creá y administrá reels, historias y carruseles."
-    />
-  );
-}
-
 export function TemplatesPage() {
   return (
     <ModulePage
