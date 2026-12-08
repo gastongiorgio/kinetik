@@ -6,7 +6,7 @@ Aceptada como decisión de diseño. Implementación incremental pendiente.
 
 ## Fecha
 
-2026-12-07.
+2026-12-07. Actualización de la estrategia incremental: 2026-12-08.
 
 ## Contexto
 
@@ -55,11 +55,11 @@ Importar medios desde el editor, biblioteca o herramientas independientes; valid
 
 La previsualización, el versionado y las dependencias aumentan el trabajo de implementación, pero permiten corregir antes de renderizar y evitan repetir operaciones válidas. No garantizar ahorro ni rendimiento sin medir publicaciones representativas.
 
-Validar primero el flujo individual completo en v0.2; incorporar lotes de reels en v0.4 y extender a historias y carruseles en v0.5–0.6. Medir trabajo humano activo, tiempo total, correcciones, reutilización, costos y calidad contra un flujo manual equivalente. Mantener entregas verticales funcionales y documentar cambios de prioridad. La ejecución remota queda sujeta a ADR-007 y no bloquea el MVP local.
+Implementar desde v0.2 las capacidades compartidas de producción individual de reels, historias y carruseles. Mantener como objetivo el primer flujo completo de reels y adelantar historias estáticas y carruseles básicos cuando sea viable. Incorporar lotes de reels en v0.4 y consolidar las capacidades pendientes de historias y carruseles, incluidos sus lotes, en v0.5–0.6. No bloquear un formato por dificultades específicas de otro ni ampliar innecesariamente el alcance de cada entrega. Medir trabajo humano activo, tiempo total, correcciones, reutilización, costos y calidad contra un flujo manual equivalente. Mantener entregas verticales funcionales y documentar cambios de prioridad. La ejecución remota queda sujeta a ADR-007 y no bloquea el MVP local.
 
 ## Referencias
 
-- [Especificación de ingeniería v1.6](../software-engineering-specification.md): RF-07–15/18–21/31/32/38/39/41; RN-03–06/10–26/31–35/41/43; RNF-01/02/07/13; EP-08/21; decisiones consolidadas ADR-05/06/07/17/18/21/22.
+- [Especificación de ingeniería v1.7](../software-engineering-specification.md): RF-07–15/18–21/31/32/38/39/41; RN-03–06/10–26/31–35/41/43; RNF-01/02/07/13; EP-08/21; decisiones consolidadas ADR-05/06/07/17/18/21/22.
 - [ADR-004 — Modelo común de composición](004-composition-model.md).
 - [ADR-007 — Estrategia de despliegue](007-deployment-strategy.md).
 - [Gestión de procesos](../integrations/process-management.md).

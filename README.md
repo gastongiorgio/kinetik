@@ -26,7 +26,7 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
 
-La infraestructura inicial de la aplicación web está implementada. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción de reels.
+La infraestructura inicial de la aplicación web y el módulo básico de Projects están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
 
 ### Infraestructura implementada
 
@@ -46,25 +46,29 @@ La infraestructura inicial de la aplicación web está implementada. El próximo
 - Indicador de disponibilidad del backend y PostgreSQL.
 - Pruebas automatizadas y scripts centralizados de desarrollo y validación.
 - Política de antigüedad mínima de publicación de dependencias.
+- Paquete compartido de contratos y validaciones Zod (`@kinetik/contracts`).
+- Módulo inicial de Projects con dominio, casos de uso, API REST y persistencia PostgreSQL.
+- Creación, listado, consulta y selección de proyectos desde la interfaz web.
 
-Los módulos funcionales de producción multimedia todavía no están integrados en la aplicación web. Sus espacios de trabajo iniciales permiten navegar entre los módulos previstos.
+El módulo inicial de Projects está integrado en main mediante PR #5 (commit 18e14f9). Los módulos de producción multimedia todavía están pendientes; sus espacios de trabajo iniciales permiten navegar entre las funcionalidades previstas.
 
 ### Validación técnica
 
-Última validación integral: 6 de diciembre de 2026.
+Última validación integral: cierre del módulo Projects (PR #5).
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
 | POC: pruebas unitarias | 112 |
 | POC: pruebas de integración | 76 |
-| Backend: pruebas unitarias | 34 |
-| Backend: pruebas E2E | 6 |
-| Frontend: pruebas unitarias y de componentes | 29 |
-| Total | 257 |
+| Backend: pruebas unitarias | 54 |
+| Backend: pruebas E2E | 23 |
+| Frontend: pruebas unitarias y de componentes | 55 |
+| Contratos compartidos: pruebas unitarias | 17 |
+| Total | 337 |
 
 La validación integral incluye comprobaciones de formato, análisis estático, tipado, compilación y pruebas según la configuración de cada paquete.
 
-Las 24 pruebas de navegador de la POC fueron aprobadas durante su última ejecución registrada y no se incluyen en las 257 pruebas de la validación integral actual.
+Las 24 pruebas de navegador de la POC fueron aprobadas durante su última ejecución registrada y no se incluyen en las 337 pruebas de la validación integral actual. Tras el ajuste final de estilos se ejecutaron nuevamente las 55 pruebas del frontend y se comprobó que el contenido integrado en main coincide con el validado.
 
 ### Prueba de concepto
 
@@ -118,7 +122,7 @@ Consultar [producción representativa y rendimiento](docs/integrations/represent
 | Backend | Node.js, NestJS, Express |
 | Base de datos | PostgreSQL, TypeORM |
 | Interfaz | Tailwind CSS, shadcn/ui, Lucide, Geist |
-| Validación | Zod |
+| Validación | Zod y contratos compartidos |
 | Testing | Vitest, React Testing Library, Supertest, jsdom |
 | Calidad de código | ESLint, Prettier |
 | Gestión de dependencias | pnpm Workspaces |
@@ -163,6 +167,7 @@ Consultar [ADR-007](docs/decisions/007-deployment-strategy.md) y el [diagrama de
 | --- | --- |
 | `apps/api/` | Backend y API REST. |
 | `apps/web/` | Aplicación web. |
+| `packages/contracts/` | Esquemas Zod y tipos compartidos entre aplicaciones. |
 | `database/migrations/` | Migraciones versionadas de PostgreSQL. |
 | `docs/` | Especificación de ingeniería, decisiones y documentación técnica. |
 | `docs/diagrams/` | Diagramas técnicos editables en Mermaid. |
@@ -317,21 +322,27 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
 
 - [x] v0.1.0 — Validación técnica de la prueba de concepto.
 - [ ] v0.1.x — Aprovechamiento opcional de la CLI y plantillas iniciales.
-- [ ] v0.2.0 — Primera aplicación web utilizable y generación de reels.
+- [ ] v0.2.0 — Primera aplicación web utilizable para producción multimedia, con un flujo completo de reels y capacidades estáticas anticipadas según viabilidad.
   - [x] Infraestructura inicial del monorepositorio.
   - [x] Backend, persistencia y migraciones.
   - [x] Frontend, sistema de diseño y navegación.
   - [x] Comunicación entre frontend y backend.
-  - [ ] Implementación del primer flujo funcional de producción de reels: proyecto básico, importación de recursos, editor y vista previa, render autorizado, revisión y exportación.
+  - [x] Módulo básico de proyectos y contratos compartidos.
+  - [ ] Gestión común de producciones de reel, historia y carrusel.
+  - [ ] Modelo común de composición y persistencia de borradores.
+  - [ ] Importación directa de recursos y editor visual compartido.
+  - [ ] Validación temprana de fidelidad entre previsualización y render.
+  - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
+  - [ ] Historias estáticas y carruseles básicos, según viabilidad y sin bloquear el primer flujo completo de reels.
 - [ ] v0.3.0 — Proyectos, identidad, contexto creativo, campañas, series, publicaciones e importación.
 - [ ] v0.4.0 — Biblioteca, plantillas, variables, perfiles, herramientas independientes, reutilización y primeros lotes de reels.
-- [ ] v0.5.0 — Historias estáticas y animadas, edición y lotes.
-- [ ] v0.6.0 — Carruseles editables, adaptación de formatos y lotes.
+- [ ] v0.5.0 — Consolidación de historias estáticas y animadas, edición, adaptación y lotes.
+- [ ] v0.6.0 — Consolidación de carruseles editables, adaptación de formatos y lotes.
 - [ ] v0.7.0 — Integración, rendimiento, recuperación, diagnóstico, launcher y estabilización.
 - [ ] v1.0.0 — MVP local completo y validado mediante uso real en la PC.
 - [ ] Posterior al MVP — Evaluar viabilidad del despliegue cloud autónomo y validar el acceso multidispositivo.
 
-La v0.2.0 constituye el primer hito de uso mediante interfaz web. El aprovechamiento de la CLI no exige ampliar la POC antes de iniciar ese desarrollo. Las mejoras y limitaciones se gestionan en el backlog de la especificación de ingeniería.
+La v0.2.0 constituye el primer hito de uso mediante interfaz web. Desde esta versión se priorizan las capacidades realmente compartidas por los tres formatos, incorporando progresivamente sus funciones específicas sin crear editores independientes ni ampliar innecesariamente la complejidad del desarrollo. El aprovechamiento de la CLI no exige ampliar la POC antes de iniciar ese desarrollo. Las mejoras y limitaciones se gestionan en el backlog de la especificación de ingeniería.
 
 ## Documentación
 
