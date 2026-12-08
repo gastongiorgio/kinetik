@@ -34,8 +34,9 @@ TypeORM registra las migraciones ejecutadas en la tabla `migrations`.
 | --- | --- |
 | `1796601600000-CreateProjects.js` | Creación de la tabla de proyectos. |
 | `1796735291529-CreateProductions.js` | Creación de la tabla de producciones. |
+| `1796772900000-CreateProductionDrafts.js` | Creación de la tabla de borradores de composición. |
 
-Ambas migraciones se encuentran aplicadas en desarrollo y pruebas, según la validación del 8 de diciembre de 2026.
+Las tres migraciones se encuentran aplicadas en desarrollo y pruebas, según la validación del 8 de diciembre de 2026.
 
 ### Tabla productions
 
@@ -61,6 +62,28 @@ La reversión elimina la tabla `productions`; revisar previamente el impacto sob
 
 Las restricciones de escritura relacionadas con proyectos archivados pertenecen al dominio y los casos de uso.
 
-Las tablas de composiciones, borradores, versiones, recursos y trabajos se incorporarán incrementalmente.
+### Tabla production_drafts
+
+| Campo | Tipo | Restricción |
+| --- | --- | --- |
+| `production_id` | UUID | Clave primaria y referencia obligatoria a `productions.id`. |
+| `composition` | JSONB | Obligatorio; objeto JSON. |
+| `revision` | INTEGER | Obligatorio; mayor o igual a 1. |
+| `created_at` | TIMESTAMPTZ(3) | Obligatorio. |
+| `updated_at` | TIMESTAMPTZ(3) | Obligatorio; no anterior a `created_at`. |
+
+Restricciones:
+
+- `PK_production_drafts`.
+- `FK_production_drafts_production_id`, con `ON DELETE RESTRICT`.
+- `CHK_production_drafts_composition`.
+- `CHK_production_drafts_revision`.
+- `CHK_production_drafts_dates`.
+
+La clave primaria garantiza un único borrador por producción. El contrato compartido valida la estructura y semántica del documento; PostgreSQL garantiza la integridad relacional y las restricciones básicas.
+
+La reversión elimina la tabla `production_drafts` y sus datos. Revisar el impacto y realizar una copia de seguridad cuando corresponda.
+
+Las tablas de versiones, recursos y trabajos se incorporarán incrementalmente.
 
 Consultar el estado de las migraciones mediante `pnpm db:status` y `pnpm db:status:test`.

@@ -28,7 +28,7 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
 
-La infraestructura de la aplicación web, los módulos básicos de Projects y Productions y el contrato común de composición multimedia están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
+La infraestructura de la aplicación web, los módulos básicos de Projects y Productions, el contrato común de composición multimedia y la persistencia de borradores con control de revisión están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
 
 ### Infraestructura implementada
 
@@ -82,7 +82,20 @@ El paquete `@kinetik/contracts` incorpora `CompositionDocument`, un contrato mul
 
 El modelo cuenta con 522 pruebas automatizadas propias. Consultar la [documentación de contratos compartidos](packages/contracts/README.md) para conocer las estructuras, convenciones y limitaciones.
 
-La persistencia de borradores, el editor interactivo, la resolución física de recursos, la vista previa, el renderizado y la exportación permanecen pendientes.
+### Persistencia de borradores
+
+La API permite crear, consultar y actualizar un borrador editable por producción mediante el contrato compartido `CompositionDocument`.
+
+- Persistencia PostgreSQL mediante JSONB y migraciones versionadas.
+- Compatibilidad con reels, historias estáticas y animadas, y carruseles.
+- Control optimista de concurrencia mediante revisiones.
+- Inserción y actualización atómicas para evitar sobrescrituras.
+- Restricciones de escritura para proyectos archivados.
+- Endpoints REST de creación, consulta y actualización.
+
+La integración de borradores con el frontend, el editor interactivo, la resolución física de recursos, el historial de versiones, la vista previa, el renderizado y la exportación permanecen pendientes.
+
+Consultar la [documentación de la API](apps/api/README.md) para conocer los contratos HTTP y las restricciones de persistencia.
 
 ### Integración continua
 
@@ -93,6 +106,14 @@ El workflow utiliza Ubuntu 24.04, Node.js 24, pnpm, PostgreSQL 17 y FFmpeg. Inst
 La prueba de cancelación de procesos específica de Windows se omite en Linux. Las pruebas de navegador y las validaciones audiovisuales manuales permanecen fuera del workflow.
 
 Consultar el [workflow de integración continua](.github/workflows/ci.yml) y su [historial de ejecuciones](https://github.com/gastongiorgio/kinetik/actions).
+
+### Validación de borradores
+
+Validación local de la issue #11, 8 de diciembre de 2026, commit `f4a97ef`: 651 pruebas de contratos compartidos, 201 pruebas unitarias de API y 155 pruebas E2E de API aprobadas. Se incorporaron 216 pruebas nuevas.
+
+El inventario acumulado de las suites incluidas en la validación integral comprende 1328 casos, incluyendo las suites de Web y POC previamente validadas. La ejecución integral de esta unidad se verificará mediante GitHub Actions en el pull request.
+
+La migración de borradores se encuentra aplicada en las bases de desarrollo y pruebas.
 
 ### Validación técnica
 
@@ -110,7 +131,7 @@ Consultar el [workflow de integración continua](.github/workflows/ci.yml) y su 
 
 La validación integral incluye comprobaciones de formato, análisis estático, tipado, compilación y pruebas según la configuración de cada paquete.
 
-Las validaciones integrales anteriores de Projects y Productions comprendieron 337 y 590 pruebas, respectivamente. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 1112 pruebas de la validación integral actual. La cantidad de pruebas no representa un porcentaje de cobertura. Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
+Las validaciones integrales anteriores de Projects y Productions comprendieron 337 y 590 pruebas, respectivamente. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 1112 pruebas de la validación integral actual. La cantidad de pruebas no representa un porcentaje de cobertura. Las migraciones de Projects, Productions y ProductionDrafts están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
 
 ### Prueba de concepto
 

@@ -4,7 +4,7 @@ Contratos TypeScript y esquemas Zod compartidos por las aplicaciones de Kinetik.
 
 ## Responsabilidades
 
-- Definir contratos compartidos de Projects, Productions y Composition.
+- Definir contratos compartidos de Projects, Productions, ProductionDraft y Composition.
 - Validar estructuras, tipos y restricciones semánticas independientes de infraestructura.
 - Exportar tipos TypeScript inferidos de los esquemas Zod.
 - Mantener documentos serializables e independientes de los motores multimedia.
@@ -28,7 +28,8 @@ src/
 ├── projects/
 │   └── project.schema.ts
 ├── productions/
-│   └── production.schema.ts
+│   ├── production.schema.ts
+│   └── production-draft.schema.ts
 ├── compositions/
 │   ├── composition-foundation.schema.ts
 │   ├── composition-visual-elements.schema.ts
@@ -46,6 +47,23 @@ tests/
 ```
 
 Las exportaciones públicas se centralizan en `src/index.ts`.
+
+## Contratos de borradores
+
+El archivo `productions/production-draft.schema.ts` define los contratos compartidos de persistencia de composiciones.
+
+| Esquema | Responsabilidad |
+| --- | --- |
+| `productionDraftRevisionSchema` | Entero entre 1 y 2147483647. |
+| `createProductionDraftSchema` | Creación mediante `composition`. |
+| `updateProductionDraftSchema` | Actualización mediante `composition` y `expectedRevision`. |
+| `productionDraftSchema` | Representación persistida con identificador, documento, revisión y fechas. |
+
+Los esquemas reutilizan `compositionDocumentSchema` y rechazan propiedades no admitidas. Los tipos TypeScript se infieren de los esquemas y se exportan desde `src/index.ts`.
+
+La compatibilidad con la producción asociada, el estado del proyecto y la concurrencia requieren comprobaciones del backend.
+
+La revisión del borrador es independiente de `schemaVersion`: la primera identifica cambios del documento editable y la segunda identifica la estructura admitida del contrato.
 
 ## Modelo común de composición
 
@@ -304,7 +322,7 @@ Actualmente se admite únicamente `schemaVersion: 1`. Las futuras incompatibilid
 
 La issue #9 incorpora el contrato compartido de composición con 522 pruebas automatizadas.
 
-El modelo está implementado en `packages/contracts`, pero aún no está integrado en la persistencia de borradores ni en un editor visual operativo.
+La issue #11 integra el modelo de composición con la persistencia de borradores en el backend e incorpora 64 pruebas adicionales de contratos. La integración con un editor visual operativo permanece pendiente.
 
 Permanecen pendientes las capacidades de edición avanzada, transiciones, keyframes, interpolación, mezcla real de audio, estilos de resaltado de subtítulos, perfiles reutilizables, previsualización y renderizado.
 
@@ -338,9 +356,10 @@ pnpm git:check:poc
 | Composition — Resources | 57 |
 | Composition — Safe area | 59 |
 | Composition — Document | 87 |
-| Total | 587 |
+| ProductionDraft | 64 |
+| Total | 651 |
 
-La validación integral del commit `4402a17` aprobó 1112 pruebas automatizadas del monorepositorio. La POC permanece intacta respecto de `v0.1.0`.
+La validación local del commit `a767cb5` aprobó las 651 pruebas de contratos compartidos. Como referencia histórica, la validación integral del commit `4402a17` aprobó 1112 pruebas del monorepositorio.
 
 La cantidad de pruebas no representa una medición porcentual de cobertura.
 

@@ -298,7 +298,7 @@ La gestión actual corresponde a registros de producción.
 
 El contrato común de composición multimedia está implementado en `@kinetik/contracts`. Proporciona estructuras compartidas para representar lienzos, páginas, escenas, elementos visuales, pistas globales, recursos y zonas seguras.
 
-El contrato todavía no está integrado en un editor interactivo. La persistencia de borradores, la generación multimedia y la exportación permanecen pendientes.
+El backend dispone de persistencia de borradores con control de revisión mediante la API REST. Su integración con el frontend y el editor interactivo, la generación multimedia y la exportación permanecen pendientes.
 
 ## Comandos
 

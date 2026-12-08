@@ -27,7 +27,7 @@ flowchart LR
     PORTS["Contratos de repositorio"]
     INFRA["Repositorios TypeORM"]
     DB[("PostgreSQL")]
-    CONTRACTS["Contratos Zod: Projects, Productions y Composition"]
+    CONTRACTS["Contratos Zod: Projects, Productions, Composition y ProductionDraft"]
 
     WEB -->|Axios / TanStack Query| HTTP
     WEB -.-> CONTRACTS
@@ -41,9 +41,9 @@ flowchart LR
 
 Projects y Productions utilizan esta organización por capas.
 
-El paquete de contratos compartidos incorpora `CompositionDocument`, independiente de la persistencia y los motores multimedia. El contrato está disponible para ambas aplicaciones, aunque su integración funcional todavía está pendiente.
+El paquete de contratos compartidos incorpora `CompositionDocument`, independiente de la persistencia y los motores multimedia. El contrato está disponible para ambas aplicaciones e integrado con la persistencia de borradores del backend. Su integración con el editor permanece pendiente.
 
-El almacenamiento multimedia, la persistencia de borradores, el editor de composición y la coordinación de motores todavía no están integrados en la aplicación.
+La persistencia de borradores utiliza PostgreSQL y JSONB con control de revisión. El almacenamiento multimedia, el editor de composición y la coordinación de motores todavía no están integrados en la aplicación.
 
 Consultar la [documentación de contratos compartidos](../../packages/contracts/README.md) para conocer el modelo efectivamente implementado.
 
