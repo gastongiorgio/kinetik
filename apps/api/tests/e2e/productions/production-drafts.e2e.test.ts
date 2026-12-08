@@ -1,0 +1,794 @@
+import { randomUUID } from 'node:crypto';
+
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+
+import {
+  productionDraftSchema,
+  type CompositionDocument,
+  type StaticCompositionDocument,
+  type TemporalCompositionDocument
+} from '@kinetik/contracts';
+
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+
+import { DataSource } from 'typeorm';
+
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
+
+import { AppModule } from '../../../src/app.module.js';
+
+import { CreateProductionDraftUseCase } from '../../../src/productions/application/use-cases/create-production-draft.use-case.js';
+import { GetProductionDraftUseCase } from '../../../src/productions/application/use-cases/get-production-draft.use-case.js';
+import { UpdateProductionDraftUseCase } from '../../../src/productions/application/use-cases/update-production-draft.use-case.js';
+
+import { Production } from '../../../src/productions/domain/production.js';
+import { ProductionDraftEntity } from '../../../src/productions/infrastructure/persistence/production-draft.entity.js';
+import { ProductionEntity } from '../../../src/productions/infrastructure/persistence/production.entity.js';
+
+import { Project } from '../../../src/projects/domain/project.js';
+import { ProjectEntity } from '../../../src/projects/infrastructure/persistence/project.entity.js';
+
+describe('ProductionDraftsController (e2e)', () => {
+  let app: INestApplication<App>;
+  let dataSource: DataSource;
+
+  let verifiedTestDatabase = false;
+
+  const createdProductionIds = new Set<string>();
+  const createdProjectIds = new Set<string>();
+
+  const reel: TemporalCompositionDocument = {
+    schemaVersion: 1,
+    contentType: 'REEL',
+    mode: 'TEMPORAL',
+    canvas: {
+      width: 1080,
+      height: 1920,
+      backgroundColor: '#FFFFFF'
+    },
+    safeArea: {
+      enabled: false,
+      margins: {
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0
+      }
+    },
+    timing: {
+      fps: 30
+    },
+    resources: [],
+    scenes: [
+      {
+        id: randomUUID(),
+        name: 'Escena inicial',
+        durationMs: 5000,
+        layers: []
+      }
+    ],
+    tracks: [],
+    output: {
+      format: 'MP4'
+    }
+  };
+
+  const carousel: StaticCompositionDocument = {
+    schemaVersion: 1,
+    contentType: 'CAROUSEL',
+    mode: 'STATIC',
+    canvas: {
+      ...reel.canvas,
+      height: 1350
+    },
+    safeArea: reel.safeArea,
+    resources: [],
+    pages: [
+      {
+        id: randomUUID(),
+        name: 'Página inicial',
+        layers: []
+      }
+    ],
+    output: {
+      format: 'PNG'
+    }
+  };
+
+  const staticStory: StaticCompositionDocument = {
+    ...carousel,
+    contentType: 'STORY'
+  };
+
+  const animatedStory: TemporalCompositionDocument = {
+    ...reel,
+    contentType: 'STORY'
+  };
+
+  function draftPath(productionId: string): string {
+    return `/productions/${productionId}/draft`;
+  }
+
+  function withBackground(
+    composition: CompositionDocument,
+    backgroundColor: string
+  ): CompositionDocument {
+    return {
+      ...structuredClone(composition),
+      canvas: {
+        ...composition.canvas,
+        backgroundColor
+      }
+    };
+  }
+
+  async function createProduction(
+    composition: CompositionDocument = reel
+  ): Promise<Production> {
+    const projectId = randomUUID();
+    const productionId = randomUUID();
+    const now = new Date();
+
+    createdProjectIds.add(projectId);
+    createdProductionIds.add(productionId);
+
+    const project = Project.create(
+      { name: 'Proyecto de prueba de borradores' },
+      projectId,
+      now
+    );
+
+    await dataSource.getRepository(ProjectEntity).insert(project.toSnapshot());
+
+    const production = Production.create(
+      {
+        projectId,
+        name: 'Producción de prueba',
+        contentType: composition.contentType
+      },
+      productionId,
+      now
+    );
+
+    await dataSource
+      .getRepository(ProductionEntity)
+      .insert(production.toSnapshot());
+
+    return production;
+  }
+
+  async function archiveProject(production: Production): Promise<void> {
+    await dataSource.getRepository(ProjectEntity).update(
+      {
+        id: production.toSnapshot().projectId
+      },
+      {
+        status: 'ARCHIVED',
+        updatedAt: new Date()
+      }
+    );
+  }
+
+  async function createDraft(
+    productionId: string,
+    composition: CompositionDocument = reel
+  ) {
+    const response = await request(app.getHttpServer())
+      .post(draftPath(productionId))
+      .send({ composition })
+      .expect(201)
+      .expect('Cache-Control', 'no-store');
+
+    return productionDraftSchema.parse(response.body);
+  }
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule]
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    await app.init();
+
+    dataSource = app.get(DataSource);
+
+    expect(
+      await dataSource.query(
+        'SELECT current_database() AS database, current_user AS username'
+      )
+    ).toEqual([
+      {
+        database: 'kinetik_test',
+        username: 'kinetik_test'
+      }
+    ]);
+
+    verifiedTestDatabase = true;
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+
+    if (!verifiedTestDatabase || !dataSource.isInitialized) {
+      return;
+    }
+
+    if (createdProductionIds.size > 0) {
+      await dataSource
+        .getRepository(ProductionDraftEntity)
+        .delete([...createdProductionIds]);
+
+      await dataSource
+        .getRepository(ProductionEntity)
+        .delete([...createdProductionIds]);
+
+      createdProductionIds.clear();
+    }
+
+    if (createdProjectIds.size > 0) {
+      await dataSource
+        .getRepository(ProjectEntity)
+        .delete([...createdProjectIds]);
+
+      createdProjectIds.clear();
+    }
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  describe('Draft lifecycle', () => {
+    it.each([reel, carousel, staticStory, animatedStory])(
+      'creates, retrieves and updates $contentType in $mode mode',
+      async (composition) => {
+        const production = await createProduction(composition);
+
+        const created = await createDraft(production.id, composition);
+
+        expect(created).toMatchObject({
+          productionId: production.id,
+          composition,
+          revision: 1
+        });
+
+        expect(created.updatedAt).toBe(created.createdAt);
+
+        const retrieved = await request(app.getHttpServer())
+          .get(draftPath(production.id))
+          .expect(200)
+          .expect('Cache-Control', 'no-store');
+
+        expect(productionDraftSchema.parse(retrieved.body)).toEqual(created);
+
+        const updatedComposition = withBackground(composition, '#000000');
+
+        const response = await request(app.getHttpServer())
+          .put(draftPath(production.id))
+          .send({
+            composition: updatedComposition,
+            expectedRevision: 1
+          })
+          .expect(200)
+          .expect('Cache-Control', 'no-store');
+
+        const updated = productionDraftSchema.parse(response.body);
+
+        expect(updated).toMatchObject({
+          productionId: production.id,
+          composition: updatedComposition,
+          revision: 2,
+          createdAt: created.createdAt
+        });
+
+        expect(Date.parse(updated.updatedAt)).toBeGreaterThanOrEqual(
+          Date.parse(created.updatedAt)
+        );
+
+        const stored = await dataSource
+          .getRepository(ProductionDraftEntity)
+          .findOneBy({
+            productionId: production.id
+          });
+
+        expect(stored).toEqual({
+          ...updated,
+          createdAt: new Date(updated.createdAt),
+          updatedAt: new Date(updated.updatedAt)
+        });
+
+        const finalResponse = await request(app.getHttpServer())
+          .get(draftPath(production.id))
+          .expect(200);
+
+        expect(finalResponse.body).toEqual(updated);
+      }
+    );
+
+    it('allows changing a story composition mode', async () => {
+      const production = await createProduction(staticStory);
+
+      await createDraft(production.id, staticStory);
+
+      const response = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: animatedStory,
+          expectedRevision: 1
+        })
+        .expect(200);
+
+      expect(productionDraftSchema.parse(response.body)).toMatchObject({
+        composition: animatedStory,
+        revision: 2
+      });
+    });
+
+    it('keeps drafts isolated between productions', async () => {
+      const first = await createProduction();
+      const second = await createProduction();
+
+      const original = await createDraft(second.id);
+
+      await createDraft(first.id);
+
+      await request(app.getHttpServer())
+        .put(draftPath(first.id))
+        .send({
+          composition: withBackground(reel, '#000000'),
+          expectedRevision: 1
+        })
+        .expect(200);
+
+      const response = await request(app.getHttpServer())
+        .get(draftPath(second.id))
+        .expect(200);
+
+      expect(response.body).toEqual(original);
+    });
+  });
+
+  describe('POST /productions/:id/draft', () => {
+    it.each([
+      {},
+      { composition: null },
+      { composition: {} },
+      { composition: { ...reel, scenes: [] } },
+      { composition: reel, revision: 1 },
+      { composition: reel, expectedRevision: 1 },
+      { composition: reel, productionId: randomUUID() }
+    ])('rejects invalid input %#', async (input) => {
+      const production = await createProduction();
+
+      const response = await request(app.getHttpServer())
+        .post(draftPath(production.id))
+        .send(input)
+        .expect(400);
+
+      expect(response.body).toMatchObject({
+        statusCode: 400,
+        message: 'Los datos del borrador no son válidos.',
+        errors: expect.any(Array)
+      });
+
+      expect(
+        await dataSource
+          .getRepository(ProductionDraftEntity)
+          .countBy({ productionId: production.id })
+      ).toBe(0);
+    });
+
+    it('returns 404 for a nonexistent production', async () => {
+      await request(app.getHttpServer())
+        .post(draftPath(randomUUID()))
+        .send({ composition: reel })
+        .expect(404);
+    });
+
+    it('rejects incompatible composition content types', async () => {
+      const production = await createProduction();
+
+      const response = await request(app.getHttpServer())
+        .post(draftPath(production.id))
+        .send({ composition: carousel })
+        .expect(400);
+
+      expect(response.body.code).toBe('DRAFT_CONTENT_TYPE_MISMATCH');
+    });
+
+    it('rejects creation in archived projects', async () => {
+      const production = await createProduction();
+
+      await archiveProject(production);
+
+      const response = await request(app.getHttpServer())
+        .post(draftPath(production.id))
+        .send({ composition: reel })
+        .expect(409);
+
+      expect(response.body.code).toBe('PROJECT_ARCHIVED');
+
+      expect(
+        await dataSource
+          .getRepository(ProductionDraftEntity)
+          .countBy({ productionId: production.id })
+      ).toBe(0);
+    });
+
+    it('rejects duplicate drafts without replacing data', async () => {
+      const production = await createProduction();
+
+      const original = await createDraft(production.id);
+
+      const response = await request(app.getHttpServer())
+        .post(draftPath(production.id))
+        .send({
+          composition: withBackground(reel, '#000000')
+        })
+        .expect(409);
+
+      expect(response.body.code).toBe('DRAFT_ALREADY_EXISTS');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(original);
+    });
+
+    it('accepts only one concurrent creation', async () => {
+      const production = await createProduction();
+
+      const responses = await Promise.all([
+        request(app.getHttpServer())
+          .post(draftPath(production.id))
+          .send({ composition: reel }),
+
+        request(app.getHttpServer())
+          .post(draftPath(production.id))
+          .send({
+            composition: withBackground(reel, '#000000')
+          })
+      ]);
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        201, 409
+      ]);
+
+      const successful = responses.find((response) => response.status === 201);
+
+      const rejected = responses.find((response) => response.status === 409);
+
+      expect(rejected?.body.code).toBe('DRAFT_ALREADY_EXISTS');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(successful?.body);
+    });
+  });
+
+  describe('GET /productions/:id/draft', () => {
+    it('returns 404 for a nonexistent production', async () => {
+      await request(app.getHttpServer())
+        .get(draftPath(randomUUID()))
+        .expect(404);
+    });
+
+    it('returns 404 when the production has no draft', async () => {
+      const production = await createProduction();
+
+      await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(404);
+    });
+
+    it('allows reading drafts in archived projects', async () => {
+      const production = await createProduction();
+
+      const original = await createDraft(production.id);
+
+      await archiveProject(production);
+
+      const response = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(response.body).toEqual(original);
+    });
+  });
+
+  describe('PUT /productions/:id/draft', () => {
+    it.each([
+      {},
+      { composition: reel },
+      { expectedRevision: 1 },
+      { composition: reel, expectedRevision: 0 },
+      { composition: reel, expectedRevision: -1 },
+      { composition: reel, expectedRevision: 1.5 },
+      { composition: reel, expectedRevision: '1' },
+      { composition: reel, expectedRevision: 2147483648 },
+      {
+        composition: { ...reel, scenes: [] },
+        expectedRevision: 1
+      },
+      {
+        composition: reel,
+        expectedRevision: 1,
+        revision: 2
+      }
+    ])('rejects invalid input %# without changing the draft', async (input) => {
+      const production = await createProduction();
+
+      const original = await createDraft(production.id);
+
+      const response = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send(input)
+        .expect(400);
+
+      expect(response.body).toMatchObject({
+        statusCode: 400,
+        errors: expect.any(Array)
+      });
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(original);
+    });
+
+    it('returns 404 for a nonexistent production', async () => {
+      await request(app.getHttpServer())
+        .put(draftPath(randomUUID()))
+        .send({
+          composition: reel,
+          expectedRevision: 1
+        })
+        .expect(404);
+    });
+
+    it('returns 404 when the production has no draft', async () => {
+      const production = await createProduction();
+
+      await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: reel,
+          expectedRevision: 1
+        })
+        .expect(404);
+    });
+
+    it('rejects incompatible content types', async () => {
+      const production = await createProduction();
+
+      const original = await createDraft(production.id);
+
+      const response = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: carousel,
+          expectedRevision: 1
+        })
+        .expect(400);
+
+      expect(response.body.code).toBe('DRAFT_CONTENT_TYPE_MISMATCH');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(original);
+    });
+
+    it('rejects updates in archived projects', async () => {
+      const production = await createProduction();
+
+      const original = await createDraft(production.id);
+
+      await archiveProject(production);
+
+      const response = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: withBackground(reel, '#000000'),
+          expectedRevision: 1
+        })
+        .expect(409);
+
+      expect(response.body.code).toBe('PROJECT_ARCHIVED');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(original);
+    });
+
+    it('rejects stale revisions without overwriting the draft', async () => {
+      const production = await createProduction();
+
+      await createDraft(production.id);
+
+      const successful = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: withBackground(reel, '#000000'),
+          expectedRevision: 1
+        })
+        .expect(200);
+
+      const rejected = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: withBackground(reel, '#FF0000'),
+          expectedRevision: 1
+        })
+        .expect(409);
+
+      expect(rejected.body.code).toBe('DRAFT_REVISION_CONFLICT');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(successful.body);
+    });
+
+    it('accepts only one concurrent update of the same revision', async () => {
+      const production = await createProduction();
+
+      await createDraft(production.id);
+
+      const responses = await Promise.all([
+        request(app.getHttpServer())
+          .put(draftPath(production.id))
+          .send({
+            composition: withBackground(reel, '#000000'),
+            expectedRevision: 1
+          }),
+
+        request(app.getHttpServer())
+          .put(draftPath(production.id))
+          .send({
+            composition: withBackground(reel, '#FF0000'),
+            expectedRevision: 1
+          })
+      ]);
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200, 409
+      ]);
+
+      const successful = responses.find((response) => response.status === 200);
+
+      const rejected = responses.find((response) => response.status === 409);
+
+      expect(rejected?.body.code).toBe('DRAFT_REVISION_CONFLICT');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body).toEqual(successful?.body);
+      expect(stored.body.revision).toBe(2);
+    });
+
+    it('rejects updates beyond the maximum revision', async () => {
+      const production = await createProduction();
+
+      await createDraft(production.id);
+
+      await dataSource
+        .getRepository(ProductionDraftEntity)
+        .update({ productionId: production.id }, { revision: 2147483647 });
+
+      const response = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: reel,
+          expectedRevision: 2147483647
+        })
+        .expect(409);
+
+      expect(response.body.code).toBe('DRAFT_REVISION_EXHAUSTED');
+
+      const stored = await request(app.getHttpServer())
+        .get(draftPath(production.id))
+        .expect(200);
+
+      expect(stored.body.revision).toBe(2147483647);
+    });
+  });
+
+  describe('Invalid identifiers', () => {
+    it.each(['post', 'get', 'put'] as const)(
+      'rejects invalid production identifiers with %s',
+      async (method) => {
+        const client = request(app.getHttpServer());
+
+        await client[method](draftPath('invalid-id'))
+          .send({
+            composition: reel,
+            expectedRevision: 1
+          })
+          .expect(400);
+      }
+    );
+  });
+
+  describe('Unexpected internal failures', () => {
+    it('does not expose creation failure details', async () => {
+      const production = await createProduction();
+
+      vi.spyOn(
+        app.get(CreateProductionDraftUseCase),
+        'execute'
+      ).mockRejectedValueOnce(new Error('Internal persistence failure'));
+
+      const response = await request(app.getHttpServer())
+        .post(draftPath(production.id))
+        .send({ composition: reel })
+        .expect(500);
+
+      expect(response.body.message).toBe('Internal server error');
+
+      expect(JSON.stringify(response.body)).not.toContain(
+        'Internal persistence failure'
+      );
+    });
+
+    it('does not expose retrieval failure details', async () => {
+      vi.spyOn(
+        app.get(GetProductionDraftUseCase),
+        'execute'
+      ).mockRejectedValueOnce(new Error('Internal persistence failure'));
+
+      const response = await request(app.getHttpServer())
+        .get(draftPath(randomUUID()))
+        .expect(500);
+
+      expect(response.body.message).toBe('Internal server error');
+
+      expect(JSON.stringify(response.body)).not.toContain(
+        'Internal persistence failure'
+      );
+    });
+
+    it('does not expose update failure details', async () => {
+      const production = await createProduction();
+
+      vi.spyOn(
+        app.get(UpdateProductionDraftUseCase),
+        'execute'
+      ).mockRejectedValueOnce(new Error('Internal persistence failure'));
+
+      const response = await request(app.getHttpServer())
+        .put(draftPath(production.id))
+        .send({
+          composition: reel,
+          expectedRevision: 1
+        })
+        .expect(500);
+
+      expect(response.body.message).toBe('Internal server error');
+
+      expect(JSON.stringify(response.body)).not.toContain(
+        'Internal persistence failure'
+      );
+    });
+  });
+});
