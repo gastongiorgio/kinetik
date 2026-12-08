@@ -10,6 +10,8 @@ import { compositionAudioGainSchema } from './composition-temporal-elements.sche
 
 import { compositionTemporalLayerSchema } from './composition-structure.schema.js';
 
+import { compositionSafeAreaPolicySchema } from './composition-safe-area.schema.js';
+
 import {
   compositionTextPropertiesSchema,
   compositionTransformSchema
@@ -129,6 +131,7 @@ export const compositionSubtitleBlockSchema = z
 export const compositionSubtitleStyleSchema = z.strictObject({
   transform: compositionTransformSchema,
   opacity: z.number().min(0).max(1),
+  safeAreaPolicy: compositionSafeAreaPolicySchema.optional(),
   textStyle: compositionTextPropertiesSchema.omit({
     text: true
   })

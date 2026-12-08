@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { compositionCanvasSchema } from './composition-foundation.schema.js';
 
+import { compositionSafeAreaPolicySchema } from './composition-safe-area.schema.js';
+
 export const compositionColorSchema =
   compositionCanvasSchema.shape.backgroundColor;
 
@@ -24,7 +26,8 @@ export const compositionVisualElementBaseSchema = z.strictObject({
     }),
   transform: compositionTransformSchema,
   opacity: z.number().min(0).max(1),
-  visible: z.boolean()
+  visible: z.boolean(),
+  safeAreaPolicy: compositionSafeAreaPolicySchema.optional()
 });
 
 export const compositionFontStyleSchema = z.enum(['NORMAL', 'ITALIC']);
