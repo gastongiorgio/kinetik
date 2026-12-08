@@ -1,5 +1,7 @@
 # Kinetik
 
+[![CI](https://github.com/gastongiorgio/kinetik/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gastongiorgio/kinetik/actions/workflows/ci.yml)
+
 Aplicación web generalista de edición visual, producción multimedia y automatización de contenido digital, inicialmente local.
 
 ## Descripción
@@ -82,9 +84,19 @@ El modelo cuenta con 522 pruebas automatizadas propias. Consultar la [documentac
 
 La persistencia de borradores, el editor interactivo, la resolución física de recursos, la vista previa, el renderizado y la exportación permanecen pendientes.
 
+### Integración continua
+
+GitHub Actions ejecuta automáticamente las validaciones del monorepositorio en pull requests hacia main, cambios integrados en main y ejecuciones manuales.
+
+El workflow utiliza Ubuntu 24.04, Node.js 24, pnpm, PostgreSQL 17 y FFmpeg. Instala las dependencias mediante el lockfile, aplica las migraciones sobre una base de datos temporal, ejecuta `pnpm check` y verifica la integridad de la POC mediante `pnpm git:check:poc`.
+
+La prueba de cancelación de procesos específica de Windows se omite en Linux. Las pruebas de navegador y las validaciones audiovisuales manuales permanecen fuera del workflow.
+
+Consultar el [workflow de integración continua](.github/workflows/ci.yml) y su [historial de ejecuciones](https://github.com/gastongiorgio/kinetik/actions).
+
 ### Validación técnica
 
-Última validación integral: cierre de código de Composition, 8 de diciembre de 2026, commit `4402a17`.
+Última validación integral local registrada: cierre de código de Composition, 8 de diciembre de 2026, commit `4402a17`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
