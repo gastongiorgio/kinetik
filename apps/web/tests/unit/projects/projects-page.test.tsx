@@ -33,7 +33,7 @@ describe('ProjectsPage', () => {
   function renderPage() {
     return render(
       <QueryClientProvider client={queryClient}>
-        <ProjectsPage />
+        <ProjectsPage onOpenProductions={vi.fn()} />
       </QueryClientProvider>
     );
   }

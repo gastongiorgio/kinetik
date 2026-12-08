@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { projectSchema, type Project } from '@kinetik/contracts';
-import { Check, FolderOpen, RefreshCw } from 'lucide-react';
+import { Check, Clapperboard, FolderOpen, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProjectForm } from '@/features/projects/components/project-form';
 import {
@@ -112,7 +112,20 @@ function ProjectCard({ project, selected, onSelect }: ProjectCardProps) {
   );
 }
 
-function SelectedProject({ id, onClear }: { id: string; onClear: () => void }) {
+interface ProjectsPageProps {
+  onOpenProductions: (projectId: string, intent: 'view' | 'create') => void;
+}
+
+interface SelectedProjectProps extends ProjectsPageProps {
+  id: string;
+  onClear: () => void;
+}
+
+function SelectedProject({
+  id,
+  onClear,
+  onOpenProductions
+}: SelectedProjectProps) {
   const project = useProject(id);
 
   return (
@@ -177,11 +190,33 @@ function SelectedProject({ id, onClear }: { id: string; onClear: () => void }) {
           </div>
         </div>
       )}
+
+      {project.isSuccess && (
+        <div className="flex flex-wrap gap-2 border-t pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenProductions(project.data.id, 'view')}
+          >
+            <Clapperboard aria-hidden="true" />
+            Ver producciones
+          </Button>
+
+          <Button
+            type="button"
+            disabled={project.isFetching || project.data.status !== 'ACTIVE'}
+            onClick={() => onOpenProductions(project.data.id, 'create')}
+          >
+            <Plus aria-hidden="true" />
+            Nueva producción
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
 
-export function ProjectsPage() {
+export function ProjectsPage({ onOpenProductions }: ProjectsPageProps) {
   const projects = useProjects();
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
@@ -212,6 +247,7 @@ export function ProjectsPage() {
         <SelectedProject
           id={selectedProjectId}
           onClear={() => selectProject(null)}
+          onOpenProductions={onOpenProductions}
         />
       ) : projects.isSuccess ? (
         <section className="workspace-panel rounded-xl border bg-card p-5 text-card-foreground">

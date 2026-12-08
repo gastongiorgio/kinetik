@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   contentTypeSchema,
   createProductionSchema,
@@ -16,6 +16,8 @@ import {
 } from '../production-presentation';
 
 interface ProductionFormProps {
+  initialProjectId?: string;
+  focusCreation?: boolean;
   projects: Project[];
   projectsAvailable: boolean;
   onCreated: (production: Production) => void;
@@ -26,13 +28,18 @@ type ProductionFormErrors = Partial<
 >;
 
 export function ProductionForm({
+  initialProjectId = '',
+  focusCreation = false,
   projects,
   projectsAvailable,
   onCreated
 }: ProductionFormProps) {
   const creation = useCreateProduction();
 
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(initialProjectId);
+
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const didFocusCreation = useRef(false);
   const [name, setName] = useState('');
   const [contentType, setContentType] = useState<ContentType>('REEL');
 
@@ -50,6 +57,19 @@ export function ProductionForm({
 
   const disabled =
     creation.isPending || !projectsAvailable || activeProjects.length === 0;
+
+  useEffect(() => {
+    if (
+      focusCreation &&
+      !didFocusCreation.current &&
+      !disabled &&
+      selectedProjectId !== '' &&
+      selectedProjectId === initialProjectId
+    ) {
+      nameInputRef.current?.focus();
+      didFocusCreation.current = true;
+    }
+  }, [focusCreation, disabled, selectedProjectId, initialProjectId]);
 
   function clearFieldError(field: keyof ProductionFormErrors) {
     setErrors((previous) => ({
@@ -187,6 +207,7 @@ export function ProductionForm({
             </label>
 
             <input
+              ref={nameInputRef}
               id="production-name"
               name="name"
               type="text"

@@ -34,10 +34,18 @@ function persistSelectedProductionId(id: string | null): void {
   }
 }
 
-export function ProductionsPage() {
+interface ProductionsPageProps {
+  initialProjectId?: string;
+  focusCreation?: boolean;
+}
+
+export function ProductionsPage({
+  initialProjectId = '',
+  focusCreation = false
+}: ProductionsPageProps = {}) {
   const projects = useProjects();
 
-  const [projectFilter, setProjectFilter] = useState('');
+  const [projectFilter, setProjectFilter] = useState(initialProjectId);
 
   const [selectedProductionId, setSelectedProductionId] = useState<
     string | null
@@ -125,6 +133,21 @@ export function ProductionsPage() {
         </p>
       ) : null}
 
+      {initialProjectId &&
+        projectFilter === initialProjectId &&
+        projects.isSuccess &&
+        !availableProjects.some(
+          (project) => project.id === initialProjectId
+        ) && (
+          <p
+            role="status"
+            className="workspace-panel rounded-xl border bg-card p-4 text-sm text-muted-foreground"
+          >
+            El proyecto solicitado no está disponible. Se muestran todas las
+            producciones.
+          </p>
+        )}
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <ProductionList
           productions={productions}
@@ -138,6 +161,8 @@ export function ProductionsPage() {
 
         <div className="min-w-0 space-y-6">
           <ProductionForm
+            initialProjectId={initialProjectId}
+            focusCreation={focusCreation}
             projects={availableProjects}
             projectsAvailable={projectsAvailable}
             onCreated={handleCreated}

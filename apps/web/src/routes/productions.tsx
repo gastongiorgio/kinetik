@@ -1,6 +1,45 @@
+import type { ReactElement } from 'react';
+import { projectSchema } from '@kinetik/contracts';
 import { createFileRoute } from '@tanstack/react-router';
 import { ProductionsPage } from '@/pages/productions-page';
 
+type ProductionsSearch = {
+  projectId?: string | undefined;
+  intent?: 'create' | undefined;
+};
+
+function normalizeProductionsSearch(
+  search: Record<string, unknown>
+): ProductionsSearch {
+  const projectId = projectSchema.shape.id.safeParse(search.projectId);
+
+  if (!projectId.success) {
+    return {
+      projectId: undefined,
+      intent: undefined
+    };
+  }
+
+  return {
+    projectId: projectId.data,
+    intent: search.intent === 'create' ? 'create' : undefined
+  };
+}
+
 export const Route = createFileRoute('/productions')({
-  component: ProductionsPage
+  validateSearch: normalizeProductionsSearch,
+
+  component: function ProductionsRoute(): ReactElement {
+    const { projectId, intent } = Route.useSearch({
+      select: normalizeProductionsSearch
+    });
+
+    return (
+      <ProductionsPage
+        key={`${projectId ?? ''}:${intent ?? ''}`}
+        initialProjectId={projectId ?? ''}
+        focusCreation={intent === 'create'}
+      />
+    );
+  }
 });
