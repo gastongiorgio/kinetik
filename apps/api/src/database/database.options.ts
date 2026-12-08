@@ -3,6 +3,7 @@ import type { DataSourceOptions } from 'typeorm';
 import type { EnvironmentVariables } from '../config/env.schema.js';
 import { ProductionEntity } from '../productions/infrastructure/persistence/production.entity.js';
 import { ProjectEntity } from '../projects/infrastructure/persistence/project.entity.js';
+import { ProductionDraftEntity } from '../productions/infrastructure/persistence/production-draft.entity.js';
 
 type DatabaseEnvironment = Pick<
   EnvironmentVariables,
@@ -27,7 +28,7 @@ export function createDatabaseOptions(config: DatabaseEnvironment) {
     installExtensions: false,
     logging: false,
     connectTimeoutMS: 5000,
-    entities: [ProjectEntity, ProductionEntity],
+    entities: [ProjectEntity, ProductionEntity, ProductionDraftEntity],
     migrations: [`${migrationsPath}*.js`],
     migrationsTableName: 'migrations',
     migrationsTransactionMode: 'all'
