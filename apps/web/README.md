@@ -294,7 +294,11 @@ La selección utiliza `kinetik.selectedProductionId`. Los proyectos archivados m
 
 TanStack Query administra consultas, mutaciones, caché e invalidación de listados. Los formularios conservan sus valores ante errores.
 
-La gestión actual corresponde a registros de producción. El editor de composición, los borradores, la generación multimedia y la exportación permanecen pendientes.
+La gestión actual corresponde a registros de producción.
+
+El contrato común de composición multimedia está implementado en `@kinetik/contracts`. Proporciona estructuras compartidas para representar lienzos, páginas, escenas, elementos visuales, pistas globales, recursos y zonas seguras.
+
+El contrato todavía no está integrado en un editor interactivo. La persistencia de borradores, la generación multimedia y la exportación permanecen pendientes.
 
 ## Comandos
 
@@ -378,7 +382,7 @@ La estructura compartida de la interfaz se administra mediante el componente `Ap
 
 El acceso a la API REST se centraliza en el cliente HTTP.
 
-Los contratos de Projects y Productions se encuentran en `@kinetik/contracts`. Los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
+Los contratos de Projects, Productions y Composition se encuentran en `@kinetik/contracts`. El futuro editor reutilizará `CompositionDocument` como representación compartida del contenido editable, manteniendo separado su estado transitorio. Los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
 
 El procesamiento multimedia y la ejecución de operaciones pesadas corresponden al backend.
 
@@ -398,7 +402,7 @@ El acceso desde celulares y tablets mediante un despliegue cloud autónomo se ev
 
 ## Pendientes técnicos
 
-- Optimizar la división del bundle de JavaScript. Vite advierte sobre un chunk superior a 500 kB minificados; la compilación finaliza correctamente.
+- Optimizar la división del bundle de JavaScript e investigar el impacto de las exportaciones compartidas. En la validación integral de `4402a17`, Vite generó un archivo JavaScript principal de 567,04 kB minificados y 178,63 kB comprimidos con gzip. La compilación finalizó correctamente, con una advertencia no bloqueante por superar 500 kB.
 - Refinar la fidelidad visual, las proporciones y la densidad del workspace.
 - Incorporar la referencia visual clara definitiva.
 - Extender la navegación contextual con los futuros niveles del editor.
@@ -422,6 +426,7 @@ El acceso desde celulares y tablets mediante un despliegue cloud autónomo se ev
 - [Instrucciones de desarrollo](./AGENTS.md).
 - [Referencia visual del editor](../../docs/assets/kinetik-editor-reference.webp).
 - [Organización del editor](../../docs/diagrams/editor-layout.md).
+- [Contratos compartidos y modelo de composición](../../packages/contracts/README.md).
 - [Modelo de composición](../../docs/decisions/004-composition-model.md).
 - [Flujo de producción](../../docs/decisions/005-production-workflow.md).
 - [Estrategia de despliegue](../../docs/decisions/007-deployment-strategy.md).

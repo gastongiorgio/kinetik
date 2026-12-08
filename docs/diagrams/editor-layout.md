@@ -34,7 +34,13 @@ La estructura compartida de la aplicación contiene navegación lateral, marca e
 
 Projects y Productions disponen de workspaces funcionales para gestionar sus registros.
 
-El lienzo interactivo, la biblioteca multimedia, el inspector de propiedades, las escenas, capas y timeline permanecen pendientes.
+El contrato compartido de composición ya representa el lienzo, las transformaciones, elementos visuales, páginas, escenas, capas, pistas globales, referencias multimedia y configuración de zonas seguras.
+
+Las coordenadas se expresan en píxeles del lienzo real y los tiempos en milisegundos enteros, independientemente del viewport. La modalidad del documento determina si corresponde presentar páginas estáticas o una organización temporal.
+
+El lienzo interactivo, la biblioteca multimedia, el inspector de propiedades y los controles visuales de escenas, capas y timeline permanecen pendientes. La existencia de los contratos no implica que estas interfaces estén implementadas.
+
+La evaluación geométrica de zonas seguras y la fidelidad entre la previsualización y el render deberán validarse durante su integración operativa.
 
 La identidad Graphite Blue y su variante clara Hybrid Studio guían la implementación incremental. La fidelidad definitiva a las referencias se refinará conforme evolucione el editor.
 

@@ -20,9 +20,11 @@ Diagramas conceptuales incorporados en la especificación v1.6 y conservados com
 
 Projects y Productions básicos están implementados mediante capas de dominio, aplicación, persistencia y presentación HTTP.
 
-Los diagramas de composición, recursos, versiones, trabajos, lotes y exportación representan el diseño objetivo. No implican la existencia de las clases, tablas o servicios correspondientes.
+El modelo común de composición está implementado mediante contratos TypeScript y Zod en `packages/contracts`. Los diagramas de composición conservan su carácter conceptual y no representan literalmente todas las propiedades del contrato.
 
-Consultar los README de las aplicaciones y las migraciones para conocer el estado efectivo de implementación.
+Los recursos persistidos, borradores, versiones, trabajos, lotes y exportación continúan representando capacidades previstas. Los diagramas no implican la existencia de las clases, tablas o servicios correspondientes.
+
+Consultar los README de las aplicaciones, la [documentación de contratos compartidos](../../packages/contracts/README.md) y las migraciones para conocer el estado efectivo de implementación.
 
 ## Mantenimiento
 

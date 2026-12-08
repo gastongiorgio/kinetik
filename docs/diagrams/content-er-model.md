@@ -49,6 +49,10 @@ La clave foránea es obligatoria y utiliza `ON DELETE RESTRICT`. La migración f
 
 Las restantes entidades del diagrama conceptual todavía no están implementadas.
 
+El contrato de composición multimedia `CompositionDocument` está disponible en `packages/contracts`. Su implementación no introduce entidades TypeORM, columnas JSONB ni migraciones.
+
+La persistencia de borradores, el control de revisión y los snapshots históricos se incorporarán mediante unidades funcionales posteriores. El esquema físico permanece limitado a los módulos implementados.
+
 ## Criterios de interpretación
 
 - Los identificadores, campos, restricciones y cardinalidades nuevas se concretarán en migraciones TypeORM por módulo. Campañas, series y lotes son ampliaciones conceptuales.

@@ -8,7 +8,9 @@ La infraestructura del backend y los módulos básicos de Projects y Productions
 
 Actualmente proporciona configuración validada del entorno, conexión con PostgreSQL, infraestructura de migraciones, comprobación de disponibilidad y pruebas automatizadas.
 
-Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. Los módulos de composición, borradores, biblioteca, procesamiento, versiones multimedia, lotes y despliegue cloud permanecen pendientes.
+Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. El contrato común de composición multimedia está implementado en `@kinetik/contracts` y disponible para su futura integración con el backend. Todavía no existen entidades, repositorios ni endpoints para persistir documentos de composición.
+
+Los módulos de borradores, biblioteca, procesamiento, versiones multimedia, lotes y despliegue cloud permanecen pendientes.
 
 ## Stack tecnológico
 
@@ -412,7 +414,7 @@ Las pruebas E2E verifican persistencia, restricciones SQL y operaciones HTTP de 
 - Separar dominio, casos de uso, persistencia e infraestructura según necesidad, con puertos y adaptadores sin abstracciones prematuras.
 - Utilizar PostgreSQL para relaciones e integridad y JSONB validado y versionado para composiciones, contexto y configuraciones; definir entidades y migraciones por unidad funcional.
 - Gestionar binarios fuera de la BD mediante claves de almacenamiento y rutas configurables. Verificar integridad, preservar originales y salidas finales independientes y reconciliar fallos entre almacenamiento y BD.
-- Compartir contratos de composición independientes del motor; persistir revisiones de borrador y snapshots históricos inmutables. Detectar conflictos de escritura sin sobrescribir cambios silenciosamente.
+- Integrar el contrato común `CompositionDocument` ya implementado en `@kinetik/contracts`; persistir revisiones de borrador y snapshots históricos inmutables. Detectar conflictos de escritura sin sobrescribir cambios silenciosamente.
 - Separar orquestación de trabajos de HTTP. Preparar recursos antes de renderizar, exigir generación explícita de revisiones previsualizables y mantener estado, cancelación efectiva, reutilización compatible y recuperación. Una operación pesada activa inicialmente; incorporar lotes secuenciales cuando corresponda.
 - Integrar capacidades multimedia e IA mediante adaptadores con selección explícita, registro de procedencia, autorización de costos y transferencias privadas y sin sustitución silenciosa de proveedor.
 
@@ -441,6 +443,7 @@ Después del MVP se evaluará un despliegue cloud autónomo con PostgreSQL remot
 - [Especificación de ingeniería de software](../../docs/software-engineering-specification.md).
 - [Migraciones de base de datos](../../database/migrations/README.md).
 - [Diagramas de ingeniería](../../docs/diagrams/README.md).
+- [Contratos compartidos y modelo de composición](../../packages/contracts/README.md).
 - [Modelo de composición](../../docs/decisions/004-composition-model.md).
 - [Flujo de producción](../../docs/decisions/005-production-workflow.md).
 - [Integración de proveedores](../../docs/decisions/006-provider-integration.md).

@@ -124,7 +124,11 @@ Priorizar la implementación incremental de funcionalidades utilizables.
 
 ## Editor y flujo de producción
 
-- Compartir contratos de composición versionados e independientes del renderizador al incorporarlos; modelar escenas, capas, pistas, recursos y propiedades según capacidades implementadas.
+- Reutilizar `CompositionDocument` y sus esquemas de `@kinetik/contracts` para representar el contenido editable. Consultar `../../packages/contracts/README.md` para conocer las convenciones y validaciones implementadas.
+- Mantener independientes las modalidades estáticas y temporales, reutilizando los componentes visuales compartidos. No introducir modelos de composición incompatibles por formato.
+- Mantener las coordenadas y dimensiones en píxeles del lienzo real y los tiempos en milisegundos enteros. La conversión a coordenadas de pantalla y fotogramas corresponde a los consumidores.
+- Respetar el orden de páginas, escenas, capas y pistas establecido por el documento. No mantener propiedades redundantes de orden o duración que puedan generar inconsistencias.
+- Diferenciar un documento válido de una composición operativamente lista para renderizar. Representar los recursos faltantes, los conflictos de zona segura y las limitaciones de procesamiento cuando se implementen sus comprobaciones.
 - Separar estado transitorio del editor e historial de edición del estado del servidor y los borradores persistidos. No introducir estado global sin necesidad; mantener revisiones y tratar conflictos sin sobrescribir cambios silenciosamente.
 - Mantener una vista previa editable representativa de la composición antes del render final; mostrar limitaciones, recursos faltantes y diferencias conocidas. Guardar o editar no debe disparar automáticamente el render definitivo.
 - Permitir generación explícita de las revisiones seleccionadas, individual o por lote homogéneo. La revisión ocurre en el editor, sin aprobación formal previa adicional. Mantener estado de trabajos y errores independiente de la sesión del componente.

@@ -26,7 +26,7 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
 
-La infraestructura de la aplicación web y los módulos básicos de Projects y Productions están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
+La infraestructura de la aplicación web, los módulos básicos de Projects y Productions y el contrato común de composición multimedia están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
 
 ### Infraestructura implementada
 
@@ -62,11 +62,29 @@ La gestión básica de Productions incorpora:
 - Selección persistente de proyectos y producciones.
 - Navegación contextual y acceso a Inicio desde la marca Kinetik.
 
-La creación de registros de producción no implica todavía generación multimedia. El modelo de composición, los borradores, el editor, la vista previa, el renderizado y la exportación permanecen pendientes.
+La creación de registros de producción no implica todavía generación multimedia.
+
+### Modelo común de composición
+
+El paquete `@kinetik/contracts` incorpora `CompositionDocument`, un contrato multimedia compartido, validado y versionado, independiente de los motores de renderizado.
+
+- Modalidades estáticas para historias y carruseles, y temporales para reels e historias animadas.
+- Lienzos configurables, páginas, escenas y capas ordenadas.
+- Elementos de texto, imágenes, formas y video.
+- Pistas globales de audio, subtítulos y superposiciones.
+- Subtítulos semánticos con marcas temporales por palabra.
+- Referencias multimedia portables, hashes SHA-256 y metadatos de recursos.
+- Márgenes proporcionales y políticas de zonas seguras.
+- Validación estructural y semántica de referencias, identificadores, recortes y límites temporales.
+- Serialización JSON y versión explícita del esquema.
+
+El modelo cuenta con 522 pruebas automatizadas propias. Consultar la [documentación de contratos compartidos](packages/contracts/README.md) para conocer las estructuras, convenciones y limitaciones.
+
+La persistencia de borradores, el editor interactivo, la resolución física de recursos, la vista previa, el renderizado y la exportación permanecen pendientes.
 
 ### Validación técnica
 
-Última validación integral: cierre funcional de Productions, 8 de diciembre de 2026.
+Última validación integral: cierre de código de Composition, 8 de diciembre de 2026, commit `4402a17`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -75,12 +93,12 @@ La creación de registros de producción no implica todavía generación multime
 | Backend: pruebas unitarias | 119 |
 | Backend: pruebas E2E | 85 |
 | Frontend: pruebas unitarias y de componentes | 133 |
-| Contratos compartidos: pruebas unitarias | 65 |
-| Total | 590 |
+| Contratos compartidos: pruebas unitarias | 587 |
+| Total | 1112 |
 
 La validación integral incluye comprobaciones de formato, análisis estático, tipado, compilación y pruebas según la configuración de cada paquete.
 
-La validación anterior de Projects comprendió 337 pruebas. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 590 pruebas de la validación integral actual. Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
+Las validaciones integrales anteriores de Projects y Productions comprendieron 337 y 590 pruebas, respectivamente. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 1112 pruebas de la validación integral actual. La cantidad de pruebas no representa un porcentaje de cobertura. Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
 
 ### Prueba de concepto
 
@@ -163,7 +181,9 @@ La aplicación se desarrolla como un monolito modular con arquitectura por capas
 
 La comunicación entre el frontend y el backend utiliza una API REST. La persistencia relacional corresponde a PostgreSQL mediante TypeORM.
 
-La arquitectura prevista contempla un modelo de composición común, validado y versionado, independiente del renderizador; adaptadores de capacidades multimedia e IA; persistencia relacional con JSONB para composiciones y configuraciones; y archivos gestionados fuera de PostgreSQL. Los contratos compartidos, adaptadores y módulos se incorporarán cuando las unidades funcionales los requieran. No se trasladará automáticamente el código experimental de la POC.
+La arquitectura incorpora un modelo de composición común, validado y versionado, independiente del renderizador, implementado mediante contratos TypeScript y Zod compartidos.
+
+Se contempla incorporar adaptadores de capacidades multimedia e IA, persistencia relacional con JSONB para composiciones y configuraciones, y archivos gestionados fuera de PostgreSQL. Los módulos y adaptadores se incorporarán cuando las unidades funcionales los requieran. No se trasladará automáticamente el código experimental de la POC.
 
 ### Estrategia de despliegue
 
@@ -345,7 +365,8 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Gestión básica común de producciones de reel, historia y carrusel.
   - [x] Integración entre Projects y Productions.
   - [x] Navegación contextual y acceso a Inicio desde la marca.
-  - [ ] Modelo común de composición y persistencia de borradores.
+  - [x] Modelo común de composición multimedia.
+  - [ ] Persistencia de borradores y control de revisión.
   - [ ] Importación directa de recursos y editor visual compartido.
   - [ ] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
@@ -366,6 +387,7 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. Desde esta ver
 
 - [Backend y API REST](apps/api/README.md)
 - [Aplicación web](apps/web/README.md)
+- [Contratos compartidos y modelo de composición](packages/contracts/README.md)
 - [Migraciones de base de datos](database/migrations/README.md)
 - [Especificación de ingeniería de software](docs/software-engineering-specification.md)
 - [Diagramas de ingeniería](docs/diagrams/README.md)
