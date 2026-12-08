@@ -1,7 +1,12 @@
-import { useState } from 'react';
-import { projectSchema, type Project } from '@kinetik/contracts';
+import { useEffect, useState } from 'react';
+import type { Project } from '@kinetik/contracts';
 import { Check, Clapperboard, FolderOpen, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useWorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb-context';
+import {
+  readSelectedProjectId,
+  persistSelectedProjectId
+} from '@/features/projects/project-selection';
 import { ProjectForm } from '@/features/projects/components/project-form';
 import {
   useProject,
@@ -9,35 +14,9 @@ import {
 } from '@/features/projects/hooks/use-projects';
 import { cn } from '@/lib/utils';
 
-const SELECTED_PROJECT_STORAGE_KEY = 'kinetik.selectedProjectId';
-
 const dateFormatter = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'medium'
 });
-
-function readSelectedProjectId(): string | null {
-  try {
-    const storedId = localStorage.getItem(SELECTED_PROJECT_STORAGE_KEY);
-
-    const result = projectSchema.shape.id.safeParse(storedId);
-
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
-}
-
-function persistSelectedProjectId(id: string | null) {
-  try {
-    if (id) {
-      localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, id);
-    } else {
-      localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
-    }
-  } catch {
-    // La selección puede mantenerse en memoria si el almacenamiento no está disponible.
-  }
-}
 
 function ProjectStatusLabel({ status }: { status: Project['status'] }) {
   return (
@@ -113,6 +92,8 @@ function ProjectCard({ project, selected, onSelect }: ProjectCardProps) {
 }
 
 interface ProjectsPageProps {
+  selectedProjectId?: string | null | undefined;
+  onSelectedProjectChange?: (id: string | null) => void;
   onOpenProductions: (projectId: string, intent: 'view' | 'create') => void;
 }
 
@@ -216,23 +197,49 @@ function SelectedProject({
   );
 }
 
-export function ProjectsPage({ onOpenProductions }: ProjectsPageProps) {
+export function ProjectsPage({
+  selectedProjectId: controlledProjectId,
+  onSelectedProjectChange,
+  onOpenProductions
+}: ProjectsPageProps) {
   const projects = useProjects();
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    readSelectedProjectId
+  const [localSelectedProjectId, setLocalSelectedProjectId] = useState<
+    string | null
+  >(readSelectedProjectId);
+
+  const selectedProjectId =
+    controlledProjectId === undefined
+      ? localSelectedProjectId
+      : controlledProjectId;
+
+  const selectedProject =
+    projects.isSuccess && selectedProjectId !== null
+      ? projects.data.find((project) => project.id === selectedProjectId)
+      : undefined;
+
+  const selectedProjectExists = selectedProject !== undefined;
+
+  useWorkspaceBreadcrumb(
+    'projects',
+    selectedProject?.id,
+    selectedProject?.name
   );
 
-  const selectedProjectExists =
-    projects.isSuccess &&
-    selectedProjectId !== null &&
-    projects.data.some((project) => project.id === selectedProjectId);
+  useEffect(() => {
+    if (
+      controlledProjectId === null ||
+      (controlledProjectId !== undefined && selectedProjectExists)
+    ) {
+      persistSelectedProjectId(controlledProjectId);
+    }
+  }, [controlledProjectId, selectedProjectExists]);
 
   function selectProject(id: string | null) {
-    setSelectedProjectId(id);
+    setLocalSelectedProjectId(id);
     persistSelectedProjectId(id);
+    onSelectedProjectChange?.(id);
   }
-
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="space-y-2">

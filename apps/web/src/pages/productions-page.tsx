@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { productionSchema, type Production } from '@kinetik/contracts';
 
 import { Button } from '@/components/ui/button';
+import { useWorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb-context';
 import { ProductionDetails } from '@/features/productions/components/production-details';
 import { ProductionForm } from '@/features/productions/components/production-form';
 import { ProductionList } from '@/features/productions/components/production-list';
@@ -47,6 +48,8 @@ export function ProductionsPage({
 
   const [projectFilter, setProjectFilter] = useState(initialProjectId);
 
+  const [creationContext, setCreationContext] = useState(focusCreation);
+
   const [selectedProductionId, setSelectedProductionId] = useState<
     string | null
   >(readSelectedProductionId);
@@ -60,6 +63,17 @@ export function ProductionsPage({
     !availableProjects.some((project) => project.id === projectFilter)
       ? ''
       : projectFilter;
+
+  const contextualProject = availableProjects.find(
+    (project) => project.id === effectiveProjectFilter
+  );
+
+  useWorkspaceBreadcrumb(
+    'productions',
+    contextualProject?.id,
+    contextualProject?.name,
+    creationContext && contextualProject?.status === 'ACTIVE'
+  );
 
   const productions = useProductions(
     effectiveProjectFilter ? { projectId: effectiveProjectFilter } : {}
@@ -78,11 +92,13 @@ export function ProductionsPage({
   }
 
   function changeProjectFilter(projectId: string) {
+    setCreationContext(false);
     setProjectFilter(projectId);
     selectProduction(null);
   }
 
   function handleCreated(production: Production) {
+    setCreationContext(false);
     if (
       effectiveProjectFilter &&
       effectiveProjectFilter !== production.projectId

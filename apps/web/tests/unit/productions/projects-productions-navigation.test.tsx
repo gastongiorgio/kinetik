@@ -501,4 +501,234 @@ describe('Projects and Productions navigation', () => {
       })
     ).toBeInTheDocument();
   });
+
+  it('displays the selected project in the breadcrumb and allows clearing it', async () => {
+    const user = userEvent.setup();
+
+    renderRouter('/projects');
+
+    await selectProject(user);
+
+    const breadcrumb = within(
+      screen.getByRole('navigation', {
+        name: 'Navegación contextual'
+      })
+    );
+
+    expect(await breadcrumb.findByText(project.name)).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+
+    await user.click(
+      breadcrumb.getByRole('link', {
+        name: 'Volver a proyectos'
+      })
+    );
+
+    expect(
+      await screen.findByText('Ningún proyecto seleccionado')
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(breadcrumb.queryByText(project.name)).not.toBeInTheDocument();
+
+      expect(localStorage.getItem('kinetik.selectedProjectId')).toBeNull();
+    });
+  });
+
+  it('returns to the contextual project from a production URL', async () => {
+    const user = userEvent.setup();
+
+    localStorage.setItem('kinetik.selectedProjectId', archivedProject.id);
+
+    const router = renderRouter(`/productions?projectId=${project.id}`);
+
+    await findProductionForm();
+
+    const breadcrumb = within(
+      screen.getByRole('navigation', {
+        name: 'Navegación contextual'
+      })
+    );
+
+    await user.click(
+      await breadcrumb.findByRole('link', {
+        name: 'Volver al proyecto'
+      })
+    );
+
+    const selected = within(
+      await screen.findByRole('region', {
+        name: 'Proyecto seleccionado'
+      })
+    );
+
+    expect(await selected.findByText(project.name)).toBeInTheDocument();
+
+    expect(router.state.location.pathname).toBe('/projects');
+
+    expect(router.state.location.search).toMatchObject({
+      projectId: project.id
+    });
+
+    await waitFor(() => {
+      expect(localStorage.getItem('kinetik.selectedProjectId')).toBe(
+        project.id
+      );
+    });
+  });
+
+  it('opens the general project list from the breadcrumb', async () => {
+    const user = userEvent.setup();
+
+    localStorage.setItem('kinetik.selectedProjectId', project.id);
+
+    renderRouter(`/productions?projectId=${project.id}`);
+
+    await findProductionForm();
+
+    const breadcrumb = within(
+      screen.getByRole('navigation', {
+        name: 'Navegación contextual'
+      })
+    );
+
+    await user.click(
+      await breadcrumb.findByRole('link', {
+        name: 'Ir al listado de proyectos'
+      })
+    );
+
+    expect(
+      await screen.findByText('Ningún proyecto seleccionado')
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(localStorage.getItem('kinetik.selectedProjectId')).toBeNull();
+    });
+  });
+
+  it('updates the breadcrumb when the production filter changes', async () => {
+    const user = userEvent.setup();
+
+    renderRouter(`/productions?projectId=${project.id}`);
+
+    await findProductionForm();
+
+    const breadcrumb = within(
+      screen.getByRole('navigation', {
+        name: 'Navegación contextual'
+      })
+    );
+
+    expect(await breadcrumb.findByText(project.name)).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Filtrar por proyecto'),
+      archivedProject.id
+    );
+
+    expect(
+      await breadcrumb.findByText(archivedProject.name)
+    ).toBeInTheDocument();
+
+    expect(breadcrumb.queryByText(project.name)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Filtrar por proyecto'), '');
+
+    await waitFor(() => {
+      expect(
+        breadcrumb.queryByText(archivedProject.name)
+      ).not.toBeInTheDocument();
+
+      expect(breadcrumb.getByText('Producciones')).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+    });
+  });
+
+  it('shows the creation context until a production is created', async () => {
+    const user = userEvent.setup();
+
+    renderRouter(`/productions?projectId=${project.id}&intent=create`);
+
+    const form = await findProductionForm();
+
+    const breadcrumb = within(
+      screen.getByRole('navigation', {
+        name: 'Navegación contextual'
+      })
+    );
+
+    expect(await breadcrumb.findByText('Nueva producción')).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+
+    await user.type(
+      form.getByRole('textbox', {
+        name: 'Nombre'
+      }),
+      'Producción desde breadcrumb'
+    );
+
+    await user.click(
+      form.getByRole('button', {
+        name: 'Crear producción'
+      })
+    );
+
+    await form.findByText('Producción creada correctamente.');
+
+    await waitFor(() => {
+      expect(breadcrumb.getByText('Producciones')).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+
+      expect(
+        breadcrumb.queryByText('Nueva producción')
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('navigates home through the Kinetik brand without clearing the selected project', async () => {
+    const user = userEvent.setup();
+
+    const router = renderRouter('/projects');
+
+    await selectProject(user);
+
+    await user.click(
+      screen.getByRole('link', {
+        name: 'Kinetik, ir a Inicio'
+      })
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Kinetik',
+        level: 1
+      })
+    ).toBeInTheDocument();
+
+    expect(router.state.location.pathname).toBe('/');
+
+    const breadcrumb = within(
+      screen.getByRole('navigation', {
+        name: 'Navegación contextual'
+      })
+    );
+
+    expect(breadcrumb.getByText('Inicio')).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+
+    expect(breadcrumb.queryByText(project.name)).not.toBeInTheDocument();
+
+    expect(localStorage.getItem('kinetik.selectedProjectId')).toBe(project.id);
+  });
 });
