@@ -56,13 +56,21 @@ Production identifica una pieza mediante UUID, proyecto asociado, nombre, tipo d
 
 Los casos de uso permiten crear, listar, filtrar, consultar y cambiar el nombre de una producción. Las operaciones de escritura requieren un proyecto activo.
 
-ProductionDraft, CompositionDocument, ProductionVersion, ProductionBatch y las restantes entidades multimedia representan capacidades previstas.
+CompositionDocument está implementado como contrato TypeScript/Zod compartido, no como entidad TypeORM.
+
+El documento distingue modalidades STATIC y TEMPORAL. Las páginas estáticas y las escenas temporales reutilizan elementos visuales; los documentos temporales incorporan además video y pistas globales de audio, subtítulos y superposiciones.
+
+Las cardinalidades del diagrama son conceptuales. El contrato concreto exige al menos una página o escena y admite colecciones de capas y pistas vacías.
+
+ProductionDraft, ProductionVersion, ProductionBatch y las restantes entidades multimedia representan capacidades previstas. La persistencia de CompositionDocument todavía no está implementada.
+
+Consultar [@kinetik/contracts](../../packages/contracts/README.md) para conocer las estructuras y validaciones efectivamente implementadas.
 
 ## Criterios de interpretación
 
 - BrandProfile y el contexto creativo pueden ser valores JSONB; no implican tablas separadas. Campaign/Series y su precedencia se precisarán al implementar.
 - Las cardinalidades de pertenencia opcional a campaña, serie y lote son orientativas; el modelo físico se decide por módulo. Un lote contiene un único formato del mismo proyecto.
-- Scene incluye páginas estáticas cuando corresponde. TrackItem representa contenido temporal global; las propiedades y cardinalidades válidas dependen del formato.
+- Scene representa conceptualmente la organización del contenido. El contrato implementado distingue CompositionPage y CompositionScene. TrackItem representa contenido temporal global; sus propiedades y cardinalidades dependen del tipo de pista y de la modalidad.
 - El borrador tiene revisión de concurrencia; el snapshot de versión no se modifica. Una plantilla es reutilizable y su origen no obliga a mantener una dependencia viva.
 - Review y Export identifican las salidas exactas. No existe aprobación formal obligatoria antes del render.
 

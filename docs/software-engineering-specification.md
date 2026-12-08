@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.8 — seguimiento de implementación | Projects y Productions básicos implementados; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
+| 1.9 — seguimiento de implementación | Projects, Productions y contrato común de Composition implementados; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
 
 ### Propósito
 
@@ -33,6 +33,8 @@ Edición 1.6 | 07/12/2026 | Consolidación de la visión generalista, editor vis
 Edición 1.7 | 08/12/2026 | Reorganización incremental de las entregas para adelantar las capacidades compartidas de reels, historias y carruseles sin ampliar el alcance del MVP. Actualización del estado de Projects, contratos compartidos y validaciones. Se conservan los requisitos, reglas de negocio, arquitectura, decisiones técnicas y evidencia de la POC.
 
 Edición 1.8 | 08/12/2026 | Seguimiento técnico de Productions, contratos compartidos, persistencia, integración entre módulos, navegación contextual, sistema visual y validación integral. Se conserva el alcance funcional y las decisiones aprobadas en v1.7.
+
+Edición 1.9 | 08/12/2026 | Implementación del contrato común de composición multimedia, modalidades estáticas y temporales, elementos visuales, escenas, páginas, pistas globales, referencias multimedia, zonas seguras y validación transversal. Se incorporan 522 pruebas de contratos y se registra la validación integral de 1112 pruebas. La persistencia de borradores y las capacidades operativas del editor permanecen pendientes.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -419,6 +421,22 @@ La escena es una unidad de organización temporal o estática; las pistas permit
 
 Diagrama conceptual abreviado; las cardinalidades de composición dependen del formato válido y las relaciones de persistencia se precisarán por módulo. Una producción puede reutilizar una plantilla sin depender de su existencia futura.
 
+##### Contrato común implementado
+
+El contrato CompositionDocument está implementado en `packages/contracts` mediante esquemas Zod estrictos y tipos TypeScript compartidos. La versión inicial admite `schemaVersion: 1` y distingue las modalidades STATIC y TEMPORAL.
+
+Los documentos estáticos contienen páginas ordenadas y salida PNG; admiten historias y carruseles. Los temporales contienen escenas ordenadas, FPS, pistas globales y salida MP4; admiten reels e historias animadas.
+
+Las coordenadas y dimensiones de elementos se expresan en píxeles del lienzo. Los tiempos se expresan en milisegundos enteros seguros. El orden de los arrays determina la secuencia y superposición. La duración total temporal se deriva de las escenas consecutivas.
+
+El modelo admite texto, imágenes, formas, video, audio, subtítulos semánticos y superposiciones globales. Las referencias multimedia identifican archivos gestionados y preservan metadatos sin incorporar rutas físicas. Las zonas seguras conservan márgenes proporcionales y políticas opcionales por elemento o estilo de subtítulos.
+
+La validación estructural y semántica interna comprende identificadores, compatibilidad de modalidades, referencias multimedia, tipos de recursos, límites temporales, recortes y márgenes. No acredita disponibilidad física, autorización, compatibilidad de motores ni fidelidad audiovisual.
+
+Las propiedades avanzadas de animación, transiciones, interpolación, agrupación, máscaras y variables permanecen previstas para entregas posteriores. La persistencia JSONB, las revisiones y los snapshots todavía no están implementados.
+
+El contrato concreto, sus convenciones y las pruebas se documentan en [@kinetik/contracts](../packages/contracts/README.md).
+
 ### Modelo de clases: recursos y ejecución
 
 [Modelo conceptual de clases de recursos y ejecución](diagrams/resource-class-model.md)
@@ -659,7 +677,7 @@ La organización aplicada durante la POC se documenta en la [guía y catálogo d
 
 #### Estado de la base de aplicación
 
-La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, configuración de entorno, TypeORM/PostgreSQL y comprobación de salud de la base) y `apps/web` (React/Vite, navegación inicial, tema persistente, cliente HTTP y monitoreo de salud). La base de desarrollo y la de pruebas están separadas; existen comandos de migración y validación. El módulo inicial de Projects incorpora dominio, repositorio, casos de uso, API REST, persistencia TypeORM, migración PostgreSQL y workspace web. El paquete `packages/contracts` contiene los contratos Zod compartidos de Projects y Productions.
+La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, configuración de entorno, TypeORM/PostgreSQL y comprobación de salud de la base) y `apps/web` (React/Vite, navegación inicial, tema persistente, cliente HTTP y monitoreo de salud). La base de desarrollo y la de pruebas están separadas; existen comandos de migración y validación. El módulo inicial de Projects incorpora dominio, repositorio, casos de uso, API REST, persistencia TypeORM, migración PostgreSQL y workspace web. El paquete `packages/contracts` contiene los contratos Zod compartidos de Projects, Productions y Composition.
 
 Productions incorpora dominio, casos de uso, repositorio, API REST, persistencia PostgreSQL y workspace web para gestionar registros de reel, historia y carrusel.
 
@@ -669,7 +687,13 @@ Estas capacidades satisfacen parcialmente RF-01, RF-05 y RF-28; no acreditan la 
 
 La validación histórica de cierre de Projects comprendió 337 pruebas automatizadas.
 
-La validación integral del 8 de diciembre de 2026 aprobó 65 pruebas de contratos compartidos, 119 unitarias de API, 85 E2E de API, 133 de web y 188 de POC (590 en total), además de las comprobaciones de formato, análisis estático, tipado y compilación correspondientes.
+La validación integral histórica de cierre de Productions del 8 de diciembre de 2026 aprobó 590 pruebas automatizadas.
+
+La implementación del modelo común de composición incorpora 522 pruebas de contratos sin modificar las aplicaciones, dependencias, migraciones ni la POC.
+
+La validación integral de cierre de código de Composition, ejecutada el 8 de diciembre de 2026 sobre el commit `4402a17`, aprobó 587 pruebas de contratos compartidos, 119 unitarias de API, 85 E2E de API, 133 de web y 188 de POC (1112 en total), además de las comprobaciones de formato, análisis estático, tipado y compilación correspondientes.
+
+La compilación web mantiene la advertencia no bloqueante de tamaño de chunks: el JavaScript principal ocupa 567,04 kB minificados y 178,63 kB comprimidos con gzip. Se difiere su optimización y la investigación de las causas del incremento.
 
 Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
 
@@ -995,7 +1019,8 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Productions básico para los tres formatos | Implementado. |
 | Integración Projects / Productions | Implementada. |
 | Sistema visual y navegación contextual | Base implementada; refinamiento pendiente. |
-| Composición y persistencia de borradores | Siguiente unidad funcional. |
+| Contrato común de composición | Implementado y validado para los tres formatos. |
+| Persistencia de borradores y control de revisión | Siguiente unidad funcional. |
 | Importación directa y editor visual | Pendiente. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |
@@ -1208,4 +1233,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con Projects y Productions básicos implementados, continuar v0.2.0 mediante entregas funcionales verticales: modelo común de composición y persistencia de borradores; importación de recursos; editor visual compartido y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects, Productions y el contrato común de Composition implementados, continuar v0.2.0 mediante entregas funcionales verticales: persistencia de borradores y control de revisión; importación de recursos; editor visual compartido y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

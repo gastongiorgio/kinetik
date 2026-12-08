@@ -1,6 +1,6 @@
 # Arquitectura lógica y dependencias
 
-Diseño objetivo del monolito modular. La infraestructura web y los módulos básicos de Projects y Productions están implementados. Los restantes módulos y adaptadores se incorporarán por unidades funcionales.
+Diseño objetivo del monolito modular. La infraestructura web, los módulos básicos de Projects y Productions y el contrato común de composición están implementados. Los restantes módulos y adaptadores se incorporarán por unidades funcionales.
 
 ```mermaid
 flowchart TD
@@ -27,7 +27,7 @@ flowchart LR
     PORTS["Contratos de repositorio"]
     INFRA["Repositorios TypeORM"]
     DB[("PostgreSQL")]
-    CONTRACTS["Contratos Zod compartidos"]
+    CONTRACTS["Contratos Zod: Projects, Productions y Composition"]
 
     WEB -->|Axios / TanStack Query| HTTP
     WEB -.-> CONTRACTS
@@ -39,7 +39,13 @@ flowchart LR
     INFRA --> DB
 ```
 
-Projects y Productions utilizan esta organización por capas. El almacenamiento multimedia, el editor de composición y la coordinación de motores todavía no están integrados en la aplicación.
+Projects y Productions utilizan esta organización por capas.
+
+El paquete de contratos compartidos incorpora `CompositionDocument`, independiente de la persistencia y los motores multimedia. El contrato está disponible para ambas aplicaciones, aunque su integración funcional todavía está pendiente.
+
+El almacenamiento multimedia, la persistencia de borradores, el editor de composición y la coordinación de motores todavía no están integrados en la aplicación.
+
+Consultar la [documentación de contratos compartidos](../../packages/contracts/README.md) para conocer el modelo efectivamente implementado.
 
 ## Criterios de interpretación
 

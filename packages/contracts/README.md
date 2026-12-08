@@ -1,0 +1,352 @@
+# @kinetik/contracts
+
+Contratos TypeScript y esquemas Zod compartidos por las aplicaciones de Kinetik. El paquete centraliza las estructuras de datos y sus reglas de validación para evitar implementaciones incompatibles entre el frontend y el backend.
+
+## Responsabilidades
+
+- Definir contratos compartidos de Projects, Productions y Composition.
+- Validar estructuras, tipos y restricciones semánticas independientes de infraestructura.
+- Exportar tipos TypeScript inferidos de los esquemas Zod.
+- Mantener documentos serializables e independientes de los motores multimedia.
+- Proporcionar errores con rutas de propiedades que permitan identificar los datos inválidos.
+
+El paquete no accede a PostgreSQL, al sistema de archivos, a servicios externos ni a motores de renderizado.
+
+## Stack
+
+- TypeScript.
+- Zod.
+- Vitest.
+- ESLint.
+- Prettier.
+- ESM y resolución NodeNext.
+
+## Organización
+
+```text
+src/
+├── projects/
+│   └── project.schema.ts
+├── productions/
+│   └── production.schema.ts
+├── compositions/
+│   ├── composition-foundation.schema.ts
+│   ├── composition-visual-elements.schema.ts
+│   ├── composition-structure.schema.ts
+│   ├── composition-time.schema.ts
+│   ├── composition-temporal-elements.schema.ts
+│   ├── composition-tracks.schema.ts
+│   ├── composition-resources.schema.ts
+│   ├── composition-safe-area.schema.ts
+│   └── composition-document.schema.ts
+└── index.ts
+
+tests/
+└── unit/
+```
+
+Las exportaciones públicas se centralizan en `src/index.ts`.
+
+## Modelo común de composición
+
+`CompositionDocument` representa el contenido editable de una producción, independientemente de su persistencia, interfaz y motor de renderizado.
+
+La versión inicial utiliza `schemaVersion: 1`.
+
+### Modalidades admitidas
+
+| Tipo de contenido | Modalidad | Salida inicial |
+| --- | --- | --- |
+| REEL | TEMPORAL | MP4 |
+| STORY | TEMPORAL | MP4 |
+| STORY | STATIC | PNG |
+| CAROUSEL | STATIC | PNG |
+
+El documento es una unión discriminada por `mode`. Los documentos estáticos contienen páginas; los temporales contienen escenas, pistas globales y FPS.
+
+Los formatos de salida iniciales no constituyen una restricción permanente del producto.
+
+### Componentes
+
+| Contrato | Responsabilidad |
+| --- | --- |
+| Foundation | Versión, modalidad, lienzo, FPS y formato de salida. |
+| Visual elements | Transformaciones, texto, imágenes y formas geométricas. |
+| Structure | Páginas, escenas, capas y orden de contenido. |
+| Time | Unidades temporales y rangos numéricos seguros. |
+| Temporal elements | Elementos visuales temporales y video. |
+| Tracks | Audio, subtítulos y superposiciones globales. |
+| Resources | Referencias multimedia portables y metadatos. |
+| Safe area | Márgenes proporcionales y políticas de posicionamiento. |
+| Document | Integración y validación transversal. |
+
+### Documento estático mínimo
+
+```json
+{
+  "schemaVersion": 1,
+  "contentType": "CAROUSEL",
+  "mode": "STATIC",
+  "canvas": {
+    "width": 1080,
+    "height": 1350,
+    "backgroundColor": "#FFFFFF"
+  },
+  "safeArea": {
+    "enabled": false,
+    "margins": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  "resources": [],
+  "pages": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440001",
+      "name": "Página 1",
+      "layers": []
+    }
+  ],
+  "output": {
+    "format": "PNG"
+  }
+}
+```
+
+### Documento temporal mínimo
+
+```json
+{
+  "schemaVersion": 1,
+  "contentType": "REEL",
+  "mode": "TEMPORAL",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "backgroundColor": "#FFFFFF"
+  },
+  "timing": {
+    "fps": 30
+  },
+  "safeArea": {
+    "enabled": true,
+    "margins": {
+      "top": 0.1,
+      "bottom": 0.2,
+      "left": 0.1,
+      "right": 0.1
+    }
+  },
+  "resources": [],
+  "scenes": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440002",
+      "name": "Escena 1",
+      "durationMs": 5000,
+      "layers": []
+    }
+  ],
+  "tracks": [],
+  "output": {
+    "format": "MP4"
+  }
+}
+```
+
+Las dimensiones, duraciones y márgenes de estos ejemplos son ilustrativos. No constituyen valores predeterminados obligatorios.
+
+### Geometría y representación visual
+
+- El origen del lienzo se encuentra en la esquina superior izquierda.
+- Las coordenadas y dimensiones de elementos se expresan en píxeles del lienzo real.
+- Las coordenadas pueden ser negativas y las dimensiones admiten valores fraccionarios positivos.
+- La rotación se expresa en grados. La convención prevista es rotación horaria respecto del centro del elemento.
+- La opacidad se expresa mediante valores entre 0 y 1.
+- Los colores iniciales se representan mediante RGB hexadecimal de seis dígitos.
+- El orden de las capas se establece desde el fondo hacia el frente mediante su posición en el array.
+- El ajuste de imágenes y videos admite CONTAIN, COVER y STRETCH. Se prevé ajuste centrado en la representación inicial.
+- El texto conserva espacios y saltos de línea, y admite contenido vacío durante la edición.
+- El tamaño de fuente y el espaciado entre letras se expresan en píxeles. El interlineado es un factor relativo al tamaño de fuente.
+- El rectángulo admite esquinas redondeadas. El radio no puede superar la mitad de su dimensión menor.
+- Las formas admiten ausencia de relleno y de borde.
+
+Las convenciones de representación deberán comprobarse posteriormente mediante pruebas del editor y de los adaptadores de render.
+
+### Tiempo y pistas
+
+Los tiempos utilizan milisegundos enteros seguros. Los intervalos incluyen el instante de inicio y excluyen el de finalización.
+
+| Componente | Referencia temporal |
+| --- | --- |
+| Capa de escena | Inicio de la escena. |
+| Audio global | Inicio de la composición. |
+| Bloque de subtítulos | Inicio de la composición. |
+| Palabra de subtítulo | Inicio del bloque. |
+| Superposición global | Inicio de la composición. |
+| Recorte de audio o video | Inicio del archivo original. |
+
+Las escenas se reproducen consecutivamente. La duración total se deriva de la suma de sus duraciones; no se almacena como propiedad redundante.
+
+Los clips de audio y video representan recortes a velocidad normal. El modelo inicial no admite cambios de velocidad, reproducción inversa ni bucles.
+
+Las pistas globales pueden atravesar límites de escenas:
+
+- AUDIO: narración, música y efectos sonoros.
+- SUBTITLE: bloques semánticos con estilo compartido y tiempos por palabra cuando estén disponibles.
+- OVERLAY: elementos visuales y video con tiempos globales.
+
+El audio admite ganancia lineal entre 0 y 4. Un valor de 0 representa silencio y 1 conserva la amplitud original. No equivale a una medición de intensidad sonora ni garantiza ausencia de saturación.
+
+Los bloques de subtítulos y sus palabras deben estar ordenados y no superponerse dentro de su colección. Los subtítulos manuales pueden tener una colección de palabras vacía. El texto completo del bloque se conserva independientemente de las marcas por palabra.
+
+Las pistas desactivadas conservan sus datos y se someten a las mismas validaciones estructurales y semánticas. Su exclusión de la reproducción y el render deberá implementarse en los consumidores.
+
+### Recursos multimedia
+
+Cada referencia contiene un UUID local a la composición, nombre, tipo multimedia, identificador de archivo gestionado y hash SHA-256 de los bytes correspondientes.
+
+Los elementos y clips apuntan al catálogo mediante `resourceId`.
+
+- IMAGE: imágenes estáticas.
+- VIDEO: archivos de video.
+- AUDIO: archivos de audio.
+
+Los recursos temporales conservan una duración conocida o `null` cuando se desconoce.
+
+Se permite reutilizar una referencia en varios elementos, mantener recursos sin utilizar y registrar referencias diferentes al mismo archivo.
+
+Un `assetFileId` nulo es válido para referencias sin archivo asociado. La existencia de un UUID no garantiza que el archivo siga disponible.
+
+Los identificadores y hashes se conservan sin normalización; las comparaciones de UUID son insensibles a mayúsculas y minúsculas.
+
+La resolución física, pertenencia al proyecto, verificación real de hashes y acceso al almacenamiento corresponden al backend.
+
+La eliminación posterior de un archivo no debe modificar los snapshots históricos: la disponibilidad se resuelve externamente.
+
+### Zonas seguras
+
+Los márgenes se almacenan como proporciones entre 0 y 1 respecto de las dimensiones del lienzo.
+
+La suma de márgenes opuestos debe ser menor que 1. La configuración se conserva cuando la zona segura está desactivada.
+
+Cada elemento visual o estilo de subtítulos puede declarar una política:
+
+- ENFORCE: exigir el cumplimiento antes de generar.
+- WARN: informar conflictos sin imponer la misma restricción.
+- FREE: permitir posicionamiento libre.
+
+La política es opcional. Como comportamiento inicial previsto, los textos y subtítulos utilizarán WARN cuando no exista una selección explícita; imágenes, formas y videos utilizarán FREE.
+
+Los esquemas no insertan esas políticas automáticamente ni comprueban todavía las colisiones geométricas.
+
+Las zonas seguras no se renderizan. Las guías, reglas, zoom, selección y controles del editor permanecen fuera del documento.
+
+## Validaciones
+
+### Estructurales
+
+- Esquemas estrictos y propiedades compatibles con cada tipo.
+- Versión de esquema admitida.
+- Dimensiones, tiempos, UUID y valores numéricos válidos.
+- Separación entre modalidades estáticas y temporales.
+- Al menos una página o escena.
+- Colecciones de capas y pistas que pueden estar vacías.
+
+### Semánticas internas
+
+- Identificadores únicos de páginas, escenas, elementos, pistas y clips dentro de su espacio de identidad.
+- Identificadores de recursos únicos dentro de su catálogo independiente.
+- Referencias multimedia existentes y compatibles.
+- Recortes ajustados a la duración conocida del recurso.
+- Capas contenidas en los límites temporales de su escena.
+- Pistas globales contenidas en la duración de la composición.
+- Subtítulos ordenados y sin superposición dentro de su colección.
+- Rangos temporales dentro de la precisión segura de enteros.
+- Márgenes con área útil positiva.
+
+### Operativas pendientes
+
+- Disponibilidad, pertenencia y metadatos reales de archivos multimedia.
+- Disponibilidad de fuentes tipográficas.
+- Evaluación geométrica de zonas seguras.
+- Límites de procesamiento y compatibilidad de motores.
+- Conversión consistente de milisegundos a fotogramas.
+- Correspondencia entre editor, previsualización y render definitivo.
+
+Un documento estructural y semánticamente válido no necesariamente está listo para renderizarse.
+
+## Uso
+
+```typescript
+import {
+  compositionDocumentSchema,
+  type CompositionDocument
+} from '@kinetik/contracts';
+
+function parseComposition(input: unknown): CompositionDocument {
+  return compositionDocumentSchema.parse(input);
+}
+```
+
+Utilizar `safeParse` cuando resulte necesario manejar errores de validación sin lanzar excepciones.
+
+El documento no contiene la identidad de Production, Project ni la revisión del borrador. Estas responsabilidades pertenecen al dominio y a la persistencia.
+
+## Versionado
+
+La versión de esquema es independiente de la versión del paquete y de la aplicación.
+
+Actualmente se admite únicamente `schemaVersion: 1`. Las futuras incompatibilidades se resolverán mediante migraciones explícitas de documentos editables. No reinterpretar silenciosamente esquemas desconocidos ni modificar snapshots históricos.
+
+## Estado de implementación
+
+La issue #9 incorpora el contrato compartido de composición con 522 pruebas automatizadas.
+
+El modelo está implementado en `packages/contracts`, pero aún no está integrado en la persistencia de borradores ni en un editor visual operativo.
+
+Permanecen pendientes las capacidades de edición avanzada, transiciones, keyframes, interpolación, mezcla real de audio, estilos de resaltado de subtítulos, perfiles reutilizables, previsualización y renderizado.
+
+## Validación
+
+Desde la raíz del monorepositorio:
+
+```powershell
+pnpm validate:contracts
+```
+
+Este comando ejecuta las comprobaciones de formato, análisis estático, tipado, compilación y pruebas del paquete.
+
+Validación integral:
+
+```powershell
+pnpm check
+pnpm git:check:poc
+```
+
+### Evidencia al 8 de diciembre de 2026
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| Projects | 17 |
+| Productions | 48 |
+| Composition — Foundation | 42 |
+| Composition — Visual elements | 83 |
+| Composition — Structure | 77 |
+| Composition — Tracks | 117 |
+| Composition — Resources | 57 |
+| Composition — Safe area | 59 |
+| Composition — Document | 87 |
+| Total | 587 |
+
+La validación integral del commit `4402a17` aprobó 1112 pruebas automatizadas del monorepositorio. La POC permanece intacta respecto de `v0.1.0`.
+
+La cantidad de pruebas no representa una medición porcentual de cobertura.
+
+## Referencias
+
+- [Especificación de ingeniería](../../docs/software-engineering-specification.md).
+- [ADR-004 — Modelo común de composición y persistencia](../../docs/decisions/004-composition-model.md).
+- [ADR-005 — Flujo de producción](../../docs/decisions/005-production-workflow.md).
+- [Modelo conceptual de producción](../../docs/diagrams/production-class-model.md).

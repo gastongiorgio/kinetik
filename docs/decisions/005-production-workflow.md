@@ -57,9 +57,17 @@ La previsualización, el versionado y las dependencias aumentan el trabajo de im
 
 Implementar desde v0.2 las capacidades compartidas de producción individual de reels, historias y carruseles. Mantener como objetivo el primer flujo completo de reels y adelantar historias estáticas y carruseles básicos cuando sea viable. Incorporar lotes de reels en v0.4 y consolidar las capacidades pendientes de historias y carruseles, incluidos sus lotes, en v0.5–0.6. No bloquear un formato por dificultades específicas de otro ni ampliar innecesariamente el alcance de cada entrega. Medir trabajo humano activo, tiempo total, correcciones, reutilización, costos y calidad contra un flujo manual equivalente. Mantener entregas verticales funcionales y documentar cambios de prioridad. La ejecución remota queda sujeta a ADR-007 y no bloquea el MVP local.
 
+## Seguimiento de implementación
+
+El contrato común `CompositionDocument` está implementado y validado en `packages/contracts` mediante la issue #9. Proporciona una representación compartida de reels, historias estáticas y animadas, y carruseles.
+
+La disponibilidad del contrato no implica que exista un flujo de producción audiovisual operativo. La edición interactiva, persistencia de borradores, previsualización, generación, revisión, exportación y automatización deberán incorporarse mediante las siguientes unidades funcionales.
+
+La POC conserva sus capacidades experimentales como evidencia técnica independiente. La integración con los motores y herramientas multimedia se validará posteriormente.
+
 ## Referencias
 
-- [Especificación de ingeniería v1.7](../software-engineering-specification.md): RF-07–15/18–21/31/32/38/39/41; RN-03–06/10–26/31–35/41/43; RNF-01/02/07/13; EP-08/21; decisiones consolidadas ADR-05/06/07/17/18/21/22.
+- [Especificación de ingeniería vigente](../software-engineering-specification.md): RF-07–15/18–21/31/32/38/39/41; RN-03–06/10–26/31–35/41/43; RNF-01/02/07/13; EP-08/21; decisiones consolidadas ADR-05/06/07/17/18/21/22.
 - [ADR-004 — Modelo común de composición](004-composition-model.md).
 - [ADR-007 — Estrategia de despliegue](007-deployment-strategy.md).
 - [Gestión de procesos](../integrations/process-management.md).

@@ -60,11 +60,12 @@
 
 - Mantener Projects y Productions como módulos diferenciados.
 - Reutilizar los esquemas Zod y tipos de `@kinetik/contracts`.
+- Consultar `packages/contracts/README.md` para conocer el contrato común de composición, sus unidades, reglas y limitaciones.
 - Validar solicitudes y respuestas mediante los contratos correspondientes.
 - Mantener las reglas de negocio en dominio y casos de uso.
 - Conservar la pertenencia obligatoria de cada producción a un proyecto.
 - Impedir la creación y el cambio de nombre de producciones asociadas a proyectos archivados, manteniendo sus consultas.
-- Incorporar composición, borradores y versiones incrementalmente.
+- Incorporar la persistencia de borradores, la integración del contrato de composición existente y las versiones multimedia incrementalmente.
 - No confundir una producción persistida con un resultado multimedia generado.
 
 ## API REST
@@ -78,7 +79,11 @@
 
 ## Composición y procesamiento
 
-- Mantener el contrato de composición común, validado y versionado, independiente del motor; no ejecutar código arbitrario recibido o generado por IA.
+- Reutilizar `CompositionDocument` y `compositionDocumentSchema` como contrato común versionado e independiente del motor. No duplicar sus estructuras ni sus validaciones internas.
+- Separar la validación estructural y semántica del documento de las validaciones operativas de recursos, pertenencia al proyecto, disponibilidad, integridad y compatibilidad de procesamiento.
+- No interpretar la validez del documento como autorización de generación ni como garantía de que pueda renderizarse.
+- No modificar snapshots históricos cuando desaparezcan los archivos referenciados.
+- No ejecutar código arbitrario recibido o generado por IA.
 - Separar preparación de recursos y vista previa del render definitivo. Exigir una acción explícita sobre la revisión previsualizable seleccionada; no crear una aprobación previa redundante.
 - Desacoplar la ejecución de operaciones pesadas de la atención HTTP; responder 202 cuando se acepte un trabajo asíncrono y ofrecer consulta de estado. No declarar finalizado un trabajo antes de validar sus salidas.
 - Mantener una operación pesada activa inicialmente; incorporar trabajos persistentes y lotes homogéneos secuenciales cuando se implementen. Respetar selecciones, revisiones, dependencias y políticas de error.

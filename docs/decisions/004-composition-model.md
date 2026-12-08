@@ -2,11 +2,11 @@
 
 ## Estado
 
-Aceptada como decisión de diseño. Implementación incremental pendiente.
+Aceptada. Contrato común de composición implementado y validado; persistencia e integración operativa pendientes.
 
 ## Fecha
 
-2026-12-07. Actualización de la estrategia incremental: 2026-12-08.
+2026-12-07. Actualizaciones de estrategia incremental y seguimiento de implementación: 2026-12-08.
 
 ## Contexto
 
@@ -43,7 +43,11 @@ Versionar los contratos con Zod y proporcionar validación y migraciones explíc
 
 Un modelo común reduce el acoplamiento a motores y permite incorporar nuevos formatos. A cambio, se deben mantener contratos, validadores, migraciones, reglas de integridad y pruebas de correspondencia visual y temporal. JSONB no sustituye las restricciones relacionales ni las reglas de negocio.
 
-No se han fijado aún el contrato físico definitivo, las unidades temporales, la interpolación ni todos los tipos de elementos. Se definirán por unidades funcionales sin crear tablas, paquetes ni infraestructura por anticipado.
+El contrato inicial de composición define las modalidades, unidades temporales, elementos visuales básicos, video, pistas globales, recursos y zonas seguras. La persistencia física definitiva, la conversión a fotogramas, la interpolación, las transiciones y los tipos avanzados de elementos se concretarán por unidades funcionales sin crear tablas, paquetes ni infraestructura por anticipado.
+
+La validez del contrato no garantiza que una composición esté lista para renderizarse. La disponibilidad física de recursos y fuentes, la autorización, los límites de procesamiento y la fidelidad de representación requieren validaciones operativas.
+
+La eliminación posterior de archivos no debe modificar snapshots históricos. Sus referencias y metadatos se conservan; la disponibilidad efectiva se comprueba externamente.
 
 ## Implementación y validación
 
@@ -52,9 +56,23 @@ No se han fijado aún el contrato físico definitivo, las unidades temporales, l
 - v0.5–0.7: consolidación de las capacidades pendientes de historias y carruseles, adaptación entre formatos, lotes y controles temporales ampliados; estabilización antes de v1.0.
 - Verificar recuperación, conflictos de revisión, migración de esquemas, invariantes de versiones y fidelidad entre vista previa y salida real. Los controles avanzados se incorporarán según el roadmap.
 
+## Evidencia de implementación
+
+La issue #9 implementó `CompositionDocument`, sus componentes y la validación transversal mediante Zod en `packages/contracts`.
+
+El contrato utiliza `schemaVersion: 1`, distingue modalidades estáticas y temporales y no incorpora dependencias de motores multimedia ni infraestructura de persistencia.
+
+La validación integral de `4402a17`, del 8 de diciembre de 2026, aprobó 522 pruebas propias de Composition, 587 pruebas de contratos compartidos y 1112 pruebas automatizadas del monorepositorio.
+
+No se modificaron las aplicaciones ni se introdujeron tablas, migraciones o dependencias para implementar este contrato.
+
+La siguiente unidad funcional corresponde a la persistencia de borradores, su asociación con Production y el control de revisión.
+
+El detalle de propiedades, unidades, reglas y limitaciones se encuentra en [@kinetik/contracts](../../packages/contracts/README.md).
+
 ## Referencias
 
-- [Especificación de ingeniería v1.7](../software-engineering-specification.md): RF-05–08/20/29/30/33–35/42; RN-03/28–30/36–38/42; RNF-05/06/13/14/16; EP-19/20/23; decisiones consolidadas ADR-16/19/20.
+- [Especificación de ingeniería vigente](../software-engineering-specification.md): RF-05–08/20/29/30/33–35/42; RN-03/28–30/36–38/42; RNF-05/06/13/14/16; EP-19/20/23; decisiones consolidadas ADR-16/19/20.
 - [ADR-001 — Selección del motor visual](001-visual-engine-selection.md).
 - [ADR-005 — Flujo de producción](005-production-workflow.md).
 
