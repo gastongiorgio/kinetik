@@ -1,6 +1,6 @@
 # Diagramas de ingeniería de Kinetik
 
-Diagramas conceptuales de la especificación v1.6. Cada fuente Markdown contiene un bloque Mermaid que puede visualizarse en GitHub. La [especificación de ingeniería](../software-engineering-specification.md) y los ADR vigentes establecen las reglas normativas. Los diagramas no acreditan funcionalidades implementadas ni fijan el esquema físico de la base de datos.
+Diagramas conceptuales incorporados en la especificación v1.6 y conservados como representación del diseño objetivo en la edición vigente. Cada fuente Markdown contiene un bloque Mermaid que puede visualizarse en GitHub. La [especificación de ingeniería](../software-engineering-specification.md) y los ADR vigentes establecen las reglas normativas. Los diagramas no acreditan funcionalidades implementadas ni fijan el esquema físico de la base de datos.
 
 | Diagrama | Sección de la especificación |
 | --- | --- |
@@ -16,8 +16,16 @@ Diagramas conceptuales de la especificación v1.6. Cada fuente Markdown contiene
 | [Revisión y evaluación](review-states.md) | 09 |
 | [Organización del editor](editor-layout.md) | 13 |
 
+## Estado de implementación
+
+Projects y Productions básicos están implementados mediante capas de dominio, aplicación, persistencia y presentación HTTP.
+
+Los diagramas de composición, recursos, versiones, trabajos, lotes y exportación representan el diseño objetivo. No implican la existencia de las clases, tablas o servicios correspondientes.
+
+Consultar los README de las aplicaciones y las migraciones para conocer el estado efectivo de implementación.
+
 ## Mantenimiento
 
 Editar el archivo Markdown correspondiente cuando cambie una decisión o relación. Revisar la representación en GitHub, la correspondencia con requisitos y ADR, y los enlaces relativos antes de integrar. No duplicar los bloques Mermaid en la especificación.
 
-Los nueve PNG técnicos de la edición v1.5 se conservan temporalmente en `docs/assets/` como referencias históricas; no son diagramas vigentes. El wireframe inicial también es histórico. Las referencias visuales Graphite Blue y del editor, y el esquema del launcher local, se mantienen separados de los diagramas técnicos. No incorporar datos reales, marcas privadas ni secretos en nuevos diagramas. No es necesario añadir una dependencia de renderizado al monorepositorio para mantener estas fuentes.
+Los PNG técnicos de la edición v1.5 corresponden a referencias históricas y no forman parte del inventario actual de archivos versionados. El wireframe inicial también es histórico. Las referencias visuales Graphite Blue y del editor, y el esquema del launcher local, se mantienen separados de los diagramas técnicos. No incorporar datos reales, marcas privadas ni secretos en nuevos diagramas. No es necesario añadir una dependencia de renderizado al monorepositorio para mantener estas fuentes.

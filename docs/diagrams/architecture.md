@@ -1,6 +1,6 @@
 # Arquitectura lógica y dependencias
 
-Diseño objetivo del monolito modular. La base web existe; los módulos y puertos se incorporarán por unidades funcionales.
+Diseño objetivo del monolito modular. La infraestructura web y los módulos básicos de Projects y Productions están implementados. Los restantes módulos y adaptadores se incorporarán por unidades funcionales.
 
 ```mermaid
 flowchart TD
@@ -16,6 +16,31 @@ flowchart TD
     INFRA --> EXEC["Procesos multimedia y proveedores autorizados"]
 ```
 
+## Alcance implementado
+
+```mermaid
+flowchart LR
+    WEB["React / Vite"]
+    HTTP["NestJS / REST"]
+    APP["Casos de uso"]
+    DOMAIN["Dominio"]
+    PORTS["Contratos de repositorio"]
+    INFRA["Repositorios TypeORM"]
+    DB[("PostgreSQL")]
+    CONTRACTS["Contratos Zod compartidos"]
+
+    WEB -->|Axios / TanStack Query| HTTP
+    WEB -.-> CONTRACTS
+    HTTP -.-> CONTRACTS
+    HTTP --> APP
+    APP --> DOMAIN
+    APP --> PORTS
+    INFRA -. implementa .-> PORTS
+    INFRA --> DB
+```
+
+Projects y Productions utilizan esta organización por capas. El almacenamiento multimedia, el editor de composición y la coordinación de motores todavía no están integrados en la aplicación.
+
 ## Criterios de interpretación
 
 - Projects y Content gestionan proyectos, identidad, contexto y planificación.
@@ -26,4 +51,4 @@ flowchart TD
 
 ## Trazabilidad
 
-[Especificación v1.6](../software-engineering-specification.md) · §§ 07–08, 11; RNF-05/10/14; [ADR-004](../decisions/004-composition-model.md), [ADR-006](../decisions/006-provider-integration.md), [ADR-007](../decisions/007-deployment-strategy.md).
+[Especificación vigente](../software-engineering-specification.md) · §§ 07–08, 11; RNF-05/10/14; [ADR-004](../decisions/004-composition-model.md), [ADR-006](../decisions/006-provider-integration.md), [ADR-007](../decisions/007-deployment-strategy.md).

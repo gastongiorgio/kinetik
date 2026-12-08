@@ -6,7 +6,7 @@ Este paquete contiene el frontend de Kinetik y forma parte de un monorepositorio
 
 Consultar `../../docs/software-engineering-specification.md` antes de introducir cambios de arquitectura o funcionalidades.
 
-Consultar el README del frontend para conocer las tecnologías, convenciones y funcionalidades implementadas. Consultar `../../docs/decisions/` y `../../docs/diagrams/`; la especificación v1.6 y los ADR vigentes prevalecen sobre referencias históricas.
+Consultar el README del frontend para conocer las tecnologías, convenciones y funcionalidades implementadas. Consultar `../../docs/decisions/` y `../../docs/diagrams/`; la especificación vigente y los ADR prevalecen sobre referencias históricas.
 
 ## Tecnologías
 
@@ -42,7 +42,7 @@ Incorporar las dependencias adicionales aprobadas en la especificación únicame
 
 ## Diseño e interfaz
 
-- Utilizar la identidad visual Graphite Blue.
+- Utilizar la identidad visual Graphite Blue y su variante clara Hybrid Studio.
 - Respetar los temas claro y oscuro.
 - Utilizar las variables semánticas del sistema de diseño.
 - Evitar colores hardcodeados cuando exista una variable semántica apropiada.
@@ -63,6 +63,10 @@ La validación móvil integral y el despliegue cloud autónomo se evaluarán des
 
 No incorporar funcionalidades de comercialización, suscripciones ni planes premium durante el desarrollo del MVP.
 
+La variante clara utiliza superficies grises diferenciadas y navegación lateral oscura. Su referencia visual definitiva todavía no está versionada.
+
+Mantener `src/index.css` como fuente de verdad de colores, degradados, dimensiones, sombras y estados compartidos. No duplicar paletas por módulo.
+
 ## Navegación
 
 - Utilizar TanStack Router mediante rutas basadas en archivos.
@@ -74,6 +78,16 @@ No incorporar funcionalidades de comercialización, suscripciones ni planes prem
 - Mantener el árbol generado versionado y excluido de ESLint y Prettier.
 - Actualizar el árbol de rutas antes de ejecutar las validaciones cuando se modifique la navegación.
 - Mantener el tratamiento de rutas inexistentes.
+
+### Navegación contextual
+
+- Reutilizar `WorkspaceBreadcrumb` y su contexto compartido.
+- Mostrar nombres reales de entidades obtenidos mediante las consultas correspondientes.
+- Mantener enlaces explícitos para regresar a niveles funcionales anteriores.
+- Normalizar parámetros de navegación antes de utilizarlos en consultas.
+- Conservar el logotipo y nombre Kinetik como enlace a Inicio.
+- No duplicar consultas únicamente para representar el breadcrumb.
+- Extender la jerarquía conforme se implementen nuevos niveles funcionales.
 
 ## Temas
 
@@ -104,7 +118,7 @@ No acceder directamente a PostgreSQL, al sistema de archivos local ni a los moto
 
 La orquestación de operaciones pesadas corresponde al backend.
 
-Mantener los contratos compartidos separados de las implementaciones cuando se incorpore el paquete de contratos.
+Reutilizar los contratos de `@kinetik/contracts`, manteniéndolos separados de las implementaciones visuales y de acceso a la API.
 
 Priorizar la implementación incremental de funcionalidades utilizables.
 
@@ -173,7 +187,7 @@ Complementar las pruebas automatizadas con comprobaciones visuales y funcionales
 - Evitar ampliar el alcance de una rama con funcionalidades no relacionadas.
 - Cuando los cambios se proporcionen como instrucciones manuales, indicar comandos de PowerShell compatibles con el entorno de desarrollo.
 - Proporcionar comandos explícitos de creación de directorios y archivos nuevos.
-- Proporcionar el contenido completo de los archivos que deban crearse o modificarse manualmente; entregar cada archivo por separado e indicar su ruta exacta de destino cuando se utilicen archivos descargables.
+- Proporcionar el contenido completo de los archivos de código que deban crearse o modificarse manualmente. Para documentación existente, utilizar preferentemente comandos PowerShell verificables, separados por archivo. Indicar siempre la ruta exacta y evitar sustituciones manuales dispersas.
 - Evitar sobrescribir archivos existentes accidentalmente.
 - Mantener actualizada la documentación correspondiente.
 

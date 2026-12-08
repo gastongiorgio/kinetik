@@ -28,6 +28,16 @@ flowchart TB
     end
 ```
 
+## Estado de implementación
+
+La estructura compartida de la aplicación contiene navegación lateral, marca enlazada a Inicio, breadcrumb contextual, indicador de conexión y selector de tema.
+
+Projects y Productions disponen de workspaces funcionales para gestionar sus registros.
+
+El lienzo interactivo, la biblioteca multimedia, el inspector de propiedades, las escenas, capas y timeline permanecen pendientes.
+
+La identidad Graphite Blue y su variante clara Hybrid Studio guían la implementación incremental. La fidelidad definitiva a las referencias se refinará conforme evolucione el editor.
+
 ## Criterios de interpretación
 
 - Los paneles cambian de distribución, no el modelo de composición. En escritorio se mantiene la dirección visual aprobada.
@@ -38,4 +48,4 @@ flowchart TB
 
 ## Trazabilidad
 
-[Especificación v1.6](../software-engineering-specification.md) · § 13; RF-08/29/30/43; RNF-13/16/17/18; EP-24.
+[Especificación vigente](../software-engineering-specification.md) · § 13; RF-08/29/30/43; RNF-13/16/17/18; EP-24.

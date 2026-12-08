@@ -4,7 +4,7 @@
 
 - Consultar `docs/software-engineering-specification.md` desde la raíz del repositorio.
 - Consultar el README del backend para conocer la infraestructura implementada.
-- Consultar `docs/decisions/` y `docs/diagrams/` desde la raíz del repositorio. La especificación v1.6 y los ADR vigentes prevalecen sobre los diagramas históricos.
+- Consultar `docs/decisions/` y `docs/diagrams/` desde la raíz del repositorio. La especificación vigente y los ADR prevalecen sobre los diagramas históricos.
 - Respetar los requisitos, decisiones de arquitectura y convenciones documentadas.
 - No introducir cambios de arquitectura o dependencias sin justificación.
 - Diferenciar las funcionalidades implementadas de las funcionalidades previstas.
@@ -55,6 +55,17 @@
 - Mantener binarios fuera de PostgreSQL, con claves de almacenamiento gestionadas, integridad verificable, originales externos intactos y salidas finales independientes de la biblioteca.
 - Coordinar operaciones de archivos y BD mediante reserva, intención y reconciliación; no asumir atomicidad entre ambos sistemas.
 - Controlar revisiones de borradores para detectar escrituras concurrentes; preservar snapshots y versiones históricas inmutables. No bloquear el borrado de recursos por uso histórico; advertir impacto y proteger usos activos.
+
+## Módulos funcionales y contratos
+
+- Mantener Projects y Productions como módulos diferenciados.
+- Reutilizar los esquemas Zod y tipos de `@kinetik/contracts`.
+- Validar solicitudes y respuestas mediante los contratos correspondientes.
+- Mantener las reglas de negocio en dominio y casos de uso.
+- Conservar la pertenencia obligatoria de cada producción a un proyecto.
+- Impedir la creación y el cambio de nombre de producciones asociadas a proyectos archivados, manteniendo sus consultas.
+- Incorporar composición, borradores y versiones incrementalmente.
+- No confundir una producción persistida con un resultado multimedia generado.
 
 ## API REST
 
@@ -132,7 +143,7 @@ No considerar una funcionalidad validada hasta obtener los resultados de las com
 - Mantener el alcance de cada rama y evitar incorporar funcionalidades no relacionadas.
 - Cuando los cambios se proporcionen como instrucciones manuales, indicar comandos de PowerShell compatibles con el entorno de desarrollo.
 - Proporcionar comandos explícitos de creación de directorios y archivos nuevos.
-- Proporcionar el contenido completo de los archivos que deban crearse o modificarse manualmente; entregar cada archivo por separado e indicar su ruta exacta de destino cuando se utilicen archivos descargables.
+- Proporcionar el contenido completo de los archivos de código que deban crearse o modificarse manualmente. Para documentación existente, utilizar preferentemente comandos PowerShell verificables, separados por archivo. Indicar siempre la ruta exacta y evitar sustituciones manuales dispersas.
 - Evitar sobrescribir archivos existentes accidentalmente.
 - Mantener actualizada la documentación correspondiente.
 

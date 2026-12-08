@@ -48,6 +48,16 @@ classDiagram
     }
 ```
 
+## Alcance implementado
+
+Las entidades de dominio Project y Production y sus repositorios están implementados.
+
+Production identifica una pieza mediante UUID, proyecto asociado, nombre, tipo de contenido y fechas.
+
+Los casos de uso permiten crear, listar, filtrar, consultar y cambiar el nombre de una producción. Las operaciones de escritura requieren un proyecto activo.
+
+ProductionDraft, CompositionDocument, ProductionVersion, ProductionBatch y las restantes entidades multimedia representan capacidades previstas.
+
 ## Criterios de interpretación
 
 - BrandProfile y el contexto creativo pueden ser valores JSONB; no implican tablas separadas. Campaign/Series y su precedencia se precisarán al implementar.
@@ -58,4 +68,4 @@ classDiagram
 
 ## Trazabilidad
 
-[Especificación v1.6](../software-engineering-specification.md) · §§ 03, 05, 07–08 y 10; RN-01–06/31–38/42; [ADR-004](../decisions/004-composition-model.md).
+[Especificación vigente](../software-engineering-specification.md) · §§ 03, 05, 07–08 y 10; RN-01–06/31–38/42; [ADR-004](../decisions/004-composition-model.md).

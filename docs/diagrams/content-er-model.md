@@ -23,6 +23,32 @@ erDiagram
     production_versions ||--o{ exports : entrega
 ```
 
+## Relación física implementada
+
+```mermaid
+erDiagram
+    projects ||--o{ productions : contiene
+
+    projects {
+        uuid id PK
+    }
+
+    productions {
+        uuid id PK
+        uuid project_id FK
+        varchar name
+        varchar content_type
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+El diagrama abreviado muestra la relación implementada y los campos de Productions. Se omiten los restantes atributos de Projects.
+
+La clave foránea es obligatoria y utiliza `ON DELETE RESTRICT`. La migración física incorpora restricciones de nombre, tipo y fechas, además de un índice sobre `project_id`.
+
+Las restantes entidades del diagrama conceptual todavía no están implementadas.
+
 ## Criterios de interpretación
 
 - Los identificadores, campos, restricciones y cardinalidades nuevas se concretarán en migraciones TypeORM por módulo. Campañas, series y lotes son ampliaciones conceptuales.
@@ -33,4 +59,4 @@ erDiagram
 
 ## Trazabilidad
 
-[Especificación v1.6](../software-engineering-specification.md) · § 10; RN-01–06/31/38/42; [ADR-004](../decisions/004-composition-model.md).
+[Especificación vigente](../software-engineering-specification.md) · § 10; RN-01–06/31/38/42; [ADR-004](../decisions/004-composition-model.md).

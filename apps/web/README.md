@@ -6,9 +6,9 @@ Su objetivo es proporcionar una interfaz de trabajo común para edición visual,
 
 ## Estado de implementación
 
-La infraestructura inicial del frontend está implementada.
+La infraestructura del frontend y los workspaces básicos de Projects y Productions están implementados.
 
-Actualmente incluye un sistema de diseño, navegación tipada, temas claro y oscuro, espacios de trabajo iniciales y comunicación HTTP con el backend.
+Actualmente incluye un sistema de diseño compartido, navegación tipada y contextual, temas claro y oscuro persistentes, gestión básica de proyectos y producciones y comunicación HTTP con el backend mediante contratos Zod compartidos.
 
 Las funcionalidades de producción multimedia se incorporarán incrementalmente. Los espacios de trabajo pendientes identifican explícitamente su estado de implementación.
 
@@ -54,7 +54,10 @@ Las versiones exactas de las dependencias se administran mediante `package.json`
 | `src/routeTree.gen.ts` | Árbol de rutas generado automáticamente. |
 | `src/routes/` | Declaraciones y configuración de las rutas. |
 | `src/pages/` | Componentes visuales de las páginas. |
-| `src/components/layout/` | Estructura compartida e indicador de conexión. |
+| `src/components/layout/` | Estructura compartida, breadcrumb e indicador de conexión. |
+| `src/features/projects/` | Consultas, componentes y selección persistente de proyectos. |
+| `src/features/productions/` | Consultas y componentes de producciones. |
+| `../../packages/contracts/` | Contratos Zod compartidos. |
 | `src/components/theme/` | Controles relacionados con el tema visual. |
 | `src/components/ui/` | Componentes reutilizables de interfaz. |
 | `src/components/errors/` | Componentes para estados de error. |
@@ -125,6 +128,23 @@ La estructura principal se comparte mediante la ruta raíz y el componente `AppS
 
 Los enlaces del menú lateral utilizan la información de navegación del router para representar el estado activo.
 
+### Navegación contextual
+
+El componente `WorkspaceBreadcrumb` representa el módulo y proyecto efectivos mediante un contexto compartido. Los segmentos anteriores y la flecha permiten regresar a niveles funcionales explícitos.
+
+La marca Kinetik funciona como enlace a Inicio sin recargar toda la aplicación.
+
+| Ruta | Contexto |
+| --- | --- |
+| `/projects` | Workspace de proyectos y recuperación de selección persistida. |
+| `/projects?projectId=UUID` | Selección contextual de proyecto. |
+| `/projects?projectId=null` | Listado sin selección. |
+| `/productions` | Workspace general. |
+| `/productions?projectId=UUID` | Filtro inicial de proyecto. |
+| `/productions?projectId=UUID&intent=create` | Creación con proyecto preseleccionado y foco inicial cuando está activo. |
+
+Los identificadores inválidos se ignoran. El workspace contempla proyectos inexistentes y permite cambiar manualmente los filtros.
+
 ### Generación del árbol de rutas
 
 TanStack Router genera automáticamente `src/routeTree.gen.ts` a partir del contenido de `src/routes/`.
@@ -139,7 +159,7 @@ Después de incorporar o modificar rutas, iniciar Vite para actualizar el árbol
 
 ## Diseño e interfaz
 
-Kinetik utiliza Graphite Blue como identidad visual.
+Kinetik utiliza Graphite Blue como identidad visual y Hybrid Studio como variante clara, con superficies grises diferenciadas, menú lateral oscuro y acciones azules.
 
 La prioridad del MVP es una experiencia de producción multimedia completa en la PC. Las interfaces se diseñarán de manera responsive y accesible desde el inicio, evitando dependencias exclusivas de ratón, hover o tamaños fijos de pantalla. La adaptación táctil progresiva no exige completar la validación móvil integral durante el MVP.
 
@@ -150,8 +170,8 @@ Los colores, superficies, bordes, estados y demás valores compartidos se define
 ### Estructura principal
 
 - Menú lateral con navegación entre módulos.
-- Identidad visual y logotipo de Kinetik.
-- Barra superior compartida.
+- Identidad visual y logotipo de Kinetik enlazados a Inicio.
+- Barra superior con navegación contextual.
 - Indicador de disponibilidad del backend.
 - Selector de tema.
 - Área de trabajo correspondiente a la ruta activa.
@@ -179,6 +199,10 @@ El objetivo visual y funcional del editor de producciones se encuentra documenta
 El [esquema del editor de producciones](../../docs/diagrams/editor-layout.md) complementa la referencia visual mediante una descripción conceptual de su organización. La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales. La imagen representa el objetivo del producto y no el estado actual de implementación.
 
 Las funcionalidades relacionadas con suscripciones, planes premium y comercialización de la aplicación quedan fuera del alcance actual.
+
+La base visual utiliza variables semánticas para superficies, bordes, selección, degradados, sombras, radios y dimensiones. Los valores efectivos se mantienen en `src/index.css`.
+
+La referencia clara definitiva todavía no está versionada. Se refinarán proporciones, densidad, encabezados, contraste y fidelidad respecto de las referencias conforme evolucione el editor.
 
 ## Comunicación HTTP
 
@@ -254,6 +278,24 @@ La recuperación del servicio se detecta mediante nuevas comprobaciones sin requ
 
 El indicador no representa la disponibilidad de los motores multimedia.
 
+## Workspaces funcionales
+
+### Projects
+
+Permite crear, listar, consultar y seleccionar proyectos. La selección utiliza `kinetik.selectedProjectId` y las funciones compartidas de `project-selection.ts`.
+
+Desde el proyecto seleccionado se puede consultar sus producciones o iniciar una nueva. La creación requiere un proyecto activo.
+
+### Productions
+
+Permite crear, listar, filtrar, seleccionar, consultar y renombrar producciones de tipo REEL, STORY y CAROUSEL.
+
+La selección utiliza `kinetik.selectedProductionId`. Los proyectos archivados mantienen disponibles sus consultas, pero no admiten creación ni cambio de nombre de producciones asociadas.
+
+TanStack Query administra consultas, mutaciones, caché e invalidación de listados. Los formularios conservan sus valores ante errores.
+
+La gestión actual corresponde a registros de producción. El editor de composición, los borradores, la generación multimedia y la exportación permanecen pendientes.
+
 ## Comandos
 
 Todos los comandos se ejecutan desde la raíz del repositorio.
@@ -290,7 +332,7 @@ Las pruebas de componentes no requieren iniciar el backend ni PostgreSQL.
 
 ### Inventario de pruebas
 
-Última validación: 6 de diciembre de 2026.
+Última validación integral: 8 de diciembre de 2026.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -299,7 +341,14 @@ Las pruebas de componentes no requieren iniciar el backend ni PostgreSQL.
 | Theme | 6 |
 | Router | 11 |
 | ConnectionStatus | 5 |
-| Total | 29 |
+| Projects: cliente HTTP | 9 |
+| Projects: hooks | 5 |
+| Projects: workspace | 12 |
+| Productions: cliente HTTP | 21 |
+| Productions: hooks | 19 |
+| Productions: workspace | 25 |
+| Integración y navegación contextual | 13 |
+| Total | 133 |
 
 Las pruebas verifican el renderizado inicial, las interacciones de componentes, la persistencia del tema, la navegación, los estados de error y la disponibilidad del backend.
 
@@ -329,7 +378,7 @@ La estructura compartida de la interfaz se administra mediante el componente `Ap
 
 El acceso a la API REST se centraliza en el cliente HTTP.
 
-Los contratos compartidos y los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
+Los contratos de Projects y Productions se encuentran en `@kinetik/contracts`. Los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
 
 El procesamiento multimedia y la ejecución de operaciones pesadas corresponden al backend.
 
@@ -346,6 +395,15 @@ El procesamiento multimedia y la ejecución de operaciones pesadas corresponden 
 La aplicación será una única web, sin aplicación móvil nativa. La distribución de controles podrá adaptarse mediante paneles, zoom y controles táctiles, sin modificar composición, tiempos, resolución ni calidad de exportación. Evitar fijar direcciones de servicios locales en componentes; mantener el cliente HTTP centralizado y los contratos independientes del despliegue.
 
 El acceso desde celulares y tablets mediante un despliegue cloud autónomo se evaluará después de completar y validar el MVP local. No dependerá de una PC personal encendida. La autenticación remota, continuidad de trabajos, transferencias y equivalencia funcional y de calidad deberán validarse en esa etapa. No incorporar infraestructura cloud ni comercialización durante el MVP.
+
+## Pendientes técnicos
+
+- Optimizar la división del bundle de JavaScript. Vite advierte sobre un chunk superior a 500 kB minificados; la compilación finaliza correctamente.
+- Refinar la fidelidad visual, las proporciones y la densidad del workspace.
+- Incorporar la referencia visual clara definitiva.
+- Extender la navegación contextual con los futuros niveles del editor.
+- Completar progresivamente las validaciones de accesibilidad y diseño responsive.
+- Diferenciar estado de servidor, estado transitorio del editor y borradores persistidos.
 
 ## Seguridad y privacidad
 
