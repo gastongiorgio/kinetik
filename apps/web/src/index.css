@@ -5,29 +5,36 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ==================================================
+   HYBRID STUDIO — LIGHT THEME
+   ================================================== */
+
 :root {
   color-scheme: light;
 
-  --background: #eeece7;
-  --foreground: #202b3c;
+  --background: #d6d9de;
+  --foreground: #1f2937;
 
-  --card: #fcfbf8;
-  --card-foreground: #202b3c;
+  --card: #f7f8fa;
+  --card-foreground: #1f2937;
 
-  --popover: #fcfbf8;
-  --popover-foreground: #202b3c;
+  --popover: #f7f8fa;
+  --popover-foreground: #1f2937;
 
-  --primary: #2563eb;
+  --primary: #0757e5;
   --primary-foreground: #ffffff;
+  --primary-gradient-start: #0757e5;
+  --primary-gradient-end: #004dfc;
+  --primary-hover: #0646bd;
 
-  --secondary: #e5e9ef;
-  --secondary-foreground: #202b3c;
+  --secondary: #e7e9ed;
+  --secondary-foreground: #1f2937;
 
-  --muted: #e5e8ed;
-  --muted-foreground: #526176;
+  --muted: #eaecf0;
+  --muted-foreground: #5f6773;
 
-  --accent: #e1ebfc;
-  --accent-foreground: #1e40af;
+  --accent: #e3e6eb;
+  --accent-foreground: #303746;
 
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
@@ -35,15 +42,15 @@
   --success: #15803d;
   --success-foreground: #ffffff;
 
-  --warning: #a16207;
+  --warning: #92400e;
   --warning-foreground: #ffffff;
 
   --info: #1d4ed8;
   --info-foreground: #ffffff;
 
-  --border: #d5dae1;
-  --input: #7a8797;
-  --ring: #2563eb;
+  --border: #b8bec7;
+  --input: #838c98;
+  --ring: #0757e5;
 
   --chart-1: #2563eb;
   --chart-2: #0d9488;
@@ -51,66 +58,113 @@
   --chart-4: #7c3aed;
   --chart-5: #db2777;
 
-  --sidebar: #e2e7ee;
-  --sidebar-foreground: #202b3c;
-  --sidebar-primary: #2563eb;
+  /* Branded navigation */
+
+  --sidebar: #131c2a;
+  --sidebar-foreground: #f0f4fa;
+  --sidebar-muted-foreground: #b4c0d0;
+
+  --sidebar-primary: #0966f6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ceddf5;
-  --sidebar-accent-foreground: #1e40af;
-  --sidebar-border: #cdd5df;
-  --sidebar-ring: #2563eb;
 
-  --canvas: #dce1e8;
-  --canvas-foreground: #202b3c;
+  --sidebar-accent: #24344c;
+  --sidebar-accent-foreground: #ffffff;
 
-  --toolbar: #f8f7f4;
-  --field-surface: #f1f0ec;
-  --selected-surface: #e1ebfc;
-  --selected-border: #b8cef1;
+  --sidebar-border: #344154;
+  --sidebar-ring: #60a5fa;
 
-  --panel-shadow: 0 1px 2px rgb(32 43 60 / 4%), 0 4px 12px rgb(32 43 60 / 6%);
+  --sidebar-background-start: #131c2a;
+  --sidebar-background-middle: #142032;
+  --sidebar-background-end: #152237;
+
+  --sidebar-active-start: #0966f6;
+  --sidebar-active-end: #0c378a;
+  --sidebar-active-border: #367ce6;
+
+  /* Workspace surfaces */
+
+  --canvas: #c7cbd2;
+  --canvas-foreground: #1f2937;
+
+  --toolbar: #eef1f4;
+  --panel-header: #e7eaee;
+  --field-surface: #eff2f5;
+
+  --selected-surface: #f1f2f4;
+  --selected-border: #0757e5;
+
+  /* Shadows */
+
+  --panel-shadow: 0 1px 2px rgb(15 23 42 / 8%), 0 10px 24px rgb(15 23 42 / 10%);
+
+  --control-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+
+  --preview-shadow:
+    0 6px 16px rgb(15 23 42 / 14%), 0 20px 40px rgb(15 23 42 / 16%);
+
+  /* Shared geometry */
 
   --radius: 0.5rem;
+  --control-radius: 0.375rem;
+  --panel-radius: 0.625rem;
+
+  --sidebar-width: 14rem;
+  --toolbar-height: 3.5rem;
+
+  --control-height-compact: 2rem;
+  --control-height: 2.25rem;
+  --control-height-large: 2.5rem;
+
+  --panel-padding: 1rem;
+  --panel-gap: 1rem;
+  --page-padding: 1.5rem;
 }
+
+/* ==================================================
+   GRAPHITE BLUE — DARK THEME
+   ================================================== */
 
 .dark {
   color-scheme: dark;
 
-  --background: #0d1117;
-  --foreground: #e8edf5;
+  --background: #0e121a;
+  --foreground: #f0f4fa;
 
-  --card: #161d27;
-  --card-foreground: #e8edf5;
+  --card: #151a22;
+  --card-foreground: #f0f4fa;
 
-  --popover: #1e2836;
-  --popover-foreground: #e8edf5;
+  --popover: #1b232c;
+  --popover-foreground: #f0f4fa;
 
-  --primary: #3b82f6;
-  --primary-foreground: #0d1117;
+  --primary: #1d63d8;
+  --primary-foreground: #ffffff;
+  --primary-gradient-start: #1d63d8;
+  --primary-gradient-end: #1954ec;
+  --primary-hover: #1954b8;
 
-  --secondary: #1e2836;
-  --secondary-foreground: #e8edf5;
+  --secondary: #202731;
+  --secondary-foreground: #f0f4fa;
 
-  --muted: #1e2836;
-  --muted-foreground: #9caabd;
+  --muted: #1b232c;
+  --muted-foreground: #a2afc0;
 
-  --accent: #1c3355;
+  --accent: #1c3154;
   --accent-foreground: #bfdbfe;
 
   --destructive: #f87171;
-  --destructive-foreground: #0d1117;
+  --destructive-foreground: #0e121a;
 
   --success: #4ade80;
-  --success-foreground: #0d1117;
+  --success-foreground: #0e121a;
 
   --warning: #fbbf24;
-  --warning-foreground: #0d1117;
+  --warning-foreground: #0e121a;
 
   --info: #60a5fa;
-  --info-foreground: #0d1117;
+  --info-foreground: #0e121a;
 
-  --border: #303c4d;
-  --input: #64748b;
+  --border: #303a46;
+  --input: #68778a;
   --ring: #60a5fa;
 
   --chart-1: #60a5fa;
@@ -119,25 +173,53 @@
   --chart-4: #a78bfa;
   --chart-5: #f472b6;
 
-  --sidebar: #161d27;
-  --sidebar-foreground: #e8edf5;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #0d1117;
-  --sidebar-accent: #1c3355;
-  --sidebar-accent-foreground: #bfdbfe;
-  --sidebar-border: #303c4d;
+  /* Branded navigation */
+
+  --sidebar: #161c2a;
+  --sidebar-foreground: #f0f4fa;
+  --sidebar-muted-foreground: #b4c0d0;
+
+  --sidebar-primary: #1e6fe5;
+  --sidebar-primary-foreground: #ffffff;
+
+  --sidebar-accent: #202b3b;
+  --sidebar-accent-foreground: #ffffff;
+
+  --sidebar-border: #293442;
   --sidebar-ring: #60a5fa;
 
-  --canvas: #090d13;
-  --canvas-foreground: #e8edf5;
+  --sidebar-background-start: #161c2a;
+  --sidebar-background-middle: #111823;
+  --sidebar-background-end: #0e1726;
 
-  --toolbar: #161d27;
-  --field-surface: #0d1117;
-  --selected-surface: #1c3355;
+  --sidebar-active-start: #1e6fe5;
+  --sidebar-active-end: #13316b;
+  --sidebar-active-border: #356fc9;
+
+  /* Workspace surfaces */
+
+  --canvas: #0c1118;
+  --canvas-foreground: #f0f4fa;
+
+  --toolbar: #13171c;
+  --panel-header: #1b232c;
+  --field-surface: #181e25;
+
+  --selected-surface: #1c3154;
   --selected-border: #3b82f6;
 
-  --panel-shadow: none;
+  /* Shadows */
+
+  --panel-shadow: 0 1px 3px rgb(0 0 0 / 22%), 0 4px 12px rgb(0 0 0 / 14%);
+
+  --control-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+
+  --preview-shadow: 0 4px 12px rgb(0 0 0 / 30%), 0 12px 28px rgb(0 0 0 / 24%);
 }
+
+/* ==================================================
+   TAILWIND SEMANTIC TOKENS
+   ================================================== */
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -188,6 +270,7 @@
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -199,18 +282,26 @@
   --color-canvas-foreground: var(--canvas-foreground);
 
   --color-toolbar: var(--toolbar);
+  --color-panel-header: var(--panel-header);
   --color-field-surface: var(--field-surface);
   --color-selected-surface: var(--selected-surface);
   --color-selected-border: var(--selected-border);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-control: var(--control-radius);
+  --radius-panel: var(--panel-radius);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.75);
+  --radius-3xl: calc(var(--radius) * 2.25);
+  --radius-4xl: calc(var(--radius) * 2.75);
 }
+
+/* ==================================================
+   APPLICATION BASE
+   ================================================== */
 
 @layer base {
   * {
@@ -238,18 +329,103 @@
   }
 }
 
-/* Superficies compartidas del espacio de trabajo. */
+/* ==================================================
+   WORKSPACE SURFACES
+   ================================================== */
 
 .workspace-panel {
   box-shadow: var(--panel-shadow);
 }
 
-:root:not(.dark) .workspace-selected {
+.workspace-selected {
   background-color: var(--selected-surface);
-  border-color: var(--primary);
+  border-color: var(--selected-border);
+}
+
+.workspace-selected-summary {
+  border-color: var(--selected-border);
 }
 
 :root:not(.dark) .workspace-selected-summary {
   background-color: var(--selected-surface);
-  border-color: var(--selected-border);
+}
+
+.workspace-panel-header {
+  background-color: var(--panel-header);
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace-preview {
+  box-shadow: var(--preview-shadow);
+}
+
+/* ==================================================
+   PRIMARY ACTIONS
+   ================================================== */
+
+.kinetik-primary-gradient {
+  background-image: linear-gradient(
+    115deg,
+    var(--primary-gradient-start),
+    var(--primary-gradient-end)
+  );
+  box-shadow: var(--control-shadow);
+}
+
+.kinetik-primary-gradient:hover:not(:disabled) {
+  background-image: linear-gradient(
+    115deg,
+    var(--primary-hover),
+    var(--primary-gradient-end)
+  );
+}
+
+.kinetik-primary-gradient:active:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+/* ==================================================
+   BRANDED SIDEBAR
+   ================================================== */
+
+.kinetik-sidebar {
+  color-scheme: dark;
+
+  background-image: linear-gradient(
+    155deg,
+    var(--sidebar-background-start) 0%,
+    var(--sidebar-background-middle) 48%,
+    var(--sidebar-background-end) 100%
+  );
+}
+
+.kinetik-navigation-link {
+  border: 1px solid transparent;
+}
+
+.kinetik-navigation-link[data-status='active'] {
+  color: var(--sidebar-primary-foreground);
+
+  background-image: linear-gradient(
+    115deg,
+    var(--sidebar-active-start),
+    var(--sidebar-active-end)
+  );
+
+  border-color: var(--sidebar-active-border);
+
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 2px 6px rgb(0 0 0 / 12%);
+}
+
+/* ==================================================
+   REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .kinetik-navigation-link,
+  .kinetik-primary-gradient {
+    transition: none;
+  }
 }

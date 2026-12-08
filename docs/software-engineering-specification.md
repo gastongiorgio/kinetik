@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.7 — reorganización incremental de entregas | Línea base funcional y técnica aprobada; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
+| 1.8 — seguimiento de implementación | Projects y Productions básicos implementados; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. Los restantes módulos funcionales y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo de composición, los restantes módulos multimedia y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -31,6 +31,8 @@ Edición 1.5 | 05/12/2026 | Cierre técnico de POC-012–016, ampliación del co
 Edición 1.6 | 07/12/2026 | Consolidación de la visión generalista, editor visual híbrido, previsualización editable obligatoria antes del render final, contexto creativo por proyecto, lotes homogéneos, plantillas visuales, IA opcional multiproveedor, flujos reutilizables, persistencia versionada y roadmap incremental. Se conservan los identificadores previos y la evidencia de la POC; se amplían RF, RN, RNF, HU, CP y EP. Se actualiza el estado de la base web. Se incorpora portabilidad local/cloud, diseño responsive y táctil, procesamiento desacoplado, almacenamiento intercambiable, seguridad remota y equivalencia funcional y de calidad como objetivos verificables (RF-43–46, RNF-17–19, RN-45–50, HU-24/38–40, CP-045–051, EP-24/25 y ADR-23–25). Se incorporan fuentes editables de los diagramas técnicos en `docs/diagrams/`; los PNG de v1.5 se conservan como referencias históricas.
 
 Edición 1.7 | 08/12/2026 | Reorganización incremental de las entregas para adelantar las capacidades compartidas de reels, historias y carruseles sin ampliar el alcance del MVP. Actualización del estado de Projects, contratos compartidos y validaciones. Se conservan los requisitos, reglas de negocio, arquitectura, decisiones técnicas y evidencia de la POC.
+
+Edición 1.8 | 08/12/2026 | Seguimiento técnico de Productions, contratos compartidos, persistencia, integración entre módulos, navegación contextual, sistema visual y validación integral. Se conserva el alcance funcional y las decisiones aprobadas en v1.7.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -495,6 +497,18 @@ PostgreSQL relacional, identificadores UUID, fechas TIMESTAMPTZ y JSONB para com
 
 El diagrama utiliza cardinalidades entidad–relación para representar las asociaciones obligatorias y opcionales; las relaciones nuevas son conceptuales. Unicidad (production_id, version_number) y (version_id, order_index). Las nuevas relaciones se precisarán en la actualización del modelo conceptual y las migraciones por módulo. Para cloud, incorporar el modelo de identidad, membresía y autorización antes de desplegar; no asumir que el identificador de proyecto por sí solo constituye control de acceso.
 
+### Estado del esquema físico
+
+Las tablas funcionales `projects` y `productions` están implementadas.
+
+Productions contiene los campos `id`, `project_id`, `name`, `content_type`, `created_at` y `updated_at`. El proyecto asociado es obligatorio y la clave foránea utiliza `ON DELETE RESTRICT`.
+
+Los tipos admitidos son REEL, STORY y CAROUSEL. La creación y el cambio de nombre requieren un proyecto activo; las consultas de producciones existentes de proyectos archivados permanecen disponibles.
+
+La migración `1796735291529-CreateProductions.js` incorpora restricciones de nombre, tipo, fechas e integridad relacional, además de un índice sobre `project_id`.
+
+Los restantes campos y entidades del modelo conceptual se incorporarán por unidad funcional. Consultar la [documentación de migraciones](../database/migrations/README.md).
+
 ### Modelo entidad–relación: medios y trabajos
 
 | Tabla | Campos principales |
@@ -593,9 +607,13 @@ El frontend mantiene una API configurable y contratos compartidos; evitar depend
 
 API valida y reserva una operación pesada; responde 202 con jobId. Inicialmente NestJS coordina procesos externos locales y adaptadores sin servicio worker independiente; las etapas pesadas no bloquean la atención HTTP. Polling de estado, progreso real cuando medible, control de cancelación y procesos descendientes en Windows. Al incorporar lotes, persistir sus trabajos pendientes y snapshots autorizados; ejecutar secuencialmente, con idempotencia, prioridades, política de fallos y reanudación explícita. No reiniciar operaciones pagas ni transferencias privadas sin autorización vigente. En cloud, la coordinación y ejecución tendrán persistencia durable e independencia del navegador; una desconexión del cliente no cancela por sí sola un trabajo autorizado. La concurrencia se definirá por capacidad y presupuesto, manteniendo inicialmente el límite pesado acordado hasta validación.
 
-| Ruta conceptual | Responsabilidad |
+| Ruta implementada o conceptual | Responsabilidad |
 | --- | --- |
-| GET/POST /projects | Listar/crear proyectos. |
+| GET/POST /projects | Listar/crear proyectos. Implementado. |
+| GET /projects/:id | Consultar proyecto. Implementado. |
+| GET/POST /productions | Listar/crear producciones. Implementado. |
+| GET /productions?projectId=UUID | Filtrar por proyecto. Implementado. |
+| GET/PATCH /productions/:id | Consultar y cambiar nombre. Implementado. |
 | POST /publications/import | Validar y confirmar importación (contrato por definir). |
 | PUT /productions/:id/draft | Guardar revisión del borrador y validar concurrencia. |
 | POST /productions/:id/generate | Autorizar render de la revisión seleccionada, devolver 202 o error de ocupado/incompatibilidad. |
@@ -613,7 +631,7 @@ API valida y reserva una operación pesada; responde 202 con jobId. Inicialmente
 
 Zod valida solicitudes y parámetros de herramientas, no sustituye reglas de negocio ni restricciones SQL. Usar Axios centralizado con TanStack Query; estados de servidor no duplicados en Zustand. API local restringida a localhost; en cloud, autenticación y autorización verificadas en servidor, HTTPS, sesiones seguras, control de origen y protección contra solicitudes abusivas según diseño. Rutas de archivos contenidas, evitar shell y argumentos arbitrarios, límites de importación, sanitización de SVG/HTML no confiable, errores estructurados y logs sin secretos. Los contratos versionados de composición, variables y resultados estructurados se validan también al persistir e importar. Las credenciales se gestionan fuera de las configuraciones exportables. La autorización de una operación concreta delimita sus entradas, proveedor, contexto y presupuesto aplicables. No ejecutar código arbitrario generado por modelos.
 
-Rutas provisionales. Los endpoints de autenticación, sesión y transferencia cloud se definirán al implementar ese despliegue. Definir códigos 400/404/409/422 según caso, manejo de idempotencia y concurrencia, y OpenAPI consistente con Zod durante desarrollo.
+Las rutas no identificadas como implementadas son conceptuales y provisionales. Consultar los contratos HTTP vigentes en el README del backend. Los endpoints de autenticación, sesión y transferencia cloud se definirán al implementar ese despliegue. Definir códigos 400/404/409/422 según caso, manejo de idempotencia y concurrencia, y OpenAPI consistente con Zod durante desarrollo.
 
 ### Repositorio, instalación y launcher
 
@@ -641,9 +659,23 @@ La organización aplicada durante la POC se documenta en la [guía y catálogo d
 
 #### Estado de la base de aplicación
 
-La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, configuración de entorno, TypeORM/PostgreSQL y comprobación de salud de la base) y `apps/web` (React/Vite, navegación inicial, tema persistente, cliente HTTP y monitoreo de salud). La base de desarrollo y la de pruebas están separadas; existen comandos de migración y validación. El módulo inicial de Projects incorpora dominio, repositorio, casos de uso, API REST, persistencia TypeORM, migración PostgreSQL y workspace web. El paquete `packages/contracts` contiene los primeros contratos Zod compartidos.
+La base integrada en main mediante PR #2 (79f2119) contiene `apps/api` (NestJS, configuración de entorno, TypeORM/PostgreSQL y comprobación de salud de la base) y `apps/web` (React/Vite, navegación inicial, tema persistente, cliente HTTP y monitoreo de salud). La base de desarrollo y la de pruebas están separadas; existen comandos de migración y validación. El módulo inicial de Projects incorpora dominio, repositorio, casos de uso, API REST, persistencia TypeORM, migración PostgreSQL y workspace web. El paquete `packages/contracts` contiene los contratos Zod compartidos de Projects y Productions.
 
-La validación registrada al cierre de Projects incluyó 17 pruebas de contratos compartidos, 54 unitarias de API, 23 e2e de API, 55 de web y 188 de POC (337 en total), además de tipado, formato, análisis estático y compilación. Tras el ajuste final de estilos se aprobaron nuevamente las 55 pruebas de web y se verificó que main conserva el contenido validado. Las 24 pruebas de navegador históricas de la POC no se contabilizan como recién ejecutadas en esta validación. Estos resultados no acreditan el funcionamiento del editor ni la aceptación de los módulos pendientes.
+Productions incorpora dominio, casos de uso, repositorio, API REST, persistencia PostgreSQL y workspace web para gestionar registros de reel, historia y carrusel.
+
+El frontend incorpora integración entre ambos módulos, filtros de proyecto, selección persistente, navegación contextual, marca enlazada a Inicio y un sistema de diseño semántico compartido.
+
+Estas capacidades satisfacen parcialmente RF-01, RF-05 y RF-28; no acreditan la edición, generación ni exportación multimedia.
+
+La validación histórica de cierre de Projects comprendió 337 pruebas automatizadas.
+
+La validación integral del 8 de diciembre de 2026 aprobó 65 pruebas de contratos compartidos, 119 unitarias de API, 85 E2E de API, 133 de web y 188 de POC (590 en total), además de las comprobaciones de formato, análisis estático, tipado y compilación correspondientes.
+
+Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
+
+Las 24 pruebas históricas de navegador de la POC no se incluyen en esta ejecución integral.
+
+Estos resultados acreditan los comportamientos técnicos comprobados, no el funcionamiento del editor ni la aceptación integral del MVP.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
 
@@ -666,7 +698,7 @@ PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servici
 | Importación | ExcelJS, csv-parse | SheetJS alternativa; JSON estructurado. |
 | Logging / API | NestJS Logger, filtros, OpenAPI/Swagger | Pino/Winston si conviene; API documentada. |
 | Testing | Vitest, RTL, Supertest, Playwright | Jest si incompatibilidad; pruebas reales multimedia. |
-| Calidad | Oxlint y Prettier en la base de aplicación | Herramientas específicas de la POC según sus manifiestos; ESLint/Biome como alternativas si se justifica. |
+| Calidad | ESLint y Prettier en la aplicación | Herramientas específicas de la POC según sus manifiestos; alternativas cuando se justifiquen. |
 | Gestión | pnpm Workspaces, Git, GitHub | npm; Turborepo si necesario; Nx, Yarn, Bun candidatos. |
 
 Stack aprobado con base inicial de API y web implementada. Las versiones exactas y los scripts vigentes se consultan en los manifiestos y lockfile; confirmar interoperabilidad ESM/decoradores, restricciones de versiones y compilaciones nativas al incorporar dependencias. Las capacidades futuras no se consideran instaladas por aparecer en esta tabla.
@@ -733,16 +765,27 @@ Referencia visual conceptual con datos genéricos: estudio Graphite Blue, navega
 
 | Token | Oscuro | Claro |
 | --- | --- | --- |
-| Fondo | #101319 | #F1F4F8 |
-| Navegación | #171C25 | #FFFFFF |
-| Panel | #1D232D | #FFFFFF |
-| Superficie | #282F3C | #E8EDF4 |
-| Borde | #323B49 | #D6DFEA |
-| Primario | #2563EB | #2563EB |
-| Acento | #7CB5FF | #1D4ED8 |
-| Texto | #F1F5F9 | #172033 |
+| Fondo | #0e121a | #d6d9de |
+| Navegación degradada | #161c2a a #0e1726 | #131c2a a #152237 |
+| Panel | #151a22 | #f7f8fa |
+| Campos | #181e25 | #eff2f5 |
+| Borde | #303a46 | #b8bec7 |
+| Primario | #1d63d8 | #0757e5 |
+| Selección | #1c3154 | #f1f2f4 |
+| Texto | #f0f4fa | #1f2937 |
+| Canvas | #0c1118 | #c7cbd2 |
+| Barra superior | #13171c | #eef1f4 |
+| Encabezado de panel | #1b232c | #e7eaee |
 
-Tipografía propuesta: Inter. Verificar contraste, legibilidad y accesibilidad durante la implementación. Variables CSS + Tailwind; preferencias de tema persistentes. La referencia visual es objetivo a largo plazo, no compromiso de implementar cada control en v0.2.
+Tipografía implementada: Geist Variable. La identidad Graphite Blue utiliza una variante oscura y una variante clara denominada Hybrid Studio. Ambas comparten variables CSS semánticas, componentes reutilizables y persistencia de tema.
+
+Los valores efectivos de colores, degradados, sombras y dimensiones se mantienen en `apps/web/src/index.css`.
+
+La variante clara conserva una navegación lateral oscura y superficies grises diferenciadas. Su referencia visual definitiva todavía no está versionada.
+
+La estructura implementada incorpora navegación contextual, enlaces jerárquicos y acceso a Inicio desde la marca Kinetik.
+
+Las referencias representan el objetivo a largo plazo. La fidelidad visual, el contraste, la densidad, el inspector, el lienzo y la timeline se refinarán incrementalmente.
 
 ### Pantallas y navegación
 
@@ -942,6 +985,23 @@ Implementar entregas verticales desde contratos y persistencia hasta backend, in
 
 La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y diseño responsive; la validación del despliegue completo es posterior al MVP local salvo reorganización expresa del roadmap. Antes de habilitarlo, comprobar seguridad, acceso independiente de equipos personales, persistencia, compatibilidad de motores, paridad de calidad y viabilidad de recursos/costos. No se fija todavía una versión exacta de lanzamiento cloud ni se exige contratar infraestructura.
 
+#### Estado de ejecución de v0.2.0
+
+| Unidad funcional | Estado |
+| --- | --- |
+| Infraestructura del monorepositorio, API y web | Implementada. |
+| PostgreSQL, migraciones y contratos compartidos | Implementados para los módulos actuales. |
+| Projects básico | Implementado. |
+| Productions básico para los tres formatos | Implementado. |
+| Integración Projects / Productions | Implementada. |
+| Sistema visual y navegación contextual | Base implementada; refinamiento pendiente. |
+| Composición y persistencia de borradores | Siguiente unidad funcional. |
+| Importación directa y editor visual | Pendiente. |
+| Fidelidad entre vista previa y render | Pendiente. |
+| Primer flujo multimedia completo | Pendiente. |
+
+Se conserva el objetivo del primer reel completo y la incorporación anticipada de historias estáticas y carruseles según viabilidad.
+
 #### Gestión
 
 GitHub Issues + Projects para organizar tareas funcionales: Backlog, To Do, In Progress, Review, Done, Deferred y Discarded con motivo cuando corresponda. Desglosar requisitos, dependencias, aceptación y trazabilidad en unidades funcionales. Las revisiones documentales pueden agruparse en una rama y commits atómicos sin exigir una issue nueva. Repositorio público: excluir recursos privados, secretos, información comercial y datos personales; revisar historial, licencias y artefactos antes de versionar. Los cambios de código se validan antes de integrar.
@@ -1104,7 +1164,8 @@ Los IDs ADR-01–25 son identificadores del registro consolidado de la especific
 | Rendimiento del entorno local | Mediciones experimentales de TTS/STT y render 720p/1080p disponibles. Mejorar el muestreo de CPU, medir máximos de memoria y espacio temporal, repetir en condiciones comparables y determinar requisitos de hardware cuando corresponda. |
 | Licencias y compatibilidad | Verificar versión, compilación, pesos, recursos y redistribución antes de usar/adoptar. |
 | Integridad FS/BD | Definir y probar reserva, borrado pendiente, reconciliación y trazabilidad final. |
-| Identidad y UI | Ajustar paleta, tipografía, accesibilidad y paneles con datos representativos y pruebas de usabilidad. |
+| Identidad y UI | Base Graphite Blue e Hybrid Studio implementada con Geist Variable y navegación contextual. Refinar fidelidad, densidad, contraste, paneles y accesibilidad. Incorporar la referencia clara definitiva. |
+| Bundle del frontend | Vite advierte sobre un chunk superior a 500 kB minificados. Evaluar división de código y carga diferida por módulo sin ocultar la advertencia. |
 | Launcher | Seleccionar script/exe y gestión de PostgreSQL; inicio/cierre sin detener servicios ajenos. |
 | Contratos y esquema físico | Precisar estados, constraints, snapshots, links de outputs/reviews y migraciones. |
 | Productividad y calidad | Evaluar tiempo humano y total de publicaciones comparables; ajustar metas. |
@@ -1147,4 +1208,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con Projects integrado en main, continuar v0.2.0 mediante entregas funcionales verticales: gestión común de producciones de reel, historia y carrusel; modelo de composición y borradores; importación de recursos; editor visual compartido y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects y Productions básicos implementados, continuar v0.2.0 mediante entregas funcionales verticales: modelo común de composición y persistencia de borradores; importación de recursos; editor visual compartido y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

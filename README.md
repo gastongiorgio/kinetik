@@ -26,7 +26,7 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
 
-La infraestructura inicial de la aplicación web y el módulo básico de Projects están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
+La infraestructura de la aplicación web y los módulos básicos de Projects y Productions están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
 
 ### Infraestructura implementada
 
@@ -50,25 +50,37 @@ La infraestructura inicial de la aplicación web y el módulo básico de Project
 - Módulo inicial de Projects con dominio, casos de uso, API REST y persistencia PostgreSQL.
 - Creación, listado, consulta y selección de proyectos desde la interfaz web.
 
-El módulo inicial de Projects está integrado en main mediante PR #5 (commit 18e14f9). Los módulos de producción multimedia todavía están pendientes; sus espacios de trabajo iniciales permiten navegar entre las funcionalidades previstas.
+El módulo inicial de Projects está integrado en main mediante PR #5 (commit 18e14f9).
+
+La gestión básica de Productions incorpora:
+
+- Creación, listado, filtrado, consulta y cambio de nombre de producciones.
+- Tipos de contenido REEL, STORY y CAROUSEL.
+- Persistencia PostgreSQL y contratos Zod compartidos.
+- Integración entre Projects y Productions.
+- Restricciones de escritura para proyectos archivados.
+- Selección persistente de proyectos y producciones.
+- Navegación contextual y acceso a Inicio desde la marca Kinetik.
+
+La creación de registros de producción no implica todavía generación multimedia. El modelo de composición, los borradores, el editor, la vista previa, el renderizado y la exportación permanecen pendientes.
 
 ### Validación técnica
 
-Última validación integral: cierre del módulo Projects (PR #5).
+Última validación integral: cierre funcional de Productions, 8 de diciembre de 2026.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
 | POC: pruebas unitarias | 112 |
 | POC: pruebas de integración | 76 |
-| Backend: pruebas unitarias | 54 |
-| Backend: pruebas E2E | 23 |
-| Frontend: pruebas unitarias y de componentes | 55 |
-| Contratos compartidos: pruebas unitarias | 17 |
-| Total | 337 |
+| Backend: pruebas unitarias | 119 |
+| Backend: pruebas E2E | 85 |
+| Frontend: pruebas unitarias y de componentes | 133 |
+| Contratos compartidos: pruebas unitarias | 65 |
+| Total | 590 |
 
 La validación integral incluye comprobaciones de formato, análisis estático, tipado, compilación y pruebas según la configuración de cada paquete.
 
-Las 24 pruebas de navegador de la POC fueron aprobadas durante su última ejecución registrada y no se incluyen en las 337 pruebas de la validación integral actual. Tras el ajuste final de estilos se ejecutaron nuevamente las 55 pruebas del frontend y se comprobó que el contenido integrado en main coincide con el validado.
+La validación anterior de Projects comprendió 337 pruebas. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 590 pruebas de la validación integral actual. Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
 
 ### Prueba de concepto
 
@@ -248,9 +260,9 @@ Para detener los servicios, utilizar `Ctrl + C` en sus respectivas terminales.
 
 ## Diseño e interfaz
 
-Kinetik utiliza el sistema de diseño Graphite Blue, con temas claro y oscuro.
+Kinetik utiliza Graphite Blue como identidad visual, con una variante oscura y una variante clara denominada Hybrid Studio. Ambos temas comparten variables CSS semánticas, tipografía Geist Variable, componentes reutilizables y navegación lateral oscura con degradados.
 
-La interfaz incorpora navegación lateral, una barra superior compartida y espacios de trabajo independientes para cada módulo.
+La interfaz incorpora navegación lateral, marca Kinetik enlazada a Inicio, navegación contextual superior y espacios de trabajo independientes. La referencia visual clara todavía no está versionada. La fidelidad definitiva a las referencias se refinará incrementalmente.
 
 La [referencia visual del editor](docs/assets/kinetik-editor-reference.webp) representa el objetivo visual y funcional de Kinetik, no el estado actual de implementación. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
 
@@ -263,11 +275,13 @@ Todos los comandos se ejecutan desde la raíz del repositorio.
 | Comando | Responsabilidad |
 | --- | --- |
 | `pnpm check` | Validaciones generales y comprobaciones de Git. |
-| `pnpm validate` | Validaciones del backend, frontend y POC. |
+| `pnpm validate` | Validaciones de contratos, backend, frontend y POC. |
 | `pnpm typecheck` | Verificación de tipos de los paquetes. |
+| `pnpm validate:contracts` | Validación de contratos compartidos. |
 | `pnpm validate:api` | Validación completa del backend. |
 | `pnpm validate:web` | Validación completa del frontend. |
 | `pnpm validate:poc` | Tipado y pruebas automatizadas de la POC. |
+| `pnpm test:contracts` | Pruebas unitarias de contratos compartidos. |
 | `pnpm test:api` | Pruebas unitarias del backend. |
 | `pnpm test:api:e2e` | Pruebas E2E del backend. |
 | `pnpm test:web` | Pruebas automatizadas del frontend. |
@@ -328,7 +342,9 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Frontend, sistema de diseño y navegación.
   - [x] Comunicación entre frontend y backend.
   - [x] Módulo básico de proyectos y contratos compartidos.
-  - [ ] Gestión común de producciones de reel, historia y carrusel.
+  - [x] Gestión básica común de producciones de reel, historia y carrusel.
+  - [x] Integración entre Projects y Productions.
+  - [x] Navegación contextual y acceso a Inicio desde la marca.
   - [ ] Modelo común de composición y persistencia de borradores.
   - [ ] Importación directa de recursos y editor visual compartido.
   - [ ] Validación temprana de fidelidad entre previsualización y render.

@@ -4,11 +4,11 @@ Backend y API REST de Kinetik, desarrollado con NestJS y TypeScript como parte d
 
 ## Estado de implementación
 
-La infraestructura inicial del backend está implementada.
+La infraestructura del backend y los módulos básicos de Projects y Productions están implementados.
 
 Actualmente proporciona configuración validada del entorno, conexión con PostgreSQL, infraestructura de migraciones, comprobación de disponibilidad y pruebas automatizadas.
 
-Los módulos funcionales de proyectos, contenido, producción, biblioteca y procesamiento se incorporarán incrementalmente. La infraestructura actual no implementa todavía edición, generación de medios, trabajos persistentes, lotes ni despliegue cloud.
+Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. Los módulos de composición, borradores, biblioteca, procesamiento, versiones multimedia, lotes y despliegue cloud permanecen pendientes.
 
 ## Stack tecnológico
 
@@ -32,6 +32,9 @@ Los módulos funcionales de proyectos, contenido, producción, biblioteca y proc
 | `src/config/` | Configuración y validación de variables de entorno. |
 | `src/database/` | Opciones de persistencia y DataSource de desarrollo y pruebas. |
 | `src/health/` | Comprobación de disponibilidad del backend y PostgreSQL. |
+| `src/projects/` | Dominio, aplicación, persistencia y API REST de proyectos. |
+| `src/productions/` | Dominio, aplicación, persistencia y API REST de producciones. |
+| `../../packages/contracts/` | Contratos Zod y tipos compartidos. |
 | `tests/unit/` | Pruebas unitarias. |
 | `tests/e2e/` | Pruebas de extremo a extremo. |
 | `../../database/migrations/` | Migraciones versionadas del esquema PostgreSQL. |
@@ -208,6 +211,14 @@ PostgreSQL debe estar disponible para completar la inicialización del backend.
 | --- | --- | --- |
 | GET | `/` | Comprobación básica del servidor. |
 | GET | `/health` | Comprobación de disponibilidad del backend y PostgreSQL. |
+| POST | `/projects` | Crear proyecto. |
+| GET | `/projects` | Listar proyectos. |
+| GET | `/projects/:id` | Consultar proyecto. |
+| POST | `/productions` | Crear producción. |
+| GET | `/productions` | Listar producciones. |
+| GET | `/productions?projectId=UUID` | Filtrar por proyecto. |
+| GET | `/productions/:id` | Consultar producción. |
+| PATCH | `/productions/:id` | Cambiar nombre de producción. |
 
 ### GET /
 
@@ -262,6 +273,38 @@ Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:3000/health"
 ```
 
 La respuesta esperada con PostgreSQL disponible contiene `status: ok` y `database: up`.
+
+### Projects
+
+Los contratos se definen en `@kinetik/contracts`. La creación devuelve HTTP 201; el listado y la consulta devuelven HTTP 200. Los identificadores inválidos producen HTTP 400 y los proyectos inexistentes HTTP 404. La edición y el archivado de proyectos mediante la API permanecen pendientes.
+
+### Productions
+
+`POST /productions` recibe `projectId`, `name` y `contentType`. Los tipos admitidos son REEL, STORY y CAROUSEL.
+
+`GET /productions` admite un filtro opcional `projectId`. Un UUID válido sin producciones asociadas devuelve una lista vacía.
+
+`PATCH /productions/:id` recibe `name`. No permite modificar el tipo de contenido ni el proyecto asociado.
+
+| Código HTTP | Resultado |
+| --- | --- |
+| 200 | Consulta o cambio de nombre satisfactorio. |
+| 201 | Producción creada. |
+| 400 | Identificador, filtro o solicitud inválidos. |
+| 404 | Producción o proyecto asociado inexistente, según la operación. |
+| 409 | Proyecto asociado archivado. |
+
+La creación y el cambio de nombre requieren un proyecto activo. Las consultas de producciones existentes de proyectos archivados permanecen disponibles.
+
+Las respuestas incluyen `id`, `projectId`, `name`, `contentType`, `createdAt` y `updatedAt`. Los controladores validan entradas y respuestas mediante los contratos compartidos y serializan fechas en ISO 8601.
+
+Los endpoints funcionales de Projects y Productions utilizan `Cache-Control: no-store`.
+
+### Persistencia de producciones
+
+La migración `1796735291529-CreateProductions.js` crea la tabla `productions`, con identificador UUID, proyecto obligatorio, nombre de hasta 120 caracteres, tipo de contenido y fechas.
+
+La clave foránea utiliza `ON DELETE RESTRICT`. Existen restricciones de nombre no vacío, tipo de contenido y coherencia de fechas, además de un índice sobre `project_id`.
 
 ## Comunicación con el frontend
 
@@ -318,16 +361,21 @@ El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desa
 
 ### Inventario de pruebas
 
-Última validación: 6 de diciembre de 2026.
+Última validación integral: 8 de diciembre de 2026.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
 | Configuración del entorno | 24 |
-| Opciones de persistencia | 6 |
+| Opciones de persistencia | 7 |
 | AppController | 1 |
 | HealthService | 3 |
-| Pruebas E2E | 6 |
-| Total | 40 |
+| Projects: dominio | 10 |
+| Projects: casos de uso | 10 |
+| Productions: dominio | 31 |
+| Productions: casos de uso | 33 |
+| Subtotal unitarias | 119 |
+| Pruebas E2E | 85 |
+| Total | 204 |
 
 Las pruebas de HealthService comprueban una conexión disponible, un DataSource no inicializado y un fallo durante la consulta.
 
@@ -341,11 +389,23 @@ El backend se desarrolla como un monolito modular, siguiendo las decisiones esta
 
 La persistencia utiliza PostgreSQL y TypeORM, con configuraciones independientes para desarrollo y pruebas.
 
-La infraestructura de migraciones está centralizada y los cambios del esquema se incorporarán junto con los módulos funcionales correspondientes.
+La infraestructura de migraciones está centralizada. Projects y Productions cuentan con entidades de persistencia y migraciones versionadas, aplicadas en desarrollo y pruebas.
 
 El módulo Health separa la responsabilidad HTTP del controlador y la comprobación de disponibilidad realizada por el servicio.
 
 Los motores multimedia y las operaciones de procesamiento se integrarán incrementalmente mediante los mecanismos definidos en la especificación de ingeniería.
+
+### Módulos funcionales implementados
+
+Projects y Productions se organizan en capas de dominio, aplicación, infraestructura de persistencia y presentación HTTP.
+
+Los casos de uso dependen de contratos de repositorio. Las implementaciones TypeORM se proporcionan mediante inyección de dependencias.
+
+Productions consulta la existencia y el estado del proyecto asociado para validar las operaciones de escritura.
+
+Los contratos compartidos protegen la estructura de solicitudes y respuestas; el dominio y las restricciones SQL mantienen las reglas e integridad correspondientes.
+
+Las pruebas E2E verifican persistencia, restricciones SQL y operaciones HTTP de ambos módulos. Los escenarios de errores internos utilizan fallos simulados.
 
 ### Responsabilidades previstas
 

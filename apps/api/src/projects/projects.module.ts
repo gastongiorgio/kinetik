@@ -35,6 +35,7 @@ import { ProjectsController } from './presentation/projects.controller.js';
       useFactory: (repository: TypeOrmProjectRepository) =>
         new ListProjectsUseCase(repository)
     }
-  ]
+  ],
+  exports: [GetProjectUseCase]
 })
 export class ProjectsModule {}
