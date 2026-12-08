@@ -9,9 +9,11 @@ import { ListProductionsUseCase } from './application/use-cases/list-productions
 import { RenameProductionUseCase } from './application/use-cases/rename-production.use-case.js';
 import { ProductionEntity } from './infrastructure/persistence/production.entity.js';
 import { TypeOrmProductionRepository } from './infrastructure/persistence/typeorm-production.repository.js';
+import { ProductionsController } from './presentation/productions.controller.js';
 
 @Module({
   imports: [ProjectsModule],
+  controllers: [ProductionsController],
   providers: [
     {
       provide: TypeOrmProductionRepository,
