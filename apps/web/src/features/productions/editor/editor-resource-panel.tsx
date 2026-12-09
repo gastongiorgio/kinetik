@@ -67,7 +67,7 @@ function ResourceItem({ asset }: { asset: MediaAsset }) {
 
   return (
     <li className="min-w-0 overflow-hidden rounded-lg border bg-field-surface">
-      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-canvas">
+      <div className="flex aspect-4/3 items-center justify-center overflow-hidden bg-canvas">
         {available && mediaType === 'IMAGE' && !previewFailed ? (
           <img
             src={getMediaAssetContentUrl(asset.id)}
