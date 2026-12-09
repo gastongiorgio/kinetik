@@ -1,10 +1,32 @@
+import { isAbsolute, parse, resolve } from 'node:path';
+
 import { z } from 'zod';
+
+const MAX_MEDIA_IMPORT_BYTES = 536_870_912;
 
 const portSchema = z
   .string()
   .regex(/^\d+$/)
   .transform(Number)
   .pipe(z.number().int().min(1).max(65535));
+
+const storageRootSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) =>
+      isAbsolute(value) && resolve(value) !== parse(resolve(value)).root,
+    {
+      message: 'Invalid media storage root.'
+    }
+  );
+
+const mediaImportLimitSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(MAX_MEDIA_IMPORT_BYTES));
 
 export const envSchema = z.object({
   NODE_ENV: z
@@ -15,7 +37,9 @@ export const envSchema = z.object({
   DB_PORT: portSchema.default(5432),
   DB_NAME: z.string().trim().min(1),
   DB_USER: z.string().trim().min(1),
-  DB_PASSWORD: z.string().min(1)
+  DB_PASSWORD: z.string().min(1),
+  MEDIA_STORAGE_ROOT: storageRootSchema.optional(),
+  MEDIA_MAX_IMPORT_BYTES: mediaImportLimitSchema.default(MAX_MEDIA_IMPORT_BYTES)
 });
 
 export type EnvironmentVariables = z.infer<typeof envSchema>;

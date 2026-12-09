@@ -40,6 +40,9 @@ src/
 │   ├── composition-resources.schema.ts
 │   ├── composition-safe-area.schema.ts
 │   └── composition-document.schema.ts
+├── resources/
+│   ├── media-asset.schema.ts
+│   └── media-asset-http.schema.ts
 └── index.ts
 
 tests/
@@ -64,6 +67,30 @@ Los esquemas reutilizan `compositionDocumentSchema` y rechazan propiedades no ad
 La compatibilidad con la producción asociada, el estado del proyecto y la concurrencia requieren comprobaciones del backend.
 
 La revisión del borrador es independiente de `schemaVersion`: la primera identifica cambios del documento editable y la segunda identifica la estructura admitida del contrato.
+
+## Contratos de recursos multimedia
+
+`media-asset.schema.ts` define los contratos de identidad lógica del recurso, archivo multimedia, ámbitos, metadatos técnicos, disponibilidad e importación.
+
+| Contrato | Responsabilidad |
+| --- | --- |
+| `mediaAssetSchema` | Representación compartida de un recurso multimedia. |
+| `mediaAssetListSchema` | Listado de recursos. |
+| `mediaAssetQuerySchema` | Contexto de proyecto o producción, tipo multimedia y búsqueda. |
+| `importMediaAssetSchema` | Metadatos de una importación. |
+| `mediaAssetUploadMetadataSchema` | Metadatos multipart, incluido el nombre original del archivo. |
+| `mediaImportCapabilitiesSchema` | Límite efectivo de tamaño comunicado por la API. |
+| `mediaDraftReferenceSchema` | Referencia a un borrador afectado por una eliminación. |
+| `mediaAssetDeletionImpactSchema` | Identificación del recurso, archivo, borradores afectados y token. |
+| `mediaAssetDeletionConfirmationSchema` | Confirmación explícita de la eliminación. |
+
+Los ámbitos discriminados son `GLOBAL`, `PROJECT` y `PRODUCTION`. Los metadatos técnicos se discriminan mediante `IMAGE`, `VIDEO` y `AUDIO`. El archivo conserva identidad, tamaño, SHA-256, nombre original, disponibilidad y fecha de creación.
+
+Los estados de disponibilidad son `AVAILABLE`, `DELETION_PENDING` y `DELETED`.
+
+Los contratos HTTP no exponen las rutas físicas ni las claves privadas de almacenamiento. La validación estructural de los metadatos no reemplaza la inspección real del contenido ni las comprobaciones de persistencia y disponibilidad del backend.
+
+Las referencias de CompositionDocument utilizan la identidad del archivo (`assetFileId`), diferenciada de la identidad lógica del recurso y del identificador interno de la referencia en la composición.
 
 ## Modelo común de composición
 
@@ -343,7 +370,7 @@ pnpm check
 pnpm git:check:poc
 ```
 
-### Evidencia al 8 de diciembre de 2026
+### Evidencia al 9 de diciembre de 2026
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -357,9 +384,14 @@ pnpm git:check:poc
 | Composition — Safe area | 59 |
 | Composition — Document | 87 |
 | ProductionDraft | 64 |
-| Total | 651 |
+| Resources: contratos multimedia | 171 |
+| Resources: contratos HTTP | 31 |
+| Resources: capacidades de importación | 11 |
+| Total | 864 |
 
 La validación local del commit `a767cb5` aprobó las 651 pruebas de contratos compartidos. Como referencia histórica, la validación integral del commit `4402a17` aprobó 1112 pruebas del monorepositorio.
+
+La validación local de la issue #14, registrada en el commit `e28939d`, aprobó 864 pruebas de contratos compartidos, con 213 casos adicionales correspondientes a Resources.
 
 La cantidad de pruebas no representa una medición porcentual de cobertura.
 

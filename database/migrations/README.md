@@ -35,8 +35,9 @@ TypeORM registra las migraciones ejecutadas en la tabla `migrations`.
 | `1796601600000-CreateProjects.js` | Creación de la tabla de proyectos. |
 | `1796735291529-CreateProductions.js` | Creación de la tabla de producciones. |
 | `1796772900000-CreateProductionDrafts.js` | Creación de la tabla de borradores de composición. |
+| `1796820000000-CreateMediaAssets.js` | Creación de las tablas de recursos y archivos multimedia, ámbitos y restricciones relacionales. |
 
-Las tres migraciones se encuentran aplicadas en desarrollo y pruebas, según la validación del 8 de diciembre de 2026.
+Las cuatro migraciones se encuentran aplicadas en desarrollo y pruebas, según la validación del 9 de diciembre de 2026.
 
 ### Tabla productions
 
@@ -84,6 +85,22 @@ La clave primaria garantiza un único borrador por producción. El contrato comp
 
 La reversión elimina la tabla `production_drafts` y sus datos. Revisar el impacto y realizar una copia de seguridad cuando corresponda.
 
-Las tablas de versiones, recursos y trabajos se incorporarán incrementalmente.
+### Tablas media_assets y asset_files
+
+La migración `1796820000000-CreateMediaAssets.js` separa la identidad lógica del recurso de la identidad de su archivo.
+
+`media_assets` registra identificador UUID, ámbito, relaciones opcionales con proyecto y producción, nombre, descripción, origen, información de licencia y fechas.
+
+`asset_files` registra identificador UUID, relación con el recurso, clave de almacenamiento, nombre original, tamaño en bytes, SHA-256, metadatos técnicos JSONB, disponibilidad y fecha de creación.
+
+Las restricciones garantizan la coherencia entre el ámbito y sus relaciones. Los recursos exclusivos de una producción utilizan una referencia compuesta que comprueba su pertenencia al proyecto indicado. Las claves foráneas restringen eliminaciones relacionales incompatibles.
+
+La implementación actual admite un archivo por recurso mediante una restricción de unicidad. La clave de almacenamiento también es única. El checksum no es una clave única global: distintos recursos pueden contener los mismos bytes.
+
+La eliminación física conserva las filas y actualiza la disponibilidad del archivo. PostgreSQL no contiene los binarios multimedia.
+
+La reversión de esta migración elimina las tablas y sus metadatos, pero no constituye un mecanismo de eliminación coordinada de archivos externos. Revisar y respaldar los datos antes de ejecutar operaciones destructivas.
+
+Las tablas de versiones, trabajos, reservas activas y ejecuciones de herramientas se incorporarán incrementalmente.
 
 Consultar el estado de las migraciones mediante `pnpm db:status` y `pnpm db:status:test`.

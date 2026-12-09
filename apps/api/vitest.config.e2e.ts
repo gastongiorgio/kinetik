@@ -11,7 +11,9 @@ if (!testEnv.DB_PASSWORD) {
 }
 
 export default defineConfig({
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true
+  },
   test: {
     globals: true,
     root: './',
@@ -23,7 +25,8 @@ export default defineConfig({
       DB_PORT: '5432',
       DB_NAME: 'kinetik_test',
       DB_USER: 'kinetik_test',
-      DB_PASSWORD: testEnv.DB_PASSWORD
+      DB_PASSWORD: testEnv.DB_PASSWORD,
+      MEDIA_MAX_IMPORT_BYTES: '1048576'
     }
   }
 });

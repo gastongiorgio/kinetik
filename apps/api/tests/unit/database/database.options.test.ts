@@ -2,6 +2,8 @@ import { createDatabaseOptions } from '../../../src/database/database.options.js
 import { ProductionEntity } from '../../../src/productions/infrastructure/persistence/production.entity.js';
 import { ProjectEntity } from '../../../src/projects/infrastructure/persistence/project.entity.js';
 import { ProductionDraftEntity } from '../../../src/productions/infrastructure/persistence/production-draft.entity.js';
+import { MediaAssetEntity } from '../../../src/resources/infrastructure/persistence/media-asset.entity.js';
+import { AssetFileEntity } from '../../../src/resources/infrastructure/persistence/asset-file.entity.js';
 
 const databaseConfig = {
   DB_HOST: '127.0.0.1',
@@ -38,7 +40,9 @@ describe('createDatabaseOptions', () => {
     expect(options.entities).toEqual([
       ProjectEntity,
       ProductionEntity,
-      ProductionDraftEntity
+      ProductionDraftEntity,
+      MediaAssetEntity,
+      AssetFileEntity
     ]);
   });
 

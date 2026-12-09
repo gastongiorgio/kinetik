@@ -28,7 +28,7 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
 
-La infraestructura de la aplicación web, los módulos básicos de Projects y Productions, el contrato común de composición multimedia y la persistencia de borradores con control de revisión están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
+La infraestructura de la aplicación web, los módulos básicos de Projects y Productions, el contrato común de composición multimedia, la persistencia de borradores con control de revisión y la biblioteca de recursos multimedia están implementados. El próximo hito es `v0.2.0`, primera aplicación web utilizable para la producción multimedia, con un flujo completo de reels como objetivo y capacidades compartidas de historias y carruseles incorporadas progresivamente.
 
 ### Infraestructura implementada
 
@@ -96,6 +96,31 @@ La API permite crear, consultar y actualizar un borrador editable por producció
 La integración de borradores con el frontend, el editor interactivo, la resolución física de recursos, el historial de versiones, la vista previa, el renderizado y la exportación permanecen pendientes.
 
 Consultar la [documentación de la API](apps/api/README.md) para conocer los contratos HTTP y las restricciones de persistencia.
+
+### Biblioteca de recursos multimedia
+
+La biblioteca permite importar, organizar, buscar, filtrar, seleccionar, previsualizar y eliminar imágenes, videos y audios mediante la interfaz web.
+
+- Copias gestionadas independientes de los archivos originales.
+- Almacenamiento físico configurable fuera del repositorio y PostgreSQL.
+- Validación de contenido mediante Sharp y FFprobe, metadatos técnicos y SHA-256.
+- Recursos globales, asociados a proyectos y exclusivos de producciones; este último ámbito está disponible mediante la API.
+- Importación de hasta 512 MiB por archivo de manera predeterminada, configurable desde el backend.
+- Entrega de contenido mediante streaming HTTP y solicitudes parciales de bytes.
+- Eliminación definitiva con confirmación de impacto, conservación de metadatos históricos y reintento de eliminaciones pendientes.
+- Integración mediante Axios, TanStack Query y contratos Zod compartidos.
+
+La biblioteca no modifica los archivos originales. La edición multimedia independiente, la papelera, la restauración de archivos eliminados y la integración directa con el editor permanecen pendientes.
+
+### Validación de recursos multimedia
+
+Validación local de la issue #14, 9 de diciembre de 2026, código registrado en el commit `e28939d`: 864 pruebas de Contracts, 397 unitarias de API, 251 E2E de API y 214 de Web aprobadas (1726 en total). Se incorporaron 586 casos respecto del inventario anterior.
+
+El inventario acumulado de la validación integral comprende 1914 casos, incluidos los 188 de la POC previamente validados o inventariados. La POC permanece intacta respecto de `v0.1.0`; su suite no se volvió a ejecutar durante esta validación específica.
+
+Se comprobó manualmente la importación y reproducción de imágenes, audio WAV y video MP4, incluido un archivo de video de aproximadamente diez minutos y 459 MB reportados por el operador. Se verificaron los ámbitos de biblioteca, la eliminación y la configuración efectiva del límite de importación.
+
+La validación integral local del 9 de diciembre de 2026 aprobó los 1914 casos, sin fallos ni omisiones. Las cuatro migraciones están aplicadas en desarrollo y pruebas. La integración continua del pull request permanece pendiente.
 
 ### Integración continua
 
@@ -262,7 +287,8 @@ El frontend y el backend están restringidos a la interfaz loopback.
 - pnpm 12.16.1.
 - PostgreSQL 17.
 - Git.
-- Herramientas multimedia y dependencias adicionales según las necesidades de la POC.
+- FFprobe disponible en PATH para la inspección de audio y video.
+- FFmpeg y dependencias adicionales según las necesidades de procesamiento multimedia y de la POC.
 
 Los requisitos específicos de FFmpeg, HyperFrames, Qwen3-TTS, Whisper.cpp y otros motores se encuentran en sus respectivas guías de integración.
 
@@ -399,8 +425,9 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Integración entre Projects y Productions.
   - [x] Navegación contextual y acceso a Inicio desde la marca.
   - [x] Modelo común de composición multimedia.
-  - [ ] Persistencia de borradores y control de revisión.
-  - [ ] Importación directa de recursos y editor visual compartido.
+  - [x] Persistencia de borradores y control de revisión.
+  - [x] Biblioteca básica, importación, previsualización y gestión de recursos.
+  - [ ] Importación directa desde el editor y editor visual compartido.
   - [ ] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
   - [ ] Historias estáticas y carruseles básicos, según viabilidad y sin bloquear el primer flujo completo de reels.

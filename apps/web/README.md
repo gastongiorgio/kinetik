@@ -6,7 +6,7 @@ Su objetivo es proporcionar una interfaz de trabajo común para edición visual,
 
 ## Estado de implementación
 
-La infraestructura del frontend y los workspaces básicos de Projects y Productions están implementados.
+La infraestructura del frontend, los workspaces básicos de Projects y Productions y la biblioteca multimedia están implementados.
 
 Actualmente incluye un sistema de diseño compartido, navegación tipada y contextual, temas claro y oscuro persistentes, gestión básica de proyectos y producciones y comunicación HTTP con el backend mediante contratos Zod compartidos.
 
@@ -300,6 +300,48 @@ El contrato común de composición multimedia está implementado en `@kinetik/co
 
 El backend dispone de persistencia de borradores con control de revisión mediante la API REST. Su integración con el frontend y el editor interactivo, la generación multimedia y la exportación permanecen pendientes.
 
+### Biblioteca de recursos
+
+La ruta `/resources` proporciona un espacio de trabajo para importar, organizar, buscar, filtrar, seleccionar, previsualizar y eliminar recursos multimedia.
+
+#### Importación
+
+Abrir el formulario Importar recurso, seleccionar un archivo, definir su nombre y elegir el ámbito de almacenamiento. La descripción y la información de licencia son opcionales.
+
+El formulario consulta `GET /assets/capabilities` para mostrar el límite de importación efectivo y rechazar archivos demasiado grandes antes de transmitirlos. Si no puede verificar la configuración, impide iniciar la transferencia y permite reintentar la consulta.
+
+El progreso distingue el envío de bytes del procesamiento posterior del servidor. Alcanzar el 100 % de transferencia no implica que la importación haya terminado. La confirmación se recibe después de la inspección y persistencia.
+
+#### Ámbitos y filtros
+
+- Biblioteca global: muestra los recursos compartidos entre proyectos.
+- Biblioteca de proyecto: incluye los globales y los propios del proyecto seleccionado, sin incluir recursos de otros proyectos.
+- Recursos exclusivos de producción: disponibles en la API; su integración visual se realizará desde el futuro editor.
+
+La búsqueda admite el nombre del recurso y del archivo original. Los filtros permiten seleccionar imágenes, videos y audios. Una importación confirmada ajusta el contexto del catálogo y selecciona el recurso.
+
+#### Previsualización
+
+Las imágenes utilizan miniaturas con carga diferida de los archivos originales gestionados. Audio y video utilizan reproductores nativos, sin descargar previamente el archivo completo mediante Axios. El navegador puede solicitar rangos de bytes para la reproducción.
+
+El panel de detalle presenta las características técnicas, ámbito, descripción, licencia, identificadores y SHA-256.
+
+La reproducción depende de las capacidades del navegador. No existen todavía miniaturas optimizadas de video, proxies de edición ni garantías de reproducción universal.
+
+#### Eliminación
+
+La confirmación informa los borradores afectados y advierte que el borrado de la copia gestionada es definitivo. El archivo original externo no se modifica.
+
+Los recursos eliminados desaparecen del catálogo, pero conservan sus metadatos históricos. La consulta por ID permite recuperar información y retomar eliminaciones pendientes. Se recuerda localmente el identificador de la última eliminación iniciada; esto no constituye un listado completo de operaciones pendientes ni una papelera de reciclaje.
+
+#### Estado de consultas
+
+TanStack Query administra las consultas, la separación de cachés por contexto y filtros, la invalidación de listados y la actualización de detalles después de las mutaciones.
+
+Ante una respuesta fallida se vuelve a consultar el estado persistido cuando corresponde. Las importaciones y eliminaciones no se reintentan automáticamente. Una transferencia interrumpida puede haber sido procesada por el servidor.
+
+El timeout específico de importación es de 120 segundos. No constituye un límite de duración de los videos.
+
 ## Comandos
 
 Todos los comandos se ejecutan desde la raíz del repositorio.
@@ -334,16 +376,20 @@ Las pruebas que utilizan TanStack Query disponen de clientes independientes y si
 
 Las pruebas de componentes no requieren iniciar el backend ni PostgreSQL.
 
+Las pruebas de Resources simulan las respuestas HTTP y verifican la integración del formulario, las consultas, los reproductores nativos, los filtros, la eliminación, la recuperación y los límites de importación. jsdom no realiza una reproducción audiovisual real.
+
+La importación y reproducción de imágenes, audio WAV y videos MP4 se verificaron adicionalmente mediante uso manual de la aplicación local.
+
 ### Inventario de pruebas
 
-Última validación integral: 8 de diciembre de 2026.
+Última validación local del frontend: 9 de diciembre de 2026, código del commit `e28939d`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
 | App | 2 |
 | Button | 5 |
 | Theme | 6 |
-| Router | 11 |
+| Router | 12 |
 | ConnectionStatus | 5 |
 | Projects: cliente HTTP | 9 |
 | Projects: hooks | 5 |
@@ -352,7 +398,10 @@ Las pruebas de componentes no requieren iniciar el backend ni PostgreSQL.
 | Productions: hooks | 19 |
 | Productions: workspace | 25 |
 | Integración y navegación contextual | 13 |
-| Total | 133 |
+| Resources: cliente HTTP | 37 |
+| Resources: hooks | 18 |
+| Resources: workspace | 25 |
+| Total | 214 |
 
 Las pruebas verifican el renderizado inicial, las interacciones de componentes, la persistencia del tema, la navegación, los estados de error y la disponibilidad del backend.
 

@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.10 — seguimiento de implementación | Projects, Productions, Composition y persistencia de borradores implementados; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
+| 1.11 — seguimiento de implementación | Projects, Productions, Composition, persistencia de borradores y biblioteca multimedia básica implementados; desarrollo de v0.2.0 en curso | 9 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. Los restantes módulos multimedia y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. El editor interactivo, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -37,6 +37,8 @@ Edición 1.8 | 08/12/2026 | Seguimiento técnico de Productions, contratos compa
 Edición 1.9 | 08/12/2026 | Implementación del contrato común de composición multimedia, modalidades estáticas y temporales, elementos visuales, escenas, páginas, pistas globales, referencias multimedia, zonas seguras y validación transversal. Se incorporan 522 pruebas de contratos y se registra la validación integral de 1112 pruebas. La persistencia de borradores y las capacidades operativas del editor permanecen pendientes.
 
 Edición 1.10 | 08/12/2026 | Seguimiento de implementación de ProductionDraft, persistencia JSONB, control optimista de revisión, restricciones de escritura y endpoints REST. Se incorporan 216 pruebas automatizadas y se registra la validación local de Contracts y API. Se incorpora el seguimiento de integración continua. Se conservan los requisitos, decisiones y roadmap de v1.9.
+
+Edición 1.11 | 09/12/2026 | Implementación de Resources mediante contratos compartidos, dominio, persistencia PostgreSQL, almacenamiento gestionado, inspección multimedia, casos de uso, endpoints REST y biblioteca web. Se incorporan 586 casos automatizados y se registra la validación local y funcional de la issue #14. Se precisan las restricciones actuales de importación, eliminación y recuperación. Se conservan los requisitos y el roadmap aprobados.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -715,6 +717,46 @@ Las migraciones de Projects, Productions y ProductionDrafts están aplicadas en 
 
 Las 24 pruebas históricas de navegador de la POC no se incluyen en esta ejecución integral.
 
+#### Biblioteca multimedia: implementación de la issue #14
+
+Resources incorpora contratos Zod compartidos, identidad lógica MediaAsset, identidad física AssetFile, repositorio TypeORM, almacenamiento local mediante claves portables, inspección con Sharp y FFprobe, servicios de aplicación, API REST y biblioteca web.
+
+La migración de medios se encuentra aplicada en las bases de desarrollo y pruebas. El modelo físico actual comprende `media_assets` y `asset_files`, con un archivo por recurso, ámbitos global, proyecto y producción, restricciones de integridad relacional y conservación de metadatos históricos.
+
+Las importaciones generan copias gestionadas y calculan SHA-256 durante la preparación del archivo. Se admite PNG, JPEG y WebP estático; MP4 H.264 con AAC opcional; MP3, WAV PCM compatible y M4A AAC. El límite predeterminado es de 512 MiB por archivo, configurable desde el backend. La interfaz consulta el límite efectivo antes de transmitir los bytes. No existe un límite independiente de duración audiovisual en la importación.
+
+La entrega de contenido utiliza streaming y rangos HTTP. La biblioteca ofrece búsqueda, filtros por proyecto y tipo multimedia, selección, previsualización, metadatos técnicos y registro opcional de licencia y procedencia. El ámbito exclusivo de producción está disponible en la API; su integración visual directa permanece pendiente del editor.
+
+La eliminación requiere consultar los borradores afectados y confirmar el impacto vigente. El ciclo AVAILABLE, DELETION_PENDING y DELETED permite registrar intención, reintentar fallos físicos y conservar información histórica. Se elimina definitivamente la copia gestionada y no el original externo. No se implementa todavía una papelera ni restauración de bytes eliminados.
+
+La implementación satisface las capacidades iniciales de RF-15 y RF-16 y la eliminación confirmada de RF-18. No completa todavía RF-17, la integración directa con el editor, las reservas de archivos por trabajos activos ni RF-19, cuya independencia de salidas se validará con el renderizado y la exportación.
+
+#### Evidencia de validación de Resources
+
+La validación local del 9 de diciembre de 2026 corresponde al código registrado en el commit `e28939d`.
+
+| Suite | Casos aprobados |
+| --- | ---: |
+| Contracts | 864 |
+| API unitarias | 397 |
+| API E2E | 251 |
+| Web | 214 |
+| Total ejecutado | 1726 |
+
+El inventario acumulado de la validación integral comprende 1914 casos, incluidos los 188 casos de la POC. Se incorporaron 586 casos respecto de la línea base anterior de 1328. La POC no se volvió a ejecutar en esta validación específica; se verificó su integridad respecto de v0.1.0. La validación integral local del 9 de diciembre de 2026 aprobó los 1914 casos, sin fallos ni omisiones, incluida la prueba de cancelación de procesos de Windows. Las cuatro migraciones están aplicadas en desarrollo y pruebas. La ejecución del workflow de integración continua permanece pendiente.
+
+La comprobación manual acreditó importación, previsualización y reproducción de imágenes, audio WAV y videos MP4, incluido un video de aproximadamente diez minutos y tamaño reportado de 459 MB. Se verificaron el límite efectivo configurable, la separación de contextos y la eliminación confirmada desde la interfaz.
+
+La compilación web produjo 597,74 kB de JavaScript principal minificado y 185,48 kB comprimidos con gzip. Se conserva la advertencia no bloqueante de Vite y se difiere su optimización.
+
+#### Limitaciones y mejoras derivadas
+
+La inspección audiovisual no realiza una decodificación completa de todos los fotogramas. La reproducción depende de las capacidades del navegador. No se recalcula el hash en cada entrega de contenido. Las operaciones de almacenamiento contemplan compensaciones y reintentos, pero no un reconciliador general frente a interrupciones abruptas. No existen aún cuotas globales, reservas de trabajos activos ni miniaturas optimizadas.
+
+Como mejoras propuestas para la biblioteca avanzada de v0.4.0, evaluar papelera y restauración conservando la identidad de los archivos, listado de eliminaciones pendientes, simplificación de controles de actualización, edición de metadatos y generación de recursos derivados mediante herramientas independientes.
+
+El recorte temporal no destructivo de video y audio, el posicionamiento y la transformación visual se abordarán dentro de las capacidades básicas del editor de v0.2.0 según los criterios de cada unidad funcional. La extracción de fragmentos como archivos reutilizables y otras operaciones de conversión o compresión se abordarán mediante las herramientas independientes previstas. Estas propuestas no incorporan funcionalidades avanzadas adicionales como condición para cerrar la issue #14.
+
 Estos resultados acreditan los comportamientos técnicos comprobados, no el funcionamiento del editor ni la aceptación integral del MVP.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
@@ -1037,7 +1079,8 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Sistema visual y navegación contextual | Base implementada; refinamiento pendiente. |
 | Contrato común de composición | Implementado y validado para los tres formatos. |
 | Persistencia de borradores y control de revisión | Implementado y validado mediante la API. |
-| Importación directa de recursos multimedia | Siguiente unidad funcional, issue #14. |
+| Biblioteca básica e importación de recursos multimedia | Implementada y validada localmente, issue #14; integración pendiente. |
+| Importación directa desde el editor | Pendiente de integración con el editor visual. |
 | Editor visual e integración de borradores con el frontend | Pendiente. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |

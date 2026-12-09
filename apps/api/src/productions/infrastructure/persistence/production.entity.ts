@@ -33,6 +33,12 @@ export const ProductionEntity = new EntitySchema<ProductionSnapshot>({
       precision: 3
     }
   },
+  uniques: [
+    {
+      name: 'UQ_productions_id_project_id',
+      columns: ['id', 'projectId']
+    }
+  ],
   checks: [
     {
       name: 'CHK_productions_name',

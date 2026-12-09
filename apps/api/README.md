@@ -10,7 +10,7 @@ Actualmente proporciona configuración validada del entorno, conexión con Postg
 
 Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. El contrato común de composición multimedia está implementado en `@kinetik/contracts` e integrado con la persistencia de borradores de Productions. La API permite crear, consultar y actualizar composiciones mediante JSONB y control de revisión.
 
-La biblioteca, el procesamiento multimedia, las versiones históricas, los lotes y el despliegue cloud permanecen pendientes.
+La biblioteca multimedia básica está implementada mediante el módulo Resources. El procesamiento de edición y generación, las versiones históricas, los lotes y el despliegue cloud permanecen pendientes.
 
 ## Stack tecnológico
 
@@ -64,6 +64,17 @@ Las variables se cargan mediante ConfigModule y se validan con Zod antes de inic
 Los archivos `.env` y `.env.test` son privados y no deben incorporarse al control de versiones.
 
 Las pruebas E2E utilizan variables de entorno independientes de la configuración local.
+
+### Configuración multimedia
+
+| Variable | Valor predeterminado | Restricción |
+| --- | --- | --- |
+| `MEDIA_MAX_IMPORT_BYTES` | `536870912` (512 MiB) | Entero entre 1 y 536870912 bytes. |
+| `MEDIA_STORAGE_ROOT` | `kinetik-data` dentro del directorio personal del usuario | Ruta absoluta opcional; no se admite la raíz del sistema de archivos. |
+
+Configurar los valores efectivos en `apps/api/.env`, no en `.env.example`. Reiniciar el backend después de modificar la configuración.
+
+El endpoint `GET /assets/capabilities` comunica el límite efectivo. Las pruebas E2E utilizan un límite independiente de 1 MiB y almacenamiento temporal aislado.
 
 ## Base de datos
 
@@ -224,6 +235,13 @@ PostgreSQL debe estar disponible para completar la inicialización del backend.
 | POST | `/productions/:id/draft` | Crear borrador de composición. |
 | GET | `/productions/:id/draft` | Consultar borrador de composición. |
 | PUT | `/productions/:id/draft` | Actualizar el borrador con control de revisión. |
+| POST | `/assets` | Importar un recurso mediante multipart. |
+| GET | `/assets` | Listar recursos disponibles según ámbito y filtros. |
+| GET | `/assets/capabilities` | Consultar el límite efectivo de importación. |
+| GET | `/assets/:id` | Consultar los metadatos actuales o históricos. |
+| GET | `/assets/:id/content` | Entregar contenido multimedia por streaming HTTP. |
+| GET | `/assets/:id/deletion-impact` | Consultar borradores afectados y token de confirmación. |
+| DELETE | `/assets/:id` | Ejecutar una eliminación confirmada o reintentar una pendiente. |
 
 ### GET /
 
@@ -350,6 +368,68 @@ Los proyectos archivados permiten consultas, pero no creación ni actualización
 
 La disponibilidad física de recursos, sus permisos, la fidelidad del renderizado y el tamaño máximo adecuado de las solicitudes HTTP requieren validaciones posteriores. Los borradores no representan versiones históricas ni resultados renderizados.
 
+### Recursos multimedia
+
+El módulo Resources separa dominio, aplicación, persistencia, almacenamiento, inspección y presentación HTTP. `MediaAsset` identifica el recurso lógico y `AssetFile` identifica su contenido físico. La implementación actual conserva una identidad de archivo por recurso y no sobrescribe sus bytes.
+
+La importación recibe una petición multipart con un campo `metadata` que contiene JSON validado mediante `mediaAssetUploadMetadataSchema`, y un único campo binario `file`. Los metadatos incluyen nombre, nombre original del archivo, ámbito, descripción y licencia cuando corresponda.
+
+La API admite los siguientes ámbitos:
+
+- `GLOBAL`: recurso compartido entre proyectos.
+- `PROJECT`: recurso asociado a un proyecto.
+- `PRODUCTION`: recurso exclusivo de una producción perteneciente al proyecto indicado.
+
+Las escrituras requieren un proyecto activo cuando corresponda. Los listados admiten `projectId`, `productionId`, `mediaType` y `search`. Un listado sin contexto devuelve recursos globales; con proyecto incluye globales y propios del proyecto; con producción incorpora también los exclusivos de esa producción. Los recursos no disponibles quedan excluidos del listado.
+
+#### Formatos e inspección
+
+| Tipo | Formatos admitidos |
+| --- | --- |
+| Imagen | PNG, JPEG y WebP estáticos. |
+| Video | MP4 con H.264 y AAC opcional. |
+| Audio | MP3, WAV con variantes PCM admitidas y M4A con AAC. |
+
+El contenido se identifica mediante inspección de bytes y metadatos, no exclusivamente por extensión o MIME declarado. Sharp valida y decodifica imágenes estáticas dentro de los límites establecidos. FFprobe inspecciona los flujos audiovisuales con límites de tiempo y salida. Esta inspección no acredita la decodificación completa de todos los fotogramas ni la compatibilidad universal con navegadores.
+
+#### Almacenamiento e integridad
+
+Los archivos HTTP temporales se reciben en disco mediante Multer. El servicio prepara una copia gestionada, calcula SHA-256 durante la transferencia, inspecciona el contenido y publica el archivo mediante una operación exclusiva. Los originales externos permanecen intactos.
+
+Las claves de almacenamiento utilizan identificadores generados por la aplicación. Los archivos reutilizables se ubican bajo `library/`; los exclusivos de producción, bajo `productions/{productionId}/resources/`. Las rutas físicas no forman parte del contrato HTTP.
+
+La publicación utiliza enlaces físicos dentro del almacenamiento gestionado y requiere un sistema de archivos compatible. El directorio raíz debe estar bajo control del operador. La implementación comprueba rutas y archivos gestionados, pero no constituye aislamiento frente a procesos locales hostiles.
+
+La persistencia registra los metadatos, las relaciones y la identidad del archivo en PostgreSQL. Se contempla limpieza compensatoria ante fallos de importación. Una interrupción abrupta puede requerir reconciliación posterior; no existe todavía un proceso general de recuperación automática de archivos huérfanos.
+
+#### Entrega HTTP
+
+`GET /assets/:id/content` devuelve los bytes gestionados con el MIME detectado, `Accept-Ranges: bytes` y control de caché. Admite rangos individuales cerrados, abiertos y de sufijo, respuestas HTTP 206, rechazo de rangos inválidos con HTTP 416 y consulta de cabeceras mediante HEAD.
+
+La API verifica disponibilidad y coincidencia del tamaño registrado. No recalcula SHA-256 en cada reproducción.
+
+#### Eliminación y recuperación
+
+Consultar primero `GET /assets/:id/deletion-impact` para identificar borradores referenciados y obtener el token de confirmación. La eliminación recibe `confirmationToken` como parámetro de consulta y vuelve a comprobar el impacto actual.
+
+El ciclo de disponibilidad es `AVAILABLE` → `DELETION_PENDING` → `DELETED`. El servicio registra la intención antes de eliminar los bytes y conserva los metadatos históricos después de completar la operación. Si la eliminación física falla, puede reintentarse mediante una nueva consulta de impacto.
+
+No existe papelera ni restauración de bytes eliminados. La coordinación con reservas de trabajos activos, el histórico de versiones y la independencia de las salidas finales se completarán en las unidades funcionales correspondientes.
+
+#### Respuestas de error
+
+| HTTP | Significado |
+| --- | --- |
+| 400 | Identificador, metadatos o solicitud inválidos. |
+| 404 | Recurso, contexto o archivo inexistente. |
+| 409 | Proyecto archivado, conflicto de estado, archivo cambiado o confirmación desactualizada. |
+| 410 | Contenido de un recurso no disponible. |
+| 413 | Archivo superior al límite configurado. |
+| 415 | Formato o códec no admitido. |
+| 416 | Rango de contenido inválido. |
+| 422 | Archivo vacío, inválido o no verificable. |
+| 503 | Herramienta de inspección no disponible. |
+
 ## Comunicación con el frontend
 
 Durante el desarrollo, la aplicación web utiliza el proxy de Vite para acceder a la API REST.
@@ -405,7 +485,7 @@ El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desa
 
 ### Inventario de pruebas
 
-Última validación local de la API: 8 de diciembre de 2026, commit `f4a97ef`.
+Última validación local de la API: 9 de diciembre de 2026, código del commit `e28939d`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -419,12 +499,20 @@ El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desa
 | Productions: casos de uso | 33 |
 | ProductionDraft: dominio | 42 |
 | ProductionDraft: casos de uso | 40 |
-| Subtotal unitarias | 201 |
+| Resources: configuración del entorno | 15 |
+| Resources: dominio | 43 |
+| Resources: almacenamiento local | 53 |
+| Resources: inspección multimedia | 30 |
+| Resources: casos de uso | 55 |
+| Subtotal unitarias | 397 |
 | E2E existentes | 85 |
 | ProductionDraft: persistencia E2E | 26 |
 | ProductionDraft: endpoints E2E | 44 |
-| Subtotal E2E | 155 |
-| Total | 356 |
+| Resources: persistencia E2E | 50 |
+| Resources: referencias de borradores E2E | 8 |
+| Resources: endpoints E2E | 38 |
+| Subtotal E2E | 251 |
+| Total | 648 |
 
 Las pruebas de HealthService comprueban una conexión disponible, un DataSource no inicializado y un fallo durante la consulta.
 
