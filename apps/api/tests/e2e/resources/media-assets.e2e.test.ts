@@ -9,6 +9,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import {
+  mediaImportCapabilitiesSchema,
   mediaAssetSchema,
   mediaAssetListSchema,
   mediaAssetDeletionImpactSchema,
@@ -246,6 +247,23 @@ describe('MediaAssetsController (e2e)', () => {
       );
 
       expect(runtime.maxImportBytes).toBe(1_048_576);
+    });
+  });
+
+  describe('Media import capabilities', () => {
+    it('returns the effective runtime limit without exposing private configuration', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/assets/capabilities')
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+
+      expect(mediaImportCapabilitiesSchema.parse(response.body)).toEqual({
+        maxImportBytes: runtime.maxImportBytes
+      });
+
+      expect(response.body).toEqual({
+        maxImportBytes: 1_048_576
+      });
     });
   });
 

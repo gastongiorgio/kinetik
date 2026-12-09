@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/lib/api/client';
 
 import {
+  getMediaImportCapabilities,
   getMediaAssets,
   getMediaAsset,
   importMediaAsset,
@@ -28,6 +29,44 @@ afterEach(() => {
 });
 
 describe('Resources API', () => {
+  describe('getMediaImportCapabilities', () => {
+    it('retrieves the configured import limit and forwards cancellation', async () => {
+      const signal = new AbortController().signal;
+
+      const request = vi.spyOn(apiClient, 'get').mockResolvedValue({
+        data: {
+          maxImportBytes: 536_870_912
+        }
+      });
+
+      expect(await getMediaImportCapabilities(signal)).toEqual({
+        maxImportBytes: 536_870_912
+      });
+
+      expect(request).toHaveBeenCalledExactlyOnceWith('/assets/capabilities', {
+        signal
+      });
+    });
+
+    it('rejects an invalid import limit', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValue({
+        data: {
+          maxImportBytes: 0
+        }
+      });
+
+      await expect(getMediaImportCapabilities()).rejects.toThrow();
+    });
+
+    it('propagates capability request failures', async () => {
+      const error = new Error('Capabilities unavailable');
+
+      vi.spyOn(apiClient, 'get').mockRejectedValue(error);
+
+      await expect(getMediaImportCapabilities()).rejects.toBe(error);
+    });
+  });
+
   describe('getMediaAssets', () => {
     it('retrieves and validates the resource list', async () => {
       const signal = new AbortController().signal;

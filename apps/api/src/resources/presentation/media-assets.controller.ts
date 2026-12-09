@@ -27,6 +27,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 
 import {
+  mediaImportCapabilitiesSchema,
+  type MediaImportCapabilities,
   mediaAssetSchema,
   mediaAssetListSchema,
   mediaAssetQuerySchema,
@@ -50,6 +52,8 @@ import { MediaInspectionError } from '../application/ports/media-file-inspector.
 import { MediaStorageError } from '../application/ports/media-file-storage.js';
 
 import { LocalMediaFileStorage } from '../infrastructure/storage/local-media-file-storage.js';
+
+import { MediaRuntime } from '../infrastructure/storage/media-runtime.module.js';
 
 import { parseMediaContentRange } from './media-content-range.js';
 
@@ -81,7 +85,10 @@ export class MediaAssetsController {
     private readonly service: MediaAssetsService,
 
     @Inject(LocalMediaFileStorage)
-    private readonly storage: LocalMediaFileStorage
+    private readonly storage: LocalMediaFileStorage,
+
+    @Inject(MediaRuntime)
+    private readonly runtime: MediaRuntime
   ) {}
 
   @Post()
@@ -167,6 +174,14 @@ export class MediaAssetsController {
     } catch (error) {
       return this.handleError(error);
     }
+  }
+
+  @Get('capabilities')
+  @Header('Cache-Control', 'no-store')
+  getCapabilities(): MediaImportCapabilities {
+    return mediaImportCapabilitiesSchema.parse({
+      maxImportBytes: this.runtime.maxImportBytes
+    });
   }
 
   @Get(':id')

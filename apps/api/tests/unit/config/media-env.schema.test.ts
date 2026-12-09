@@ -18,7 +18,7 @@ describe('Media environment configuration', () => {
   it('uses the default media import size limit', () => {
     const result = validateEnv(validConfig);
 
-    expect(result.MEDIA_MAX_IMPORT_BYTES).toBe(104_857_600);
+    expect(result.MEDIA_MAX_IMPORT_BYTES).toBe(536_870_912);
 
     expect(result.MEDIA_STORAGE_ROOT).toBeUndefined();
   });

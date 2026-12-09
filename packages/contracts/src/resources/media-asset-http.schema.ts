@@ -7,6 +7,10 @@ import {
   importMediaAssetSchema
 } from './media-asset.schema.js';
 
+export const mediaImportCapabilitiesSchema = z.strictObject({
+  maxImportBytes: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+});
+
 export const mediaAssetUploadMetadataSchema = z.strictObject({
   ...importMediaAssetSchema.shape,
   originalFileName: assetOriginalFileNameSchema
@@ -29,6 +33,10 @@ export const mediaAssetDeletionImpactSchema = z.strictObject({
   drafts: z.array(mediaDraftReferenceSchema),
   ...mediaAssetDeletionConfirmationSchema.shape
 });
+
+export type MediaImportCapabilities = z.infer<
+  typeof mediaImportCapabilitiesSchema
+>;
 
 export type MediaAssetUploadMetadata = z.infer<
   typeof mediaAssetUploadMetadataSchema

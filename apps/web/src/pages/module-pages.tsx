@@ -24,15 +24,6 @@ function ModulePage({ title, description }: ModulePageProps) {
   );
 }
 
-export function ResourcesPage() {
-  return (
-    <ModulePage
-      title="Biblioteca de recursos"
-      description="Administrá imágenes, videos, audios y otros recursos reutilizables."
-    />
-  );
-}
-
 export function TemplatesPage() {
   return (
     <ModulePage

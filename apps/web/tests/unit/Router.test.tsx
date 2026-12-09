@@ -1,11 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
+
 import { cleanup, render, screen } from '@testing-library/react';
+
 import userEvent from '@testing-library/user-event';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { getHealth } from '@/lib/api/health';
 import { getProductions } from '@/lib/api/productions';
 import { getProjects } from '@/lib/api/projects';
+import {
+  getMediaAssets,
+  getMediaImportCapabilities
+} from '@/lib/api/resources';
+
 import { createAppRouter } from '@/router';
 import { THEME_STORAGE_KEY } from '@/theme/theme';
 
@@ -25,6 +35,16 @@ vi.mock('@/lib/api/projects', () => ({
   getProject: vi.fn(),
   createProject: vi.fn()
 }));
+
+vi.mock('@/lib/api/resources', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/resources')>();
+
+  return {
+    ...actual,
+    getMediaAssets: vi.fn(),
+    getMediaImportCapabilities: vi.fn()
+  };
+});
 
 describe('Router', () => {
   let queryClient: QueryClient;
@@ -61,6 +81,7 @@ describe('Router', () => {
     });
 
     vi.mocked(getHealth).mockReset();
+
     vi.mocked(getHealth).mockResolvedValue({
       status: 'ok',
       database: 'up'
@@ -71,6 +92,14 @@ describe('Router', () => {
 
     vi.mocked(getProductions).mockReset();
     vi.mocked(getProductions).mockResolvedValue([]);
+
+    vi.mocked(getMediaAssets).mockReset();
+    vi.mocked(getMediaAssets).mockResolvedValue([]);
+
+    vi.mocked(getMediaImportCapabilities).mockReset();
+    vi.mocked(getMediaImportCapabilities).mockResolvedValue({
+      maxImportBytes: 536_870_912
+    });
   });
 
   afterEach(() => {
@@ -104,6 +133,7 @@ describe('Router', () => {
 
   it('allows returning to the home route', async () => {
     const user = userEvent.setup();
+
     const router = renderRouter('/unknown-route');
 
     await user.click(
@@ -182,6 +212,23 @@ describe('Router', () => {
         name: 'Producciones'
       })
     ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('loads the resource library on direct access', async () => {
+    renderRouter('/resources');
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Biblioteca de recursos',
+        level: 1
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      await screen.findByText('No hay recursos para mostrar')
+    ).toBeInTheDocument();
+
+    expect(getMediaAssets).toHaveBeenCalled();
   });
 
   it('preserves the selected theme across routes', async () => {

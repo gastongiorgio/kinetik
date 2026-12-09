@@ -13,6 +13,7 @@ import type {
 } from '@kinetik/contracts';
 
 import {
+  getMediaImportCapabilities,
   getMediaAssets,
   getMediaAsset,
   importMediaAsset,
@@ -23,6 +24,8 @@ import {
 
 export const resourceKeys = {
   all: ['resources'] as const,
+
+  capabilities: () => [...resourceKeys.all, 'capabilities'] as const,
 
   lists: () => [...resourceKeys.all, 'list'] as const,
 
@@ -109,6 +112,17 @@ async function refreshAfterFailedDeletion(
       exact: true
     })
   ]);
+}
+
+export function useMediaImportCapabilities() {
+  return useQuery({
+    queryKey: resourceKeys.capabilities(),
+    queryFn: ({ signal }) => getMediaImportCapabilities(signal),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    networkMode: 'always',
+    retry: false
+  });
 }
 
 export function useMediaAssets(query: MediaAssetQuery = {}) {

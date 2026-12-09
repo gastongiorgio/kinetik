@@ -1,4 +1,6 @@
 import {
+  mediaImportCapabilitiesSchema,
+  type MediaImportCapabilities,
   mediaAssetSchema,
   mediaAssetListSchema,
   mediaAssetQuerySchema,
@@ -22,6 +24,16 @@ const MEDIA_IMPORT_TIMEOUT_MS = 120_000;
 export interface ImportMediaAssetOptions {
   signal?: AbortSignal;
   onUploadProgress?: (event: AxiosProgressEvent) => void;
+}
+
+export async function getMediaImportCapabilities(
+  signal?: AbortSignal
+): Promise<MediaImportCapabilities> {
+  const response = await apiClient.get<unknown>('/assets/capabilities', {
+    signal
+  });
+
+  return mediaImportCapabilitiesSchema.parse(response.data);
 }
 
 export async function getMediaAssets(
