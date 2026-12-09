@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -247,6 +248,12 @@ describe('Production editor navigation', () => {
 
         return {
           data: currentProduction
+        };
+      }
+
+      if (url === '/assets') {
+        return {
+          data: []
         };
       }
 
@@ -612,6 +619,116 @@ describe('Production editor navigation', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('Revisión 4')).not.toBeInTheDocument();
+    });
+  });
+
+  it('preserves the editor session when a draft refresh fails or returns a different revision', async () => {
+    const persistedDraft = createPersistedDraft();
+
+    const { controls } = mockApi({
+      draft: persistedDraft
+    });
+
+    const user = userEvent.setup();
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    );
+
+    controls.draftStatus = 500;
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['production-drafts']
+      });
+    });
+
+    expect(
+      await screen.findByText(
+        'No se pudo actualizar el borrador. Se conserva la información previamente recuperada.'
+      )
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Revisión 4')).toBeInTheDocument();
+
+    expect(screen.getByText('Modo de solo lectura.')).toBeInTheDocument();
+
+    controls.draftStatus = null;
+
+    persistedDraft.revision = 5;
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['production-drafts']
+      });
+    });
+
+    expect(
+      await screen.findByText(/Existe una revisión diferente en el servidor/)
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Revisión 4')).toBeInTheDocument();
+  });
+
+  it('preserves the selected initial story mode after a draft refresh', async () => {
+    mockApi({
+      contentType: 'STORY'
+    });
+
+    const user = userEvent.setup();
+
+    renderRouter(editorPath);
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Historia estática'
+      })
+    );
+
+    await screen.findByText('Sin borrador guardado');
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['production-drafts']
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('PNG')).toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Página 1'
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      expect(
+        screen.queryByRole('heading', {
+          name: 'Elegí la modalidad de la historia'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByText('Modo de solo lectura.')
+      ).not.toBeInTheDocument();
     });
   });
 });

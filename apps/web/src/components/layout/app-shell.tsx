@@ -79,7 +79,7 @@ export function AppShell() {
   return (
     <ThemeProvider>
       <WorkspaceBreadcrumbContext.Provider value={setBreadcrumb}>
-        <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="kinetik-app-shell grid min-h-screen bg-background text-foreground lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside className="kinetik-sidebar flex flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:border-r lg:border-b-0">
             <div className="border-b border-sidebar-border p-5">
               <Link
@@ -140,8 +140,8 @@ export function AppShell() {
             </div>
           </aside>
 
-          <div className="flex min-w-0 flex-col">
-            <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-toolbar px-6 py-3 text-card-foreground">
+          <div className="kinetik-app-content flex min-w-0 flex-col">
+            <header className="kinetik-app-toolbar flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-toolbar px-6 py-3 text-card-foreground">
               <WorkspaceBreadcrumb
                 pathname={pathname}
                 moduleLabel={moduleLabel}
@@ -154,7 +154,7 @@ export function AppShell() {
               </div>
             </header>
 
-            <div className="min-w-0 flex-1">
+            <div className="kinetik-app-outlet min-w-0 flex-1">
               <Outlet />
             </div>
           </div>

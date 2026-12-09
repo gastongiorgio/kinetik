@@ -1,0 +1,654 @@
+import { useReducer } from 'react';
+
+import type {
+  CompositionShapeElement,
+  CompositionDocument,
+  MediaAsset,
+  StaticCompositionDocument
+} from '@kinetik/contracts';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/react';
+
+import userEvent from '@testing-library/user-event';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createInitialComposition } from '@/features/productions/create-initial-composition';
+
+import {
+  createEditorState,
+  editorReducer
+} from '@/features/productions/editor-state';
+
+import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
+
+import { apiClient } from '@/lib/api/client';
+import { getMediaAssetContentUrl } from '@/lib/api/resources';
+
+const id = (suffix: number) =>
+  `550e8400-e29b-41d4-a716-${String(suffix).padStart(12, '0')}`;
+
+const productionId = id(1);
+const projectId = id(2);
+const firstPageId = id(3);
+const secondPageId = id(4);
+const shapeId = id(5);
+const hiddenShapeId = id(6);
+const imageElementId = id(7);
+const imageResourceId = id(8);
+const textElementId = id(9);
+
+const date = '2026-12-09T12:00:00.000Z';
+
+const checksum = 'a'.repeat(64);
+
+const shape: CompositionShapeElement = {
+  id: shapeId,
+  name: 'Rectángulo',
+  type: 'SHAPE',
+  transform: {
+    x: 108,
+    y: 135,
+    width: 216,
+    height: 270,
+    rotation: 15
+  },
+  visible: true,
+  opacity: 0.75,
+  properties: {
+    shape: 'RECTANGLE',
+    fillColor: '#336699',
+    stroke: null,
+    cornerRadius: 0
+  }
+};
+
+const imageAsset: MediaAsset = {
+  id: id(10),
+  name: 'Fotografía del producto',
+  description: null,
+  scope: {
+    type: 'GLOBAL'
+  },
+  originType: 'IMPORTED',
+  licenseInfo: null,
+  createdAt: date,
+  updatedAt: date,
+  file: {
+    id: id(11),
+    originalFileName: 'producto.png',
+    sizeBytes: 1024,
+    checksum,
+    availability: 'AVAILABLE',
+    createdAt: date,
+    metadata: {
+      mediaType: 'IMAGE',
+      format: 'PNG',
+      width: 640,
+      height: 480,
+      hasAlpha: false
+    }
+  }
+};
+
+const audioAsset: MediaAsset = {
+  ...imageAsset,
+  id: id(12),
+  name: 'Narración comercial',
+  scope: {
+    type: 'PROJECT',
+    projectId
+  },
+  file: {
+    ...imageAsset.file,
+    id: id(13),
+    originalFileName: 'narracion.wav',
+    metadata: {
+      mediaType: 'AUDIO',
+      format: 'WAV',
+      durationMs: 5000,
+      audioCodec: 'pcm_s16le',
+      sampleRate: 44100,
+      channels: 1
+    }
+  }
+};
+
+const videoAsset: MediaAsset = {
+  ...imageAsset,
+  id: id(14),
+  name: 'Video exclusivo',
+  scope: {
+    type: 'PRODUCTION',
+    projectId,
+    productionId
+  },
+  file: {
+    ...imageAsset.file,
+    id: id(15),
+    originalFileName: 'video.mp4',
+    metadata: {
+      mediaType: 'VIDEO',
+      format: 'MP4',
+      width: 1080,
+      height: 1920,
+      durationMs: 5000,
+      videoCodec: 'h264',
+      audioCodec: null
+    }
+  }
+};
+
+function createComposition(): StaticCompositionDocument {
+  const composition = createInitialComposition(
+    {
+      contentType: 'CAROUSEL',
+      mode: 'STATIC'
+    },
+    () => firstPageId
+  );
+
+  if (composition.mode !== 'STATIC') {
+    throw new Error('Expected static composition');
+  }
+
+  return {
+    ...composition,
+
+    resources: [
+      {
+        id: imageResourceId,
+        assetFileId: imageAsset.file.id,
+        name: imageAsset.name,
+        checksum,
+        mediaType: 'IMAGE'
+      }
+    ],
+
+    pages: [
+      {
+        id: firstPageId,
+        name: 'Página 1',
+        layers: [
+          {
+            element: shape
+          },
+          {
+            element: {
+              ...shape,
+              id: hiddenShapeId,
+              name: 'Forma oculta',
+              visible: false
+            }
+          },
+          {
+            element: {
+              id: imageElementId,
+              name: 'Imagen de producto',
+              type: 'IMAGE',
+              transform: {
+                x: 0,
+                y: 400,
+                width: 400,
+                height: 300,
+                rotation: 0
+              },
+              visible: true,
+              opacity: 1,
+              properties: {
+                resourceId: imageResourceId,
+                fit: 'CONTAIN'
+              }
+            }
+          },
+          {
+            element: {
+              id: textElementId,
+              name: 'Título',
+              type: 'TEXT',
+              transform: {
+                x: 0,
+                y: 0,
+                width: 400,
+                height: 100,
+                rotation: 0
+              },
+              visible: true,
+              opacity: 1,
+              properties: {
+                text: 'Aprendé a organizar tus finanzas',
+                fontFamily: 'Arial',
+                fontSize: 48,
+                fontWeight: 600,
+                fontStyle: 'NORMAL',
+                color: '#123456',
+                alignment: 'CENTER',
+                verticalAlignment: 'MIDDLE',
+                lineHeight: 1.2,
+                letterSpacing: 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        id: secondPageId,
+        name: 'Página 2',
+        layers: []
+      }
+    ]
+  };
+}
+
+function WorkspaceHarness({
+  composition,
+  canEdit = true
+}: {
+  composition: CompositionDocument;
+  canEdit?: boolean;
+}) {
+  const [state, dispatch] = useReducer(editorReducer, composition, (document) =>
+    createEditorState(productionId, document, 1)
+  );
+
+  return (
+    <EditorWorkspace
+      state={state}
+      projectId={projectId}
+      canEdit={canEdit}
+      dispatch={dispatch}
+    />
+  );
+}
+
+describe('EditorWorkspace', () => {
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          gcTime: 0
+        }
+      }
+    });
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: [imageAsset, audioAsset, videoAsset]
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
+    vi.restoreAllMocks();
+  });
+
+  function renderWorkspace(
+    composition: CompositionDocument = createComposition(),
+    canEdit = true
+  ) {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceHarness composition={composition} canEdit={canEdit} />
+      </QueryClientProvider>
+    );
+  }
+
+  it.each([
+    {
+      contentType: 'REEL',
+      mode: 'TEMPORAL',
+      height: 1920
+    },
+    {
+      contentType: 'STORY',
+      mode: 'STATIC',
+      height: 1920
+    },
+    {
+      contentType: 'STORY',
+      mode: 'TEMPORAL',
+      height: 1920
+    },
+    {
+      contentType: 'CAROUSEL',
+      mode: 'STATIC',
+      height: 1350
+    }
+  ] as const)(
+    'preserves the aspect ratio for $contentType $mode',
+    ({ contentType, mode, height }) => {
+      const composition = createInitialComposition({
+        contentType,
+        mode
+      } as Parameters<typeof createInitialComposition>[0]);
+
+      renderWorkspace(composition);
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      expect(canvas.style.aspectRatio).toBe(`1080 / ${height}`);
+
+      expect(canvas).toHaveStyle({
+        backgroundColor: '#FFFFFF'
+      });
+    }
+  );
+
+  it('renders visible elements with proportional coordinates', () => {
+    renderWorkspace();
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(element).toHaveStyle({
+      left: '10%',
+      top: '10%',
+      width: '20%',
+      height: '20%',
+      transform: 'rotate(15deg)'
+    });
+
+    expect(
+      screen.getByText('Aprendé a organizar tus finanzas')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma oculta'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Forma oculta (oculto)'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('resolves image references by asset file identifier', async () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await waitFor(() => {
+      expect(canvas.querySelector('img')).toHaveAttribute(
+        'src',
+        getMediaAssetContentUrl(imageAsset.id)
+      );
+    });
+  });
+
+  it('shows a fallback when a referenced file has a different checksum', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: [
+        {
+          ...imageAsset,
+          file: {
+            ...imageAsset.file,
+            checksum: 'b'.repeat(64)
+          }
+        }
+      ]
+    });
+
+    renderWorkspace();
+
+    await screen.findByText(imageAsset.name);
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(
+      within(canvas).getByText('Recurso no disponible')
+    ).toBeInTheDocument();
+
+    expect(canvas.querySelector('img')).toBeNull();
+  });
+
+  it('handles a media content loading error', async () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await waitFor(() => {
+      expect(canvas.querySelector('img')).not.toBeNull();
+    });
+
+    const image = canvas.querySelector('img');
+
+    if (!image) {
+      throw new Error('Expected canvas image');
+    }
+
+    fireEvent.error(image);
+
+    expect(
+      within(canvas).getByText('Recurso no disponible')
+    ).toBeInTheDocument();
+  });
+
+  it('synchronizes canvas, layer and inspector selection', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvasButton = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const layerButton = screen.getByRole('button', {
+      name: 'Rectángulo'
+    });
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    await user.click(canvasButton);
+
+    expect(canvasButton).toHaveAttribute('aria-pressed', 'true');
+
+    expect(layerButton).toHaveAttribute('aria-pressed', 'true');
+
+    expect(inspector.getByText('216 × 270')).toBeInTheDocument();
+
+    expect(inspector.getByText('75%')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Título'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(inspector.getByText('Título')).toBeInTheDocument();
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
+  it('clears selection when clicking the canvas background', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.getByText('Ningún elemento seleccionado.')
+    ).toBeInTheDocument();
+  });
+
+  it('updates the canvas when changing the active page', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText('Ningún elemento seleccionado.')
+    ).toBeInTheDocument();
+  });
+
+  it('requests resources for the current production context', async () => {
+    renderWorkspace();
+
+    expect(await screen.findByText(imageAsset.name)).toBeInTheDocument();
+
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/assets',
+      expect.objectContaining({
+        params: {
+          projectId,
+          productionId
+        }
+      })
+    );
+
+    expect(screen.getByText(audioAsset.name)).toBeInTheDocument();
+
+    expect(screen.getByText(videoAsset.name)).toBeInTheDocument();
+  });
+
+  it('filters contextual resources by type and search', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const resources = within(
+      screen.getByRole('region', {
+        name: 'Recursos del editor'
+      })
+    );
+
+    await resources.findByText(imageAsset.name);
+
+    await user.click(
+      resources.getByRole('button', {
+        name: 'Audios'
+      })
+    );
+
+    expect(resources.getByText(audioAsset.name)).toBeInTheDocument();
+
+    expect(resources.queryByText(imageAsset.name)).not.toBeInTheDocument();
+
+    await user.click(
+      resources.getByRole('button', {
+        name: 'Todos'
+      })
+    );
+
+    await user.type(
+      resources.getByRole('searchbox', {
+        name: 'Buscar recursos'
+      }),
+      'producto.png'
+    );
+
+    expect(resources.getByText(imageAsset.name)).toBeInTheDocument();
+
+    expect(resources.queryByText(audioAsset.name)).not.toBeInTheDocument();
+  });
+
+  it('recovers from a failed resource request', async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce(
+      new Error('Resource request failed')
+    );
+
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      await screen.findByText('No se pudieron actualizar los recursos.')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reintentar recursos'
+      })
+    );
+
+    expect(await screen.findByText(imageAsset.name)).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('region', {
+        name: 'Lienzo de composición'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('supports visual inspection in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    expect(screen.getByText('Modo de solo lectura.')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(
+      within(
+        screen.getByRole('region', {
+          name: 'Propiedades de selección'
+        })
+      ).getByText('216 × 270')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+});
