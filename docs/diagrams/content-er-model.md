@@ -28,6 +28,7 @@ erDiagram
 ```mermaid
 erDiagram
     projects ||--o{ productions : contiene
+    productions ||--o| production_drafts : tiene
 
     projects {
         uuid id PK
@@ -41,17 +42,25 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+
+    production_drafts {
+        uuid production_id PK, FK
+        jsonb composition
+        integer revision
+        timestamptz created_at
+        timestamptz updated_at
+    }
 ```
 
-El diagrama abreviado muestra la relación implementada y los campos de Productions. Se omiten los restantes atributos de Projects.
+El diagrama abreviado muestra las relaciones implementadas y los campos de Productions y ProductionDraft. Se omiten los restantes atributos de Projects.
 
 La clave foránea es obligatoria y utiliza `ON DELETE RESTRICT`. La migración física incorpora restricciones de nombre, tipo y fechas, además de un índice sobre `project_id`.
 
 Las restantes entidades del diagrama conceptual todavía no están implementadas.
 
-El contrato de composición multimedia `CompositionDocument` está disponible en `packages/contracts`. Su implementación no introduce entidades TypeORM, columnas JSONB ni migraciones.
+El contrato de composición multimedia `CompositionDocument` está disponible en `packages/contracts`. Su persistencia se implementa mediante ProductionDraftEntity y la columna JSONB composition.
 
-La persistencia de borradores, el control de revisión y los snapshots históricos se incorporarán mediante unidades funcionales posteriores. El esquema físico permanece limitado a los módulos implementados.
+La persistencia de borradores y el control de revisión están implementados. La clave primaria y foránea production_id garantiza un único borrador por producción, con ON DELETE RESTRICT. Los snapshots históricos se incorporarán posteriormente. El esquema físico permanece limitado a los módulos implementados.
 
 ## Criterios de interpretación
 

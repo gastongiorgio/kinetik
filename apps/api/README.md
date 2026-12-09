@@ -8,9 +8,9 @@ La infraestructura del backend y los módulos básicos de Projects y Productions
 
 Actualmente proporciona configuración validada del entorno, conexión con PostgreSQL, infraestructura de migraciones, comprobación de disponibilidad y pruebas automatizadas.
 
-Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. El contrato común de composición multimedia está implementado en `@kinetik/contracts` y disponible para su futura integración con el backend. Todavía no existen entidades, repositorios ni endpoints para persistir documentos de composición.
+Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. El contrato común de composición multimedia está implementado en `@kinetik/contracts` e integrado con la persistencia de borradores de Productions. La API permite crear, consultar y actualizar composiciones mediante JSONB y control de revisión.
 
-Los módulos de borradores, biblioteca, procesamiento, versiones multimedia, lotes y despliegue cloud permanecen pendientes.
+La biblioteca, el procesamiento multimedia, las versiones históricas, los lotes y el despliegue cloud permanecen pendientes.
 
 ## Stack tecnológico
 
@@ -221,6 +221,9 @@ PostgreSQL debe estar disponible para completar la inicialización del backend.
 | GET | `/productions?projectId=UUID` | Filtrar por proyecto. |
 | GET | `/productions/:id` | Consultar producción. |
 | PATCH | `/productions/:id` | Cambiar nombre de producción. |
+| POST | `/productions/:id/draft` | Crear borrador de composición. |
+| GET | `/productions/:id/draft` | Consultar borrador de composición. |
+| PUT | `/productions/:id/draft` | Actualizar el borrador con control de revisión. |
 
 ### GET /
 
@@ -308,6 +311,45 @@ La migración `1796735291529-CreateProductions.js` crea la tabla `productions`, 
 
 La clave foránea utiliza `ON DELETE RESTRICT`. Existen restricciones de nombre no vacío, tipo de contenido y coherencia de fechas, además de un índice sobre `project_id`.
 
+### Borradores de producción
+
+Cada producción admite cero o un borrador editable. Crear una producción no implica crear automáticamente un borrador.
+
+| Método | Solicitud | Respuesta satisfactoria |
+| --- | --- | --- |
+| POST | `composition` | HTTP 201 |
+| GET | Sin cuerpo | HTTP 200 |
+| PUT | `composition`, `expectedRevision` | HTTP 200 |
+
+Los tres endpoints utilizan `/productions/:id/draft` y devuelven `productionId`, `composition`, `revision`, `createdAt` y `updatedAt`. Las fechas se serializan en ISO 8601 y las respuestas satisfactorias utilizan `Cache-Control: no-store`.
+
+La creación comienza en la revisión 1. La actualización reemplaza el documento completo e incrementa la revisión, incluso cuando la composición no cambia. El tipo de contenido debe coincidir con el de la producción. Las historias admiten cambios entre modalidades STATIC y TEMPORAL mediante documentos completos compatibles.
+
+| HTTP | Código específico | Situación |
+| --- | --- | --- |
+| 400 | — | Identificador o solicitud inválidos. |
+| 400 | DRAFT_CONTENT_TYPE_MISMATCH | Tipo de contenido incompatible. |
+| 404 | — | Producción, proyecto asociado o borrador inexistente, según la operación. |
+| 409 | PROJECT_ARCHIVED | Escritura en un proyecto archivado. |
+| 409 | DRAFT_ALREADY_EXISTS | La producción ya tiene un borrador. |
+| 409 | DRAFT_REVISION_CONFLICT | La revisión esperada no coincide. |
+| 409 | DRAFT_REVISION_EXHAUSTED | Se alcanzó el límite de revisiones. |
+| 500 | — | Error interno inesperado. |
+
+Las solicitudes inválidas por el esquema del cuerpo incluyen errores con rutas de propiedades. Los errores internos no exponen detalles de persistencia.
+
+Ante un conflicto de revisión, recuperar el documento actual y resolver las diferencias antes de volver a guardar. No reemplazar cambios ajenos automáticamente.
+
+### Persistencia de borradores
+
+La migración `1796772900000-CreateProductionDrafts.js` crea `production_drafts`, con `production_id` como clave primaria y foránea, `composition` de tipo JSONB, `revision` de tipo INTEGER y fechas TIMESTAMPTZ(3).
+
+La inserción utiliza ON CONFLICT sobre la clave primaria para impedir duplicados. La actualización condiciona la escritura a la revisión esperada en una única operación de PostgreSQL. Las revisiones válidas abarcan desde 1 hasta 2147483647.
+
+Los proyectos archivados permiten consultas, pero no creación ni actualización de borradores. La coordinación transaccional con un futuro archivado concurrente deberá abordarse al implementar esa operación.
+
+La disponibilidad física de recursos, sus permisos, la fidelidad del renderizado y el tamaño máximo adecuado de las solicitudes HTTP requieren validaciones posteriores. Los borradores no representan versiones históricas ni resultados renderizados.
+
 ## Comunicación con el frontend
 
 Durante el desarrollo, la aplicación web utiliza el proxy de Vite para acceder a la API REST.
@@ -363,7 +405,7 @@ El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desa
 
 ### Inventario de pruebas
 
-Última validación integral: 8 de diciembre de 2026.
+Última validación local de la API: 8 de diciembre de 2026, commit `f4a97ef`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -375,9 +417,14 @@ El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desa
 | Projects: casos de uso | 10 |
 | Productions: dominio | 31 |
 | Productions: casos de uso | 33 |
-| Subtotal unitarias | 119 |
-| Pruebas E2E | 85 |
-| Total | 204 |
+| ProductionDraft: dominio | 42 |
+| ProductionDraft: casos de uso | 40 |
+| Subtotal unitarias | 201 |
+| E2E existentes | 85 |
+| ProductionDraft: persistencia E2E | 26 |
+| ProductionDraft: endpoints E2E | 44 |
+| Subtotal E2E | 155 |
+| Total | 356 |
 
 Las pruebas de HealthService comprueban una conexión disponible, un DataSource no inicializado y un fallo durante la consulta.
 
@@ -391,7 +438,7 @@ El backend se desarrolla como un monolito modular, siguiendo las decisiones esta
 
 La persistencia utiliza PostgreSQL y TypeORM, con configuraciones independientes para desarrollo y pruebas.
 
-La infraestructura de migraciones está centralizada. Projects y Productions cuentan con entidades de persistencia y migraciones versionadas, aplicadas en desarrollo y pruebas.
+La infraestructura de migraciones está centralizada. Projects, Productions y ProductionDraft cuentan con entidades de persistencia y migraciones versionadas, aplicadas en desarrollo y pruebas.
 
 El módulo Health separa la responsabilidad HTTP del controlador y la comprobación de disponibilidad realizada por el servicio.
 
@@ -414,7 +461,7 @@ Las pruebas E2E verifican persistencia, restricciones SQL y operaciones HTTP de 
 - Separar dominio, casos de uso, persistencia e infraestructura según necesidad, con puertos y adaptadores sin abstracciones prematuras.
 - Utilizar PostgreSQL para relaciones e integridad y JSONB validado y versionado para composiciones, contexto y configuraciones; definir entidades y migraciones por unidad funcional.
 - Gestionar binarios fuera de la BD mediante claves de almacenamiento y rutas configurables. Verificar integridad, preservar originales y salidas finales independientes y reconciliar fallos entre almacenamiento y BD.
-- Integrar el contrato común `CompositionDocument` ya implementado en `@kinetik/contracts`; persistir revisiones de borrador y snapshots históricos inmutables. Detectar conflictos de escritura sin sobrescribir cambios silenciosamente.
+- Extender la persistencia de borradores y el control de revisión ya implementados con snapshots históricos inmutables, recuperación de conflictos desde el editor y migraciones explícitas de documentos.
 - Separar orquestación de trabajos de HTTP. Preparar recursos antes de renderizar, exigir generación explícita de revisiones previsualizables y mantener estado, cancelación efectiva, reutilización compatible y recuperación. Una operación pesada activa inicialmente; incorporar lotes secuenciales cuando corresponda.
 - Integrar capacidades multimedia e IA mediante adaptadores con selección explícita, registro de procedencia, autorización de costos y transferencias privadas y sin sustitución silenciosa de proveedor.
 

@@ -50,7 +50,7 @@ classDiagram
 
 ## Alcance implementado
 
-Las entidades de dominio Project y Production y sus repositorios están implementados.
+Las entidades de dominio Project, Production y ProductionDraft y sus repositorios están implementados.
 
 Production identifica una pieza mediante UUID, proyecto asociado, nombre, tipo de contenido y fechas.
 
@@ -62,7 +62,7 @@ El documento distingue modalidades STATIC y TEMPORAL. Las páginas estáticas y 
 
 Las cardinalidades del diagrama son conceptuales. El contrato concreto exige al menos una página o escena y admite colecciones de capas y pistas vacías.
 
-ProductionDraft, ProductionVersion, ProductionBatch y las restantes entidades multimedia representan capacidades previstas. La persistencia de CompositionDocument todavía no está implementada.
+ProductionDraft almacena CompositionDocument, el identificador de producción, la revisión y las fechas. Su persistencia JSONB está implementada con un único borrador por producción y control optimista de concurrencia. ProductionVersion, ProductionBatch y las restantes entidades multimedia representan capacidades previstas.
 
 Consultar [@kinetik/contracts](../../packages/contracts/README.md) para conocer las estructuras y validaciones efectivamente implementadas.
 

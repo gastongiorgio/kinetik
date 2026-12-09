@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceptada. Contrato común de composición implementado y validado; persistencia e integración operativa pendientes.
+Aceptada. Contrato común de composición y persistencia de borradores implementados y validados; integración con el editor y versiones históricas pendientes.
 
 ## Fecha
 
@@ -66,7 +66,11 @@ La validación integral de `4402a17`, del 8 de diciembre de 2026, aprobó 522 pr
 
 No se modificaron las aplicaciones ni se introdujeron tablas, migraciones o dependencias para implementar este contrato.
 
-La siguiente unidad funcional corresponde a la persistencia de borradores, su asociación con Production y el control de revisión.
+La issue #11 implementa la persistencia de borradores mediante una entidad ProductionDraft asociada a Production, almacenamiento JSONB y revisión de concurrencia. La creación es explícita y la actualización reemplaza el documento completo. PostgreSQL garantiza la inserción única y la actualización condicionada por revisión.
+
+La revisión de concurrencia no representa una versión histórica. Los snapshots inmutables, el guardado automático, deshacer/rehacer y la recuperación de conflictos desde el editor se incorporarán posteriormente.
+
+La siguiente unidad funcional corresponde a la importación y gestión de recursos multimedia.
 
 El detalle de propiedades, unidades, reglas y limitaciones se encuentra en [@kinetik/contracts](../../packages/contracts/README.md).
 

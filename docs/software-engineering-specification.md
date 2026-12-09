@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.9 — seguimiento de implementación | Projects, Productions y contrato común de Composition implementados; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
+| 1.10 — seguimiento de implementación | Projects, Productions, Composition y persistencia de borradores implementados; desarrollo de v0.2.0 en curso | 8 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo de composición, los restantes módulos multimedia y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. Los restantes módulos multimedia y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -35,6 +35,8 @@ Edición 1.7 | 08/12/2026 | Reorganización incremental de las entregas para ade
 Edición 1.8 | 08/12/2026 | Seguimiento técnico de Productions, contratos compartidos, persistencia, integración entre módulos, navegación contextual, sistema visual y validación integral. Se conserva el alcance funcional y las decisiones aprobadas en v1.7.
 
 Edición 1.9 | 08/12/2026 | Implementación del contrato común de composición multimedia, modalidades estáticas y temporales, elementos visuales, escenas, páginas, pistas globales, referencias multimedia, zonas seguras y validación transversal. Se incorporan 522 pruebas de contratos y se registra la validación integral de 1112 pruebas. La persistencia de borradores y las capacidades operativas del editor permanecen pendientes.
+
+Edición 1.10 | 08/12/2026 | Seguimiento de implementación de ProductionDraft, persistencia JSONB, control optimista de revisión, restricciones de escritura y endpoints REST. Se incorporan 216 pruebas automatizadas y se registra la validación local de Contracts y API. Se incorpora el seguimiento de integración continua. Se conservan los requisitos, decisiones y roadmap de v1.9.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -433,7 +435,7 @@ El modelo admite texto, imágenes, formas, video, audio, subtítulos semánticos
 
 La validación estructural y semántica interna comprende identificadores, compatibilidad de modalidades, referencias multimedia, tipos de recursos, límites temporales, recortes y márgenes. No acredita disponibilidad física, autorización, compatibilidad de motores ni fidelidad audiovisual.
 
-Las propiedades avanzadas de animación, transiciones, interpolación, agrupación, máscaras y variables permanecen previstas para entregas posteriores. La persistencia JSONB, las revisiones y los snapshots todavía no están implementados.
+Las propiedades avanzadas de animación, transiciones, interpolación, agrupación, máscaras y variables permanecen previstas para entregas posteriores. La persistencia JSONB de borradores y el control de revisión están implementados. Los snapshots históricos, la migración entre versiones de documentos y la recuperación de conflictos desde el editor permanecen pendientes.
 
 El contrato concreto, sus convenciones y las pruebas se documentan en [@kinetik/contracts](../packages/contracts/README.md).
 
@@ -517,13 +519,19 @@ El diagrama utiliza cardinalidades entidad–relación para representar las asoc
 
 ### Estado del esquema físico
 
-Las tablas funcionales `projects` y `productions` están implementadas.
+Las tablas funcionales `projects`, `productions` y `production_drafts` están implementadas.
 
 Productions contiene los campos `id`, `project_id`, `name`, `content_type`, `created_at` y `updated_at`. El proyecto asociado es obligatorio y la clave foránea utiliza `ON DELETE RESTRICT`.
 
 Los tipos admitidos son REEL, STORY y CAROUSEL. La creación y el cambio de nombre requieren un proyecto activo; las consultas de producciones existentes de proyectos archivados permanecen disponibles.
 
 La migración `1796735291529-CreateProductions.js` incorpora restricciones de nombre, tipo, fechas e integridad relacional, además de un índice sobre `project_id`.
+
+ProductionDraft contiene `production_id`, `composition`, `revision`, `created_at` y `updated_at`. La relación con Production es de cero o un borrador por producción; `production_id` es clave primaria y foránea con ON DELETE RESTRICT.
+
+La migración `1796772900000-CreateProductionDrafts.js` incorpora almacenamiento JSONB, restricciones de revisión positiva, documento JSON de tipo objeto y coherencia de fechas. La aplicación valida el contrato de composición y la compatibilidad con el tipo de producción.
+
+La creación es explícita. Las actualizaciones reemplazan el documento completo, incrementan su revisión y condicionan la escritura a la revisión esperada mediante una operación atómica de PostgreSQL. Las solicitudes incompatibles no sobrescriben el borrador.
 
 Los restantes campos y entidades del modelo conceptual se incorporarán por unidad funcional. Consultar la [documentación de migraciones](../database/migrations/README.md).
 
@@ -633,7 +641,9 @@ API valida y reserva una operación pesada; responde 202 con jobId. Inicialmente
 | GET /productions?projectId=UUID | Filtrar por proyecto. Implementado. |
 | GET/PATCH /productions/:id | Consultar y cambiar nombre. Implementado. |
 | POST /publications/import | Validar y confirmar importación (contrato por definir). |
-| PUT /productions/:id/draft | Guardar revisión del borrador y validar concurrencia. |
+| POST /productions/:id/draft | Crear el borrador inicial. Implementado. |
+| GET /productions/:id/draft | Recuperar el borrador persistido. Implementado. |
+| PUT /productions/:id/draft | Guardar revisión del borrador y validar concurrencia. Implementado. |
 | POST /productions/:id/generate | Autorizar render de la revisión seleccionada, devolver 202 o error de ocupado/incompatibilidad. |
 | GET /jobs/:id; POST /jobs/:id/cancel | Estado y solicitud de cancelación. |
 | GET/POST /assets; DELETE /assets/:id | Importación y validación de recursos, biblioteca y borrado validado. |
@@ -683,7 +693,9 @@ Productions incorpora dominio, casos de uso, repositorio, API REST, persistencia
 
 El frontend incorpora integración entre ambos módulos, filtros de proyecto, selección persistente, navegación contextual, marca enlazada a Inicio y un sistema de diseño semántico compartido.
 
-Estas capacidades satisfacen parcialmente RF-01, RF-05 y RF-28; no acreditan la edición, generación ni exportación multimedia.
+ProductionDraft incorpora contratos compartidos, entidad de dominio, repositorio TypeORM, migración PostgreSQL, casos de uso y endpoints REST de creación, consulta y actualización. El control optimista evita sobrescrituras silenciosas y la escritura requiere un proyecto activo. La consulta de borradores archivados permanece disponible.
+
+Estas capacidades satisfacen parcialmente RF-01, RF-05, RF-07 y RF-28, así como la detección de conflictos prevista en RN-48. No acreditan todavía la edición interactiva, la recuperación de cambios desde el frontend, la generación ni la exportación multimedia.
 
 La validación histórica de cierre de Projects comprendió 337 pruebas automatizadas.
 
@@ -695,7 +707,11 @@ La validación integral de cierre de código de Composition, ejecutada el 8 de d
 
 La compilación web mantiene la advertencia no bloqueante de tamaño de chunks: el JavaScript principal ocupa 567,04 kB minificados y 178,63 kB comprimidos con gzip. Se difiere su optimización y la investigación de las causas del incremento.
 
-Las migraciones de Projects y Productions están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
+La validación local de ProductionDraft, realizada el 8 de diciembre de 2026, aprobó 651 pruebas de Contracts, 201 pruebas unitarias de API y 155 pruebas E2E de API. Se incorporaron 216 pruebas nuevas. El inventario acumulado de las suites de validación integral comprende 1328 casos; la ejecución integral de esta unidad se verificará mediante GitHub Actions.
+
+La integración continua ejecuta las comprobaciones del monorepositorio y la verificación de integridad de la POC en pull requests hacia main, cambios en main y ejecuciones manuales. La prueba de cancelación exclusiva de Windows se omite en Linux. Las pruebas de navegador y las evaluaciones audiovisuales manuales permanecen fuera del workflow.
+
+Las migraciones de Projects, Productions y ProductionDrafts están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
 
 Las 24 pruebas históricas de navegador de la POC no se incluyen en esta ejecución integral.
 
@@ -1020,8 +1036,9 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Integración Projects / Productions | Implementada. |
 | Sistema visual y navegación contextual | Base implementada; refinamiento pendiente. |
 | Contrato común de composición | Implementado y validado para los tres formatos. |
-| Persistencia de borradores y control de revisión | Siguiente unidad funcional. |
-| Importación directa y editor visual | Pendiente. |
+| Persistencia de borradores y control de revisión | Implementado y validado mediante la API. |
+| Importación directa de recursos multimedia | Siguiente unidad funcional, issue #14. |
+| Editor visual e integración de borradores con el frontend | Pendiente. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |
 
@@ -1233,4 +1250,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con Projects, Productions y el contrato común de Composition implementados, continuar v0.2.0 mediante entregas funcionales verticales: persistencia de borradores y control de revisión; importación de recursos; editor visual compartido y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects, Productions, Composition y la persistencia de borradores implementados, continuar v0.2.0 mediante entregas funcionales verticales: importación de recursos multimedia; editor visual compartido, integración de borradores con el frontend y validación temprana de previsualización frente al render definitivo. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

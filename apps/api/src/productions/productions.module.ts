@@ -3,17 +3,28 @@ import { DataSource } from 'typeorm';
 
 import { GetProjectUseCase } from '../projects/application/use-cases/get-project.use-case.js';
 import { ProjectsModule } from '../projects/projects.module.js';
+
 import { CreateProductionUseCase } from './application/use-cases/create-production.use-case.js';
 import { GetProductionUseCase } from './application/use-cases/get-production.use-case.js';
 import { ListProductionsUseCase } from './application/use-cases/list-productions.use-case.js';
 import { RenameProductionUseCase } from './application/use-cases/rename-production.use-case.js';
+
+import { CreateProductionDraftUseCase } from './application/use-cases/create-production-draft.use-case.js';
+import { GetProductionDraftUseCase } from './application/use-cases/get-production-draft.use-case.js';
+import { UpdateProductionDraftUseCase } from './application/use-cases/update-production-draft.use-case.js';
+
 import { ProductionEntity } from './infrastructure/persistence/production.entity.js';
+import { ProductionDraftEntity } from './infrastructure/persistence/production-draft.entity.js';
+
 import { TypeOrmProductionRepository } from './infrastructure/persistence/typeorm-production.repository.js';
+import { TypeOrmProductionDraftRepository } from './infrastructure/persistence/typeorm-production-draft.repository.js';
+
 import { ProductionsController } from './presentation/productions.controller.js';
+import { ProductionDraftsController } from './presentation/production-drafts.controller.js';
 
 @Module({
   imports: [ProjectsModule],
-  controllers: [ProductionsController],
+  controllers: [ProductionsController, ProductionDraftsController],
   providers: [
     {
       provide: TypeOrmProductionRepository,
@@ -50,6 +61,56 @@ import { ProductionsController } from './presentation/productions.controller.js'
         repository: TypeOrmProductionRepository,
         getProject: GetProjectUseCase
       ) => new RenameProductionUseCase(repository, getProject)
+    },
+    {
+      provide: TypeOrmProductionDraftRepository,
+      inject: [DataSource],
+      useFactory: (dataSource: DataSource) =>
+        new TypeOrmProductionDraftRepository(
+          dataSource.getRepository(ProductionDraftEntity)
+        )
+    },
+    {
+      provide: CreateProductionDraftUseCase,
+      inject: [
+        TypeOrmProductionDraftRepository,
+        TypeOrmProductionRepository,
+        GetProjectUseCase
+      ],
+      useFactory: (
+        repository: TypeOrmProductionDraftRepository,
+        productionRepository: TypeOrmProductionRepository,
+        getProject: GetProjectUseCase
+      ) =>
+        new CreateProductionDraftUseCase(
+          repository,
+          productionRepository,
+          getProject
+        )
+    },
+    {
+      provide: GetProductionDraftUseCase,
+      inject: [TypeOrmProductionDraftRepository],
+      useFactory: (repository: TypeOrmProductionDraftRepository) =>
+        new GetProductionDraftUseCase(repository)
+    },
+    {
+      provide: UpdateProductionDraftUseCase,
+      inject: [
+        TypeOrmProductionDraftRepository,
+        TypeOrmProductionRepository,
+        GetProjectUseCase
+      ],
+      useFactory: (
+        repository: TypeOrmProductionDraftRepository,
+        productionRepository: TypeOrmProductionRepository,
+        getProject: GetProjectUseCase
+      ) =>
+        new UpdateProductionDraftUseCase(
+          repository,
+          productionRepository,
+          getProject
+        )
     }
   ]
 })
