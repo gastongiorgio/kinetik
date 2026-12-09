@@ -3,11 +3,12 @@ import { productionSchema, type Production } from '@kinetik/contracts';
 
 import { Button } from '@/components/ui/button';
 import { useWorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb-context';
-import { ProductionDetails } from '@/features/productions/components/production-details';
 import { ProductionForm } from '@/features/productions/components/production-form';
 import { ProductionList } from '@/features/productions/components/production-list';
 import { useProductions } from '@/features/productions/hooks/use-productions';
 import { useProjects } from '@/features/projects/hooks/use-projects';
+
+import '@/features/productions/production-layout.css';
 
 const SELECTED_PRODUCTION_STORAGE_KEY = 'kinetik.selectedProductionId';
 
@@ -113,11 +114,11 @@ export function ProductionsPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Producciones</h1>
+    <main className="kinetik-productions-page w-full min-w-0 space-y-3 p-3 sm:p-4">
+      <div className="kinetik-productions-heading space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">Producciones</h1>
 
-        <p className="text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Creá y administrá reels, historias y carruseles dentro de tus
           proyectos.
         </p>
@@ -126,19 +127,20 @@ export function ProductionsPage({
       {projects.isError ? (
         <section
           aria-label="Disponibilidad de proyectos"
-          className="workspace-panel space-y-3 rounded-xl border bg-card p-5"
+          className="workspace-panel space-y-2 rounded-lg border bg-card p-3"
         >
           <p role="alert" className="text-sm text-destructive">
             No se pudieron cargar los proyectos.
           </p>
 
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Podés consultar producciones existentes, pero necesitás recuperar la
             información de los proyectos para realizar modificaciones.
           </p>
 
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={projects.isFetching}
             onClick={() => void projects.refetch()}
@@ -160,14 +162,14 @@ export function ProductionsPage({
         ) && (
           <p
             role="status"
-            className="workspace-panel rounded-xl border bg-card p-4 text-sm text-muted-foreground"
+            className="workspace-panel rounded-lg border bg-card p-3 text-xs text-muted-foreground"
           >
             El proyecto solicitado no está disponible. Se muestran todas las
             producciones.
           </p>
         )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="kinetik-productions-grid grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <ProductionList
           productions={productions}
           projects={availableProjects}
@@ -176,9 +178,10 @@ export function ProductionsPage({
           selectedId={selectedProductionExists ? selectedProductionId : null}
           onFilterChange={changeProjectFilter}
           onSelect={selectProduction}
+          onOpenEditor={onOpenEditor}
         />
 
-        <div className="min-w-0 space-y-6">
+        <div className="kinetik-production-creation min-w-0">
           <ProductionForm
             initialProjectId={initialProjectId}
             focusCreation={focusCreation}
@@ -186,31 +189,6 @@ export function ProductionsPage({
             projectsAvailable={projectsAvailable}
             onCreated={handleCreated}
           />
-
-          {selectedProductionExists && selectedProductionId ? (
-            <ProductionDetails
-              key={selectedProductionId}
-              id={selectedProductionId}
-              projects={availableProjects}
-              projectsAvailable={projectsAvailable}
-              onClear={() => selectProduction(null)}
-              onOpenEditor={onOpenEditor}
-            />
-          ) : (
-            <section
-              aria-label="Selección de producción"
-              className="workspace-panel rounded-xl border bg-card p-5 text-card-foreground"
-            >
-              <p className="text-sm font-medium">
-                Ninguna producción seleccionada
-              </p>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                Seleccioná una producción del listado para consultar sus
-                detalles.
-              </p>
-            </section>
-          )}
         </div>
       </div>
     </main>

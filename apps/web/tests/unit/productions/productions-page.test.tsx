@@ -239,6 +239,10 @@ describe('ProductionsPage', () => {
 
     await within(details).findByText(item.name);
 
+    await within(details).findByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
     return within(details);
   }
 
@@ -365,10 +369,10 @@ describe('ProductionsPage', () => {
     const details = await selectProduction(user);
 
     expect(
-      screen.getByRole('button', {
-        name: `Seleccionar ${production.name}`
+      details.getByRole('button', {
+        name: 'Quitar selección'
       })
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toBeInTheDocument();
 
     expect(localStorage.getItem(storageKey)).toBe(production.id);
 
@@ -390,6 +394,71 @@ describe('ProductionsPage', () => {
     expect(
       screen.getByText('Ninguna producción seleccionada')
     ).toBeInTheDocument();
+  });
+
+  it('integrates editor actions into the selected production card', async () => {
+    const user = userEvent.setup();
+    const onOpenEditor = vi.fn();
+
+    mockApi();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProductionsPage onOpenEditor={onOpenEditor} />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('heading', {
+      name: production.name
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Abrir editor'
+      })
+    ).not.toBeInTheDocument();
+
+    const details = await selectProduction(user);
+
+    const openEditor = details.getByRole('button', {
+      name: 'Abrir editor'
+    });
+
+    await waitFor(() => {
+      expect(openEditor).toBeEnabled();
+    });
+
+    expect(
+      screen.getAllByRole('heading', {
+        name: production.name
+      })
+    ).toHaveLength(1);
+
+    expect(details.getByText(/^Creada:/)).toBeInTheDocument();
+
+    expect(details.getByText(/^Modificada:/)).toBeInTheDocument();
+
+    expect(
+      details.getByRole('button', {
+        name: 'Cambiar nombre'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(openEditor);
+
+    expect(onOpenEditor).toHaveBeenCalledExactlyOnceWith(production.id);
+
+    await user.click(
+      details.getByRole('button', {
+        name: 'Quitar selección'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Abrir editor'
+      })
+    ).not.toBeInTheDocument();
   });
 
   it('restores a valid persisted selection', async () => {
@@ -859,6 +928,12 @@ describe('ProductionsPage', () => {
     );
 
     expect(await details.findByText(production.name)).toBeInTheDocument();
+
+    expect(
+      await details.findByRole('button', {
+        name: 'Cambiar nombre'
+      })
+    ).toBeInTheDocument();
   });
 
   it('blocks writes when project data is unavailable and allows recovery', async () => {

@@ -1,14 +1,16 @@
 import type { Project } from '@kinetik/contracts';
-import { Check, Clapperboard, RefreshCw } from 'lucide-react';
+import { Clapperboard, RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import type { useProductions } from '../hooks/use-productions';
+
 import {
   formatProductionDate,
   productionFieldClassName,
   productionTypes
 } from '../production-presentation';
+
+import { ProductionDetails } from './production-details';
 
 interface ProductionListProps {
   productions: ReturnType<typeof useProductions>;
@@ -18,6 +20,7 @@ interface ProductionListProps {
   selectedId: string | null;
   onFilterChange: (projectId: string) => void;
   onSelect: (id: string | null) => void;
+  onOpenEditor?: (id: string) => void;
 }
 
 export function ProductionList({
@@ -27,16 +30,17 @@ export function ProductionList({
   projectFilter,
   selectedId,
   onFilterChange,
-  onSelect
+  onSelect,
+  onOpenEditor
 }: ProductionListProps) {
   return (
     <section
       aria-labelledby="productions-list-heading"
-      className="min-w-0 space-y-4"
+      className="kinetik-production-list min-w-0 space-y-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="productions-list-heading" className="text-lg font-semibold">
+          <h2 id="productions-list-heading" className="font-semibold">
             Tus producciones
           </h2>
 
@@ -52,6 +56,7 @@ export function ProductionList({
 
         <Button
           type="button"
+          size="sm"
           variant="outline"
           disabled={productions.isFetching}
           onClick={() => void productions.refetch()}
@@ -61,10 +66,10 @@ export function ProductionList({
         </Button>
       </div>
 
-      <div className="workspace-panel space-y-2 rounded-xl border bg-card p-4">
+      <div className="workspace-panel flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
         <label
           htmlFor="productions-project-filter"
-          className="text-sm font-medium"
+          className="shrink-0 text-xs font-medium"
         >
           Filtrar por proyecto
         </label>
@@ -74,7 +79,7 @@ export function ProductionList({
           value={projectFilter}
           disabled={!projectsAvailable}
           onChange={(event) => onFilterChange(event.target.value)}
-          className={productionFieldClassName}
+          className={`${productionFieldClassName} min-w-0 flex-1`}
         >
           <option value="">Todos los proyectos</option>
 
@@ -87,8 +92,14 @@ export function ProductionList({
         </select>
       </div>
 
+      {selectedId === null && (
+        <p className="text-xs text-muted-foreground">
+          Ninguna producción seleccionada
+        </p>
+      )}
+
       {productions.isError ? (
-        <div className="workspace-panel space-y-3 rounded-xl border bg-card p-5">
+        <div className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
           <p role="alert" className="text-sm text-destructive">
             No se pudieron cargar las producciones.
           </p>
@@ -99,6 +110,7 @@ export function ProductionList({
 
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={productions.isFetching}
             onClick={() => void productions.refetch()}
@@ -107,13 +119,13 @@ export function ProductionList({
           </Button>
         </div>
       ) : productions.isPending ? (
-        <div className="workspace-panel rounded-xl border bg-card p-6">
+        <div className="workspace-panel rounded-xl border bg-card p-4">
           <p role="status" className="text-sm text-muted-foreground">
             Cargando producciones...
           </p>
         </div>
       ) : productions.data.length === 0 ? (
-        <div className="space-y-3 rounded-xl border border-dashed bg-card p-8 text-center">
+        <div className="space-y-3 rounded-xl border border-dashed bg-card p-6 text-center">
           <Clapperboard
             className="mx-auto size-8 text-muted-foreground"
             aria-hidden="true"
@@ -131,9 +143,20 @@ export function ProductionList({
           </p>
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className="kinetik-production-list-items grid gap-2">
           {productions.data.map((production) => {
-            const selected = selectedId === production.id;
+            if (selectedId === production.id) {
+              return (
+                <ProductionDetails
+                  key={production.id}
+                  summary={production}
+                  projects={projects}
+                  projectsAvailable={projectsAvailable}
+                  onClear={() => onSelect(null)}
+                  onOpenEditor={onOpenEditor}
+                />
+              );
+            }
 
             const project = projects.find(
               (item) => item.id === production.projectId
@@ -145,13 +168,10 @@ export function ProductionList({
             return (
               <article
                 key={production.id}
-                className={cn(
-                  'workspace-panel min-w-0 space-y-4 rounded-xl border bg-card p-4',
-                  selected && 'workspace-selected border-primary bg-accent/20'
-                )}
+                className="workspace-panel min-w-0 rounded-lg border bg-card p-3"
               >
-                <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-accent p-2.5 text-accent-foreground">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="rounded-lg bg-accent p-2 text-accent-foreground">
                     <Icon className="size-5" aria-hidden="true" />
                   </div>
 
@@ -160,37 +180,27 @@ export function ProductionList({
                       {production.name}
                     </h3>
 
-                    <p className="text-xs text-muted-foreground">{label}</p>
-
                     <p className="text-xs wrap-break-word text-muted-foreground">
+                      {label}
+                      {' · '}
                       {project?.name ?? 'Proyecto no disponible'}
-
                       {project?.status === 'ARCHIVED' ? ' · Archivado' : ''}
+                    </p>
+
+                    <p className="text-xs text-muted-foreground">
+                      Creada: {formatProductionDate(production.createdAt)}
                     </p>
                   </div>
 
-                  {selected && (
-                    <Check
-                      className="size-4 shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">
-                    Creada: {formatProductionDate(production.createdAt)}
-                  </p>
-
                   <Button
                     type="button"
-                    variant={selected ? 'secondary' : 'outline'}
+                    size="sm"
+                    variant="outline"
                     aria-label={`Seleccionar ${production.name}`}
-                    aria-pressed={selected}
-                    onClick={() => onSelect(selected ? null : production.id)}
-                    className="min-h-10"
+                    aria-pressed={false}
+                    onClick={() => onSelect(production.id)}
                   >
-                    {selected ? 'Seleccionada' : 'Seleccionar'}
+                    Seleccionar
                   </Button>
                 </div>
               </article>

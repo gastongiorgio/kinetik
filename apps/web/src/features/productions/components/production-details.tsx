@@ -1,7 +1,7 @@
-import type { Project } from '@kinetik/contracts';
+import type { Production, Project } from '@kinetik/contracts';
+import { Check } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { useProduction } from '../hooks/use-productions';
 import {
   formatProductionDate,
@@ -10,25 +10,25 @@ import {
 import { ProductionRenameForm } from './production-rename-form';
 
 interface ProductionDetailsProps {
-  id: string;
+  summary: Production;
   projects: Project[];
   projectsAvailable: boolean;
   onClear: () => void;
-  onOpenEditor?: (productionId: string) => void;
+  onOpenEditor?: (id: string) => void;
 }
 
 export function ProductionDetails({
-  id,
+  summary,
   projects,
   projectsAvailable,
   onClear,
   onOpenEditor
 }: ProductionDetailsProps) {
-  const production = useProduction(id);
+  const production = useProduction(summary.id);
 
-  const project = production.isSuccess
-    ? projects.find((item) => item.id === production.data.projectId)
-    : undefined;
+  const current = production.isSuccess ? production.data : summary;
+
+  const project = projects.find((item) => item.id === current.projectId);
 
   const canRename =
     production.isSuccess &&
@@ -36,32 +36,64 @@ export function ProductionDetails({
     projectsAvailable &&
     project?.status === 'ACTIVE';
 
+  const { icon: Icon, label } = productionTypes[current.contentType];
+
   return (
     <section
-      aria-labelledby="selected-production-heading"
-      className={cn(
-        'workspace-panel min-w-0 space-y-4 rounded-xl border bg-card p-5 text-card-foreground',
-        production.isSuccess && 'workspace-selected-summary'
-      )}
+      aria-label="Producción seleccionada"
+      className="workspace-panel workspace-selected min-w-0 space-y-3 rounded-xl border p-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="selected-production-heading" className="text-sm font-semibold">
-          Producción seleccionada
-        </h2>
+      <div className="flex items-start gap-3">
+        <div className="rounded-lg bg-accent p-2 text-accent-foreground">
+          <Icon className="size-5" aria-hidden="true" />
+        </div>
 
-        <Button type="button" variant="ghost" onClick={onClear}>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 className="font-semibold wrap-break-word">{current.name}</h3>
+
+          <p className="text-xs wrap-break-word text-muted-foreground">
+            {label}
+            {' · '}
+            {project?.name ?? 'Proyecto no disponible'}
+            {project?.status === 'ARCHIVED' ? ' · Archivado' : ''}
+          </p>
+        </div>
+
+        <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      </div>
+
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <p>Creada: {formatProductionDate(current.createdAt)}</p>
+
+        <p>Modificada: {formatProductionDate(current.updatedAt)}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {onOpenEditor && (
+          <Button
+            type="button"
+            size="sm"
+            disabled={!production.isSuccess || production.isFetching}
+            onClick={() => onOpenEditor(current.id)}
+          >
+            Abrir editor
+          </Button>
+        )}
+
+        <Button type="button" size="sm" variant="ghost" onClick={onClear}>
           Quitar selección
         </Button>
       </div>
 
       {production.isError ? (
-        <div className="space-y-3">
-          <p role="alert" className="text-sm text-destructive">
+        <div className="space-y-2">
+          <p role="alert" className="text-xs text-destructive">
             No se pudo consultar la producción seleccionada.
           </p>
 
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={production.isFetching}
             onClick={() => void production.refetch()}
@@ -70,89 +102,40 @@ export function ProductionDetails({
           </Button>
         </div>
       ) : production.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-xs text-muted-foreground">
           Consultando producción...
         </p>
       ) : (
         <>
-          <div className="space-y-3">
-            <p className="text-lg font-semibold wrap-break-word">
-              {production.data.name}
-            </p>
-
-            <dl className="space-y-3 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">Proyecto</dt>
-
-                <dd className="wrap-break-word">
-                  {project?.name ?? 'Proyecto no disponible'}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Tipo de contenido
-                </dt>
-
-                <dd>{productionTypes[production.data.contentType].label}</dd>
-              </div>
-
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Fecha de creación
-                </dt>
-
-                <dd>{formatProductionDate(production.data.createdAt)}</dd>
-              </div>
-
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Última modificación
-                </dt>
-
-                <dd>{formatProductionDate(production.data.updatedAt)}</dd>
-              </div>
-            </dl>
-          </div>
-
-          {onOpenEditor && (
-            <Button
-              type="button"
-              className="min-h-10 w-full"
-              disabled={production.isFetching}
-              onClick={() => onOpenEditor(production.data.id)}
-            >
-              Abrir editor
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={production.isFetching}
-            onClick={() => void production.refetch()}
-            className="min-h-10 w-full"
-          >
-            Actualizar detalle
-          </Button>
-
           {project?.status === 'ARCHIVED' ? (
-            <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+            <p className="rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-warning">
               El proyecto está archivado. Esta producción solo está disponible
               para consulta.
             </p>
           ) : !projectsAvailable || !project ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               No se puede confirmar el estado del proyecto asociado. La edición
               está deshabilitada.
             </p>
           ) : null}
 
-          <ProductionRenameForm
-            key={production.data.id}
-            production={production.data}
-            canRename={canRename}
-          />
+          <div className="kinetik-production-card-actions">
+            <ProductionRenameForm
+              key={current.id}
+              production={current}
+              canRename={canRename}
+            />
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={production.isFetching}
+              onClick={() => void production.refetch()}
+            >
+              Actualizar detalle
+            </Button>
+          </div>
         </>
       )}
     </section>
