@@ -190,7 +190,7 @@ export function EditorResourcePanel({
         ) : (
           <ul
             aria-label="Recursos disponibles"
-            className="grid max-h-[28rem] grid-cols-2 gap-2 overflow-y-auto desktop:max-h-none desktop:overflow-visible"
+            className="grid max-h-112 grid-cols-2 gap-2 overflow-y-auto desktop:max-h-none desktop:overflow-visible"
           >
             {filteredAssets.map((asset) => (
               <ResourceItem key={asset.id} asset={asset} />
