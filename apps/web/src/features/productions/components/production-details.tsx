@@ -14,13 +14,15 @@ interface ProductionDetailsProps {
   projects: Project[];
   projectsAvailable: boolean;
   onClear: () => void;
+  onOpenEditor?: (productionId: string) => void;
 }
 
 export function ProductionDetails({
   id,
   projects,
   projectsAvailable,
-  onClear
+  onClear,
+  onOpenEditor
 }: ProductionDetailsProps) {
   const production = useProduction(id);
 
@@ -112,6 +114,17 @@ export function ProductionDetails({
               </div>
             </dl>
           </div>
+
+          {onOpenEditor && (
+            <Button
+              type="button"
+              className="min-h-10 w-full"
+              disabled={production.isFetching}
+              onClick={() => onOpenEditor(production.data.id)}
+            >
+              Abrir editor
+            </Button>
+          )}
 
           <Button
             type="button"

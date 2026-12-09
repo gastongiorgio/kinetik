@@ -38,11 +38,13 @@ function persistSelectedProductionId(id: string | null): void {
 interface ProductionsPageProps {
   initialProjectId?: string;
   focusCreation?: boolean;
+  onOpenEditor?: (productionId: string) => void;
 }
 
 export function ProductionsPage({
   initialProjectId = '',
-  focusCreation = false
+  focusCreation = false,
+  onOpenEditor
 }: ProductionsPageProps = {}) {
   const projects = useProjects();
 
@@ -99,6 +101,7 @@ export function ProductionsPage({
 
   function handleCreated(production: Production) {
     setCreationContext(false);
+
     if (
       effectiveProjectFilter &&
       effectiveProjectFilter !== production.projectId
@@ -191,6 +194,7 @@ export function ProductionsPage({
               projects={availableProjects}
               projectsAvailable={projectsAvailable}
               onClear={() => selectProduction(null)}
+              onOpenEditor={onOpenEditor}
             />
           ) : (
             <section

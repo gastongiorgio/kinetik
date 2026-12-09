@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { projectSchema } from '@kinetik/contracts';
 import { createFileRoute } from '@tanstack/react-router';
+
 import { ProductionsPage } from '@/pages/productions-page';
 
 type ProductionsSearch = {
@@ -34,11 +35,21 @@ export const Route = createFileRoute('/productions')({
       select: normalizeProductionsSearch
     });
 
+    const navigate = Route.useNavigate();
+
     return (
       <ProductionsPage
         key={`${projectId ?? ''}:${intent ?? ''}`}
         initialProjectId={projectId ?? ''}
         focusCreation={intent === 'create'}
+        onOpenEditor={(productionId) => {
+          void navigate({
+            to: '/productions/$productionId/editor',
+            params: {
+              productionId
+            }
+          });
+        }}
       />
     );
   }

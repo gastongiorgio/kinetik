@@ -1,0 +1,284 @@
+import {
+  compositionDocumentSchema,
+  productionDraftRevisionSchema,
+  productionDraftSchema,
+  type CompositionDocument,
+  type CompositionPage,
+  type CompositionScene,
+  type CompositionTemporalElement,
+  type ProductionDraft,
+  type ProductionDraftRevision
+} from '@kinetik/contracts';
+
+export interface EditorState {
+  productionId: string;
+  composition: CompositionDocument;
+  savedComposition: CompositionDocument | null;
+  revision: ProductionDraftRevision | null;
+  activeContainerId: string;
+  selectedElementId: string | null;
+}
+
+export type EditorContainer = CompositionPage | CompositionScene;
+
+export type EditorAction =
+  | {
+      type: 'replace-composition';
+      composition: CompositionDocument;
+    }
+  | {
+      type: 'select-container';
+      containerId: string;
+    }
+  | {
+      type: 'select-element';
+      elementId: string | null;
+    }
+  | {
+      type: 'confirm-save';
+      draft: ProductionDraft;
+      expectedRevision: ProductionDraftRevision | null;
+      submittedComposition: CompositionDocument;
+    }
+  | {
+      type: 'discard-changes';
+    };
+
+function sameId(first: string, second: string): boolean {
+  return first.toLowerCase() === second.toLowerCase();
+}
+
+function sameComposition(
+  first: CompositionDocument,
+  second: CompositionDocument
+): boolean {
+  return JSON.stringify(first) === JSON.stringify(second);
+}
+
+function getContainers(
+  composition: CompositionDocument
+): readonly EditorContainer[] {
+  return composition.mode === 'STATIC' ? composition.pages : composition.scenes;
+}
+
+function ensureCompatibleComposition(
+  current: CompositionDocument,
+  next: CompositionDocument
+): void {
+  if (current.contentType !== next.contentType || current.mode !== next.mode) {
+    throw new Error('The composition must preserve its content type and mode');
+  }
+}
+
+function reconcileSelection(
+  state: EditorState,
+  composition: CompositionDocument
+): EditorState {
+  const containers = getContainers(composition);
+
+  const activeContainer =
+    containers.find((container) =>
+      sameId(container.id, state.activeContainerId)
+    ) ?? containers[0];
+
+  const selectedElementId = state.selectedElementId;
+
+  const selectedElement =
+    selectedElementId === null
+      ? undefined
+      : activeContainer.layers.find((layer) =>
+          sameId(layer.element.id, selectedElementId)
+        )?.element;
+
+  return {
+    ...state,
+    composition,
+    activeContainerId: activeContainer.id,
+    selectedElementId: selectedElement?.id ?? null
+  };
+}
+
+export function createEditorState(
+  productionId: string,
+  composition: CompositionDocument,
+  revision: ProductionDraftRevision | null = null
+): EditorState {
+  const validId = productionDraftSchema.shape.productionId.parse(productionId);
+
+  const validComposition = compositionDocumentSchema.parse(composition);
+
+  const validRevision =
+    revision === null ? null : productionDraftRevisionSchema.parse(revision);
+
+  return {
+    productionId: validId,
+    composition: validComposition,
+    savedComposition:
+      validRevision === null
+        ? null
+        : compositionDocumentSchema.parse(validComposition),
+    revision: validRevision,
+    activeContainerId: getContainers(validComposition)[0].id,
+    selectedElementId: null
+  };
+}
+
+export function createEditorStateFromDraft(
+  input: ProductionDraft
+): EditorState {
+  const draft = productionDraftSchema.parse(input);
+
+  return createEditorState(
+    draft.productionId,
+    draft.composition,
+    draft.revision
+  );
+}
+
+export function hasUnsavedChanges(state: EditorState): boolean {
+  return (
+    state.savedComposition === null ||
+    !sameComposition(state.composition, state.savedComposition)
+  );
+}
+
+export function getActiveContainer(state: EditorState): EditorContainer {
+  const containers = getContainers(state.composition);
+
+  return (
+    containers.find((container) =>
+      sameId(container.id, state.activeContainerId)
+    ) ?? containers[0]
+  );
+}
+
+export function getSelectedElement(
+  state: EditorState
+): CompositionTemporalElement | null {
+  const selectedElementId = state.selectedElementId;
+
+  if (selectedElementId === null) {
+    return null;
+  }
+
+  return (
+    getActiveContainer(state).layers.find((layer) =>
+      sameId(layer.element.id, selectedElementId)
+    )?.element ?? null
+  );
+}
+
+export function editorReducer(
+  state: EditorState,
+  action: EditorAction
+): EditorState {
+  switch (action.type) {
+    case 'replace-composition': {
+      const composition = compositionDocumentSchema.parse(action.composition);
+
+      ensureCompatibleComposition(state.composition, composition);
+
+      if (sameComposition(state.composition, composition)) {
+        return state;
+      }
+
+      return reconcileSelection(state, composition);
+    }
+
+    case 'select-container': {
+      const container = getContainers(state.composition).find((candidate) =>
+        sameId(candidate.id, action.containerId)
+      );
+
+      if (!container || sameId(container.id, state.activeContainerId)) {
+        return state;
+      }
+
+      return {
+        ...state,
+        activeContainerId: container.id,
+        selectedElementId: null
+      };
+    }
+
+    case 'select-element': {
+      const elementId = action.elementId;
+
+      if (elementId === null) {
+        if (state.selectedElementId === null) {
+          return state;
+        }
+
+        return {
+          ...state,
+          selectedElementId: null
+        };
+      }
+
+      const element = getActiveContainer(state).layers.find((layer) =>
+        sameId(layer.element.id, elementId)
+      )?.element;
+
+      if (!element || element.id === state.selectedElementId) {
+        return state;
+      }
+
+      return {
+        ...state,
+        selectedElementId: element.id
+      };
+    }
+
+    case 'confirm-save': {
+      if (
+        !sameId(state.productionId, action.draft.productionId) ||
+        state.revision !== action.expectedRevision
+      ) {
+        return state;
+      }
+
+      const draft = productionDraftSchema.parse(action.draft);
+
+      const expectedNextRevision = (state.revision ?? 0) + 1;
+
+      if (draft.revision !== expectedNextRevision) {
+        throw new Error('Unexpected confirmed draft revision');
+      }
+
+      ensureCompatibleComposition(state.composition, draft.composition);
+
+      const submittedComposition = compositionDocumentSchema.parse(
+        action.submittedComposition
+      );
+
+      ensureCompatibleComposition(state.composition, submittedComposition);
+
+      const currentComposition = sameComposition(
+        state.composition,
+        submittedComposition
+      )
+        ? compositionDocumentSchema.parse(draft.composition)
+        : state.composition;
+
+      return reconcileSelection(
+        {
+          ...state,
+          revision: draft.revision,
+          savedComposition: compositionDocumentSchema.parse(draft.composition)
+        },
+        currentComposition
+      );
+    }
+
+    case 'discard-changes': {
+      if (state.savedComposition === null || !hasUnsavedChanges(state)) {
+        return state;
+      }
+
+      return reconcileSelection(
+        state,
+        compositionDocumentSchema.parse(state.savedComposition)
+      );
+    }
+  }
+}

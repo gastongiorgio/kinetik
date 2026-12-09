@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
+
 import {
   Clapperboard,
   FolderOpen,
@@ -12,10 +13,12 @@ import {
 
 import { ConnectionStatus } from '@/components/layout/connection-status';
 import { WorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb';
+
 import {
   WorkspaceBreadcrumbContext,
   type WorkspaceBreadcrumbState
 } from '@/components/layout/workspace-breadcrumb-context';
+
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { ThemeProvider } from '@/theme/theme-provider';
 
@@ -66,9 +69,12 @@ export function AppShell() {
     null
   );
 
-  const moduleLabel =
-    navigationItems.find((item) => item.to === pathname)?.label ??
-    'Página no encontrada';
+  const isEditorRoute = /^\/productions\/[^/]+\/editor\/?$/.test(pathname);
+
+  const moduleLabel = isEditorRoute
+    ? 'Editor de producciones'
+    : (navigationItems.find((item) => item.to === pathname)?.label ??
+      'Página no encontrada');
 
   return (
     <ThemeProvider>

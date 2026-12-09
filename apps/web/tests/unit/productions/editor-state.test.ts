@@ -1,0 +1,655 @@
+import type {
+  CompositionDocument,
+  CompositionShapeElement,
+  ProductionDraft,
+  StaticCompositionDocument,
+  TemporalCompositionDocument
+} from '@kinetik/contracts';
+
+import { describe, expect, it } from 'vitest';
+
+import { createInitialComposition } from '@/features/productions/create-initial-composition';
+
+import {
+  createEditorState,
+  createEditorStateFromDraft,
+  editorReducer,
+  getActiveContainer,
+  getSelectedElement,
+  hasUnsavedChanges,
+  type EditorState
+} from '@/features/productions/editor-state';
+
+const productionId = '550e8400-e29b-41d4-a716-446655440001';
+
+const anotherProductionId = '550e8400-e29b-41d4-a716-446655440002';
+
+const firstContainerId = '550e8400-e29b-41d4-a716-446655440003';
+
+const secondContainerId = '550e8400-e29b-41d4-a716-446655440004';
+
+const firstElementId = '550e8400-e29b-41d4-a716-446655440005';
+
+const secondElementId = '550e8400-e29b-41d4-a716-446655440006';
+
+const firstElement: CompositionShapeElement = {
+  id: firstElementId,
+  name: 'Rectángulo 1',
+  type: 'SHAPE',
+  transform: {
+    x: 100,
+    y: 100,
+    width: 300,
+    height: 200,
+    rotation: 0
+  },
+  opacity: 1,
+  visible: true,
+  properties: {
+    shape: 'RECTANGLE',
+    fillColor: '#336699',
+    stroke: null,
+    cornerRadius: 0
+  }
+};
+
+const secondElement: CompositionShapeElement = {
+  ...firstElement,
+  id: secondElementId,
+  name: 'Rectángulo 2'
+};
+
+function createStaticComposition(): StaticCompositionDocument {
+  const composition = createInitialComposition(
+    {
+      contentType: 'CAROUSEL',
+      mode: 'STATIC'
+    },
+    () => firstContainerId
+  );
+
+  if (composition.mode !== 'STATIC') {
+    throw new Error('Expected static composition');
+  }
+
+  return {
+    ...composition,
+    pages: [
+      {
+        id: firstContainerId,
+        name: 'Página 1',
+        layers: [
+          {
+            element: firstElement
+          }
+        ]
+      },
+      {
+        id: secondContainerId,
+        name: 'Página 2',
+        layers: [
+          {
+            element: secondElement
+          }
+        ]
+      }
+    ]
+  };
+}
+
+function createTemporalComposition(): TemporalCompositionDocument {
+  const composition = createInitialComposition(
+    {
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    },
+    () => firstContainerId
+  );
+
+  if (composition.mode !== 'TEMPORAL') {
+    throw new Error('Expected temporal composition');
+  }
+
+  return {
+    ...composition,
+    scenes: [
+      {
+        id: firstContainerId,
+        name: 'Escena 1',
+        durationMs: 5000,
+        layers: [
+          {
+            element: firstElement,
+            startMs: 0,
+            durationMs: 5000
+          }
+        ]
+      },
+      {
+        id: secondContainerId,
+        name: 'Escena 2',
+        durationMs: 5000,
+        layers: [
+          {
+            element: secondElement,
+            startMs: 0,
+            durationMs: 5000
+          }
+        ]
+      }
+    ]
+  };
+}
+
+function createDraft(
+  composition: CompositionDocument,
+  revision = 1
+): ProductionDraft {
+  return {
+    productionId,
+    composition,
+    revision,
+    createdAt: '2026-12-09T12:00:00.000Z',
+    updatedAt: '2026-12-09T12:00:00.000Z'
+  };
+}
+
+function changeBackground(
+  state: EditorState,
+  backgroundColor: string
+): EditorState {
+  return editorReducer(state, {
+    type: 'replace-composition',
+    composition: {
+      ...state.composition,
+      canvas: {
+        ...state.composition.canvas,
+        backgroundColor
+      }
+    }
+  });
+}
+
+describe('Production editor state', () => {
+  describe('initialization', () => {
+    it.each([createStaticComposition, createTemporalComposition])(
+      'initializes an independent unsaved document %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = createEditorState(productionId, composition);
+
+        expect(state.productionId).toBe(productionId);
+        expect(state.composition).toEqual(composition);
+        expect(state.composition).not.toBe(composition);
+        expect(state.savedComposition).toBeNull();
+        expect(state.revision).toBeNull();
+
+        expect(state.activeContainerId).toBe(firstContainerId);
+
+        expect(state.selectedElementId).toBeNull();
+        expect(hasUnsavedChanges(state)).toBe(true);
+      }
+    );
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'initializes a persisted draft without pending changes %#',
+      (createComposition) => {
+        const draft = createDraft(createComposition(), 3);
+
+        const state = createEditorStateFromDraft(draft);
+
+        expect(state.revision).toBe(3);
+
+        expect(state.composition).toEqual(draft.composition);
+
+        expect(state.savedComposition).toEqual(draft.composition);
+
+        expect(state.composition).not.toBe(state.savedComposition);
+
+        expect(state.composition.canvas).not.toBe(
+          state.savedComposition?.canvas
+        );
+
+        expect(hasUnsavedChanges(state)).toBe(false);
+      }
+    );
+
+    it('rejects an invalid production identifier', () => {
+      expect(() =>
+        createEditorState('invalid-id', createStaticComposition())
+      ).toThrow();
+    });
+
+    it('rejects an invalid persisted revision', () => {
+      expect(() =>
+        createEditorState(productionId, createStaticComposition(), 0)
+      ).toThrow();
+    });
+  });
+
+  describe('selection', () => {
+    it.each([createStaticComposition, createTemporalComposition])(
+      'selects elements in the active container %#',
+      (createComposition) => {
+        const state = createEditorState(productionId, createComposition(), 1);
+
+        const selected = editorReducer(state, {
+          type: 'select-element',
+          elementId: firstElementId
+        });
+
+        expect(getSelectedElement(selected)).toEqual(firstElement);
+
+        expect(hasUnsavedChanges(selected)).toBe(false);
+
+        const nextContainer = editorReducer(selected, {
+          type: 'select-container',
+          containerId: secondContainerId
+        });
+
+        expect(getActiveContainer(nextContainer).id).toBe(secondContainerId);
+
+        expect(nextContainer.selectedElementId).toBeNull();
+
+        const nextElement = editorReducer(nextContainer, {
+          type: 'select-element',
+          elementId: secondElementId
+        });
+
+        expect(getSelectedElement(nextElement)).toEqual(secondElement);
+      }
+    );
+
+    it('ignores elements outside the active container', () => {
+      const state = createEditorState(productionId, createStaticComposition());
+
+      expect(
+        editorReducer(state, {
+          type: 'select-element',
+          elementId: secondElementId
+        })
+      ).toBe(state);
+    });
+
+    it('ignores unknown containers', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition()
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'select-container',
+          containerId: 'unknown'
+        })
+      ).toBe(state);
+    });
+
+    it('accepts equivalent identifiers with different casing', () => {
+      const state = createEditorState(productionId, createStaticComposition());
+
+      const next = editorReducer(state, {
+        type: 'select-element',
+        elementId: firstElementId.toUpperCase()
+      });
+
+      expect(next.selectedElementId).toBe(firstElementId);
+    });
+
+    it('clears the selected element explicitly', () => {
+      const state = createEditorState(productionId, createStaticComposition());
+
+      const selected = editorReducer(state, {
+        type: 'select-element',
+        elementId: firstElementId
+      });
+
+      const cleared = editorReducer(selected, {
+        type: 'select-element',
+        elementId: null
+      });
+
+      expect(getSelectedElement(cleared)).toBeNull();
+    });
+  });
+
+  describe('composition changes', () => {
+    it('detects pending changes without modifying the saved document', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const changed = changeBackground(state, '#000000');
+
+      expect(changed.composition.canvas.backgroundColor).toBe('#000000');
+
+      expect(changed.savedComposition?.canvas.backgroundColor).toBe('#FFFFFF');
+
+      expect(state.composition.canvas.backgroundColor).toBe('#FFFFFF');
+
+      expect(hasUnsavedChanges(changed)).toBe(true);
+    });
+
+    it('recognizes a manual return to the saved values', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const changed = changeBackground(state, '#000000');
+
+      const restored = changeBackground(changed, '#FFFFFF');
+
+      expect(hasUnsavedChanges(restored)).toBe(false);
+    });
+
+    it('preserves state identity for equivalent documents', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'replace-composition',
+          composition: createStaticComposition()
+        })
+      ).toBe(state);
+    });
+
+    it('preserves a valid selection when the canvas changes', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const selected = editorReducer(state, {
+        type: 'select-element',
+        elementId: firstElementId
+      });
+
+      const changed = changeBackground(selected, '#123456');
+
+      expect(changed.selectedElementId).toBe(firstElementId);
+    });
+
+    it('clears the selection when its element is removed', () => {
+      const composition = createStaticComposition();
+
+      const state = editorReducer(
+        createEditorState(productionId, composition, 1),
+        {
+          type: 'select-element',
+          elementId: firstElementId
+        }
+      );
+
+      const changed = editorReducer(state, {
+        type: 'replace-composition',
+        composition: {
+          ...composition,
+          pages: [
+            {
+              ...composition.pages[0],
+              layers: []
+            },
+            composition.pages[1]
+          ]
+        }
+      });
+
+      expect(changed.selectedElementId).toBeNull();
+    });
+
+    it('falls back to the first container when the active one is removed', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(productionId, composition, 1);
+
+      const selected = editorReducer(state, {
+        type: 'select-element',
+        elementId: firstElementId
+      });
+
+      const changed = editorReducer(selected, {
+        type: 'replace-composition',
+        composition: {
+          ...composition,
+          scenes: [composition.scenes[1]]
+        }
+      });
+
+      expect(changed.activeContainerId).toBe(secondContainerId);
+
+      expect(changed.selectedElementId).toBeNull();
+    });
+
+    it('rejects invalid composition documents', () => {
+      const composition = createStaticComposition();
+
+      const state = createEditorState(productionId, composition);
+
+      expect(() =>
+        editorReducer(state, {
+          type: 'replace-composition',
+          composition: {
+            ...composition,
+            pages: []
+          }
+        })
+      ).toThrow();
+    });
+
+    it('rejects replacement with another content type', () => {
+      const state = createEditorState(productionId, createStaticComposition());
+
+      expect(() =>
+        editorReducer(state, {
+          type: 'replace-composition',
+          composition: createTemporalComposition()
+        })
+      ).toThrow('The composition must preserve its content type and mode');
+    });
+
+    it('rejects an implicit change of story mode', () => {
+      const staticStory = createInitialComposition({
+        contentType: 'STORY',
+        mode: 'STATIC'
+      });
+
+      const animatedStory = createInitialComposition({
+        contentType: 'STORY',
+        mode: 'TEMPORAL'
+      });
+
+      const state = createEditorState(productionId, staticStory);
+
+      expect(() =>
+        editorReducer(state, {
+          type: 'replace-composition',
+          composition: animatedStory
+        })
+      ).toThrow('The composition must preserve its content type and mode');
+    });
+  });
+
+  describe('save confirmation', () => {
+    it('confirms the first persisted draft', () => {
+      const composition = createStaticComposition();
+
+      const state = createEditorState(productionId, composition);
+
+      const saved = editorReducer(state, {
+        type: 'confirm-save',
+        draft: createDraft(composition),
+        expectedRevision: null,
+        submittedComposition: state.composition
+      });
+
+      expect(saved.revision).toBe(1);
+
+      expect(saved.savedComposition).toEqual(composition);
+
+      expect(hasUnsavedChanges(saved)).toBe(false);
+    });
+
+    it('confirms an updated revision', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      const changed = changeBackground(state, '#000000');
+
+      const saved = editorReducer(changed, {
+        type: 'confirm-save',
+        draft: createDraft(changed.composition, 2),
+        expectedRevision: 1,
+        submittedComposition: changed.composition
+      });
+
+      expect(saved.revision).toBe(2);
+
+      expect(saved.savedComposition).toEqual(changed.composition);
+
+      expect(hasUnsavedChanges(saved)).toBe(false);
+    });
+
+    it('preserves edits made while a save is pending', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      const submitted = changeBackground(state, '#000000');
+
+      const editedAgain = changeBackground(submitted, '#123456');
+
+      const saved = editorReducer(editedAgain, {
+        type: 'confirm-save',
+        draft: createDraft(submitted.composition, 2),
+        expectedRevision: 1,
+        submittedComposition: submitted.composition
+      });
+
+      expect(saved.revision).toBe(2);
+
+      expect(saved.savedComposition?.canvas.backgroundColor).toBe('#000000');
+
+      expect(saved.composition.canvas.backgroundColor).toBe('#123456');
+
+      expect(hasUnsavedChanges(saved)).toBe(true);
+    });
+
+    it('ignores confirmations from another production', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const draft = {
+        ...createDraft(state.composition, 2),
+        productionId: anotherProductionId
+      };
+
+      expect(
+        editorReducer(state, {
+          type: 'confirm-save',
+          draft,
+          expectedRevision: 1,
+          submittedComposition: state.composition
+        })
+      ).toBe(state);
+    });
+
+    it('ignores confirmations for obsolete expected revisions', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        3
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'confirm-save',
+          draft: createDraft(state.composition, 2),
+          expectedRevision: 1,
+          submittedComposition: state.composition
+        })
+      ).toBe(state);
+    });
+
+    it('rejects unexpected confirmed revision numbers', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      expect(() =>
+        editorReducer(state, {
+          type: 'confirm-save',
+          draft: createDraft(state.composition, 4),
+          expectedRevision: 1,
+          submittedComposition: state.composition
+        })
+      ).toThrow('Unexpected confirmed draft revision');
+    });
+  });
+
+  describe('discarding changes', () => {
+    it('restores the last confirmed composition', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        2
+      );
+
+      const changed = changeBackground(state, '#123456');
+
+      const restored = editorReducer(changed, {
+        type: 'discard-changes'
+      });
+
+      expect(restored.composition).toEqual(state.composition);
+
+      expect(restored.composition).not.toBe(restored.savedComposition);
+
+      expect(restored.revision).toBe(2);
+      expect(hasUnsavedChanges(restored)).toBe(false);
+    });
+
+    it('does not discard a document without a saved revision', () => {
+      const state = createEditorState(productionId, createStaticComposition());
+
+      expect(
+        editorReducer(state, {
+          type: 'discard-changes'
+        })
+      ).toBe(state);
+    });
+
+    it('preserves state identity when there are no pending changes', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'discard-changes'
+        })
+      ).toBe(state);
+    });
+  });
+});
