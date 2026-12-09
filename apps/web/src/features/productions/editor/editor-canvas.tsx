@@ -219,17 +219,17 @@ export function EditorCanvas({
   return (
     <section
       aria-label="Lienzo de composición"
-      className="kinetik-editor-canvas workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card"
+      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col"
     >
-      <header className="workspace-panel-header flex items-center justify-between gap-2 px-4 py-3">
-        <h2 className="text-sm font-semibold">Lienzo</h2>
+      <header className="workspace-panel-header flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+        <h2 className="text-[0.8125rem] font-semibold">Lienzo</h2>
 
         <span className="text-xs text-muted-foreground">
           {width} × {height} px
         </span>
       </header>
 
-      <div className="kinetik-editor-stage flex min-h-80 items-center justify-center overflow-hidden bg-canvas p-4 sm:p-6">
+      <div className="flex min-h-80 items-center justify-center overflow-hidden bg-canvas p-4 sm:p-6 desktop:min-h-0 desktop:min-w-0 desktop:flex-1 desktop:p-2.5 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
         <div
           data-testid="composition-canvas"
           className="workspace-preview relative isolate shrink-0 overflow-hidden"
@@ -288,7 +288,7 @@ export function EditorCanvas({
                   {selected && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 border-2 border-blue-500"
+                      className="pointer-events-none absolute inset-0 border-2 border-selected-border"
                     />
                   )}
                 </button>
@@ -297,7 +297,7 @@ export function EditorCanvas({
         </div>
       </div>
 
-      <footer className="border-t px-4 py-3 text-center text-xs text-muted-foreground">
+      <footer className="shrink-0 border-t px-3 py-1.5 text-center text-[0.6875rem] text-muted-foreground">
         Vista de edición · Ajustada al espacio disponible
       </footer>
     </section>

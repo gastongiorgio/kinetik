@@ -62,7 +62,7 @@ function initializeEditor(source: EditorSource) {
 
 function BackToProductions({ projectId }: { projectId?: string }) {
   return (
-    <Button asChild variant="outline">
+    <Button asChild size="sm" variant="outline">
       <Link
         to="/productions"
         search={{
@@ -253,10 +253,10 @@ function ProductionEditorEntry({
       (activeSource?.kind === 'initial' && draftMissing && !draft.data));
 
   return (
-    <div className="kinetik-editor-session space-y-3">
-      <header className="kinetik-editor-production-header workspace-panel flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3">
-        <div className="kinetik-editor-production-heading min-w-0 space-y-1">
-          <h2 className="text-lg font-semibold wrap-break-word">
+    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
+      <header className="workspace-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
+        <div className="min-w-0 space-y-1 desktop:flex desktop:flex-wrap desktop:items-baseline desktop:gap-x-3 desktop:gap-y-1 desktop:space-y-0">
+          <h2 className="text-[0.9375rem] leading-snug font-semibold wrap-break-word">
             {production.name}
           </h2>
 
@@ -387,7 +387,7 @@ function ProductionEditorContent({ productionId }: ProductionEditorPageProps) {
   }
 
   return (
-    <div className="kinetik-editor-session space-y-3">
+    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
       {production.isError && (
         <QueryError
           message="No se pudo actualizar la información de la producción. Se conserva la sesión actual."
@@ -411,8 +411,8 @@ export function ProductionEditorPage({
   const result = productionSchema.shape.id.safeParse(productionId);
 
   return (
-    <main className="kinetik-editor-page w-full min-w-0 space-y-3 p-3 sm:p-4">
-      <h1 className="text-xl font-semibold tracking-tight">
+    <main className="flex w-full min-w-0 flex-col gap-3 p-3 sm:p-4 desktop:h-full desktop:min-h-0 desktop:gap-2 desktop:p-2">
+      <h1 className="text-xl font-semibold tracking-tight desktop:sr-only">
         Editor de producciones
       </h1>
 

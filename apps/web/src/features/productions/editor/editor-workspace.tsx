@@ -1,7 +1,5 @@
 import type { Dispatch } from 'react';
 
-import './editor-layout.css';
-
 import { useMediaAssets } from '@/features/resources/hooks/use-resources';
 
 import {
@@ -62,10 +60,10 @@ export function EditorWorkspace({
   }
 
   return (
-    <div className="kinetik-editor-workspace min-w-0 space-y-3">
+    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
       <section
         aria-label="Estado del borrador"
-        className="kinetik-editor-status workspace-panel flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-toolbar px-4 py-3 text-sm"
+        className="workspace-panel flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-xl border bg-toolbar px-3 py-2 text-xs"
       >
         <h2 className="font-semibold">Composición</h2>
 
@@ -96,8 +94,8 @@ export function EditorWorkspace({
         )}
       </section>
 
-      <div className="kinetik-editor-grid grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] 2xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]">
-        <div className="kinetik-editor-resources-slot min-w-0 md:order-3 md:col-span-2 xl:order-none xl:col-span-1">
+      <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-72 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_clamp(7.5rem,20dvh,10rem)] desktop:items-stretch desktop:gap-2 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]">
+        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-none desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:min-h-0">
           <EditorResourcePanel
             assets={assets}
             loading={resources.isPending || resources.isFetching}
@@ -106,7 +104,7 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="kinetik-editor-canvas-slot min-w-0 md:order-1 xl:order-none">
+        <div className="min-w-0 md:order-1 desktop:order-none desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
             composition={composition}
             elements={elements}
@@ -116,7 +114,7 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="kinetik-editor-properties-slot min-w-0 md:order-2 xl:order-none">
+        <div className="min-w-0 md:order-2 desktop:order-none desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
           <EditorPropertiesPanel
             composition={composition}
             selectedElement={selectedElement}
@@ -124,7 +122,7 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="kinetik-editor-structure-slot min-w-0 md:order-4 md:col-span-2 xl:order-none xl:col-start-2">
+        <div className="min-w-0 md:order-4 md:col-span-2 desktop:order-none desktop:col-start-1 desktop:row-start-2 desktop:min-h-0">
           <EditorStructurePanel
             state={state}
             onSelectContainer={selectContainer}

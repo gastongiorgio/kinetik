@@ -124,13 +124,13 @@ export function EditorResourcePanel({
   return (
     <section
       aria-label="Recursos del editor"
-      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card"
+      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col"
     >
-      <header className="workspace-panel-header px-4 py-3">
-        <h2 className="text-sm font-semibold">Recursos</h2>
+      <header className="workspace-panel-header shrink-0 px-3 py-2">
+        <h2 className="text-[0.8125rem] font-semibold">Recursos</h2>
       </header>
 
-      <div className="space-y-3 p-3">
+      <div className="space-y-3 p-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:p-2.5">
         <label className="block space-y-1">
           <span className="text-xs text-muted-foreground">Buscar recursos</span>
 
@@ -190,7 +190,7 @@ export function EditorResourcePanel({
         ) : (
           <ul
             aria-label="Recursos disponibles"
-            className="grid max-h-[28rem] grid-cols-2 gap-2 overflow-y-auto"
+            className="grid max-h-[28rem] grid-cols-2 gap-2 overflow-y-auto desktop:max-h-none desktop:overflow-visible"
           >
             {filteredAssets.map((asset) => (
               <ResourceItem key={asset.id} asset={asset} />

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 
 import {
@@ -79,8 +80,8 @@ export function AppShell() {
   return (
     <ThemeProvider>
       <WorkspaceBreadcrumbContext.Provider value={setBreadcrumb}>
-        <div className="kinetik-app-shell grid min-h-screen bg-background text-foreground lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <aside className="kinetik-sidebar flex flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:border-r lg:border-b-0">
+        <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[16rem_minmax(0,1fr)] desktop:h-dvh desktop:min-h-0 desktop:grid-cols-[var(--sidebar-width)_minmax(0,1fr)] desktop:grid-rows-[minmax(0,1fr)] desktop:overflow-hidden">
+          <aside className="kinetik-sidebar flex flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:border-r lg:border-b-0 desktop:min-h-0 desktop:overflow-y-auto">
             <div className="border-b border-sidebar-border p-5">
               <Link
                 to="/"
@@ -140,8 +141,8 @@ export function AppShell() {
             </div>
           </aside>
 
-          <div className="kinetik-app-content flex min-w-0 flex-col">
-            <header className="kinetik-app-toolbar flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-toolbar px-6 py-3 text-card-foreground">
+          <div className="flex min-w-0 flex-col desktop:min-h-0">
+            <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-toolbar px-6 py-3 text-card-foreground desktop:min-h-12 desktop:shrink-0 desktop:gap-2 desktop:px-3 desktop:py-1.5">
               <WorkspaceBreadcrumb
                 pathname={pathname}
                 moduleLabel={moduleLabel}
@@ -154,7 +155,7 @@ export function AppShell() {
               </div>
             </header>
 
-            <div className="kinetik-app-outlet min-w-0 flex-1">
+            <div className="min-w-0 flex-1 desktop:min-h-0 desktop:overflow-auto">
               <Outlet />
             </div>
           </div>
