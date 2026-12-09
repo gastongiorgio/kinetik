@@ -100,20 +100,20 @@ export function ProjectForm() {
   return (
     <section
       aria-labelledby="new-project-heading"
-      className="workspace-panel min-w-0 space-y-5 rounded-xl border bg-card p-5 text-card-foreground"
+      className="workspace-panel min-w-0 space-y-3 rounded-xl border bg-card p-3.5 text-card-foreground"
     >
       <div className="space-y-1">
-        <h2 id="new-project-heading" className="text-lg font-semibold">
+        <h2 id="new-project-heading" className="text-base font-semibold">
           Nuevo proyecto
         </h2>
 
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Creá un espacio de trabajo para organizar tu contenido.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        <fieldset disabled={creation.isPending} className="space-y-4">
+        <fieldset disabled={creation.isPending} className="space-y-3">
           <div className="space-y-2">
             <label htmlFor="project-name" className="text-sm font-medium">
               Nombre <span aria-hidden="true">*</span>
