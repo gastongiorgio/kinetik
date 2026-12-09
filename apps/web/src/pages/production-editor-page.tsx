@@ -1,4 +1,4 @@
-import { useReducer, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 
@@ -18,13 +18,18 @@ import {
 import {
   createEditorState,
   createEditorStateFromDraft,
-  editorReducer
+  editorReducer,
+  hasUnsavedChanges
 } from '@/features/productions/editor-state';
 
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 
 import { useProduction } from '@/features/productions/hooks/use-productions';
-import { useProductionDraft } from '@/features/productions/hooks/use-production-drafts';
+import {
+  useCreateProductionDraft,
+  useProductionDraft,
+  useUpdateProductionDraft
+} from '@/features/productions/hooks/use-production-drafts';
 import { useProject } from '@/features/projects/hooks/use-projects';
 import { productionTypes } from '@/features/productions/production-presentation';
 
@@ -47,6 +52,9 @@ interface EditorSessionProps {
   source: EditorSource;
   projectId: string;
   canEdit: boolean;
+  draft: ReturnType<typeof useProductionDraft>;
+  draftMissing: boolean;
+  draftMismatch: boolean;
 }
 
 function initializeEditor(source: EditorSource) {
@@ -103,16 +111,149 @@ function QueryError({
   );
 }
 
-function EditorSession({ source, projectId, canEdit }: EditorSessionProps) {
+function EditorSession({
+  source,
+  projectId,
+  canEdit,
+  draft,
+  draftMissing,
+  draftMismatch
+}: EditorSessionProps) {
   const [state, dispatch] = useReducer(editorReducer, source, initializeEditor);
 
+  const createDraft = useCreateProductionDraft();
+  const updateDraft = useUpdateProductionDraft();
+
+  const savingRef = useRef(false);
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveBlocked, setSaveBlocked] = useState(false);
+
+  const remoteDraftChanged =
+    draft.data !== undefined && draft.data.revision !== state.revision;
+
+  const draftHasError =
+    draft.isError && !(state.revision === null && draftMissing && !draft.data);
+
+  const sessionCanEdit =
+    canEdit &&
+    !draftMismatch &&
+    !remoteDraftChanged &&
+    !draft.isFetching &&
+    !draftHasError;
+
+  async function saveDraft() {
+    if (
+      !sessionCanEdit ||
+      savingRef.current ||
+      saveBlocked ||
+      !hasUnsavedChanges(state)
+    ) {
+      return;
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+
+    const submittedComposition = state.composition;
+    const expectedRevision = state.revision;
+
+    try {
+      const confirmed =
+        expectedRevision === null
+          ? await createDraft.mutateAsync({
+              productionId: state.productionId,
+              input: {
+                composition: submittedComposition
+              }
+            })
+          : await updateDraft.mutateAsync({
+              productionId: state.productionId,
+              input: {
+                composition: submittedComposition,
+                expectedRevision
+              }
+            });
+
+      if (
+        confirmed.revision !== (expectedRevision ?? 0) + 1 ||
+        confirmed.composition.contentType !==
+          submittedComposition.contentType ||
+        confirmed.composition.mode !== submittedComposition.mode
+      ) {
+        setSaveBlocked(true);
+        setSaveError(
+          'El servidor devolvió una confirmación inesperada. Se conservan los cambios locales.'
+        );
+
+        return;
+      }
+
+      dispatch({
+        type: 'confirm-save',
+        draft: confirmed,
+        expectedRevision,
+        submittedComposition
+      });
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setSaveBlocked(true);
+
+        setSaveError(
+          'El servidor rechazó el guardado por un conflicto. Se conservan los cambios locales.'
+        );
+      } else {
+        setSaveError(
+          'No se pudo guardar el borrador. Se conservan los cambios locales. Podés volver a intentarlo.'
+        );
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
   return (
-    <EditorWorkspace
-      state={state}
-      projectId={projectId}
-      canEdit={canEdit}
-      dispatch={dispatch}
-    />
+    <>
+      {draftMismatch ? (
+        <QueryError
+          message="El borrador no coincide con el tipo de contenido de la producción."
+          retrying={draft.isFetching}
+          onRetry={() => void draft.refetch()}
+        />
+      ) : draftHasError && !saving ? (
+        <QueryError
+          message="No se pudo actualizar el borrador. Se conserva la información previamente recuperada."
+          retrying={draft.isFetching}
+          onRetry={() => void draft.refetch()}
+        />
+      ) : null}
+
+      {remoteDraftChanged && !saving && (
+        <p
+          role="alert"
+          className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning"
+        >
+          Existe una revisión diferente en el servidor. Se conserva la sesión
+          actual sin reemplazarla.
+        </p>
+      )}
+
+      <EditorWorkspace
+        state={state}
+        projectId={projectId}
+        canEdit={sessionCanEdit}
+        dispatch={dispatch}
+        save={{
+          pending: saving,
+          blocked: saveBlocked,
+          error: saveError,
+          onSave: () => void saveDraft()
+        }}
+      />
+    </>
   );
 }
 
@@ -238,20 +379,6 @@ function ProductionEditorEntry({
 
   const activeSource = source ?? initialSource;
 
-  const remoteDraftChanged =
-    activeSource !== null &&
-    draft.data !== undefined &&
-    (activeSource.kind === 'initial' ||
-      activeSource.draft.revision !== draft.data.revision);
-
-  const sessionCanEdit =
-    canEdit &&
-    !draftMismatch &&
-    !remoteDraftChanged &&
-    !draft.isFetching &&
-    (!draft.isError ||
-      (activeSource?.kind === 'initial' && draftMissing && !draft.data));
-
   return (
     <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
       <header className="workspace-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
@@ -288,42 +415,14 @@ function ProductionEditorEntry({
       ) : null}
 
       {activeSource ? (
-        <>
-          {draftMismatch ? (
-            <QueryError
-              message="El borrador no coincide con el tipo de contenido de la producción."
-              retrying={draft.isFetching}
-              onRetry={() => void draft.refetch()}
-            />
-          ) : draft.isError &&
-            !(
-              activeSource.kind === 'initial' &&
-              draftMissing &&
-              !draft.data
-            ) ? (
-            <QueryError
-              message="No se pudo actualizar el borrador. Se conserva la información previamente recuperada."
-              retrying={draft.isFetching}
-              onRetry={() => void draft.refetch()}
-            />
-          ) : null}
-
-          {remoteDraftChanged && (
-            <p
-              role="alert"
-              className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning"
-            >
-              Existe una revisión diferente en el servidor. Se conserva la
-              sesión actual sin reemplazarla.
-            </p>
-          )}
-
-          <EditorSession
-            source={activeSource}
-            projectId={production.projectId}
-            canEdit={sessionCanEdit}
-          />
-        </>
+        <EditorSession
+          source={activeSource}
+          projectId={production.projectId}
+          canEdit={canEdit}
+          draft={draft}
+          draftMissing={draftMissing}
+          draftMismatch={draftMismatch}
+        />
       ) : firstDraftRequestPending ? (
         <p role="status" className="text-sm text-muted-foreground">
           Consultando borrador...

@@ -392,6 +392,361 @@ describe('Production editor navigation', () => {
     expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
   });
 
+  it('creates and updates a draft in the same editor session', async () => {
+    const options: MockApiOptions = {};
+    const { post, put } = mockApi(options);
+    const user = userEvent.setup();
+
+    post.mockImplementationOnce(async (_url, input) => {
+      const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+      options.draft = {
+        productionId: production.id,
+        composition,
+        revision: 1,
+        createdAt: initialDate,
+        updatedAt: initialDate
+      };
+
+      return { data: options.draft };
+    });
+
+    put.mockImplementationOnce(async (_url, input) => {
+      const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+      options.draft = {
+        productionId: production.id,
+        composition,
+        revision: 2,
+        createdAt: initialDate,
+        updatedAt: initialDate
+      };
+
+      return { data: options.draft };
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Sin borrador guardado');
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(await screen.findByText('Revisión 1')).toBeInTheDocument();
+
+    expect(post).toHaveBeenCalledTimes(1);
+
+    expect(post).toHaveBeenCalledWith(
+      draftEndpoint,
+      expect.objectContaining({
+        composition: expect.objectContaining({
+          canvas: expect.objectContaining({
+            width: 1080,
+            height: 1080
+          })
+        })
+      })
+    );
+
+    expect(put).not.toHaveBeenCalled();
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Guardar borrador' })
+    ).toBeDisabled();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'horizontal'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(await screen.findByText('Revisión 2')).toBeInTheDocument();
+
+    expect(put).toHaveBeenCalledTimes(1);
+
+    expect(put).toHaveBeenCalledWith(
+      draftEndpoint,
+      expect.objectContaining({
+        expectedRevision: 1,
+        composition: expect.objectContaining({
+          canvas: expect.objectContaining({
+            width: 1920,
+            height: 1080
+          })
+        })
+      })
+    );
+
+    expect(
+      screen.queryByText(/Existe una revisión diferente en el servidor/)
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    cleanup();
+    queryClient.clear();
+
+    renderRouter(editorPath);
+
+    expect(await screen.findByText('Revisión 2')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1920 / 1080'
+    );
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates an existing draft and preserves the active scene and zoom', async () => {
+    const persisted = createPersistedDraft();
+    const { post, put } = mockApi({ draft: persisted });
+    const user = userEvent.setup();
+
+    put.mockImplementationOnce(async (_url, input) => {
+      const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+      return {
+        data: {
+          ...persisted,
+          composition,
+          revision: 5
+        }
+      };
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    const preset = screen.getByLabelText('Formato del lienzo');
+
+    await waitFor(() => expect(preset).toBeEnabled());
+
+    expect(
+      screen.getByRole('button', { name: 'Guardar borrador' })
+    ).toBeDisabled();
+
+    await user.selectOptions(preset, 'square');
+
+    await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+
+    await user.click(screen.getByRole('button', { name: 'Acercar lienzo' }));
+
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(await screen.findByText('Revisión 5')).toBeInTheDocument();
+
+    expect(put).toHaveBeenCalledWith(
+      draftEndpoint,
+      expect.objectContaining({ expectedRevision: 4 })
+    );
+
+    expect(post).not.toHaveBeenCalled();
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('slider', { name: 'Zoom del lienzo' })
+    ).toHaveAttribute('aria-valuetext', '125% del ajuste automático');
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    expect(
+      screen.queryByText(/Existe una revisión diferente en el servidor/)
+    ).not.toBeInTheDocument();
+  });
+
+  it('preserves local changes after a failed save and allows retrying', async () => {
+    const persisted = createPersistedDraft();
+    const { put } = mockApi({ draft: persisted });
+    const user = userEvent.setup();
+
+    put.mockRejectedValueOnce(createHttpError(500));
+
+    put.mockImplementationOnce(async (_url, input) => {
+      const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+      return {
+        data: {
+          ...persisted,
+          composition,
+          revision: 5
+        }
+      };
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    const preset = screen.getByLabelText('Formato del lienzo');
+
+    await waitFor(() => expect(preset).toBeEnabled());
+    await user.selectOptions(preset, 'square');
+
+    const save = screen.getByRole('button', {
+      name: 'Guardar borrador'
+    });
+
+    await user.click(save);
+
+    expect(
+      await screen.findByText(/No se pudo guardar el borrador/)
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Revisión 4')).toBeInTheDocument();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    expect(save).toBeEnabled();
+
+    await user.click(save);
+
+    expect(await screen.findByText('Revisión 5')).toBeInTheDocument();
+    expect(put).toHaveBeenCalledTimes(2);
+
+    expect(
+      screen.queryByText(/No se pudo guardar el borrador/)
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
+  it('blocks repeated saves after a server conflict', async () => {
+    const persisted = createPersistedDraft();
+    const { put } = mockApi({ draft: persisted });
+    const user = userEvent.setup();
+
+    put.mockRejectedValueOnce(createHttpError(409));
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    const preset = screen.getByLabelText('Formato del lienzo');
+
+    await waitFor(() => expect(preset).toBeEnabled());
+    await user.selectOptions(preset, 'square');
+
+    const save = screen.getByRole('button', {
+      name: 'Guardar borrador'
+    });
+
+    await user.click(save);
+
+    expect(
+      await screen.findByText(
+        /El servidor rechazó el guardado por un conflicto/
+      )
+    ).toBeInTheDocument();
+
+    expect(save).toBeDisabled();
+    expect(screen.getByText('Revisión 4')).toBeInTheDocument();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    await user.click(save);
+
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('prevents duplicate saves while a request is pending', async () => {
+    const { post, put } = mockApi();
+    const user = userEvent.setup();
+
+    let finishSave: () => void = () => {
+      throw new Error('Save request has not started');
+    };
+
+    post.mockImplementationOnce(async (_url, input) => {
+      const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+      await new Promise<void>((resolve) => {
+        finishSave = resolve;
+      });
+
+      return {
+        data: {
+          productionId: production.id,
+          composition,
+          revision: 1,
+          createdAt: initialDate,
+          updatedAt: initialDate
+        }
+      };
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Sin borrador guardado');
+
+    const save = screen.getByRole('button', {
+      name: 'Guardar borrador'
+    });
+
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+
+    const pendingButton = await screen.findByRole('button', {
+      name: 'Guardando...'
+    });
+
+    expect(pendingButton).toBeDisabled();
+
+    expect(screen.getByLabelText('Formato del lienzo')).toBeDisabled();
+
+    await user.click(pendingButton);
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(put).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishSave();
+    });
+
+    expect(await screen.findByText('Revisión 1')).toBeInTheDocument();
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
+  it('does not allow saving an archived production', async () => {
+    const { post, put } = mockApi({
+      archived: true,
+      draft: createPersistedDraft()
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    expect(
+      await screen.findByText('Modo de solo lectura.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Guardar borrador' })
+    ).toBeDisabled();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('initializes an empty reel without writing to the server', async () => {
     const { post, put } = mockApi();
 

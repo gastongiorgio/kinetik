@@ -1,4 +1,7 @@
 import type { Dispatch } from 'react';
+import { Save } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
 
 import { useMediaAssets } from '@/features/resources/hooks/use-resources';
 
@@ -20,13 +23,20 @@ interface EditorWorkspaceProps {
   projectId: string;
   canEdit: boolean;
   dispatch: Dispatch<EditorAction>;
+  save?: {
+    pending: boolean;
+    blocked: boolean;
+    error: string | null;
+    onSave: () => void;
+  };
 }
 
 export function EditorWorkspace({
   state,
   projectId,
   canEdit,
-  dispatch
+  dispatch,
+  save
 }: EditorWorkspaceProps) {
   const resources = useMediaAssets({
     projectId,
@@ -44,9 +54,10 @@ export function EditorWorkspace({
   const elements = activeContainer.layers.map((layer) => layer.element);
 
   const pendingChanges = hasUnsavedChanges(state);
+  const canModifyComposition = canEdit && !save?.pending;
 
   function resizeCanvas(width: number, height: number) {
-    if (!canEdit) {
+    if (!canModifyComposition) {
       return;
     }
 
@@ -105,10 +116,31 @@ export function EditorWorkspace({
           {pendingChanges ? 'Cambios sin guardar' : 'Sin cambios pendientes'}
         </span>
 
-        {!canEdit && (
+        {!canEdit && !save?.pending && (
           <span className="rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-xs text-warning">
             Modo de solo lectura.
           </span>
+        )}
+
+        {save && (
+          <Button
+            type="button"
+            size="sm"
+            className="ml-auto"
+            disabled={
+              !canEdit || !pendingChanges || save.pending || save.blocked
+            }
+            onClick={save.onSave}
+          >
+            <Save aria-hidden="true" />
+            {save.pending ? 'Guardando...' : 'Guardar borrador'}
+          </Button>
+        )}
+
+        {save?.error && (
+          <p role="alert" className="basis-full text-xs text-destructive">
+            {save.error}
+          </p>
         )}
       </section>
 
@@ -136,7 +168,7 @@ export function EditorWorkspace({
           <EditorPropertiesPanel
             composition={composition}
             selectedElement={selectedElement}
-            canEdit={canEdit}
+            canEdit={canModifyComposition}
             onResizeCanvas={resizeCanvas}
             onClearSelection={() => selectElement(null)}
           />
