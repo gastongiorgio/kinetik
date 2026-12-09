@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.11 — seguimiento de implementación | Projects, Productions, Composition, persistencia de borradores y biblioteca multimedia básica implementados; desarrollo de v0.2.0 en curso | 9 de diciembre de 2026 |
+| 1.12 — ampliación de requisitos | Centro de operaciones, dashboard personalizable, planificación editorial y análisis de resultados; desarrollo de v0.2.0 en curso | 9 de diciembre de 2026 |
 
 ### Propósito
 
@@ -39,6 +39,8 @@ Edición 1.9 | 08/12/2026 | Implementación del contrato común de composición 
 Edición 1.10 | 08/12/2026 | Seguimiento de implementación de ProductionDraft, persistencia JSONB, control optimista de revisión, restricciones de escritura y endpoints REST. Se incorporan 216 pruebas automatizadas y se registra la validación local de Contracts y API. Se incorpora el seguimiento de integración continua. Se conservan los requisitos, decisiones y roadmap de v1.9.
 
 Edición 1.11 | 09/12/2026 | Implementación de Resources mediante contratos compartidos, dominio, persistencia PostgreSQL, almacenamiento gestionado, inspección multimedia, casos de uso, endpoints REST y biblioteca web. Se incorporan 586 casos automatizados y se registra la validación local y funcional de la issue #14. Se precisan las restricciones actuales de importación, eliminación y recuperación. Se conservan los requisitos y el roadmap aprobados.
+
+Edición 1.12 | 09/12/2026 | Ampliación de la visión de Inicio como centro de operaciones de contenido digital. Dashboard modular y personalizable, continuidad de trabajo, calendario editorial, distribución multiplataforma, métricas internas y externas, análisis comercial, alertas y asistencia estratégica opcional. Incorporación progresiva de RF-47–55, RN-51–59, RNF-20–21, HU-41–47, CP-052–060, EP-26–29 y ADR-26–28. Se conserva la prioridad del editor visual y del primer flujo completo de producción. Resources queda integrado mediante PR #26, commit 28d5cc9, con CI aprobado en main.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -79,6 +81,14 @@ Kinetik surge de la necesidad de reducir el esfuerzo repetitivo en la producció
 | Libertad creativa | Crear desde cero o a partir de referencias, plantillas, producciones previas y datos importados; modificar los elementos editables sin reconstruir toda la pieza. |
 | Coherencia | Producir publicaciones relacionadas con identidad, estilo narrativo y estrategia compartidos, sin imponer composiciones idénticas. |
 
+#### Centro de operaciones de contenido digital
+
+Kinetik evoluciona hacia un centro de operaciones que conecta planificación, producción, distribución, medición de resultados y revisión de estrategia. Su propósito es reducir el costo de producir y experimentar con contenido, conservar aprendizajes y facilitar decisiones sobre las siguientes publicaciones sin depender de un nicho, producto, marca o proveedor determinado.
+
+Inicio proporciona una visión personalizable del trabajo y los resultados disponibles. Permite retomar producciones, identificar pendientes, organizar próximas publicaciones y evaluar el rendimiento creativo y comercial mediante información propia o integraciones autorizadas.
+
+El producto no garantiza audiencia, viralidad, ventas ni rentabilidad. Las métricas y recomendaciones constituyen evidencia para orientar decisiones y experimentos, no demostraciones automáticas de causalidad. No se pretende sustituir íntegramente las herramientas externas de publicación, automatización comercial o analítica.
+
 #### Usuarios y contexto
 
 Operador creativo: crea, importa, edita, previsualiza, prepara lotes, renderiza y exporta. Operador técnico: configura motores, versiones, rutas y proveedores, diagnostica problemas y desarrolla integraciones. En el uso local ambos pueden ser la misma persona; no se presupone control de acceso por roles en la primera entrega local. Cloud exige identidad y autorización, aunque el uso inicial sea privado.
@@ -86,6 +96,8 @@ Operador creativo: crea, importa, edita, previsualiza, prepara lotes, renderiza 
 #### Indicadores de éxito
 
 Trabajo activo por publicación y lote, tiempo total hasta exportación, cantidad de correcciones, calidad visual y sonora, fidelidad de previsualización, reutilización de recursos, costos directos, estabilidad y volumen de producción. Establecer metas cuantitativas tras obtener una línea base comparable; no confundir tiempo de renderizado con productividad.
+
+Los indicadores de impacto editorial y comercial incluyen alcance, visualizaciones, interacciones, clics, contactos, conversiones, ventas, ingresos, comisiones y rentabilidad cuando existan datos suficientes. Comparar períodos equivalentes, distinguir métricas acumuladas de incrementales y conservar la procedencia. La disponibilidad de estas métricas depende de los permisos, integraciones y mecanismos de atribución.
 
 #### Evolución del producto
 
@@ -103,6 +115,8 @@ El alcance inicial es una aplicación local independiente del nicho o finalidad 
 | v0.1.x utilizable | Aprovechar la CLI y las plantillas iniciales si permiten producir contenido con calidad suficiente. No ampliar la CLI como producto independiente ni convertir su perfeccionamiento en un requisito previo a v0.2. |
 | MVP v1.0.0 | Web inicialmente local: proyectos y contexto creativo, publicaciones manuales/importadas, editor visual de reels, historias estáticas/animadas y carruseles, previsualización editable, producción individual y por lotes de un mismo formato, plantillas y configuraciones reutilizables, biblioteca, herramientas independientes, versiones, revisión del resultado, zonas seguras configurables, exportación y launcher local. IA integrada según viabilidad; importación externa siempre disponible. Diseño responsive y táctil incremental, contratos portables y preparación para cloud; no exigir el despliegue cloud íntegro para cerrar el MVP local. |
 | Futuro | Despliegue cloud autónomo con acceso web multidispositivo y paridad funcional y de calidad, sujeto a viabilidad técnica, económica y de seguridad; editor avanzado con keyframes complejos, nuevos formatos, constructor visual de flujos personalizados, ampliación multiproveedor de IA, 3D complejo, clonación vocal autorizada, concurrencia avanzada, publicación automática, analítica, eventual SaaS, instalación integral y multiplataforma. Las capacidades futuras no bloquean la primera entrega web ni el MVP local. |
+
+El MVP local incorpora un dashboard operativo personalizable y planificación editorial progresiva. Las métricas internas se incorporan conforme se instrumentan los flujos. Las integraciones de analítica social y comercial se evaluarán hacia v0.7.0; su disponibilidad no constituye una condición de cierre del MVP cuando no exista una alternativa autorizada, económicamente viable y técnicamente compatible. La asistencia estratégica mediante IA y la publicación automatizada permanecen como evolución opcional posterior.
 
 #### Supuestos de operación
 
@@ -198,6 +212,20 @@ Numeración nueva de esta línea base: agrupa requisitos históricos por respons
 | RF-45 | Gestionar importación, almacenamiento, previsualización y descarga de archivos mediante adaptadores compatibles con local y cloud; validar archivos, integridad, permisos y cuotas; informar fallos de transferencia y permitir reintentos seguros. |
 | RF-46 | En cloud, permitir iniciar y consultar trabajos de procesamiento persistentes independientes de la sesión del navegador y de equipos personales; recuperar estado al volver a conectarse, cancelar/reintentar según capacidades y conservar resultados válidos. |
 
+### Centro de operaciones, planificación y análisis
+
+| ID | Requisito funcional |
+| --- | --- |
+| RF-47 | Proporcionar un dashboard de Inicio con accesos rápidos, proyectos activos, producciones recientes, borradores recuperables, estado de trabajos, resultados y actividad relevante según las capacidades implementadas. Permitir abrir directamente el elemento relacionado. |
+| RF-48 | Permitir personalizar Inicio mediante módulos independientes: mostrar, ocultar y reordenar secciones, persistir preferencias entre sesiones, restaurar valores predeterminados y configurar indicadores y filtros cuando corresponda. Evaluar tamaños configurables y múltiples distribuciones en evoluciones posteriores. |
+| RF-49 | Proporcionar un calendario editorial con vistas semanal y mensual, registro de contenido planificado, pendiente y publicado, fechas previstas y efectivas, plataformas, cuentas, enlaces y estados de distribución. Permitir filtros y acceso a publicaciones y producciones relacionadas. Admitir registro manual sin exigir publicación automática. |
+| RF-50 | Mostrar indicadores de volumen de producción, estados, tiempos, costos, reutilización y productividad basados en los registros de RF-41. Permitir comparaciones por proyecto, período, formato, campaña y otras dimensiones disponibles. |
+| RF-51 | Importar o sincronizar métricas sociales y comerciales mediante mecanismos manuales o adaptadores externos autorizados según viabilidad. Registrar procedencia, alcance, unidad, período y actualización; admitir visualizaciones, alcance, interacciones, contactos, clics, ventas, ingresos y comisiones cuando estén disponibles. |
+| RF-52 | Consultar tendencias, comparativas, publicaciones destacadas, resultados por plataforma y características de contenido, indicadores de conversión y rentabilidad cuando existan datos suficientes. Diferenciar correlación, atribución demostrable e hipótesis; permitir análisis sin obligar a utilizar IA. |
+| RF-53 | Mostrar avisos operativos y editoriales, advertencias de planificación, trabajos fallidos, recursos faltantes, problemas de integración y cambios relevantes de rendimiento o resultados comerciales según capacidades disponibles. Permitir configurar umbrales, descartar y posponer alertas cuando corresponda. |
+| RF-54 | Ofrecer asistencia estratégica opcional mediante IA para interpretar resultados, resumir períodos y proponer próximos contenidos, cambios o experimentos fundamentados en datos disponibles. No modificar estrategia, contenido ni planificación automáticamente. |
+| RF-55 | Evaluar publicación y programación automatizadas mediante proveedores autorizados, con identificación explícita de cuenta, contenido, fecha y autorización. Registrar estados, confirmaciones externas, fallos y resultados; mantener siempre disponible la planificación y distribución manual. Capacidad opcional posterior al MVP. |
+
 RF-18 y RF-20 continúan siendo condiciones expresas del MVP. RF-08 y RF-31 son capacidades centrales, no mejoras opcionales. La importación externa y la producción sin IA generativa integrada deben seguir disponibles. RF-43 se aborda incrementalmente desde v0.2; RF-44–46 requieren infraestructura cloud y se validarán antes de habilitarla, preparando sus contratos desde el desarrollo local. El roadmap delimita la implementación progresiva; las capacidades avanzadas de RF-30/36/38/40 no requieren incorporar todos los modelos, efectos o un constructor visual antes del MVP.
 
 <a id="sec-04"></a>
@@ -227,6 +255,13 @@ RF-18 y RF-20 continúan siendo condiciones expresas del MVP. RF-08 y RF-31 son 
 | RNF-17 | Experiencia multidispositivo | Diseño responsive y táctil desde el inicio; controles accesibles sin depender exclusivamente de hover, teclado o ratón; validar navegadores y dispositivos representativos. Mantener equivalencia funcional como objetivo de la modalidad cloud completa, adaptando la distribución de controles, no reduciendo deliberadamente capacidades por tamaño de pantalla. |
 | RNF-18 | Calidad y rendimiento por entorno | Mantener resolución, formato, contenido y calidad de exportación equivalentes para la misma composición y perfil con motores compatibles; medir por dispositivo y despliegue fluidez, latencia, transferencias, tiempos de procesamiento, recursos y costos. No garantizar tiempos idénticos ni identidad binaria entre motores; informar limitaciones. |
 | RNF-19 | Operación cloud | Antes de habilitar cloud, verificar persistencia durable, disponibilidad, límites de ejecución, almacenamiento, transferencia, cómputo y costos; priorizar planes gratuitos compatibles con uso previsto, sin comprometer calidad ni seguridad. Proteger datos en tránsito y almacenamiento según riesgo, respaldar/restaurar BD y archivos, mantener trabajos remotos independientes del navegador. No asumir gratuidad permanente ni introducir gastos no autorizados. |
+
+### Calidad del centro de operaciones
+
+| ID | Categoría | Requisito |
+| --- | --- | --- |
+| RNF-20 | Modularidad y experiencia | Inicio debe admitir módulos independientes, distribución responsive, ambos temas, controles accesibles, preferencias persistentes y estados vacíos comprensibles. Evitar consultas propias innecesarias de módulos ocultos, sobrecarga visual y procesamiento que perjudique el editor. |
+| RNF-21 | Calidad de datos e integraciones | Mantener procedencia, fecha de actualización, período, unidad y disponibilidad de métricas; distinguir errores y datos desactualizados, respetar cuotas y condiciones de proveedores, proteger credenciales y admitir funcionamiento local cuando una integración no esté disponible. |
 
 #### Metas de salida
 
@@ -302,6 +337,20 @@ El histórico conserva la evidencia de configuración, no garantiza que todos lo
 | RN-48 | La persistencia de borradores valida la revisión esperada también entre sesiones y dispositivos. Ante conflicto, conservar trabajo recuperable e informar opciones de resolución; no sobrescribir silenciosamente. El render conserva el snapshot exacto autorizado. |
 | RN-49 | Un trabajo cloud autorizado continúa bajo control del servidor al cerrar o desconectar el navegador; al regresar, consultar su estado persistido. Una desconexión no autoriza trabajos nuevos ni reintentos automáticos de operaciones interrumpidas o pagas. |
 | RN-50 | Las decisiones de alojamiento y ejecución se basan en capacidades, licencias, límites, calidad, privacidad, rendimiento y costo verificados. Si no hay capacidad compatible o cuota suficiente, informar y solicitar una decisión; no sustituir motores, degradar salidas ni generar cargos sin autorización. |
+
+### Planificación, distribución y medición
+
+| ID | Regla |
+| --- | --- |
+| RN-51 | La visibilidad y disposición de módulos son preferencias de presentación. Ocultar, reordenar o restablecer el dashboard no elimina ni modifica proyectos, producciones, publicaciones, métricas o trabajos. |
+| RN-52 | Publication conserva su significado de contenido editorial. Una producción o versión puede originar múltiples distribuciones en plataformas, cuentas y fechas diferentes; cada distribución mantiene su identidad, estado, procedencia y resultados dentro del proyecto correspondiente. |
+| RN-53 | Planificar, renderizar, revisar o exportar una producción no equivale a publicarla. Una distribución se considera publicada mediante registro explícito o confirmación verificable del proveedor. Mantener separadas las fechas previstas y efectivas. |
+| RN-54 | Las métricas conservan fuente, identidad de distribución o ámbito agregado, unidad, período, fecha de observación y estado de disponibilidad. Evitar duplicaciones durante la importación o sincronización. |
+| RN-55 | Los datos ausentes, no autorizados o desactualizados no se representan como cero confirmado. No sumar métricas incompatibles ni inferir usuarios únicos a partir de la suma de alcances de plataformas distintas. Comparar períodos y definiciones compatibles. |
+| RN-56 | Atribuir conversiones, ingresos, ventas o comisiones a distribuciones, producciones o campañas únicamente cuando exista evidencia suficiente. Conservar métricas no atribuibles como agregados independientes e informar incertidumbre, moneda y tratamiento de devoluciones cuando corresponda. |
+| RN-57 | Las alertas responden a condiciones verificables, umbrales o reglas configuradas. Distinguir gravedad y procedencia; evitar avisos duplicados, considerar datos insuficientes y permitir descartar o posponer cuando corresponda. |
+| RN-58 | El acceso a métricas externas y la publicación automatizada requieren permisos, cuentas y autorizaciones pertinentes. No exponer credenciales, enviar datos privados innecesarios ni generar cargos o publicaciones no autorizadas. |
+| RN-59 | Las recomendaciones estratégicas deben diferenciar datos observados, hipótesis y sugerencias. La decisión de modificar la estrategia, planificación o producción corresponde al operador. |
 
 La estrategia de caché multimedia pertenece a Kinetik. La caché de compilación de pnpm/Turborepo no la reemplaza.
 
@@ -394,6 +443,18 @@ Prioridad: Must para el MVP.
 | HU-38 | Editar desde una pantalla táctil. | Crear, seleccionar y modificar elementos, reproducir, importar y exportar mediante controles adaptados a un navegador móvil compatible, conservando la composición y la calidad objetivo. | RF-43/45; RNF-17/18 |
 | HU-39 | Continuar trabajo desde distintos dispositivos. | En cloud, recuperar borradores guardados y detectar cambios concurrentes; informar conflictos y conservar trabajo recuperable. | RF-44; RN-48 |
 | HU-40 | Continuar procesamiento al cerrar el navegador. | Iniciar un trabajo autorizado en cloud, desconectar el navegador y recuperar su estado y resultados al regresar; sin depender de la PC personal. | RF-46; RN-49 |
+
+### Historias de usuario del centro de operaciones
+
+| ID | Historia | Aceptación | Trazabilidad |
+| --- | --- | --- | --- |
+| HU-41 | Consultar el trabajo pendiente y retomar producciones. | Inicio muestra datos reales del proyecto o ámbito seleccionado y permite abrir una producción, borrador, trabajo o resultado disponible. | RF-47 |
+| HU-42 | Personalizar Inicio para evitar sobrecarga visual. | Mostrar, ocultar y reordenar módulos; conservar preferencias al reabrir y restaurar la distribución predeterminada sin modificar los datos. | RF-48; RN-51; RNF-20 |
+| HU-43 | Organizar el calendario editorial. | Registrar contenido pasado y futuro, distinguir planificación de publicación efectiva, filtrar por contexto y abrir producciones relacionadas. Admitir varias distribuciones de una misma producción. | RF-49; RN-52/53 |
+| HU-44 | Evaluar productividad y rendimiento de contenido. | Consultar indicadores internos y externos disponibles con períodos comparables, filtros, procedencia y acceso a los registros relacionados. | RF-50–52; RN-54/55 |
+| HU-45 | Evaluar resultados comerciales. | Consultar contactos, clics, conversiones, ventas, comisiones y costos cuando existan datos; distinguir resultados atribuibles de agregados sin atribución demostrable. | RF-51/52; RN-56 |
+| HU-46 | Recibir avisos relevantes. | Mostrar condiciones verificables de planificación, producción, integración o rendimiento, distinguir gravedad y permitir gestionar los avisos. | RF-53; RN-57 |
+| HU-47 | Obtener asistencia estratégica y distribuir contenido opcionalmente. | Cuando las capacidades estén disponibles, consultar recomendaciones fundamentadas y autorizar expresamente operaciones externas; conservar control humano y alternativas manuales. | RF-54/55; RN-58/59 |
 
 Estas historias completan la visión objetivo; las tareas de cada entrega especificarán criterios detallados por capacidad y formato, sin imponer la implementación íntegra de funciones avanzadas en v0.2.
 
@@ -566,6 +627,19 @@ ON DELETE SET NULL en referencias históricas a archivos y configuraciones edita
 | Autorización y métricas | Alcance de operaciones, límites de consumo, costos conocidos, revisiones concretas, tiempos y mediciones; registros sin secretos. |
 | Identidad y acceso cloud | Usuarios, sesiones y permisos por ámbito, propiedad o membresía de proyectos, recursos y trabajos; decidir modelo físico e integración de identidad antes del acceso remoto. |
 | Almacenamiento y ejecución cloud | Identificadores lógicos de objetos, metadatos de transferencia, integridad, referencias a ejecución y estados durables; no guardar URLs temporales ni rutas absolutas de equipo como identidad del recurso. |
+
+#### Datos conceptuales del centro de operaciones
+
+| Concepto | Responsabilidad |
+| --- | --- |
+| Preferencias de dashboard | Identificadores de módulos, visibilidad, orden, configuración y filtros pertinentes. Persistencia inicial en el navegador; evaluar persistencia por usuario y sincronización multidispositivo al incorporar identidad. |
+| Distribución de contenido | Proyecto, publicación editorial y producción o versión relacionada cuando corresponda, plataforma, cuenta, estado, fecha prevista, fecha efectiva, identificador externo y enlace. |
+| Métricas y observaciones | Fuente, ámbito, distribución o agregado, indicador, unidad, período, valor, moneda cuando corresponda, fecha de observación y procedencia. |
+| Atribución comercial | Relaciones verificables entre campañas, distribuciones, clics, contactos, conversiones y ventas; mecanismos de seguimiento, incertidumbre y resultados no atribuibles. |
+| Alertas | Tipo, condición, ámbito, gravedad, evidencia, estado, fecha y preferencias de notificación o aplazamiento. |
+| Integraciones | Proveedor, cuenta autorizada, capacidades, permisos, estado de sincronización, última actualización, errores y referencias seguras a credenciales. |
+
+El calendario utiliza los registros editoriales y de distribución; no constituye una copia independiente de sus datos. Las estructuras son conceptuales y se precisarán cuando se implemente cada capacidad.
 
 No se crean tablas físicas por anticipado. Se decidirá entre entidades y valores JSONB según las relaciones, restricciones y consultas de cada funcionalidad. Los documentos JSONB de composición y configuración tendrán validación de esquema, versión explícita y mecanismos de migración comprobables. Mantener referencias de recursos y restricciones importantes en el modelo relacional o en mecanismos de integridad verificables.
 
@@ -873,7 +947,7 @@ Las referencias representan el objetivo a largo plazo. La fidelidad visual, el c
 
 | Pantalla | Funciones principales |
 | --- | --- |
-| Inicio | Crear reel/historia/carrusel; continuar borradores y consultar trabajos recientes. |
+| Inicio | Centro de operaciones personalizable: accesos rápidos, continuidad de trabajo, estado de producción, calendario editorial, indicadores, publicaciones destacadas, alertas y diagnóstico según capacidades disponibles. |
 | Proyectos | Marca, contexto, producto, buyer personas, estrategia, campañas/series y proyecto activo. |
 | Publicaciones | Carga manual, importación, contenido editable, planificación y preparación individual o por lotes. |
 | Producciones | Editor visual, escenas, capas, pistas, vista previa editable, importación directa, trabajos, resultado, versiones y exportación; lotes y selección de piezas. |
@@ -891,6 +965,26 @@ Flujo individual: crear desde cero, plantilla, producción previa, datos importa
 El editor combinará navegación y biblioteca de recursos, lienzo central con selección y reproducción, inspector de propiedades y timeline/escenas. Permitirá incorporar medios externos, gestionar capas, ajustar posición, tamaño, estilos, duraciones, audio y transiciones según las capacidades implementadas. La vista previa puede usar proxies de menor resolución o caché, pero debe mantener geometría, tiempos y representación visual/sonora compatibles con el resultado. Informar limitaciones o faltantes, evitando presentar como fiel una aproximación desconocida.
 
 Opciones avanzadas plegables y herramientas independientes accesibles directamente. Componentes reutilizables: AppSidebar, MediaPreview, SceneStrip, ConfigurationPanel, JobProgress, ReviewPanel y ExportDialog, creados cuando se necesiten.
+
+### Referencia funcional del dashboard de Inicio
+
+La distribución objetivo combina análisis de resultados y continuidad del trabajo creativo, utilizando Graphite Blue y Hybrid Studio.
+
+- Cabecera con contexto de proyecto, período, filtros pertinentes, nueva producción y personalización.
+- Indicadores de rendimiento social y comercial con comparación de períodos y procedencia.
+- Gráficos de evolución de indicadores y acceso al detalle.
+- Estado de proyectos, producciones, borradores, trabajos, resultados y publicaciones.
+- Sección Continuar trabajando con acceso directo a producciones recientes y borradores.
+- Calendario editorial con vistas semanal y mensual, contenido pasado, próximo y pendiente.
+- Publicaciones destacadas y comparativas por indicadores seleccionados.
+- Alertas y observaciones accionables de planificación, producción, rendimiento e integraciones.
+- Estado del sistema y actualización de datos externos.
+
+El operador puede mostrar, ocultar y reordenar módulos, elegir indicadores compatibles y restaurar preferencias. Se priorizan secciones independientes, compactas y configurables para evitar sobrecarga visual. Evaluar distribuciones guardadas y tamaños configurables posteriormente.
+
+El dashboard operativo inicial utiliza datos propios y reales de Kinetik. Incorporar nuevos módulos únicamente cuando existan capacidades útiles que los alimenten. No mostrar métricas ficticias ni gráficos decorativos como si representaran información real. Los estados vacíos, errores y datos no disponibles deben comunicarse explícitamente.
+
+La distribución se adapta a escritorio, pantallas pequeñas y controles táctiles. Las preferencias locales no constituyen datos de negocio ni autorización de acceso.
 
 ### Diseño responsive y táctil
 
@@ -1032,6 +1126,20 @@ Registrar preparación creativa, selección de archivos, configuración, correcc
 | CP-050 | Trabajo remoto independiente | Iniciar render autorizado, cerrar navegador y volver a acceder; consultar estado durable, recuperar resultado o error, cancelar/reintentar según política sin ejecución duplicada. | RF-46; HU-40; RN-49 |
 | CP-051 | Viabilidad cloud | Validar con publicaciones y lotes representativos compatibilidad de motores, capacidad, límites, latencia, tiempos, almacenamiento, transferencia, costos y condiciones de uso; informar cuota agotada sin degradación ni gasto silencioso. | RN-50; RNF-18/19 |
 
+### Casos críticos del centro de operaciones
+
+| ID | Caso | Aceptación | Trazabilidad |
+| --- | --- | --- | --- |
+| CP-052 | Dashboard operativo | Mostrar estados y registros reales, abrir producciones y borradores, comprobar filtros, accesos rápidos, errores y estados vacíos. | RF-47; HU-41 |
+| CP-053 | Personalización | Mostrar, ocultar y reordenar módulos; recargar, recuperar preferencias y restablecer distribución. No alterar datos ni ejecutar consultas propias innecesarias de módulos ocultos. | RF-48; HU-42; RN-51 |
+| CP-054 | Calendario editorial | Registrar fechas previstas y efectivas, consultar semanas y meses, filtrar estados y abrir contenido relacionado sin confundir exportación con publicación. | RF-49; HU-43; RN-53 |
+| CP-055 | Distribución multiplataforma | Relacionar varias distribuciones con una producción o versión; conservar estados y métricas independientes, evitar duplicaciones y mezclar proyectos sin autorización. | RF-49/51; RN-52/54 |
+| CP-056 | Integridad de indicadores | Comprobar períodos, unidades, procedencia, datos ausentes, desactualizados y errores; rechazar agregaciones incompatibles. | RF-50–52; RN-54/55; RNF-21 |
+| CP-057 | Conversión y atribución | Mostrar resultados comerciales atribuibles y no atribuibles, comprobar moneda, devoluciones y denominadores; no calcular conversiones sin datos suficientes. | RF-52; RN-56; HU-45 |
+| CP-058 | Alertas | Simular condiciones editoriales, operativas y externas; comprobar umbrales, gravedad, deduplicación, descarte y aplazamiento aplicables. | RF-53; RN-57; HU-46 |
+| CP-059 | Seguridad de integraciones | Comprobar permisos, credenciales, cuotas, sincronización fallida, recuperación y funcionamiento local sin proveedor; impedir publicaciones o gastos no autorizados. | RF-51/55; RN-58; RNF-21 |
+| CP-060 | Asistencia estratégica | Distinguir observaciones, incertidumbre e hipótesis; conservar control humano y no modificar publicaciones ni ejecutar acciones externas automáticamente. | RF-54; RN-59; HU-47 |
+
 Los escenarios añadidos son criterios previstos, no pruebas ya implementadas o ejecutadas. La viabilidad del editor interactivo y la fidelidad de su previsualización deben validarse temprano en v0.2; las pruebas experimentales de la POC no sustituyen esta comprobación.
 
 #### Definition of Done
@@ -1061,6 +1169,16 @@ Primera entrega v0.2: un operador crea un reel desde la interfaz, importa recurs
 | v1.0.0 | MVP local | Uso cotidiano real de los tres formatos, individual y por lotes, con edición, previsualización, reutilización, importación, revisión y exportación, calidad y productividad verificadas; base portable y diseño multidispositivo progresivo. No requiere alojamiento cloud operativo. |
 | v1.x+ | Evolución avanzada y cloud | Editor y animaciones avanzadas, nuevas capacidades y formatos, multiproveedor ampliado, constructor visual de flujos y despliegue cloud autónomo con acceso multidispositivo y equivalencia funcional/de calidad, sujeto a validaciones técnicas, de seguridad y económicas. |
 
+#### Evolución incremental del centro de operaciones
+
+| Versión | Entrega |
+| --- | --- |
+| v0.2.0 | Dashboard operativo con accesos rápidos, continuidad de trabajo, estado real de producción y personalización básica. Implementar después de la issue #23 y antes de la validación integral de la issue #24. No retrasar el primer flujo de producción por integraciones externas. |
+| v0.3.0 | Calendario editorial, planificación, campañas, registro manual de distribuciones y avisos de planificación. |
+| v0.4.0–v0.6.0 | Indicadores de productividad, volumen, reutilización, costos y producción individual y por lotes conforme existan datos verificables. |
+| v0.7.0 | Evaluar integraciones sociales y comerciales, sincronización, comparativas, conversiones, alertas y personalización avanzada según viabilidad. Priorizar alternativas compatibles gratuitas, importaciones manuales y desacoplamiento de proveedores. |
+| Posterior al MVP | Asistencia estratégica mediante IA y publicación automatizada opcional con autorización y capacidades verificadas. |
+
 Los identificadores son hitos previstos, ajustables mediante decisiones documentadas cuando la experiencia real justifique adelantar o reorganizar funcionalidades. v0.2 es la primera entrega web utilizable: validar tempranamente la representación común de la composición y su fidelidad entre editor y HyperFrames, sin exigir una timeline multipista avanzada. Implementar primero las capacidades realmente compartidas por reels, historias y carruseles, y extender progresivamente las específicas de cada formato. Adelantar la producción estática cuando resulte viable, sin retrasar innecesariamente el primer reel completo. v0.3 y v0.4 completan contexto, reutilización y lotes de reels; v0.5 y v0.6 consolidan las capacidades pendientes de historias y carruseles. El MVP incorpora edición visual y lotes de los tres formatos, no exige todos los modelos generativos ni un constructor visual de flujos.
 
 Implementar entregas verticales desde contratos y persistencia hasta backend, interfaz y pruebas, sin esperar a completar todo el dominio. No esperar v1.0 para producir contenido; utilizar v0.2 cuando su calidad y permisos sean suficientes. La CLI de la POC puede servir como referencia o alternativa si resulta útil, pero no ampliar infraestructura experimental como requisito previo. Las zonas seguras conservan la distribución de EP-19; cualquier aplazamiento de controles acordados debe documentarse expresamente.
@@ -1079,11 +1197,12 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Sistema visual y navegación contextual | Base implementada; refinamiento pendiente. |
 | Contrato común de composición | Implementado y validado para los tres formatos. |
 | Persistencia de borradores y control de revisión | Implementado y validado mediante la API. |
-| Biblioteca básica e importación de recursos multimedia | Implementada y validada localmente, issue #14; integración pendiente. |
+| Biblioteca básica e importación de recursos multimedia | Implementada, validada e integrada en main mediante PR #26; issue #14 cerrada. |
 | Importación directa desde el editor | Pendiente de integración con el editor visual. |
 | Editor visual e integración de borradores con el frontend | Pendiente. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |
+| Dashboard operativo personalizable de Inicio | Previsto después de revisión y exportación, antes de la validación integral de v0.2.0. |
 
 Se conserva el objetivo del primer reel completo y la incorporación anticipada de historias estáticas y carruseles según viabilidad.
 
@@ -1195,6 +1314,15 @@ Estas mejoras no amplían retrospectivamente los criterios de cierre de la POC n
 | EP-24 | Diseño responsive, táctil y portabilidad de contratos | Desde 0.2; mejoras progresivas | RF-43; RNF-10/17/18; RN-46; HU-38; CP-045/046 |
 | EP-25 | Despliegue cloud autónomo y acceso seguro | Preparación desde 0.2; implementación posterior al MVP local | RF-44–46; RNF-08/10/18/19; RN-45/47–50; HU-24/39/40; CP-047–051 |
 
+### Épicas del centro de operaciones
+
+| Épica | Objetivo | Entrega | Trazabilidad |
+| --- | --- | --- | --- |
+| EP-26 | Dashboard operativo modular y personalizable | 0.2; ampliación progresiva | RF-47/48; RN-51; RNF-20; HU-41/42; CP-052/053 |
+| EP-27 | Calendario editorial y registro de distribuciones | 0.3 | RF-49/53; RN-52/53/57; HU-43/46; CP-054/055/058 |
+| EP-28 | Productividad, analítica social y comercial | 0.4–0.6 interna; 0.7 externa según viabilidad | RF-41/50–53; RN-54–58; RNF-21; HU-44–46; CP-056–059 |
+| EP-29 | Asistencia estratégica y distribución automatizada | Posterior al MVP; opcional | RF-54/55; RN-58/59; HU-47; CP-059/060 |
+
 EP-19: cálculo y composición experimental validados en POC-013 y POC-016; incorporar campos numéricos, reglas, guías arrastrables, alineación magnética, advertencias y simulación de plataformas en v0.2; administración completa de perfiles reutilizables en v0.4; perfiles para historias en v0.5 y márgenes opcionales para carruseles según plataforma en v0.6.
 
 #### Prioridades transversales
@@ -1238,6 +1366,9 @@ El backlog de épicas es la línea base; las tareas funcionales desglosarán cri
 | ADR-23 | Una aplicación web, dos despliegues autónomos | Aprobado; local y cloud independiente de PC personal, misma base de código; sin modalidad híbrida dependiente de equipo personal ni app móvil nativa. MVP inicialmente local. |
 | ADR-24 | Almacenamiento y procesamiento portables | Aprobado; puertos/adaptadores con implementación local inicial y remota posterior; PostgreSQL compatible, archivos fuera de BD, trabajos durables en cloud. Proveedores por viabilidad, priorizar alternativas gratuitas compatibles y sin gastos no autorizados. |
 | ADR-25 | Experiencia multidispositivo y seguridad cloud | Aprobado; responsive y táctil desde inicio, paridad funcional y calidad objetivo, rendimiento sujeto a medición; autenticación, autorización, HTTPS y aislamiento antes de acceso cloud; control de revisiones entre dispositivos. |
+| ADR-26 | Dashboard modular y preferencias | Aprobado en alcance; componentes independientes, personalización básica al final de v0.2, persistencia local inicial de preferencias y ampliación conforme existan datos reales. Sin sistema genérico de plugins obligatorio. |
+| ADR-27 | Separación entre contenido, producción y distribución | Aprobado conceptualmente; preservar Publication como contenido editorial, Production como composición y las distribuciones como registros por plataforma, cuenta y fecha. No crear tablas físicas antes de la unidad correspondiente. |
+| ADR-28 | Integraciones de medición y automatización | Aprobado en alcance; adaptadores desacoplados, alternativas manuales, verificación de permisos, costos y calidad de datos. No seleccionar todavía proveedores obligatorios ni exigir publicación automática. |
 
 Los IDs ADR-01–25 son identificadores del registro consolidado de la especificación; no corresponden uno a uno a D001–D068 del análisis original ni a los nombres de archivos ADR específicos de motores en `docs/decisions/`. Los ADR-16–25 registran decisiones de v1.6; su documentación específica y los diagramas afectados se actualizarán por separado en esta rama. Las decisiones históricas de selección de motores se conservan.
 

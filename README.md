@@ -24,6 +24,16 @@ El proyecto utiliza un monorepositorio que contiene una prueba de concepto multi
 - Proporcionar una interfaz accesible y personalizable.
 - Mantener una arquitectura extensible y mantenible.
 
+## Centro de operaciones
+
+Kinetik contempla un dashboard de Inicio modular y personalizable que conecta el trabajo creativo con la planificación editorial y el análisis de resultados.
+
+La evolución prevista incluye accesos rápidos, continuidad de producciones, estado de trabajos, calendario editorial, indicadores de productividad, métricas sociales y comerciales, publicaciones destacadas y alertas.
+
+El operador podrá mostrar, ocultar y reordenar módulos, conservar preferencias y filtrar la información disponible según contexto. Las integraciones externas se incorporarán según permisos, viabilidad, costos y calidad de datos, manteniendo alternativas manuales.
+
+Estas capacidades se desarrollarán progresivamente. El dashboard operativo inicial se implementará al final de v0.2.0 utilizando datos reales de Kinetik.
+
 ## Estado del proyecto
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
@@ -120,7 +130,7 @@ El inventario acumulado de la validación integral comprende 1914 casos, incluid
 
 Se comprobó manualmente la importación y reproducción de imágenes, audio WAV y video MP4, incluido un archivo de video de aproximadamente diez minutos y 459 MB reportados por el operador. Se verificaron los ámbitos de biblioteca, la eliminación y la configuración efectiva del límite de importación.
 
-La validación integral local del 9 de diciembre de 2026 aprobó los 1914 casos, sin fallos ni omisiones. Las cuatro migraciones están aplicadas en desarrollo y pruebas. La integración continua del pull request permanece pendiente.
+La validación integral local del 9 de diciembre de 2026 aprobó los 1914 casos, sin fallos ni omisiones. Las cuatro migraciones están aplicadas en desarrollo y pruebas. El PR #26 está integrado en main mediante el commit 28d5cc9, con integración continua aprobada antes y después del merge.
 
 ### Integración continua
 
@@ -430,14 +440,15 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [ ] Importación directa desde el editor y editor visual compartido.
   - [ ] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
+  - [ ] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos.
   - [ ] Historias estáticas y carruseles básicos, según viabilidad y sin bloquear el primer flujo completo de reels.
-- [ ] v0.3.0 — Proyectos, identidad, contexto creativo, campañas, series, publicaciones e importación.
-- [ ] v0.4.0 — Biblioteca, plantillas, variables, perfiles, herramientas independientes, reutilización y primeros lotes de reels.
+- [ ] v0.3.0 — Proyectos, identidad, contexto creativo, campañas, series, publicaciones, importación, calendario editorial y registro de distribuciones.
+- [ ] v0.4.0 — Biblioteca, plantillas, variables, perfiles, herramientas independientes, reutilización, primeros lotes de reels e indicadores internos de productividad con ampliación progresiva hasta v0.6.0.
 - [ ] v0.5.0 — Consolidación de historias estáticas y animadas, edición, adaptación y lotes.
 - [ ] v0.6.0 — Consolidación de carruseles editables, adaptación de formatos y lotes.
-- [ ] v0.7.0 — Integración, rendimiento, recuperación, diagnóstico, launcher y estabilización.
+- [ ] v0.7.0 — Integración, rendimiento, recuperación, diagnóstico, launcher, estabilización y evaluación de integraciones de métricas sociales y comerciales, comparativas y alertas.
 - [ ] v1.0.0 — MVP local completo y validado mediante uso real en la PC.
-- [ ] Posterior al MVP — Evaluar viabilidad del despliegue cloud autónomo y validar el acceso multidispositivo.
+- [ ] Posterior al MVP — Evaluar viabilidad del despliegue cloud autónomo, acceso multidispositivo, asistencia estratégica mediante IA y publicación automatizada opcional.
 
 La v0.2.0 constituye el primer hito de uso mediante interfaz web. Desde esta versión se priorizan las capacidades realmente compartidas por los tres formatos, incorporando progresivamente sus funciones específicas sin crear editores independientes ni ampliar innecesariamente la complejidad del desarrollo. El aprovechamiento de la CLI no exige ampliar la POC antes de iniciar ese desarrollo. Las mejoras y limitaciones se gestionan en el backlog de la especificación de ingeniería.
 
