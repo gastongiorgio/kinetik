@@ -490,6 +490,157 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
   });
 
+  it('applies a canvas preset immediately', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('portrait');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Aplicar dimensiones'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1080');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'portrait'
+    );
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
+  it('supports custom dimensions without changing element transforms', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const width = screen.getByLabelText('Ancho (px)');
+    const height = screen.getByLabelText('Alto (px)');
+
+    await user.clear(width);
+    await user.type(width, '1200');
+
+    await user.clear(height);
+    await user.type(height, '1600');
+
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('custom');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar dimensiones'
+      })
+    );
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1600'
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    expect(inspector.getByText('216 × 270')).toBeInTheDocument();
+    expect(inspector.getByText('X: 108, Y: 135')).toBeInTheDocument();
+    expect(inspector.getByText('15°')).toBeInTheDocument();
+  });
+
+  it('rejects invalid canvas dimensions', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const width = screen.getByLabelText('Ancho (px)');
+
+    for (const value of ['0', '-1', '1080.5', '']) {
+      fireEvent.change(width, {
+        target: { value }
+      });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Aplicar dimensiones'
+        })
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Ingresá dimensiones expresadas en números enteros positivos.'
+      );
+
+      expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+        '1080 / 1350'
+      );
+    }
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
+  it('prevents resizing in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(screen.getByLabelText('Formato del lienzo')).toBeDisabled();
+
+    expect(screen.getByLabelText('Ancho (px)')).toBeDisabled();
+
+    expect(screen.getByLabelText('Alto (px)')).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Aplicar dimensiones'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('resizes temporal compositions without changing their timing', async () => {
+    const user = userEvent.setup();
+
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    renderWorkspace(composition);
+
+    expect(screen.getByText('30 FPS')).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'horizontal'
+    );
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1920 / 1080'
+    );
+
+    expect(screen.getByText('30 FPS')).toBeInTheDocument();
+    expect(screen.getByText('Temporal')).toBeInTheDocument();
+    expect(screen.getByText('MP4')).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('renders visible elements with proportional coordinates', () => {
     renderWorkspace();
 

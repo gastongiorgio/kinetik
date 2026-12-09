@@ -45,6 +45,24 @@ export function EditorWorkspace({
 
   const pendingChanges = hasUnsavedChanges(state);
 
+  function resizeCanvas(width: number, height: number) {
+    if (!canEdit) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: {
+        ...composition,
+        canvas: {
+          ...composition.canvas,
+          width,
+          height
+        }
+      }
+    });
+  }
+
   function selectContainer(id: string) {
     dispatch({
       type: 'select-container',
@@ -95,7 +113,7 @@ export function EditorWorkspace({
       </section>
 
       <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-72 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_clamp(7.5rem,20dvh,10rem)] desktop:items-stretch desktop:gap-2 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]">
-        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-none desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:min-h-0">
           <EditorResourcePanel
             assets={assets}
             loading={resources.isPending || resources.isFetching}
@@ -104,7 +122,7 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="min-w-0 md:order-1 desktop:order-none desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
             composition={composition}
             elements={elements}
@@ -114,15 +132,17 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="min-w-0 md:order-2 desktop:order-none desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
           <EditorPropertiesPanel
             composition={composition}
             selectedElement={selectedElement}
+            canEdit={canEdit}
+            onResizeCanvas={resizeCanvas}
             onClearSelection={() => selectElement(null)}
           />
         </div>
 
-        <div className="min-w-0 md:order-4 md:col-span-2 desktop:order-none desktop:col-start-1 desktop:row-start-2 desktop:min-h-0">
+        <div className="min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-start-1 desktop:row-start-2 desktop:min-h-0">
           <EditorStructurePanel
             state={state}
             onSelectContainer={selectContainer}
