@@ -346,6 +346,150 @@ describe('EditorWorkspace', () => {
     }
   );
 
+  it('starts with the automatic canvas fit', () => {
+    renderWorkspace();
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(slider).toHaveValue('4');
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      '100% del ajuste automático'
+    );
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    ).toBeDisabled();
+  });
+
+  it('changes zoom without modifying composition coordinates or dirty state', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acercar lienzo'
+      })
+    );
+
+    expect(
+      screen.getByRole('slider', {
+        name: 'Zoom del lienzo'
+      })
+    ).toHaveValue('5');
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.25');
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(element).toHaveStyle({
+      left: '10%',
+      top: '10%',
+      width: '20%',
+      height: '20%',
+      transform: 'rotate(15deg)'
+    });
+
+    expect(element).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    );
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+  });
+
+  it('enforces zoom limits in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    const zoomOut = screen.getByRole('button', {
+      name: 'Alejar lienzo'
+    });
+
+    const zoomIn = screen.getByRole('button', {
+      name: 'Acercar lienzo'
+    });
+
+    fireEvent.change(slider, {
+      target: { value: '1' }
+    });
+
+    await user.click(zoomOut);
+
+    expect(slider).toHaveValue('0');
+    expect(zoomOut).toBeDisabled();
+    expect(zoomIn).toBeEnabled();
+
+    fireEvent.change(slider, {
+      target: { value: '7' }
+    });
+
+    await user.click(zoomIn);
+
+    expect(slider).toHaveValue('8');
+    expect(zoomIn).toBeDisabled();
+    expect(zoomOut).toBeEnabled();
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
+  it('preserves zoom when changing the active page', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    fireEvent.change(slider, {
+      target: { value: '6' }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    );
+
+    expect(slider).toHaveValue('6');
+
+    expect(
+      screen
+        .getByTestId('composition-canvas')
+        .style.getPropertyValue('--editor-zoom')
+    ).toBe('1.5');
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+  });
+
   it('renders visible elements with proportional coordinates', () => {
     renderWorkspace();
 

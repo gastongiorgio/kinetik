@@ -1,4 +1,7 @@
 import { useState, type CSSProperties } from 'react';
+import { Minus, Plus } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
 
 import type {
   CompositionDocument,
@@ -7,6 +10,11 @@ import type {
 } from '@kinetik/contracts';
 
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
+
+const MIN_ZOOM = 50;
+const MAX_ZOOM = 200;
+const ZOOM_LEVELS = [50, 62.5, 75, 87.5, 100, 125, 150, 175, 200];
+const FIT_ZOOM = 100;
 
 interface EditorCanvasProps {
   composition: CompositionDocument;
@@ -214,7 +222,29 @@ export function EditorCanvas({
 }: EditorCanvasProps) {
   const { width, height, backgroundColor } = composition.canvas;
 
+  const [zoomIndex, setZoomIndex] = useState(ZOOM_LEVELS.indexOf(FIT_ZOOM));
+
+  const zoom = ZOOM_LEVELS[zoomIndex] ?? FIT_ZOOM;
+
   const previewMaxHeight = 520;
+
+  const canvasStyle: CSSProperties & {
+    '--editor-zoom': number;
+  } = {
+    '--editor-zoom': zoom / FIT_ZOOM,
+    width: `calc(min(100cqw, calc(var(--editor-stage-height, ${previewMaxHeight}px) * ${width / height})) * var(--editor-zoom))`,
+    aspectRatio: `${width} / ${height}`,
+    containerType: 'inline-size',
+    backgroundColor
+  };
+
+  function zoomOut() {
+    setZoomIndex((current) => Math.max(0, current - 1));
+  }
+
+  function zoomIn() {
+    setZoomIndex((current) => Math.min(ZOOM_LEVELS.length - 1, current + 1));
+  }
 
   return (
     <section
@@ -229,16 +259,11 @@ export function EditorCanvas({
         </span>
       </header>
 
-      <div className="flex min-h-80 items-center justify-center overflow-hidden bg-canvas p-4 sm:p-6 desktop:min-h-0 desktop:min-w-0 desktop:flex-1 desktop:p-2.5 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
+      <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2.5 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
         <div
           data-testid="composition-canvas"
-          className="workspace-preview relative isolate shrink-0 overflow-hidden"
-          style={{
-            width: `min(100%, calc(var(--editor-stage-height, ${previewMaxHeight}px) * ${width / height}))`,
-            aspectRatio: `${width} / ${height}`,
-            containerType: 'inline-size',
-            backgroundColor
-          }}
+          className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
+          style={canvasStyle}
         >
           <button
             type="button"
@@ -297,8 +322,63 @@ export function EditorCanvas({
         </div>
       </div>
 
-      <footer className="shrink-0 border-t px-3 py-1.5 text-center text-[0.6875rem] text-muted-foreground">
-        Vista de edición · Ajustada al espacio disponible
+      <footer
+        aria-label="Controles de visualización"
+        className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t px-2 py-1.5"
+      >
+        <span className="text-xs text-muted-foreground">Zoom</span>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Alejar lienzo"
+          title="Alejar lienzo"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={zoomOut}
+        >
+          <Minus aria-hidden="true" />
+        </Button>
+
+        <input
+          type="range"
+          aria-label="Zoom del lienzo"
+          aria-valuetext={`${zoom}% del ajuste automático`}
+          min={0}
+          max={ZOOM_LEVELS.length - 1}
+          step={1}
+          value={zoomIndex}
+          onChange={(event) => setZoomIndex(Number(event.target.value))}
+          className="h-4 w-20 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-24"
+        />
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Acercar lienzo"
+          title="Acercar lienzo"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={zoomIn}
+        >
+          <Plus aria-hidden="true" />
+        </Button>
+
+        <span className="min-w-10 text-center text-xs tabular-nums">
+          {zoom}%
+        </span>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          aria-label="Ajustar al espacio disponible"
+          title="Restablecer el ajuste automático"
+          disabled={zoom === FIT_ZOOM}
+          onClick={() => setZoomIndex(ZOOM_LEVELS.indexOf(FIT_ZOOM))}
+        >
+          Ajustar
+        </Button>
       </footer>
     </section>
   );
