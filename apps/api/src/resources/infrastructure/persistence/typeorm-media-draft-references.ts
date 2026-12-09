@@ -1,4 +1,4 @@
-import { productionDraftRevisionSchema } from '@kinetik/contracts';
+import { mediaDraftReferenceSchema } from '@kinetik/contracts';
 
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
@@ -8,14 +8,7 @@ import type {
   MediaDraftReferences
 } from '../../application/ports/media-draft-references.js';
 
-const draftReferencesSchema = z.array(
-  z.strictObject({
-    productionId: z.uuid(),
-    projectId: z.uuid(),
-    productionName: z.string().min(1).max(120),
-    revision: productionDraftRevisionSchema
-  })
-);
+const draftReferencesSchema = z.array(mediaDraftReferenceSchema);
 
 export class TypeOrmMediaDraftReferences implements MediaDraftReferences {
   constructor(private readonly dataSource: DataSource) {}

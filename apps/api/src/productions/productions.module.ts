@@ -112,6 +112,7 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
           getProject
         )
     }
-  ]
+  ],
+  exports: [GetProductionUseCase]
 })
 export class ProductionsModule {}

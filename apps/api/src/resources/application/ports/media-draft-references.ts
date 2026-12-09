@@ -1,17 +1,10 @@
-export interface MediaDraftReference {
-  productionId: string;
-  projectId: string;
-  productionName: string;
-  revision: number;
-}
+import type { MediaDraftReference } from '@kinetik/contracts';
+
+export type {
+  MediaDraftReference,
+  MediaAssetDeletionImpact
+} from '@kinetik/contracts';
 
 export interface MediaDraftReferences {
   findByFileId(fileId: string): Promise<MediaDraftReference[]>;
-}
-
-export interface MediaAssetDeletionImpact {
-  assetId: string;
-  fileId: string;
-  drafts: MediaDraftReference[];
-  confirmationToken: string;
 }

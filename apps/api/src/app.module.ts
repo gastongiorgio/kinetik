@@ -1,15 +1,22 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
+
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+
 import { validateEnv } from './config/env.schema.js';
+
 import type { EnvironmentVariables } from './config/env.schema.js';
+
 import { createDatabaseOptions } from './database/database.options.js';
+
 import { HealthModule } from './health/health.module.js';
 import { ProductionsModule } from './productions/productions.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
+import { ResourcesModule } from './resources/resources.module.js';
 
 @Module({
   imports: [
@@ -27,10 +34,18 @@ import { ProjectsModule } from './projects/projects.module.js';
         config: ConfigService<EnvironmentVariables, true>
       ): TypeOrmModuleOptions => ({
         ...createDatabaseOptions({
-          DB_HOST: config.getOrThrow('DB_HOST', { infer: true }),
-          DB_PORT: config.getOrThrow('DB_PORT', { infer: true }),
-          DB_NAME: config.getOrThrow('DB_NAME', { infer: true }),
-          DB_USER: config.getOrThrow('DB_USER', { infer: true }),
+          DB_HOST: config.getOrThrow('DB_HOST', {
+            infer: true
+          }),
+          DB_PORT: config.getOrThrow('DB_PORT', {
+            infer: true
+          }),
+          DB_NAME: config.getOrThrow('DB_NAME', {
+            infer: true
+          }),
+          DB_USER: config.getOrThrow('DB_USER', {
+            infer: true
+          }),
           DB_PASSWORD: config.getOrThrow('DB_PASSWORD', { infer: true })
         }),
         autoLoadEntities: true,
@@ -39,7 +54,8 @@ import { ProjectsModule } from './projects/projects.module.js';
     }),
     HealthModule,
     ProjectsModule,
-    ProductionsModule
+    ProductionsModule,
+    ResourcesModule
   ],
   controllers: [AppController],
   providers: [AppService]
