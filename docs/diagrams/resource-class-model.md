@@ -42,6 +42,33 @@ classDiagram
 - El proveedor, modelo y configuración efectivos se conservan como evidencia, no como dependencia de un descriptor mutable.
 - Los flujos y capacidades se amplían según necesidad sin exigir una clase persistida por cada concepto.
 
+## Componentes implementados en la issue #14
+
+```mermaid
+classDiagram
+    MediaAssetsController --> MediaAssetsService
+    MediaAssetsController --> LocalMediaFileStorage
+    MediaAssetsController --> MediaRuntime
+    MediaAssetsService --> MediaAssetRepository
+    MediaAssetsService --> MediaFileStorage
+    MediaAssetsService --> MediaFileInspector
+    MediaAssetsService --> MediaDraftReferences
+    TypeOrmMediaAssetRepository ..|> MediaAssetRepository
+    LocalMediaFileStorage ..|> MediaFileStorage
+    LocalMediaFileInspector ..|> MediaFileInspector
+    TypeOrmMediaDraftReferences ..|> MediaDraftReferences
+    MediaAssetRepository ..> MediaAsset
+    MediaAsset *-- AssetFileSnapshot
+    MediaRuntimeModule ..> MediaRuntime
+    MediaRuntimeModule ..> LocalMediaFileStorage
+```
+
+El diagrama representa responsabilidades y dependencias de la implementación inicial. AssetFileSnapshot es una estructura de datos del agregado MediaAsset, no una clase de dominio independiente.
+
+El servicio de aplicación coordina las operaciones sobre dominio, persistencia y archivos. La configuración de MediaRuntime establece el directorio gestionado, el espacio HTTP temporal y el límite efectivo de importación.
+
+La persistencia conserva la identidad de los archivos, sus características técnicas y el ciclo de disponibilidad. No se han implementado todavía las entidades y servicios de ejecución de herramientas, versiones, trabajos, lotes ni reservas activas.
+
 ## Trazabilidad
 
 [Especificación v1.6](../software-engineering-specification.md) · §§ 07–08, 09 y 10; RN-07–14/19–27/39–44; [ADR-006](../decisions/006-provider-integration.md).

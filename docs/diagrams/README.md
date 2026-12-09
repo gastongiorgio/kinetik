@@ -22,7 +22,7 @@ Projects y Productions básicos están implementados mediante capas de dominio, 
 
 El modelo común de composición está implementado mediante contratos TypeScript y Zod en `packages/contracts`. Los diagramas de composición conservan su carácter conceptual y no representan literalmente todas las propiedades del contrato.
 
-Los borradores y su control de revisión están implementados. Los recursos persistidos, versiones históricas, trabajos, lotes y exportación continúan representando capacidades previstas. Los diagramas no implican la existencia de las clases, tablas o servicios correspondientes.
+Los borradores y su control de revisión están implementados. La biblioteca multimedia básica incorpora recursos persistidos, archivos gestionados, inspección, almacenamiento y servicios de importación, consulta y eliminación. Las versiones históricas, trabajos, lotes y exportación continúan representando capacidades previstas. Los diagramas conceptuales no implican la existencia de todas las clases, tablas o servicios correspondientes.
 
 Consultar los README de las aplicaciones, la [documentación de contratos compartidos](../../packages/contracts/README.md) y las migraciones para conocer el estado efectivo de implementación.
 

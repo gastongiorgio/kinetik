@@ -27,6 +27,25 @@ erDiagram
 - La relación de ejecución final y salidas exactas se resolverá inequívocamente en el esquema físico. No hay cascada desde biblioteca a salidas finales.
 - Coordinar reservas, intención de borrado y reconciliación entre BD y almacenamiento. La reutilización exige integridad, compatibilidad y existencia.
 
+## Submodelo físico implementado en v0.2.0
+
+La issue #14 incorpora las tablas `media_assets` y `asset_files`, relacionadas con los proyectos y producciones existentes.
+
+```mermaid
+erDiagram
+    projects o|--o{ media_assets : delimita
+    productions o|--o{ media_assets : delimita
+    media_assets ||--|| asset_files : identifica
+```
+
+La relación actual entre MediaAsset y AssetFile es uno a uno. El modelo conceptual anterior admite una evolución futura hacia múltiples identidades de archivo por recurso.
+
+Los ámbitos GLOBAL, PROJECT y PRODUCTION se verifican mediante restricciones relacionales. Una referencia compuesta garantiza que la producción pertenezca al proyecto indicado.
+
+Los borradores referencian los archivos mediante identificadores dentro de su composición JSONB. No se ha creado una tabla de usos históricos ni una clave foránea individual para cada referencia del documento.
+
+La eliminación conserva metadatos y disponibilidad histórica. Las reservas activas, configuraciones de generación, versiones y trabajos permanecen pendientes.
+
 ## Trazabilidad
 
 [Especificación v1.6](../software-engineering-specification.md) · § 10; RN-07–14/19–27; RF-15–24/39.
