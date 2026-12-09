@@ -23,6 +23,7 @@ import {
 } from '@/features/productions/editor-state';
 
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
+import { EditorNavigationGuard } from '@/features/productions/editor/editor-navigation-guard';
 
 import { useProduction } from '@/features/productions/hooks/use-productions';
 import {
@@ -240,6 +241,8 @@ function EditorSession({
           actual sin reemplazarla.
         </p>
       )}
+
+      <EditorNavigationGuard dirty={hasUnsavedChanges(state)} saving={saving} />
 
       <EditorWorkspace
         state={state}

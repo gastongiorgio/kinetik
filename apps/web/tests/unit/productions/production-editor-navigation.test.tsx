@@ -328,6 +328,16 @@ describe('Production editor navigation', () => {
       })
     );
 
+    const dialog = await screen.findByRole('alertdialog', {
+      name: '¿Salir del editor?'
+    });
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Salir sin guardar'
+      })
+    );
+
     expect(
       await screen.findByRole('heading', {
         name: 'Producciones',
@@ -342,6 +352,127 @@ describe('Production editor navigation', () => {
         projectId: project.id
       })
     );
+  });
+
+  it('protects unsaved changes when navigating through the sidebar', async () => {
+    const { post, put } = mockApi({
+      draft: createPersistedDraft()
+    });
+
+    const user = userEvent.setup();
+    const router = renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    const preset = screen.getByLabelText('Formato del lienzo');
+
+    await waitFor(() => expect(preset).toBeEnabled());
+
+    await user.selectOptions(preset, 'square');
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Navegación principal'
+    });
+
+    const projectsLink = within(navigation).getByRole('link', {
+      name: 'Proyectos'
+    });
+
+    await user.click(projectsLink);
+
+    expect(
+      await screen.findByRole('alertdialog', {
+        name: '¿Salir del editor?'
+      })
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    expect(router.state.location.pathname).toBe(editorPath);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    await user.click(projectsLink);
+
+    const dialog = await screen.findByRole('alertdialog');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Salir sin guardar'
+      })
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/projects');
+    });
+
+    await act(async () => {
+      await router.navigate({
+        to: '/productions/$productionId/editor',
+        params: {
+          productionId: production.id
+        }
+      });
+    });
+
+    expect(await screen.findByText('Revisión 4')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1920'
+    );
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('allows leaving a clean draft without confirmation after visual inspection', async () => {
+    const { post, put } = mockApi({
+      draft: createPersistedDraft()
+    });
+
+    const user = userEvent.setup();
+    const router = renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Rectángulo de prueba'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acercar lienzo'
+      })
+    );
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('link', {
+        name: 'Volver a producciones'
+      })
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/productions');
+    });
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('loads a persisted draft and supports element and scene selection', async () => {
@@ -716,6 +847,34 @@ describe('Production editor navigation', () => {
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(put).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole('link', {
+        name: 'Volver a producciones'
+      })
+    );
+
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Guardado en curso'
+    });
+
+    expect(
+      within(dialog).queryByRole('button', {
+        name: 'Salir sin guardar'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Seguir editando'
+      })
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Sin borrador guardado')).toBeInTheDocument();
 
     await act(async () => {
       finishSave();
