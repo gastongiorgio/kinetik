@@ -157,7 +157,7 @@ export function ResourcesPage() {
             Importar recurso
           </summary>
 
-          <div className="workspace-panel mt-2 w-full rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh_-_8rem)] desktop:w-[min(44rem,calc(100vw_-_18rem))] desktop:overflow-y-auto">
+          <div className="workspace-panel mt-2 w-full rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-[min(44rem,calc(100vw-18rem))] desktop:overflow-y-auto">
             <h2 className="mb-3 text-base font-semibold">
               Importación multimedia
             </h2>
@@ -176,7 +176,7 @@ export function ResourcesPage() {
             Recuperar un recurso por ID
           </summary>
 
-          <div className="workspace-panel mt-2 w-full space-y-3 rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh_-_8rem)] desktop:w-96 desktop:overflow-y-auto">
+          <div className="workspace-panel mt-2 w-full space-y-3 rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-96 desktop:overflow-y-auto">
             <p className="text-xs text-muted-foreground">
               Consultá recursos históricos o retomá una eliminación pendiente.
               Se recuerda el identificador de la última eliminación iniciada.
