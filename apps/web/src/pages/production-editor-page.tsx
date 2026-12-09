@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 
 import {
   productionSchema,
+  productionDraftRevisionSchema,
   type Production,
   type ProductionDraft
 } from '@kinetik/contracts';
@@ -24,6 +25,7 @@ import {
 
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 import { EditorNavigationGuard } from '@/features/productions/editor/editor-navigation-guard';
+import { EditorRevisionConflict } from '@/features/productions/editor/editor-revision-conflict';
 
 import { useProduction } from '@/features/productions/hooks/use-productions';
 import {
@@ -129,7 +131,13 @@ function EditorSession({
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveBlocked, setSaveBlocked] = useState(false);
+  const [saveBlock, setSaveBlock] = useState<'revision' | 'terminal' | null>(
+    null
+  );
+
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+
+  const saveBlocked = saveBlock !== null;
 
   const remoteDraftChanged =
     draft.data !== undefined && draft.data.revision !== state.revision;
@@ -137,12 +145,76 @@ function EditorSession({
   const draftHasError =
     draft.isError && !(state.revision === null && draftMissing && !draft.data);
 
+  const recoverableConflict = saveBlock === 'revision' || remoteDraftChanged;
+
+  const remoteDraft = draft.data;
+
+  const recoveryReady =
+    recoverableConflict &&
+    draft.isSuccess &&
+    !draft.isFetching &&
+    !draftMismatch &&
+    remoteDraft !== undefined &&
+    remoteDraft.revision > (state.revision ?? 0);
+
+  const dirty = hasUnsavedChanges(state);
+
+  const canKeepLocal =
+    recoveryReady &&
+    dirty &&
+    canEdit &&
+    saveBlock !== 'terminal' &&
+    remoteDraft !== undefined &&
+    productionDraftRevisionSchema.safeParse(remoteDraft.revision + 1).success;
+
   const sessionCanEdit =
     canEdit &&
+    !saveBlocked &&
     !draftMismatch &&
     !remoteDraftChanged &&
     !draft.isFetching &&
     !draftHasError;
+
+  async function refreshRevision() {
+    setRecoveryError(null);
+
+    const result = await draft.refetch();
+
+    if (
+      !result.isSuccess ||
+      !result.data ||
+      result.data.revision <= (state.revision ?? 0) ||
+      result.data.composition.contentType !== state.composition.contentType
+    ) {
+      setRecoveryError(
+        'No pudimos encontrar la última versión. Tu trabajo sigue aquí. Podés volver a intentarlo.'
+      );
+    }
+  }
+
+  function resolveRevision(strategy: 'server' | 'local') {
+    if (
+      !recoveryReady ||
+      !remoteDraft ||
+      savingRef.current ||
+      (strategy === 'local' && !canKeepLocal)
+    ) {
+      return;
+    }
+
+    dispatch({
+      type: 'resolve-revision',
+      draft: remoteDraft,
+      strategy
+    });
+
+    if (saveBlock !== 'terminal') {
+      setSaveBlock(null);
+      setSaveError(null);
+    }
+
+    setRecoveryError(null);
+  }
 
   async function saveDraft() {
     if (
@@ -184,9 +256,9 @@ function EditorSession({
           submittedComposition.contentType ||
         confirmed.composition.mode !== submittedComposition.mode
       ) {
-        setSaveBlocked(true);
+        setSaveBlock('terminal');
         setSaveError(
-          'El servidor devolvió una confirmación inesperada. Se conservan los cambios locales.'
+          'No pudimos confirmar que los cambios se guardaron correctamente. Tu trabajo sigue aquí.'
         );
 
         return;
@@ -199,15 +271,42 @@ function EditorSession({
         submittedComposition
       });
     } catch (error) {
-      if (isAxiosError(error) && error.response?.status === 409) {
-        setSaveBlocked(true);
+      if (
+        isAxiosError<{ code?: string }>(error) &&
+        error.response?.status === 409
+      ) {
+        const code = error.response.data?.code;
 
-        setSaveError(
-          'El servidor rechazó el guardado por un conflicto. Se conservan los cambios locales.'
-        );
+        switch (code) {
+          case 'DRAFT_ALREADY_EXISTS':
+          case 'DRAFT_REVISION_CONFLICT':
+            setSaveBlock('revision');
+            setRecoveryError(null);
+            break;
+
+          case 'PROJECT_ARCHIVED':
+            setSaveBlock('terminal');
+            setSaveError(
+              'Este proyecto está archivado. Podés consultar tu trabajo, pero no guardarlo.'
+            );
+            break;
+
+          case 'DRAFT_REVISION_EXHAUSTED':
+            setSaveBlock('terminal');
+            setSaveError(
+              'Esta producción alcanzó el límite de guardados. Tu trabajo sigue aquí.'
+            );
+            break;
+
+          default:
+            setSaveBlock('terminal');
+            setSaveError(
+              'No se pudo guardar el borrador. Tu trabajo sigue aquí, pero no podemos guardar más cambios por ahora.'
+            );
+        }
       } else {
         setSaveError(
-          'No se pudo guardar el borrador. Se conservan los cambios locales. Podés volver a intentarlo.'
+          'No se pudo guardar el borrador. Tu trabajo sigue aquí. Podés volver a intentarlo.'
         );
       }
     } finally {
@@ -224,7 +323,7 @@ function EditorSession({
           retrying={draft.isFetching}
           onRetry={() => void draft.refetch()}
         />
-      ) : draftHasError && !saving ? (
+      ) : draftHasError && !saving && !recoverableConflict ? (
         <QueryError
           message="No se pudo actualizar el borrador. Se conserva la información previamente recuperada."
           retrying={draft.isFetching}
@@ -232,13 +331,20 @@ function EditorSession({
         />
       ) : null}
 
-      {remoteDraftChanged && !saving && (
-        <p
-          role="alert"
-          className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning"
-        >
-          Existe una revisión diferente en el servidor. Se conserva la sesión
-          actual sin reemplazarla.
+      {recoverableConflict && !saving && !draftMismatch && (
+        <EditorRevisionConflict
+          refreshing={draft.isFetching}
+          ready={recoveryReady}
+          dirty={dirty}
+          canKeepLocal={canKeepLocal}
+          onRefresh={() => void refreshRevision()}
+          onResolve={resolveRevision}
+        />
+      )}
+
+      {recoverableConflict && recoveryError && !recoveryReady && (
+        <p role="alert" className="text-xs text-destructive">
+          {recoveryError}
         </p>
       )}
 

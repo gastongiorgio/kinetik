@@ -606,6 +606,94 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('revision recovery', () => {
+    it.each(['server', 'local'] as const)(
+      'resolves a newer revision using the %s strategy',
+      (strategy) => {
+        const initial = createEditorState(
+          productionId,
+          createStaticComposition(),
+          3
+        );
+
+        const local = changeBackground(initial, '#123456');
+        const remote = changeBackground(initial, '#654321');
+
+        const resolved = editorReducer(local, {
+          type: 'resolve-revision',
+          draft: createDraft(remote.composition, 5),
+          strategy
+        });
+
+        expect(resolved.revision).toBe(5);
+        expect(resolved.savedComposition).toEqual(remote.composition);
+
+        expect(resolved.composition).toEqual(
+          strategy === 'local' ? local.composition : remote.composition
+        );
+
+        expect(hasUnsavedChanges(resolved)).toBe(strategy === 'local');
+
+        expect(local.revision).toBe(3);
+        expect(local.composition.canvas.backgroundColor).toBe('#123456');
+      }
+    );
+
+    it.each([2, 3])(
+      'ignores an outdated or identical revision: %s',
+      (revision) => {
+        const state = createEditorState(
+          productionId,
+          createStaticComposition(),
+          3
+        );
+
+        expect(
+          editorReducer(state, {
+            type: 'resolve-revision',
+            draft: createDraft(state.composition, revision),
+            strategy: 'server'
+          })
+        ).toBe(state);
+      }
+    );
+
+    it('ignores a draft from another production', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        3
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'resolve-revision',
+          draft: {
+            ...createDraft(state.composition, 4),
+            productionId: anotherProductionId
+          },
+          strategy: 'server'
+        })
+      ).toBe(state);
+    });
+
+    it('ignores a draft with a different content type', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        3
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'resolve-revision',
+          draft: createDraft(createTemporalComposition(), 4),
+          strategy: 'server'
+        })
+      ).toBe(state);
+    });
+  });
+
   describe('discarding changes', () => {
     it('restores the last confirmed composition', () => {
       const state = createEditorState(

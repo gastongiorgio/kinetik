@@ -41,6 +41,11 @@ export type EditorAction =
       submittedComposition: CompositionDocument;
     }
   | {
+      type: 'resolve-revision';
+      draft: ProductionDraft;
+      strategy: 'server' | 'local';
+    }
+  | {
       type: 'discard-changes';
     };
 
@@ -267,6 +272,29 @@ export function editorReducer(
           savedComposition: compositionDocumentSchema.parse(draft.composition)
         },
         currentComposition
+      );
+    }
+
+    case 'resolve-revision': {
+      const draft = productionDraftSchema.parse(action.draft);
+
+      if (
+        !sameId(state.productionId, draft.productionId) ||
+        state.composition.contentType !== draft.composition.contentType ||
+        draft.revision <= (state.revision ?? 0)
+      ) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          revision: draft.revision,
+          savedComposition: compositionDocumentSchema.parse(draft.composition)
+        },
+        action.strategy === 'server'
+          ? compositionDocumentSchema.parse(draft.composition)
+          : state.composition
       );
     }
 

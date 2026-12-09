@@ -616,7 +616,7 @@ describe('Production editor navigation', () => {
     );
 
     expect(
-      screen.queryByText(/Existe una revisión diferente en el servidor/)
+      screen.queryByText(/Hay otra versión guardada de esta producción/)
     ).not.toBeInTheDocument();
 
     expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
@@ -694,7 +694,7 @@ describe('Production editor navigation', () => {
     expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
 
     expect(
-      screen.queryByText(/Existe una revisión diferente en el servidor/)
+      screen.queryByText(/Hay otra versión guardada de esta producción/)
     ).not.toBeInTheDocument();
   });
 
@@ -762,7 +762,16 @@ describe('Production editor navigation', () => {
     const { put } = mockApi({ draft: persisted });
     const user = userEvent.setup();
 
-    put.mockRejectedValueOnce(createHttpError(409));
+    put.mockRejectedValueOnce(
+      Object.assign(createHttpError(409), {
+        response: {
+          status: 409,
+          data: {
+            code: 'DRAFT_REVISION_CONFLICT'
+          }
+        }
+      })
+    );
 
     renderRouter(editorPath);
 
@@ -780,9 +789,7 @@ describe('Production editor navigation', () => {
     await user.click(save);
 
     expect(
-      await screen.findByText(
-        /El servidor rechazó el guardado por un conflicto/
-      )
+      await screen.findByText(/Hay otra versión guardada de esta producción/)
     ).toBeInTheDocument();
 
     expect(save).toBeDisabled();
@@ -797,6 +804,284 @@ describe('Production editor navigation', () => {
 
     expect(put).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['local', 'server'] as const)(
+    'resolves a newer saved version using the %s strategy',
+    async (strategy) => {
+      const options: MockApiOptions = {
+        draft: createPersistedDraft()
+      };
+
+      const { post, put } = mockApi(options);
+      const user = userEvent.setup();
+
+      renderRouter(editorPath);
+
+      await screen.findByText('Revisión 4');
+
+      const preset = screen.getByLabelText('Formato del lienzo');
+
+      await waitFor(() => expect(preset).toBeEnabled());
+      await user.selectOptions(preset, 'square');
+
+      const persisted = createPersistedDraft();
+
+      options.draft = {
+        ...persisted,
+        revision: 5,
+        composition: {
+          ...persisted.composition,
+          canvas: {
+            ...persisted.composition.canvas,
+            width: 1920,
+            height: 1080
+          }
+        }
+      };
+
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: ['production-drafts']
+        });
+      });
+
+      const resolve = await screen.findByRole('button', {
+        name: 'Elegir qué conservar'
+      });
+
+      await user.click(resolve);
+
+      let dialog = await screen.findByRole('alertdialog');
+
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Cancelar' })
+      );
+
+      expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+        '1080 / 1080'
+      );
+
+      await user.click(resolve);
+
+      dialog = await screen.findByRole('alertdialog');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name:
+            strategy === 'local'
+              ? 'Conservar mi trabajo'
+              : 'Recuperar versión guardada'
+        })
+      );
+
+      expect(await screen.findByText('Revisión 5')).toBeInTheDocument();
+
+      expect(
+        screen.queryByText('Hay otra versión guardada de esta producción')
+      ).not.toBeInTheDocument();
+
+      expect(post).not.toHaveBeenCalled();
+      expect(put).not.toHaveBeenCalled();
+
+      const save = screen.getByRole('button', {
+        name: 'Guardar borrador'
+      });
+
+      if (strategy === 'server') {
+        expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+          '1920 / 1080'
+        );
+
+        expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+        expect(save).toBeDisabled();
+      } else {
+        expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+          '1080 / 1080'
+        );
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        await waitFor(() => expect(save).toBeEnabled());
+
+        put.mockImplementationOnce(async (_url, input) => {
+          const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+          return {
+            data: {
+              ...persisted,
+              composition,
+              revision: 6
+            }
+          };
+        });
+
+        await user.click(save);
+
+        expect(await screen.findByText('Revisión 6')).toBeInTheDocument();
+
+        expect(put).toHaveBeenCalledTimes(1);
+
+        expect(put).toHaveBeenCalledWith(
+          draftEndpoint,
+          expect.objectContaining({
+            expectedRevision: 5,
+            composition: expect.objectContaining({
+              canvas: expect.objectContaining({
+                width: 1080,
+                height: 1080
+              })
+            })
+          })
+        );
+
+        expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+      }
+    }
+  );
+
+  it('recovers an already created draft after a failed refresh', async () => {
+    const options: MockApiOptions = {};
+    const { post, put, controls } = mockApi(options);
+    const user = userEvent.setup();
+
+    post.mockRejectedValueOnce(
+      Object.assign(createHttpError(409), {
+        response: {
+          status: 409,
+          data: { code: 'DRAFT_ALREADY_EXISTS' }
+        }
+      })
+    );
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Sin borrador guardado');
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    await screen.findByText('Hay otra versión guardada de esta producción');
+
+    expect(
+      screen.getByRole('button', { name: 'Elegir qué conservar' })
+    ).toBeDisabled();
+
+    options.draft = {
+      ...createPersistedDraft(),
+      revision: 1
+    };
+
+    controls.draftStatus = 500;
+
+    await user.click(
+      screen.getByRole('button', { name: 'Buscar última versión' })
+    );
+
+    expect(
+      await screen.findByText(/No pudimos encontrar la última versión/)
+    ).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    controls.draftStatus = null;
+
+    await user.click(
+      screen.getByRole('button', { name: 'Buscar última versión' })
+    );
+
+    const resolve = screen.getByRole('button', {
+      name: 'Elegir qué conservar'
+    });
+
+    await waitFor(() => expect(resolve).toBeEnabled());
+    await user.click(resolve);
+
+    const dialog = await screen.findByRole('alertdialog');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Recuperar versión guardada'
+      })
+    );
+
+    expect(await screen.findByText('Revisión 1')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1920'
+    );
+
+    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['PROJECT_ARCHIVED', 'Este proyecto está archivado.'],
+    [
+      'DRAFT_REVISION_EXHAUSTED',
+      'Esta producción alcanzó el límite de guardados.'
+    ],
+    ['UNKNOWN_CONFLICT', 'No se pudo guardar el borrador.']
+  ])(
+    'blocks saving without offering revision recovery for %s',
+    async (code, message) => {
+      const { put } = mockApi({
+        draft: createPersistedDraft()
+      });
+
+      const user = userEvent.setup();
+
+      put.mockRejectedValueOnce(
+        Object.assign(createHttpError(409), {
+          response: {
+            status: 409,
+            data: { code }
+          }
+        })
+      );
+
+      renderRouter(editorPath);
+
+      await screen.findByText('Revisión 4');
+
+      const preset = screen.getByLabelText('Formato del lienzo');
+
+      await waitFor(() => expect(preset).toBeEnabled());
+      await user.selectOptions(preset, 'square');
+
+      const save = screen.getByRole('button', {
+        name: 'Guardar borrador'
+      });
+
+      await user.click(save);
+
+      expect(
+        await screen.findByText(message, { exact: false })
+      ).toBeInTheDocument();
+
+      expect(save).toBeDisabled();
+
+      expect(
+        screen.queryByRole('button', { name: 'Elegir qué conservar' })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+        '1080 / 1080'
+      );
+
+      expect(put).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('prevents duplicate saves while a request is pending', async () => {
     const { post, put } = mockApi();
@@ -1190,7 +1475,7 @@ describe('Production editor navigation', () => {
     });
 
     expect(
-      await screen.findByText(/Existe una revisión diferente en el servidor/)
+      await screen.findByText(/Hay otra versión guardada de esta producción/)
     ).toBeInTheDocument();
 
     expect(
