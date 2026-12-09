@@ -55,13 +55,13 @@ function ResourcePreview({ asset }: { asset: MediaAsset }) {
   }
 
   return (
-    <div className="workspace-preview flex min-h-24 items-center justify-center overflow-hidden rounded-lg bg-canvas p-2">
+    <div className="workspace-preview flex min-h-24 items-center justify-center overflow-hidden rounded-lg bg-canvas p-2 desktop:relative desktop:min-h-0 desktop:flex-1">
       {metadata.mediaType === 'IMAGE' ? (
         <img
           src={url}
           alt={`Vista previa de ${asset.name}`}
           onError={() => setFailed(true)}
-          className="max-h-80 max-w-full object-contain"
+          className="max-h-80 max-w-full object-contain desktop:absolute desktop:inset-0 desktop:size-full desktop:max-h-none desktop:p-2"
         />
       ) : metadata.mediaType === 'VIDEO' ? (
         <video
@@ -71,7 +71,7 @@ function ResourcePreview({ asset }: { asset: MediaAsset }) {
           playsInline
           preload="metadata"
           onError={() => setFailed(true)}
-          className="max-h-80 w-full"
+          className="max-h-80 w-full object-contain desktop:absolute desktop:inset-0 desktop:size-full desktop:max-h-none desktop:p-2"
         />
       ) : (
         <audio
@@ -172,7 +172,7 @@ function ResourceMetadata({
 
   return (
     <>
-      <dl className="space-y-3 text-sm">
+      <dl className="space-y-2 text-xs">
         {fields.map(({ label, value }) => (
           <div
             key={label}
@@ -304,7 +304,7 @@ export function ResourceDetails({
   return (
     <section
       aria-labelledby="resource-details-heading"
-      className="workspace-panel min-w-0 space-y-4 rounded-xl border bg-card p-5"
+      className="workspace-panel flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 desktop:h-full desktop:min-h-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="resource-details-heading" className="font-semibold">
@@ -313,6 +313,7 @@ export function ResourceDetails({
 
         <Button
           type="button"
+          size="sm"
           variant="ghost"
           disabled={deletion.isPending}
           onClick={onClear}
@@ -342,172 +343,189 @@ export function ResourceDetails({
         </p>
       ) : (
         <>
-          <h3 className="text-lg font-semibold wrap-break-word">
-            {asset.name}
-          </h3>
-
-          {asset.file.availability === 'AVAILABLE' && !confirming && (
-            <ResourcePreview key={asset.file.id} asset={asset} />
-          )}
-
-          {asset.file.availability === 'DELETION_PENDING' && (
-            <p
-              role="status"
-              className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-warning"
-            >
-              Eliminación pendiente. El recurso dejó de estar disponible. Podés
-              reintentar la eliminación.
-            </p>
-          )}
-
-          {asset.file.availability === 'DELETED' && (
-            <p role="status" className="rounded-lg border bg-muted p-3">
-              Archivo eliminado. Sus metadatos se conservan.
-            </p>
-          )}
-
-          <ResourceMetadata asset={asset} projects={projects} />
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={resource.isFetching || deletion.isPending}
-            onClick={() => void resource.refetch()}
-            className="w-full"
-          >
-            Actualizar detalle
-          </Button>
-
-          {associatedProject?.status === 'ARCHIVED' && (
-            <p className="text-sm text-warning">
-              El proyecto está archivado. El recurso solo está disponible para
-              consulta.
-            </p>
-          )}
-
-          {asset.file.availability !== 'DELETED' && !confirming && (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!canDelete}
-              onClick={requestDeletion}
-              className="w-full"
-            >
-              <Trash2 aria-hidden="true" />
-
-              {asset.file.availability === 'DELETION_PENDING'
-                ? 'Retomar eliminación'
-                : 'Eliminar recurso'}
-            </Button>
-          )}
-
-          {confirming && asset.file.availability !== 'DELETED' && (
-            <section
-              aria-labelledby="resource-deletion-heading"
-              className="space-y-3 rounded-lg border border-destructive/30 p-3"
-            >
-              <h3 id="resource-deletion-heading" className="font-semibold">
-                Confirmar eliminación
+          <div className="grid min-w-0 gap-3 desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] desktop:grid-rows-[minmax(0,1fr)] desktop-wide:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+            <div className="flex min-w-0 flex-col gap-2 desktop:min-h-0">
+              <h3 className="shrink-0 text-sm font-semibold wrap-break-word">
+                {asset.name}
               </h3>
 
-              <p className="text-sm">
-                Se eliminará definitivamente la copia gestionada por Kinetik. No
-                hay papelera de reciclaje. Tu archivo original permanecerá
-                intacto. Las producciones que utilicen este recurso podrían
-                necesitar que lo reemplaces.
-              </p>
+              {asset.file.availability === 'AVAILABLE' && !confirming && (
+                <ResourcePreview key={asset.file.id} asset={asset} />
+              )}
 
-              {!canDelete && !deletion.isPending ? (
-                <p role="status" className="text-sm text-warning">
-                  Esperando una confirmación del estado del recurso.
+              {asset.file.availability === 'DELETION_PENDING' && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-warning"
+                >
+                  Eliminación pendiente. El recurso dejó de estar disponible.
+                  Podés reintentar la eliminación.
                 </p>
-              ) : impact.isError ? (
-                <>
-                  <p role="alert" className="text-sm text-destructive">
-                    No se pudo consultar el impacto de la eliminación.
-                  </p>
+              )}
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={impact.isFetching}
-                    onClick={() => void impact.refetch()}
-                  >
-                    Reintentar impacto
-                  </Button>
-                </>
-              ) : impact.isFetching || !impact.data ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Consultando borradores afectados...
+              {asset.file.availability === 'DELETED' && (
+                <p role="status" className="rounded-lg border bg-muted p-3">
+                  Archivo eliminado. Sus metadatos se conservan.
                 </p>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">
-                    Borradores afectados: {impact.data.drafts.length}
-                  </p>
+              )}
 
-                  {impact.data.drafts.length > 0 ? (
-                    <ul className="max-h-48 list-disc space-y-1 overflow-auto pl-5 text-sm text-warning">
-                      {impact.data.drafts.map((draft) => (
-                        <li key={draft.productionId}>
-                          {draft.productionName} · revisión {draft.revision}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No se encontraron referencias en los borradores actuales.
-                    </p>
-                  )}
+              {confirming && asset.file.availability === 'AVAILABLE' && (
+                <div className="flex min-h-24 flex-1 items-center justify-center rounded-lg bg-canvas p-3 text-center text-xs text-muted-foreground">
+                  Vista previa detenida durante la confirmación de eliminación.
                 </div>
               )}
+            </div>
 
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={deletion.isPending}
-                  onClick={() => {
-                    setConfirming(false);
-                    deletion.reset();
-                  }}
-                >
-                  Cancelar
-                </Button>
+            <div className="flex min-w-0 flex-col gap-3 border-t pt-3 desktop:min-h-0 desktop:border-t-0 desktop:border-l desktop:pt-0 desktop:pl-3">
+              <h3 className="shrink-0 text-sm font-semibold">Propiedades</h3>
 
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={
-                    !canDelete ||
-                    !impact.isSuccess ||
-                    impact.isFetching ||
-                    deletion.isPending
-                  }
-                  onClick={() => void confirmDeletion()}
-                >
-                  {deletion.isPending
-                    ? 'Eliminando...'
-                    : 'Confirmar eliminación'}
-                </Button>
+              <div className="shrink-0 space-y-2">
+                {associatedProject?.status === 'ARCHIVED' && (
+                  <p className="text-sm text-warning">
+                    El proyecto está archivado. El recurso solo está disponible
+                    para consulta.
+                  </p>
+                )}
               </div>
-            </section>
-          )}
 
-          {deletion.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {getResourceErrorMessage(
-                deletion.error,
-                'No se pudo completar la eliminación. Consultá el estado actualizado antes de reintentar.'
-              )}
-            </p>
-          )}
+              <div className="min-w-0 space-y-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:pr-1">
+                {confirming && asset.file.availability !== 'DELETED' && (
+                  <section
+                    aria-labelledby="resource-deletion-heading"
+                    className="space-y-3 rounded-lg border border-destructive/30 p-3"
+                  >
+                    <h3
+                      id="resource-deletion-heading"
+                      className="font-semibold"
+                    >
+                      Confirmar eliminación
+                    </h3>
 
-          {deletion.isSuccess && (
-            <p role="status" className="text-sm text-success">
-              Recurso eliminado correctamente.
-            </p>
-          )}
+                    <p className="text-sm">
+                      Se eliminará definitivamente la copia gestionada por
+                      Kinetik. No hay papelera de reciclaje. Tu archivo original
+                      permanecerá intacto. Las producciones que utilicen este
+                      recurso podrían necesitar que lo reemplaces.
+                    </p>
+
+                    {!canDelete && !deletion.isPending ? (
+                      <p role="status" className="text-sm text-warning">
+                        Esperando una confirmación del estado del recurso.
+                      </p>
+                    ) : impact.isError ? (
+                      <>
+                        <p role="alert" className="text-sm text-destructive">
+                          No se pudo consultar el impacto de la eliminación.
+                        </p>
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={impact.isFetching}
+                          onClick={() => void impact.refetch()}
+                        >
+                          Reintentar impacto
+                        </Button>
+                      </>
+                    ) : impact.isFetching || !impact.data ? (
+                      <p
+                        role="status"
+                        className="text-sm text-muted-foreground"
+                      >
+                        Consultando borradores afectados...
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">
+                          Borradores afectados: {impact.data.drafts.length}
+                        </p>
+
+                        {impact.data.drafts.length > 0 ? (
+                          <ul className="max-h-48 list-disc space-y-1 overflow-auto pl-5 text-sm text-warning">
+                            {impact.data.drafts.map((draft) => (
+                              <li key={draft.productionId}>
+                                {draft.productionName} · revisión{' '}
+                                {draft.revision}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            No se encontraron referencias en los borradores
+                            actuales.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={deletion.isPending}
+                        onClick={() => {
+                          setConfirming(false);
+                          deletion.reset();
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={
+                          !canDelete ||
+                          !impact.isSuccess ||
+                          impact.isFetching ||
+                          deletion.isPending
+                        }
+                        onClick={() => void confirmDeletion()}
+                      >
+                        {deletion.isPending
+                          ? 'Eliminando...'
+                          : 'Confirmar eliminación'}
+                      </Button>
+                    </div>
+                  </section>
+                )}
+
+                {deletion.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {getResourceErrorMessage(
+                      deletion.error,
+                      'No se pudo completar la eliminación. Consultá el estado actualizado antes de reintentar.'
+                    )}
+                  </p>
+                )}
+
+                {deletion.isSuccess && (
+                  <p role="status" className="text-sm text-success">
+                    Recurso eliminado correctamente.
+                  </p>
+                )}
+
+                <ResourceMetadata asset={asset} projects={projects} />
+              </div>
+              <div className="shrink-0 border-t pt-3">
+                {asset.file.availability !== 'DELETED' && !confirming && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={!canDelete}
+                    onClick={requestDeletion}
+                    className="w-full"
+                  >
+                    <Trash2 aria-hidden="true" />
+
+                    {asset.file.availability === 'DELETION_PENDING'
+                      ? 'Retomar eliminación'
+                      : 'Eliminar recurso'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
         </>
       )}
     </section>

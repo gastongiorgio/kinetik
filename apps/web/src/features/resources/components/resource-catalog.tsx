@@ -1,6 +1,6 @@
 import type { MediaAsset, MediaType, Project } from '@kinetik/contracts';
 
-import { Check, Film, Images, Music, RefreshCw } from 'lucide-react';
+import { Check, Film, Images, Music } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
@@ -33,7 +33,7 @@ function ResourceThumbnail({ asset }: { asset: MediaAsset }) {
   const { metadata } = asset.file;
 
   return (
-    <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-canvas">
+    <div className="flex aspect-[4/3] w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-canvas">
       {metadata.mediaType === 'IMAGE' ? (
         <img
           src={getMediaAssetContentUrl(asset.id)}
@@ -42,9 +42,9 @@ function ResourceThumbnail({ asset }: { asset: MediaAsset }) {
           className="h-full w-full object-contain"
         />
       ) : metadata.mediaType === 'VIDEO' ? (
-        <Film aria-hidden="true" className="size-10 text-muted-foreground" />
+        <Film aria-hidden="true" className="size-6 text-muted-foreground" />
       ) : (
-        <Music aria-hidden="true" className="size-10 text-muted-foreground" />
+        <Music aria-hidden="true" className="size-6 text-muted-foreground" />
       )}
     </div>
   );
@@ -66,11 +66,11 @@ export function ResourceCatalog({
   return (
     <section
       aria-labelledby="resource-catalog-heading"
-      className="min-w-0 space-y-4"
+      className="kinetik-workspace-list"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="resource-catalog-heading" className="text-lg font-semibold">
+          <h2 id="resource-catalog-heading" className="text-sm font-semibold">
             Tus recursos
           </h2>
 
@@ -83,21 +83,11 @@ export function ResourceCatalog({
             </p>
           )}
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          disabled={resources.isFetching}
-          onClick={() => void resources.refetch()}
-        >
-          <RefreshCw aria-hidden="true" />
-          Actualizar recursos
-        </Button>
       </div>
 
-      <div className="workspace-panel grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2">
-        <div className="space-y-2 sm:col-span-2">
-          <label htmlFor="resource-search" className="font-medium">
+      <div className="workspace-panel grid gap-2 rounded-lg border bg-card p-2.5">
+        <div className="space-y-1">
+          <label htmlFor="resource-search" className="text-xs font-medium">
             Buscar recursos
           </label>
 
@@ -108,12 +98,15 @@ export function ResourceCatalog({
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Nombre o archivo original"
-            className={resourceFieldClassName}
+            className={cn(resourceFieldClassName, 'px-2 py-1.5 text-xs')}
           />
         </div>
 
-        <div className="space-y-2">
-          <label htmlFor="resource-project-filter" className="font-medium">
+        <div className="space-y-1">
+          <label
+            htmlFor="resource-project-filter"
+            className="text-xs font-medium"
+          >
             Biblioteca
           </label>
 
@@ -122,7 +115,7 @@ export function ResourceCatalog({
             value={projectId}
             disabled={!projectsAvailable}
             onChange={(event) => onProjectChange(event.target.value)}
-            className={resourceFieldClassName}
+            className={cn(resourceFieldClassName, 'px-2 py-1.5 text-xs')}
           >
             <option value="">Solo recursos globales</option>
 
@@ -135,8 +128,8 @@ export function ResourceCatalog({
           </select>
         </div>
 
-        <div className="space-y-2">
-          <label htmlFor="resource-type-filter" className="font-medium">
+        <div className="space-y-1">
+          <label htmlFor="resource-type-filter" className="text-xs font-medium">
             Tipo de recurso
           </label>
 
@@ -155,7 +148,7 @@ export function ResourceCatalog({
                 onMediaTypeChange(value);
               }
             }}
-            className={resourceFieldClassName}
+            className={cn(resourceFieldClassName, 'px-2 py-1.5 text-xs')}
           >
             <option value="">Todos los tipos</option>
             <option value="IMAGE">Imágenes</option>
@@ -164,7 +157,7 @@ export function ResourceCatalog({
           </select>
         </div>
 
-        <p className="text-xs text-muted-foreground sm:col-span-2">
+        <p className="text-xs text-muted-foreground">
           {projectId
             ? 'Se muestran los recursos globales y los propios de este proyecto. No se incluyen recursos de otros proyectos.'
             : 'Se muestran únicamente los recursos globales, reutilizables en cualquier proyecto.'}
@@ -207,7 +200,7 @@ export function ResourceCatalog({
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+        <div className="kinetik-workspace-items">
           {resources.data.map((asset) => {
             const selected = selectedId === asset.id;
 
@@ -215,7 +208,7 @@ export function ResourceCatalog({
               <article
                 key={asset.id}
                 className={cn(
-                  'workspace-panel min-w-0 rounded-xl border bg-card p-3',
+                  'workspace-panel min-w-0 rounded-lg border bg-card p-2',
                   selected && 'workspace-selected'
                 )}
               >
@@ -224,13 +217,13 @@ export function ResourceCatalog({
                   aria-label={`Seleccionar ${asset.name}`}
                   aria-pressed={selected}
                   onClick={() => onSelect(asset.id)}
-                  className="block w-full space-y-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ResourceThumbnail asset={asset} />
 
-                  <div className="flex items-start gap-2">
+                  <div className="flex min-w-0 flex-1 items-start gap-1">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <h3 className="font-semibold wrap-break-word">
+                      <h3 className="text-xs font-semibold wrap-break-word">
                         {asset.name}
                       </h3>
 

@@ -6,20 +6,15 @@ import {
   type MediaType
 } from '@kinetik/contracts';
 
-import { Plus } from 'lucide-react';
+import { Plus, Search, Images } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
 import { useProjects } from '@/features/projects/hooks/use-projects';
-
 import { useMediaAssets } from '@/features/resources/hooks/use-resources';
-
 import { ResourceImportForm } from '@/features/resources/components/resource-import-form';
-
 import { ResourceCatalog } from '@/features/resources/components/resource-catalog';
-
 import { ResourceDetails } from '@/features/resources/components/resource-details';
-
 import { resourceFieldClassName } from '@/features/resources/resource-presentation';
 
 const LAST_DELETION_KEY = 'kinetik.lastResourceDeletionId';
@@ -85,7 +80,6 @@ export function ResourcesPage() {
 
   function handleImported(asset: MediaAsset) {
     setProjectId(asset.scope.type === 'GLOBAL' ? '' : asset.scope.projectId);
-
     setMediaType('');
     setSearch('');
     setSelectedId(asset.id);
@@ -108,7 +102,6 @@ export function ResourcesPage() {
 
     if (!result.success) {
       setRecoveryError('Ingresá un identificador de recurso válido.');
-
       return;
     }
 
@@ -117,30 +110,33 @@ export function ResourcesPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
+    <main className="kinetik-workspace-page">
+      <header className="kinetik-workspace-heading space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">
           Biblioteca de recursos
         </h1>
 
-        <p className="text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Importá y administrá imágenes, videos y audios reutilizables en tus
           producciones.
         </p>
       </header>
 
       {projects.isError ? (
-        <section className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
-          <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar los proyectos.
-          </p>
+        <section className="workspace-panel flex shrink-0 flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+          <div className="flex-1 space-y-1">
+            <p role="alert" className="text-xs text-destructive">
+              No se pudieron cargar los proyectos.
+            </p>
 
-          <p className="text-sm text-muted-foreground">
-            La biblioteca global continúa disponible.
-          </p>
+            <p className="text-xs text-muted-foreground">
+              La biblioteca global continúa disponible.
+            </p>
+          </div>
 
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={projects.isFetching}
             onClick={() => void projects.refetch()}
@@ -149,77 +145,38 @@ export function ResourcesPage() {
           </Button>
         </section>
       ) : projects.isPending ? (
-        <p role="status" className="text-muted-foreground">
+        <p role="status" className="text-xs text-muted-foreground">
           Cargando proyectos...
         </p>
       ) : null}
 
-      <details className="workspace-panel rounded-xl border bg-card p-5">
-        <summary className="cursor-pointer select-none font-semibold">
-          <Plus
-            aria-hidden="true"
-            className="mr-2 inline-block size-4 align-middle"
-          />
-          Importar recurso
-        </summary>
+      <div className="flex shrink-0 flex-wrap items-start gap-2">
+        <details className="group relative min-w-0 desktop:w-auto">
+          <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-primary/50 bg-primary px-3 text-xs font-medium text-primary-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <Plus aria-hidden="true" className="size-4" />
+            Importar recurso
+          </summary>
 
-        <div className="mt-5 border-t pt-5">
-          <ResourceImportForm
-            projects={availableProjects}
-            projectsAvailable={projectsAvailable}
-            onImported={handleImported}
-          />
-        </div>
-      </details>
+          <div className="workspace-panel mt-2 w-full rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh_-_8rem)] desktop:w-[min(44rem,calc(100vw_-_18rem))] desktop:overflow-y-auto">
+            <h2 className="mb-3 text-base font-semibold">
+              Importación multimedia
+            </h2>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-        <ResourceCatalog
-          resources={resources}
-          projects={availableProjects}
-          projectsAvailable={projectsAvailable}
-          projectId={effectiveProjectId}
-          mediaType={mediaType}
-          search={search}
-          selectedId={selectedId}
-          onProjectChange={(id) => {
-            setProjectId(id);
-            setSelectedId(null);
-          }}
-          onMediaTypeChange={setMediaType}
-          onSearchChange={setSearch}
-          onSelect={setSelectedId}
-        />
-
-        <div className="min-w-0 space-y-4">
-          {selectedId ? (
-            <ResourceDetails
-              key={selectedId}
-              id={selectedId}
+            <ResourceImportForm
               projects={availableProjects}
               projectsAvailable={projectsAvailable}
-              onClear={() => setSelectedId(null)}
-              onDeletionStarted={handleDeletionStarted}
-              onDeleted={handleDeleted}
+              onImported={handleImported}
             />
-          ) : (
-            <section
-              aria-label="Selección de recurso"
-              className="workspace-panel rounded-xl border bg-card p-5"
-            >
-              <p className="font-medium">Ningún recurso seleccionado</p>
+          </div>
+        </details>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                Seleccioná un recurso para visualizarlo y consultar sus
-                metadatos.
-              </p>
-            </section>
-          )}
+        <details className="group relative min-w-0 desktop:w-auto">
+          <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-input/70 bg-field-surface px-3 text-xs font-medium outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <Search aria-hidden="true" className="size-3.5" />
+            Recuperar un recurso por ID
+          </summary>
 
-          <details className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
-            <summary className="cursor-pointer font-medium">
-              Recuperar un recurso por ID
-            </summary>
-
+          <div className="workspace-panel mt-2 w-full space-y-3 rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh_-_8rem)] desktop:w-96 desktop:overflow-y-auto">
             <p className="text-xs text-muted-foreground">
               Consultá recursos históricos o retomá una eliminación pendiente.
               Se recuerda el identificador de la última eliminación iniciada.
@@ -246,6 +203,7 @@ export function ResourcesPage() {
 
               <Button
                 type="button"
+                size="sm"
                 variant="outline"
                 onClick={recoverResource}
                 className="w-full"
@@ -255,11 +213,61 @@ export function ResourcesPage() {
             </div>
 
             {recoveryError && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-xs text-destructive">
                 {recoveryError}
               </p>
             )}
-          </details>
+          </div>
+        </details>
+      </div>
+
+      <div className="grid min-w-0 gap-3 desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] desktop:grid-rows-[minmax(0,1fr)] desktop-wide:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <ResourceCatalog
+          resources={resources}
+          projects={availableProjects}
+          projectsAvailable={projectsAvailable}
+          projectId={effectiveProjectId}
+          mediaType={mediaType}
+          search={search}
+          selectedId={selectedId}
+          onProjectChange={(id) => {
+            setProjectId(id);
+            setSelectedId(null);
+          }}
+          onMediaTypeChange={setMediaType}
+          onSearchChange={setSearch}
+          onSelect={setSelectedId}
+        />
+
+        <div className="min-w-0 desktop:min-h-0">
+          {selectedId ? (
+            <ResourceDetails
+              key={selectedId}
+              id={selectedId}
+              projects={availableProjects}
+              projectsAvailable={projectsAvailable}
+              onClear={() => setSelectedId(null)}
+              onDeletionStarted={handleDeletionStarted}
+              onDeleted={handleDeleted}
+            />
+          ) : (
+            <section
+              aria-label="Selección de recurso"
+              className="workspace-panel flex min-h-64 flex-col items-center justify-center gap-2 rounded-xl border bg-canvas p-6 text-center desktop:h-full desktop:min-h-0"
+            >
+              <Images
+                aria-hidden="true"
+                className="size-10 text-muted-foreground"
+              />
+
+              <p className="font-medium">Ningún recurso seleccionado</p>
+
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Seleccioná un recurso para visualizarlo y consultar sus
+                metadatos.
+              </p>
+            </section>
+          )}
         </div>
       </div>
     </main>
