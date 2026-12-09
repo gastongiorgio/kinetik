@@ -8,8 +8,6 @@ import { ProductionList } from '@/features/productions/components/production-lis
 import { useProductions } from '@/features/productions/hooks/use-productions';
 import { useProjects } from '@/features/projects/hooks/use-projects';
 
-import '@/features/productions/production-layout.css';
-
 const SELECTED_PRODUCTION_STORAGE_KEY = 'kinetik.selectedProductionId';
 
 function readSelectedProductionId(): string | null {
@@ -114,8 +112,8 @@ export function ProductionsPage({
   }
 
   return (
-    <main className="kinetik-productions-page w-full min-w-0 space-y-3 p-3 sm:p-4">
-      <div className="kinetik-productions-heading space-y-1">
+    <main className="kinetik-workspace-page">
+      <div className="kinetik-workspace-heading space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Producciones</h1>
 
         <p className="text-sm text-muted-foreground">
@@ -169,7 +167,7 @@ export function ProductionsPage({
           </p>
         )}
 
-      <div className="kinetik-productions-grid grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+      <div className="kinetik-workspace-grid">
         <ProductionList
           productions={productions}
           projects={availableProjects}
@@ -181,7 +179,7 @@ export function ProductionsPage({
           onOpenEditor={onOpenEditor}
         />
 
-        <div className="kinetik-production-creation min-w-0">
+        <div className="kinetik-workspace-side">
           <ProductionForm
             initialProjectId={initialProjectId}
             focusCreation={focusCreation}

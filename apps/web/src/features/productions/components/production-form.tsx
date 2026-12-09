@@ -136,14 +136,14 @@ export function ProductionForm({
   return (
     <section
       aria-labelledby="new-production-heading"
-      className="workspace-panel min-w-0 space-y-5 rounded-xl border bg-card p-5 text-card-foreground"
+      className="workspace-panel min-w-0 space-y-3 rounded-xl border bg-card p-3.5 text-card-foreground"
     >
       <div className="space-y-1">
-        <h2 id="new-production-heading" className="text-lg font-semibold">
+        <h2 id="new-production-heading" className="text-base font-semibold">
           Nueva producción
         </h2>
 
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Creá un reel, una historia o un carrusel dentro de un proyecto.
         </p>
       </div>
@@ -160,7 +160,7 @@ export function ProductionForm({
       ) : null}
 
       <form onSubmit={handleSubmit} noValidate>
-        <fieldset disabled={disabled} className="space-y-4">
+        <fieldset disabled={disabled} className="space-y-3">
           <div className="space-y-2">
             <label htmlFor="production-project" className="text-sm font-medium">
               Proyecto
@@ -262,7 +262,7 @@ export function ProductionForm({
                       className="peer sr-only"
                     />
 
-                    <span className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg border bg-field-surface p-2 text-xs text-muted-foreground peer-checked:border-primary peer-checked:bg-selected-surface peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
+                    <span className="flex min-h-12 flex-col items-center justify-center gap-1.5 rounded-lg border bg-field-surface p-1.5 text-xs text-muted-foreground peer-checked:border-primary peer-checked:bg-selected-surface peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
                       <Icon className="size-5" aria-hidden="true" />
 
                       {label}

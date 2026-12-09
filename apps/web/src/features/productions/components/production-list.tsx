@@ -36,7 +36,7 @@ export function ProductionList({
   return (
     <section
       aria-labelledby="productions-list-heading"
-      className="kinetik-production-list min-w-0 space-y-3"
+      className="kinetik-workspace-list"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -143,7 +143,7 @@ export function ProductionList({
           </p>
         </div>
       ) : (
-        <div className="kinetik-production-list-items grid gap-2">
+        <div className="kinetik-workspace-items">
           {productions.data.map((production) => {
             if (selectedId === production.id) {
               return (

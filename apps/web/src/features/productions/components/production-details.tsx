@@ -119,22 +119,12 @@ export function ProductionDetails({
             </p>
           ) : null}
 
-          <div className="kinetik-production-card-actions">
+          <div className="flex flex-wrap items-start gap-2">
             <ProductionRenameForm
               key={current.id}
               production={current}
               canRename={canRename}
             />
-
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={production.isFetching}
-              onClick={() => void production.refetch()}
-            >
-              Actualizar detalle
-            </Button>
           </div>
         </>
       )}

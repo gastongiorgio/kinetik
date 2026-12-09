@@ -73,7 +73,9 @@ export function ProductionRenameForm({
   }
 
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div
+      className={editing ? 'min-w-0 basis-full space-y-3' : 'min-w-0 space-y-3'}
+    >
       {editing ? (
         <form onSubmit={handleSubmit} noValidate className="space-y-3">
           <fieldset
@@ -121,7 +123,8 @@ export function ProductionRenameForm({
             <Button
               type="submit"
               disabled={!canRename || rename.isPending}
-              className="min-h-10 w-full"
+              size="sm"
+              className="w-full"
             >
               {rename.isPending ? 'Guardando...' : 'Guardar nombre'}
             </Button>
@@ -132,7 +135,8 @@ export function ProductionRenameForm({
             variant="outline"
             disabled={rename.isPending}
             onClick={cancelEditing}
-            className="min-h-10 w-full"
+            size="sm"
+            className="w-full"
           >
             Cancelar
           </Button>
@@ -143,7 +147,8 @@ export function ProductionRenameForm({
           variant="outline"
           disabled={!canRename || rename.isPending}
           onClick={startEditing}
-          className="min-h-10 w-full"
+          size="sm"
+          className="w-full"
         >
           <Pencil aria-hidden="true" />
           Cambiar nombre
