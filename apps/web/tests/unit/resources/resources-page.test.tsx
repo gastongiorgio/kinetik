@@ -443,6 +443,8 @@ describe('ResourcesPage', () => {
 
       expect(screen.getByLabelText('Tipo de recurso')).toBeDisabled();
 
+      expect(screen.getByLabelText('Ordenar por')).toBeDisabled();
+
       expect(
         screen.getByLabelText('Biblioteca', { exact: true })
       ).toBeDisabled();
@@ -696,6 +698,154 @@ describe('ResourcesPage', () => {
         })
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('sorts resources without losing the current selection', async () => {
+    const user = userEvent.setup();
+
+    const sortableAssets: MediaAsset[] = [
+      {
+        ...asset,
+        name: 'Zeta',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        file: {
+          ...asset.file,
+          sizeBytes: 200,
+          createdAt: '2026-01-01T00:00:00.000Z'
+        }
+      },
+      {
+        ...videoAsset,
+        name: 'Alfa',
+        createdAt: '2026-01-03T00:00:00.000Z',
+        updatedAt: '2026-01-03T00:00:00.000Z',
+        file: {
+          ...videoAsset.file,
+          sizeBytes: 300,
+          createdAt: '2026-01-03T00:00:00.000Z'
+        }
+      },
+      {
+        ...audioAsset,
+        name: 'Medio',
+        createdAt: '2026-01-02T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+        file: {
+          ...audioAsset.file,
+          sizeBytes: 100,
+          createdAt: '2026-01-02T00:00:00.000Z'
+        }
+      }
+    ];
+
+    const api = mockApi(sortableAssets);
+
+    renderPage();
+
+    const selected = await screen.findByRole('button', {
+      name: 'Seleccionar Zeta'
+    });
+
+    await user.click(selected);
+
+    const catalog = screen.getByRole('region', {
+      name: 'Mis recursos'
+    });
+
+    const sort = within(catalog).getByLabelText('Ordenar por');
+
+    function getResourceOrder() {
+      return within(catalog)
+        .getAllByRole('button', { name: /^Seleccionar / })
+        .map((button) => button.getAttribute('aria-label'));
+    }
+
+    const listRequestCount = () =>
+      api.get.mock.calls.filter(([url]) => url === '/assets').length;
+
+    const initialRequestCount = listRequestCount();
+
+    expect(sort).toHaveValue('newest');
+
+    const cases = [
+      ['newest', ['Alfa', 'Medio', 'Zeta']],
+      ['oldest', ['Zeta', 'Medio', 'Alfa']],
+      ['name-asc', ['Alfa', 'Medio', 'Zeta']],
+      ['name-desc', ['Zeta', 'Medio', 'Alfa']],
+      ['size-desc', ['Alfa', 'Zeta', 'Medio']],
+      ['size-asc', ['Medio', 'Zeta', 'Alfa']]
+    ] as const;
+
+    for (const [order, names] of cases) {
+      await user.selectOptions(sort, order);
+
+      expect(getResourceOrder()).toEqual(
+        names.map((name) => `Seleccionar ${name}`)
+      );
+
+      expect(
+        within(catalog).getByRole('button', {
+          name: 'Seleccionar Zeta'
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    expect(listRequestCount()).toBe(initialRequestCount);
+  });
+
+  it('clears search and media filters while preserving library and sort order', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const library = screen.getByLabelText('Biblioteca', {
+      exact: true
+    });
+
+    await waitFor(() => expect(library).toBeEnabled());
+
+    await user.selectOptions(library, project.id);
+
+    await screen.findByRole('button', {
+      name: `Seleccionar ${projectAsset.name}`
+    });
+
+    const search = screen.getByLabelText('Buscar recursos');
+    const mediaType = screen.getByLabelText('Tipo de recurso');
+    const sort = screen.getByLabelText('Ordenar por');
+
+    await user.selectOptions(sort, 'oldest');
+    await user.selectOptions(mediaType, 'AUDIO');
+    await user.type(search, 'recurso-inexistente');
+
+    expect(
+      await screen.findByText('No se encontraron recursos')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Limpiar filtros'
+      })
+    );
+
+    expect(search).toHaveValue('');
+    expect(mediaType).toHaveValue('');
+    expect(library).toHaveValue(project.id);
+    expect(sort).toHaveValue('oldest');
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Seleccionar ${projectAsset.name}`
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Limpiar filtros'
+      })
+    ).not.toBeInTheDocument();
   });
 
   it('shows an empty library state', async () => {
