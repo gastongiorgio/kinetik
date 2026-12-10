@@ -1,4 +1,5 @@
-import type { Dispatch, ReactNode } from 'react';
+import { useState, type Dispatch, type ReactNode } from 'react';
+import { compositionCanvasSchema } from '@kinetik/contracts';
 import { Info, Save } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,10 @@ export function EditorWorkspace({
 
   const { composition, revision } = state;
 
+  const [previewBackground, setPreviewBackground] = useState<string | null>(
+    null
+  );
+
   const activeContainer = getActiveContainer(state);
 
   const selectedElement = getSelectedElement(state);
@@ -57,6 +62,47 @@ export function EditorWorkspace({
 
   const pendingChanges = hasUnsavedChanges(state);
   const canModifyComposition = canEdit && !save?.pending;
+
+  const previewComposition =
+    previewBackground && canModifyComposition && !selectedElement
+      ? {
+          ...composition,
+          canvas: {
+            ...composition.canvas,
+            backgroundColor: previewBackground
+          }
+        }
+      : composition;
+
+  function changeBackground(color: string) {
+    if (!canModifyComposition) {
+      return;
+    }
+
+    const result = compositionCanvasSchema.safeParse({
+      ...composition.canvas,
+      backgroundColor: color
+    });
+
+    if (!result.success) {
+      return;
+    }
+
+    if (
+      result.data.backgroundColor.toUpperCase() ===
+      composition.canvas.backgroundColor.toUpperCase()
+    ) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: {
+        ...composition,
+        canvas: result.data
+      }
+    });
+  }
 
   function resizeCanvas(width: number, height: number) {
     if (!canModifyComposition) {
@@ -190,7 +236,7 @@ export function EditorWorkspace({
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
-            composition={composition}
+            composition={previewComposition}
             elements={elements}
             selectedElementId={state.selectedElementId}
             assets={assets}
@@ -204,6 +250,8 @@ export function EditorWorkspace({
             selectedElement={selectedElement}
             canEdit={canModifyComposition}
             onResizeCanvas={resizeCanvas}
+            onPreviewBackground={setPreviewBackground}
+            onChangeBackground={changeBackground}
             onClearSelection={() => selectElement(null)}
           />
         </div>

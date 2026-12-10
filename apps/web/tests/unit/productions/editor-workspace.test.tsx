@@ -549,6 +549,383 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('previews a background color without changing the saved composition', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+
+    renderWorkspace(composition);
+
+    const canvas = screen.getByTestId('composition-canvas');
+    const originalBackground = canvas.style.backgroundColor;
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Editar color de fondo'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#336699' }
+    });
+
+    expect(canvas.style.backgroundColor).toBe('rgb(51, 102, 153)');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      within(picker).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe(originalBackground);
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('commits valid background colors and remembers recently used colors', async () => {
+    const user = userEvent.setup();
+
+    localStorage.removeItem('kinetik.recentColors.v1');
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#ZZZZZZ' }
+    });
+
+    const confirm = within(picker).getByRole('button', {
+      name: 'Confirmar'
+    });
+
+    expect(confirm).toBeDisabled();
+
+    fireEvent.change(hex, {
+      target: { value: '#A1B2C3' }
+    });
+
+    expect(confirm).toBeEnabled();
+
+    await user.click(confirm);
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe('rgb(161, 178, 195)');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(localStorage.getItem('kinetik.recentColors.v1')).toBe('["#A1B2C3"]');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const reopened = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    expect(
+      within(reopened).getByRole('button', {
+        name: 'Usar color #A1B2C3'
+      })
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(reopened).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe('rgb(161, 178, 195)');
+
+    localStorage.removeItem('kinetik.recentColors.v1');
+  });
+
+  it('supports brightness and keyboard color-wheel adjustments', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+    const originalBackground = canvas.style.backgroundColor;
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#FF0000' }
+    });
+
+    fireEvent.change(
+      within(picker).getByRole('slider', {
+        name: 'Brillo'
+      }),
+      {
+        target: { value: '50' }
+      }
+    );
+
+    expect(hex).toHaveValue('#800000');
+
+    const wheel = within(picker).getByRole('button', {
+      name: 'Rueda cromática'
+    });
+
+    fireEvent.keyDown(wheel, {
+      key: 'ArrowRight',
+      shiftKey: true
+    });
+
+    expect(hex).not.toHaveValue('#800000');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe(originalBackground);
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents editing the background in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Editar color de fondo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows editing dimensions after closing the color picker', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    await user.click(
+      within(picker).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(document.body.style.pointerEvents).not.toBe('none');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar ancho'
+      })
+    );
+
+    const width = screen.getByRole('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    expect(width).toHaveFocus();
+
+    await user.clear(width);
+    await user.type(width, '1200');
+    await user.keyboard('{Enter}');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar alto'
+      })
+    );
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    expect(height).toHaveFocus();
+
+    await user.clear(height);
+    await user.type(height, '1600');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1600'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('cancels the color preview when starting a dimension edit', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+    const originalBackground = canvas.style.backgroundColor;
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    fireEvent.change(
+      within(picker).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      {
+        target: { value: '#336699' }
+      }
+    );
+
+    expect(canvas.style.backgroundColor).toBe('rgb(51, 102, 153)');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar ancho'
+      })
+    );
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe(originalBackground);
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveFocus();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('activates both dimension pencils using keyboard controls', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const widthButton = screen.getByRole('button', {
+      name: 'Editar ancho'
+    });
+
+    widthButton.focus();
+
+    await user.keyboard('{Enter}');
+
+    const width = screen.getByRole('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    expect(width).toHaveFocus();
+
+    await user.clear(width);
+    await user.type(width, '1200');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1350'
+    );
+
+    const heightButton = screen.getByRole('button', {
+      name: 'Editar alto'
+    });
+
+    heightButton.focus();
+
+    await user.keyboard(' ');
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    expect(height).toHaveFocus();
+
+    await user.clear(height);
+    await user.type(height, '1600');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1600'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    ).toBeEnabled();
+  });
+
   it('applies a canvas preset immediately', async () => {
     const user = userEvent.setup();
 

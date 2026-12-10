@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
 
 import {
@@ -8,12 +8,15 @@ import {
 } from '@kinetik/contracts';
 
 import { Button } from '@/components/ui/button';
+import { ColorPicker } from '@/components/ui/color-picker';
 
 interface EditorPropertiesPanelProps {
   composition: CompositionDocument;
   selectedElement: CompositionTemporalElement | null;
   canEdit: boolean;
   onResizeCanvas: (width: number, height: number) => void;
+  onPreviewBackground: (color: string | null) => void;
+  onChangeBackground: (color: string) => void;
   onClearSelection: () => void;
 }
 
@@ -69,6 +72,9 @@ const canvasDimensions = [
   }
 ] as const;
 
+const dimensionButtonClassName =
+  'inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50';
+
 function CanvasDimensionsForm({
   canvas,
   canEdit,
@@ -79,7 +85,6 @@ function CanvasDimensionsForm({
   onResize: (width: number, height: number) => void;
 }) {
   const [editing, setEditing] = useState<CanvasDimension | null>(null);
-
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -96,70 +101,45 @@ function CanvasDimensionsForm({
   const preset = editing ? 'custom' : (matchingPreset?.id ?? 'custom');
 
   useEffect(() => {
-    if (editing) {
+    if (editing !== null) {
       inputRef.current?.focus();
       inputRef.current?.select();
       return;
     }
 
-    if (restoreFocus.current) {
-      const target = restoreFocus.current;
+    const target = restoreFocus.current;
 
-      restoreFocus.current = null;
-
-      if (target === 'width') {
-        widthButtonRef.current?.focus();
-      } else {
-        heightButtonRef.current?.focus();
-      }
+    if (target === null) {
+      return;
     }
+
+    restoreFocus.current = null;
+
+    const button =
+      target === 'width' ? widthButtonRef.current : heightButtonRef.current;
+
+    button?.focus();
   }, [editing]);
 
-  function startEditing(dimension: CanvasDimension) {
+  function beginEditing(dimension: CanvasDimension) {
     if (!canEdit) {
       return;
     }
 
-    setDraft(String(canvas[dimension]));
+    restoreFocus.current = null;
     setError(null);
+    setDraft(String(canvas[dimension]));
     setEditing(dimension);
   }
 
-  function finishEditing() {
+  function closeEditing() {
     restoreFocus.current = editing;
     setError(null);
     setEditing(null);
   }
 
-  function selectPreset(id: string) {
-    if (!canEdit) {
-      return;
-    }
-
-    if (id === 'custom') {
-      startEditing('width');
-      return;
-    }
-
-    const selected = canvasPresets.find((item) => item.id === id);
-
-    if (!selected) {
-      return;
-    }
-
-    restoreFocus.current = null;
-    setEditing(null);
-    setError(null);
-
-    if (selected.width !== canvas.width || selected.height !== canvas.height) {
-      onResize(selected.width, selected.height);
-    }
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!canEdit || !editing) {
+  function confirmDimension() {
+    if (!canEdit || editing === null) {
       return;
     }
 
@@ -181,7 +161,7 @@ function CanvasDimensionsForm({
       return;
     }
 
-    finishEditing();
+    closeEditing();
 
     if (
       result.data.width !== canvas.width ||
@@ -191,104 +171,136 @@ function CanvasDimensionsForm({
     }
   }
 
+  function selectPreset(id: string) {
+    if (!canEdit) {
+      return;
+    }
+
+    if (id === 'custom') {
+      beginEditing('width');
+      return;
+    }
+
+    const selected = canvasPresets.find((item) => item.id === id);
+
+    if (!selected) {
+      return;
+    }
+
+    restoreFocus.current = null;
+    setError(null);
+    setEditing(null);
+
+    if (selected.width !== canvas.width || selected.height !== canvas.height) {
+      onResize(selected.width, selected.height);
+    }
+  }
+
   return (
-    <form
+    <div
+      role="group"
       aria-label="Dimensiones de la composición"
-      onSubmit={handleSubmit}
-      noValidate
       className="space-y-3"
     >
-      <fieldset disabled={!canEdit} className="space-y-3">
-        <legend className="mb-2 text-sm font-semibold">
-          Dimensiones del lienzo
-        </legend>
+      <h3 className="text-sm font-semibold">Dimensiones del lienzo</h3>
 
-        <div className="space-y-1">
-          <label
-            htmlFor="editor-canvas-preset"
-            className="text-xs text-muted-foreground"
-          >
-            Formato del lienzo
-          </label>
-
-          <select
-            id="editor-canvas-preset"
-            value={preset}
-            onChange={(event) => selectPreset(event.target.value)}
-            className={dimensionFieldClassName}
-          >
-            {canvasPresets.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-
-            <option value="custom">Personalizado</option>
-          </select>
-        </div>
-
-        <div
-          className={
-            editing ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'
-          }
+      <div className="space-y-1">
+        <label
+          htmlFor="editor-canvas-preset"
+          className="text-xs text-muted-foreground"
         >
-          {canvasDimensions.map((dimension) => (
+          Formato del lienzo
+        </label>
+
+        <select
+          id="editor-canvas-preset"
+          value={preset}
+          disabled={!canEdit}
+          onChange={(event) => selectPreset(event.target.value)}
+          className={dimensionFieldClassName}
+        >
+          {canvasPresets.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+
+          <option value="custom">Personalizado</option>
+        </select>
+      </div>
+
+      <div
+        className={
+          editing === null ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1 gap-2'
+        }
+      >
+        {canvasDimensions.map((dimension) => {
+          const isEditing = editing === dimension.id;
+          const labelId = `editor-canvas-${dimension.id}-label`;
+
+          return (
             <div key={dimension.id} className="min-w-0 space-y-1">
-              <p
-                id={`editor-canvas-${dimension.id}-label`}
-                className="text-xs text-muted-foreground"
-              >
+              <p id={labelId} className="text-xs text-muted-foreground">
                 {dimension.label}
               </p>
 
-              {editing === dimension.id ? (
+              {isEditing ? (
                 <div className="flex min-w-0 items-center gap-1">
                   <input
                     ref={inputRef}
                     type="text"
                     inputMode="numeric"
-                    aria-labelledby={`editor-canvas-${dimension.id}-label`}
+                    aria-labelledby={labelId}
                     aria-invalid={Boolean(error)}
                     aria-describedby={
                       error ? 'editor-canvas-dimension-error' : undefined
                     }
+                    disabled={!canEdit}
                     value={draft}
                     onChange={(event) => {
                       setDraft(event.target.value);
                       setError(null);
                     }}
                     onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
+                      if (event.key === 'Enter') {
                         event.preventDefault();
                         event.stopPropagation();
-                        finishEditing();
+                        confirmDimension();
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        closeEditing();
                       }
                     }}
                     className={dimensionFieldClassName}
                   />
 
-                  <Button
-                    type="submit"
-                    variant="ghost"
-                    size="icon-sm"
+                  <button
+                    type="button"
+                    disabled={!canEdit}
                     aria-label={`Guardar ${dimension.action}`}
                     title={`Guardar ${dimension.action} (Enter)`}
-                    className="shrink-0 text-success hover:text-success"
+                    onClickCapture={confirmDimension}
+                    className={`${dimensionButtonClassName} text-success hover:text-success`}
                   >
-                    <Check aria-hidden="true" />
-                  </Button>
+                    <Check
+                      aria-hidden="true"
+                      className="pointer-events-none size-4"
+                    />
+                  </button>
 
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
                     aria-label={`Cancelar edición del ${dimension.action}`}
                     title="Cancelar (Escape)"
-                    onClick={finishEditing}
-                    className="shrink-0 text-muted-foreground"
+                    onClickCapture={closeEditing}
+                    className={dimensionButtonClassName}
                   >
-                    <X aria-hidden="true" />
-                  </Button>
+                    <X
+                      aria-hidden="true"
+                      className="pointer-events-none size-4"
+                    />
+                  </button>
                 </div>
               ) : (
                 <div className="flex min-w-0 items-center gap-1">
@@ -296,29 +308,30 @@ function CanvasDimensionsForm({
                     {canvas[dimension.id]}
                   </span>
 
-                  <Button
+                  <button
                     ref={
                       dimension.id === 'width'
                         ? widthButtonRef
                         : heightButtonRef
                     }
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
                     disabled={!canEdit}
                     aria-label={`Editar ${dimension.action}`}
                     title={`Editar ${dimension.action}`}
-                    onClick={() => startEditing(dimension.id)}
-                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                    onClickCapture={() => beginEditing(dimension.id)}
+                    className={dimensionButtonClassName}
                   >
-                    <Pencil aria-hidden="true" className="size-3.5" />
-                  </Button>
+                    <Pencil
+                      aria-hidden="true"
+                      className="pointer-events-none size-3.5"
+                    />
+                  </button>
                 </div>
               )}
             </div>
-          ))}
-        </div>
-      </fieldset>
+          );
+        })}
+      </div>
 
       {error && (
         <p
@@ -336,7 +349,7 @@ function CanvasDimensionsForm({
           fuera del nuevo lienzo.
         </p>
       )}
-    </form>
+    </div>
   );
 }
 
@@ -345,6 +358,8 @@ export function EditorPropertiesPanel({
   selectedElement,
   canEdit,
   onResizeCanvas,
+  onPreviewBackground,
+  onChangeBackground,
   onClearSelection
 }: EditorPropertiesPanelProps) {
   const panelTitle = selectedElement
@@ -444,16 +459,15 @@ export function EditorPropertiesPanel({
                   Color de fondo
                 </dt>
 
-                <dd className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-5 rounded border"
-                    style={{
-                      backgroundColor: composition.canvas.backgroundColor
-                    }}
+                <dd>
+                  <ColorPicker
+                    key={canEdit ? 'editable' : 'readonly'}
+                    label="Color de fondo"
+                    value={composition.canvas.backgroundColor}
+                    disabled={!canEdit}
+                    onPreview={onPreviewBackground}
+                    onCommit={onChangeBackground}
                   />
-
-                  {composition.canvas.backgroundColor}
                 </dd>
               </div>
 
