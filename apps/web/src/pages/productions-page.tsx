@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button';
 import { useWorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb-context';
 import { ProductionForm } from '@/features/productions/components/production-form';
 import { ProductionList } from '@/features/productions/components/production-list';
+import {
+  initialProductionCatalogFilters,
+  type ProductionCatalogFilters
+} from '@/features/productions/production-catalog';
 import { useProductions } from '@/features/productions/hooks/use-productions';
 import { useProjects } from '@/features/projects/hooks/use-projects';
 
@@ -48,6 +52,9 @@ export function ProductionsPage({
   const projects = useProjects();
 
   const [projectFilter, setProjectFilter] = useState(initialProjectId);
+
+  const [catalogFilters, setCatalogFilters] =
+    useState<ProductionCatalogFilters>(initialProductionCatalogFilters);
 
   const [creationContext, setCreationContext] = useState(focusCreation);
   const [creationOpen, setCreationOpen] = useState(focusCreation);
@@ -113,13 +120,25 @@ export function ProductionsPage({
     setCreationOpen(true);
   }
 
+  function clearLocalFilters() {
+    setCatalogFilters((previous) => ({
+      ...previous,
+      search: '',
+      contentType: ''
+    }));
+  }
+
   function handleChecked(projectId: string) {
+    clearLocalFilters();
+
     if (effectiveProjectFilter !== projectId) {
       changeProjectFilter(projectId);
     }
   }
 
   function handleCreated(production: Production) {
+    clearLocalFilters();
+
     setCreationContext(false);
 
     if (
@@ -199,6 +218,8 @@ export function ProductionsPage({
         projects={availableProjects}
         projectsAvailable={projectsAvailable}
         projectFilter={effectiveProjectFilter}
+        filters={catalogFilters}
+        onFiltersChange={setCatalogFilters}
         selectedId={selectedProductionExists ? selectedProductionId : null}
         onFilterChange={changeProjectFilter}
         onSelect={selectProduction}

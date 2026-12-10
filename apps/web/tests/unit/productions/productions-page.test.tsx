@@ -806,6 +806,241 @@ describe('ProductionsPage', () => {
     expect(localStorage.getItem(storageKey)).toBe(production.id);
   });
 
+  it('combines normalized name search, content type and project filters', async () => {
+    const user = userEvent.setup();
+
+    const story: Production = {
+      ...production,
+      id: newProductionId,
+      name: 'Educación financiera',
+      contentType: 'STORY'
+    };
+
+    mockApi([production, archivedProduction, story]);
+
+    renderPage();
+
+    await screen.findByRole('heading', {
+      name: story.name
+    });
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Buscar contenido'
+    });
+
+    const typeFilter = screen.getByLabelText('Filtrar por tipo');
+    const projectFilter = screen.getByLabelText('Filtrar por proyecto');
+
+    await user.type(search, 'EDUCACION');
+
+    expect(screen.getByText('1 de 3 contenidos')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('heading', { name: story.name })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('heading', { name: production.name })
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(typeFilter, 'REEL');
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'No encontramos contenidos'
+      })
+    ).toBeInTheDocument();
+
+    await user.selectOptions(typeFilter, 'STORY');
+
+    expect(
+      screen.getByRole('heading', { name: story.name })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(projectFilter).toBeEnabled();
+    });
+
+    await user.selectOptions(projectFilter, project.id);
+
+    expect(await screen.findByText('1 de 2 contenidos')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+
+    expect(search).toHaveValue('');
+    expect(typeFilter).toHaveValue('');
+    expect(projectFilter).toHaveValue('');
+
+    expect(
+      await screen.findByText('3 contenidos disponibles')
+    ).toBeInTheDocument();
+  });
+
+  it('sorts contents by creation, modification and name without clearing selection', async () => {
+    const user = userEvent.setup();
+
+    const older: Production = {
+      ...production,
+      name: 'Zeta',
+      updatedAt: '2026-12-09T10:00:00.000Z'
+    };
+
+    const newer: Production = {
+      ...archivedProduction,
+      name: 'Alfa',
+      createdAt: updateDate,
+      updatedAt: updateDate
+    };
+
+    mockApi([older, newer]);
+
+    renderPage();
+
+    const card = await screen.findByRole('button', {
+      name: 'Seleccionar Zeta'
+    });
+
+    const list = within(
+      screen.getByRole('region', {
+        name: 'Mis contenidos'
+      })
+    );
+
+    const sort = screen.getByLabelText('Ordenar contenidos');
+
+    function expectOrder(names: string[]) {
+      expect(
+        list
+          .getAllByRole('button', { name: /^Seleccionar / })
+          .map((button) => button.getAttribute('aria-label'))
+      ).toEqual(names.map((name) => `Seleccionar ${name}`));
+    }
+
+    expectOrder(['Alfa', 'Zeta']);
+
+    await user.click(card);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+
+    await user.selectOptions(sort, 'oldest');
+    expectOrder(['Zeta', 'Alfa']);
+
+    await user.selectOptions(sort, 'updated');
+    expectOrder(['Zeta', 'Alfa']);
+
+    await user.selectOptions(sort, 'name-asc');
+    expectOrder(['Alfa', 'Zeta']);
+
+    await user.selectOptions(sort, 'name-desc');
+    expectOrder(['Zeta', 'Alfa']);
+
+    await user.selectOptions(sort, 'recent');
+    expectOrder(['Alfa', 'Zeta']);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(storageKey)).toBe(older.id);
+  });
+
+  it('clears a selection hidden by filters and does not restore it when cleared', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+
+    renderPage();
+
+    await selectProduction(user);
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Buscar contenido'
+    });
+
+    await user.type(search, 'educativa');
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.selectOptions(
+      screen.getByLabelText('Filtrar por tipo'),
+      'CAROUSEL'
+    );
+
+    await waitFor(() => {
+      expect(localStorage.getItem(storageKey)).toBeNull();
+    });
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Contenido seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar todos los resultados'
+      })
+    );
+
+    expect(search).toHaveValue('');
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('clears local filters when creating content so the new item remains visible', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi();
+
+    renderPage();
+
+    await screen.findByRole('heading', {
+      name: production.name
+    });
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Buscar contenido'
+    });
+
+    const typeFilter = screen.getByLabelText('Filtrar por tipo');
+
+    await user.type(search, 'No existe');
+    await user.selectOptions(typeFilter, 'CAROUSEL');
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      'Contenido recién creado'
+    );
+
+    await user.click(form.getByRole('radio', { name: 'Reel' }));
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    expect(
+      await form.findByText('Contenido creado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(search).toHaveValue('');
+    expect(typeFilter).toHaveValue('');
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Seleccionar Contenido recién creado'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(newProductionId);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('restores a valid persisted selection', async () => {
     localStorage.setItem(storageKey, production.id);
 

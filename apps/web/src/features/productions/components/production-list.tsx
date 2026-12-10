@@ -1,6 +1,6 @@
 import type { Project } from '@kinetik/contracts';
-import type { ReactNode } from 'react';
-import { Clapperboard } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { ArrowDownWideNarrow, Clapperboard, Search, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { SelectableCard } from '@/components/ui/selectable-card';
@@ -12,6 +12,14 @@ import {
   productionTypes
 } from '../production-presentation';
 
+import { cn } from '@/lib/utils';
+import {
+  filterAndSortProductions,
+  hasProductionFilters,
+  productionSortOptions,
+  type ProductionCatalogFilters
+} from '../production-catalog';
+
 import { ProductionDetails } from './production-details';
 
 interface ProductionListProps {
@@ -19,6 +27,8 @@ interface ProductionListProps {
   projects: Project[];
   projectsAvailable: boolean;
   projectFilter: string;
+  filters: ProductionCatalogFilters;
+  onFiltersChange: (filters: ProductionCatalogFilters) => void;
   selectedId: string | null;
   onFilterChange: (projectId: string) => void;
   onSelect: (id: string | null) => void;
@@ -35,6 +45,8 @@ export function ProductionList({
   projects,
   projectsAvailable,
   projectFilter,
+  filters,
+  onFiltersChange,
   selectedId,
   onFilterChange,
   onSelect,
@@ -45,9 +57,42 @@ export function ProductionList({
   onCloseCreation,
   creationPanel
 }: ProductionListProps) {
-  const selectedProduction = productions.isSuccess
-    ? productions.data.find((production) => production.id === selectedId)
-    : undefined;
+  const visibleProductions = productions.isSuccess
+    ? filterAndSortProductions(productions.data, filters)
+    : [];
+
+  const localFiltersActive = hasProductionFilters(filters);
+  const filtersActive = localFiltersActive || projectFilter !== '';
+
+  const selectedProduction = visibleProductions.find(
+    (production) => production.id === selectedId
+  );
+
+  const selectionHidden =
+    productions.isSuccess && selectedId !== null && !selectedProduction;
+
+  useEffect(() => {
+    if (selectionHidden) {
+      onSelect(null);
+    }
+  }, [selectionHidden, onSelect]);
+
+  const compactFieldClassName = cn(
+    productionFieldClassName,
+    'h-9 min-h-0 rounded-control px-2 py-1 text-sm'
+  );
+
+  function clearFilters() {
+    onFiltersChange({
+      ...filters,
+      search: '',
+      contentType: ''
+    });
+
+    if (projectFilter && projectsAvailable) {
+      onFilterChange('');
+    }
+  }
 
   return (
     <section
@@ -67,10 +112,13 @@ export function ProductionList({
 
           {productions.isSuccess && (
             <p className="text-xs text-muted-foreground">
-              {productions.data.length}{' '}
-              {productions.data.length === 1
-                ? 'contenido disponible'
-                : 'contenidos disponibles'}
+              {localFiltersActive
+                ? `${visibleProductions.length} de ${productions.data.length} contenidos`
+                : `${productions.data.length} ${
+                    productions.data.length === 1
+                      ? 'contenido disponible'
+                      : 'contenidos disponibles'
+                  }`}
             </p>
           )}
         </div>
@@ -87,21 +135,48 @@ export function ProductionList({
         </WorkspaceCreationPanel>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <label
-          htmlFor="productions-project-filter"
-          className="shrink-0 text-xs font-medium"
-        >
-          Filtrar por proyecto
-        </label>
+      <div
+        role="group"
+        aria-label="Búsqueda y filtros de contenido"
+        className="flex shrink-0 flex-wrap items-center gap-2"
+      >
+        <div className="relative w-64 max-w-full">
+          <label htmlFor="productions-search" className="sr-only">
+            Buscar contenido
+          </label>
 
-        <div className="w-64 max-w-full">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+
+          <input
+            id="productions-search"
+            type="search"
+            maxLength={120}
+            value={filters.search}
+            placeholder="Buscar contenido..."
+            onChange={(event) =>
+              onFiltersChange({
+                ...filters,
+                search: event.target.value
+              })
+            }
+            className={cn(compactFieldClassName, 'pl-8')}
+          />
+        </div>
+
+        <div className="w-56 max-w-full">
+          <label htmlFor="productions-project-filter" className="sr-only">
+            Filtrar por proyecto
+          </label>
+
           <select
             id="productions-project-filter"
             value={projectFilter}
             disabled={!projectsAvailable}
             onChange={(event) => onFilterChange(event.target.value)}
-            className={productionFieldClassName}
+            className={compactFieldClassName}
           >
             <option value="">Todos los proyectos</option>
 
@@ -113,6 +188,88 @@ export function ProductionList({
             ))}
           </select>
         </div>
+
+        <div className="w-40 max-w-full">
+          <label htmlFor="productions-type-filter" className="sr-only">
+            Filtrar por tipo
+          </label>
+
+          <select
+            id="productions-type-filter"
+            value={filters.contentType}
+            onChange={(event) => {
+              const value = event.target.value;
+
+              if (
+                value === '' ||
+                value === 'REEL' ||
+                value === 'STORY' ||
+                value === 'CAROUSEL'
+              ) {
+                onFiltersChange({
+                  ...filters,
+                  contentType: value
+                });
+              }
+            }}
+            className={compactFieldClassName}
+          >
+            <option value="">Todos los tipos</option>
+            <option value="REEL">Reels</option>
+            <option value="STORY">Historias</option>
+            <option value="CAROUSEL">Carruseles</option>
+          </select>
+        </div>
+
+        <div className="relative w-48 max-w-full">
+          <label htmlFor="productions-sort" className="sr-only">
+            Ordenar contenidos
+          </label>
+
+          <ArrowDownWideNarrow
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+
+          <select
+            id="productions-sort"
+            value={filters.sort}
+            onChange={(event) => {
+              const option = productionSortOptions.find(
+                (item) => item.value === event.target.value
+              );
+
+              if (option) {
+                onFiltersChange({
+                  ...filters,
+                  sort: option.value
+                });
+              }
+            }}
+            className={cn(compactFieldClassName, 'pl-8')}
+          >
+            {productionSortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {filtersActive && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!localFiltersActive && !projectsAvailable}
+            aria-label="Limpiar filtros"
+            title="Limpiar filtros"
+            onClick={clearFilters}
+          >
+            <X aria-hidden="true" />
+            Limpiar
+          </Button>
+        )}
       </div>
 
       {!creationOpen && projectsAvailable && !canCreate && (
@@ -164,6 +321,34 @@ export function ProductionList({
             Creá contenido dentro de un proyecto activo.
           </p>
         </div>
+      ) : visibleProductions.length === 0 ? (
+        <div className="space-y-3 rounded-xl border border-dashed bg-card p-6 text-center">
+          <Search
+            aria-hidden="true"
+            className="mx-auto size-8 text-muted-foreground"
+          />
+
+          <h3 className="font-semibold">No encontramos contenidos</h3>
+
+          <p className="text-sm text-muted-foreground">
+            Probá con otro nombre o modificá los filtros.
+          </p>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              onFiltersChange({
+                ...filters,
+                search: '',
+                contentType: ''
+              })
+            }
+          >
+            Mostrar todos los resultados
+          </Button>
+        </div>
       ) : (
         <div
           className="kinetik-workspace-items auto-rows-max grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))]"
@@ -173,7 +358,7 @@ export function ProductionList({
             }
           }}
         >
-          {productions.data.map((production) => {
+          {visibleProductions.map((production) => {
             const selected = selectedId === production.id;
 
             const project = projects.find(
