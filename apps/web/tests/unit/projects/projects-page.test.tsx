@@ -125,17 +125,95 @@ describe('ProjectsPage', () => {
       })
     );
 
-    await user.click(
-      within(selectedSection).getByRole('button', {
-        name: 'Quitar selección'
-      })
-    );
+    await user.click(selectButton);
+
+    expect(selectButton).toHaveAttribute('aria-pressed', 'false');
 
     expect(localStorage.getItem(storageKey)).toBeNull();
 
     expect(
       screen.getByText('Ningún proyecto seleccionado')
     ).toBeInTheDocument();
+  });
+
+  it('switches selection between project cards', async () => {
+    const user = userEvent.setup();
+
+    const anotherProject: Project = {
+      ...project,
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      name: 'Otro proyecto'
+    };
+
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/projects') {
+        return { data: [project, anotherProject] };
+      }
+
+      return {
+        data: url === `/projects/${project.id}` ? project : anotherProject
+      };
+    });
+
+    renderPage();
+
+    const first = await screen.findByRole('button', {
+      name: `Seleccionar ${project.name}`
+    });
+
+    const second = screen.getByRole('button', {
+      name: `Seleccionar ${anotherProject.name}`
+    });
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(second);
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(anotherProject.id);
+  });
+
+  it('opens project actions without requiring selection', async () => {
+    const user = userEvent.setup();
+    const onOpenProductions = vi.fn();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: [project]
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProjectsPage onOpenProductions={onOpenProductions} />
+      </QueryClientProvider>
+    );
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${project.name}`
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ver producciones'
+      })
+    );
+
+    expect(onOpenProductions).toHaveBeenCalledWith(project.id, 'view');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Nueva producción'
+      })
+    );
+
+    expect(onOpenProductions).toHaveBeenCalledWith(project.id, 'create');
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(localStorage.getItem(storageKey)).toBeNull();
   });
 
   it('restores a previously selected project', async () => {

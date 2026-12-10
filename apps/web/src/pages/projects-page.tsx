@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { Project } from '@kinetik/contracts';
 
-import { Check, Clapperboard, FolderOpen, Plus, RefreshCw } from 'lucide-react';
+import { Clapperboard, FolderOpen, Plus, RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { SelectableCard } from '@/components/ui/selectable-card';
+
 import { useWorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb-context';
 
 import {
@@ -34,133 +36,12 @@ function ProjectStatusLabel({ status }: { status: Project['status'] }) {
   return (
     <span
       className={cn(
-        'text-xs font-medium',
+        'shrink-0 text-xs font-medium',
         status === 'ACTIVE' ? 'text-success' : 'text-muted-foreground'
       )}
     >
       {status === 'ACTIVE' ? 'Activo' : 'Archivado'}
     </span>
-  );
-}
-
-function ProjectSummary({
-  project,
-  selected
-}: {
-  project: Project;
-  selected: boolean;
-}) {
-  return (
-    <div className="min-w-0 space-y-2">
-      <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-accent p-2 text-accent-foreground">
-          <FolderOpen className="size-5" aria-hidden="true" />
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="font-semibold wrap-break-word">{project.name}</h3>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ProjectStatusLabel status={project.status} />
-
-            <span className="text-xs wrap-break-word text-muted-foreground">
-              Nicho: {project.niche || 'Sin definir'}
-            </span>
-          </div>
-        </div>
-
-        {selected && (
-          <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
-        )}
-      </div>
-
-      <p
-        className={cn(
-          'text-sm wrap-break-word whitespace-pre-wrap text-muted-foreground',
-          !selected && 'line-clamp-2'
-        )}
-      >
-        {project.description || 'Sin descripción'}
-      </p>
-
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <p>Creación: {dateFormatter.format(new Date(project.createdAt))}</p>
-
-        {selected && (
-          <p>
-            Modificación: {dateFormatter.format(new Date(project.updatedAt))}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-interface SelectedProjectContentProps {
-  id: string;
-  onOpenProductions: ProjectsPageProps['onOpenProductions'];
-}
-
-function SelectedProjectContent({
-  id,
-  onOpenProductions
-}: SelectedProjectContentProps) {
-  const project = useProject(id);
-
-  if (project.isError) {
-    return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm text-destructive">
-          No se pudo consultar el proyecto seleccionado.
-        </p>
-
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={project.isFetching}
-          onClick={() => void project.refetch()}
-        >
-          Reintentar consulta
-        </Button>
-      </div>
-    );
-  }
-
-  if (project.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Consultando proyecto...
-      </p>
-    );
-  }
-
-  return (
-    <>
-      <ProjectSummary project={project.data} selected />
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => onOpenProductions(project.data.id, 'view')}
-        >
-          <Clapperboard aria-hidden="true" />
-          Ver producciones
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          disabled={project.isFetching || project.data.status !== 'ACTIVE'}
-          onClick={() => onOpenProductions(project.data.id, 'create')}
-        >
-          <Plus aria-hidden="true" />
-          Nueva producción
-        </Button>
-      </div>
-    </>
   );
 }
 
@@ -177,38 +58,121 @@ function ProjectCard({
   onSelect,
   onOpenProductions
 }: ProjectCardProps) {
-  return (
-    <section
-      aria-label={selected ? 'Proyecto seleccionado' : undefined}
-      className={cn(
-        'workspace-panel min-w-0 space-y-2 rounded-lg border bg-card p-3',
-        selected && 'workspace-selected'
-      )}
-    >
-      {selected ? (
-        <SelectedProjectContent
-          id={project.id}
-          onOpenProductions={onOpenProductions}
-        />
-      ) : (
-        <ProjectSummary project={project} selected={false} />
-      )}
+  const detail = useProject(project.id, selected);
 
-      <div className="flex justify-start">
-        <Button
-          type="button"
-          size="sm"
-          variant={selected ? 'ghost' : 'outline'}
-          aria-label={
-            selected ? 'Quitar selección' : `Seleccionar ${project.name}`
-          }
-          aria-pressed={selected}
-          onClick={onSelect}
-        >
-          {selected ? 'Quitar selección' : 'Seleccionar'}
-        </Button>
+  const displayedProject = selected && detail.isSuccess ? detail.data : project;
+
+  const detailFailed = selected && detail.isError;
+  const detailPending = selected && detail.isPending;
+
+  const canOpen = !selected || detail.isSuccess;
+
+  const canCreate =
+    canOpen &&
+    displayedProject.status === 'ACTIVE' &&
+    !(selected && detail.isFetching);
+
+  const description = displayedProject.description || 'Sin descripción';
+
+  return (
+    <SelectableCard
+      label={`Seleccionar ${displayedProject.name}`}
+      selected={selected}
+      onSelect={onSelect}
+      selectionDescription={description}
+      regionLabel={selected ? 'Proyecto seleccionado' : undefined}
+
+      actions={
+        detailFailed ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={detail.isFetching}
+            onClick={() => void detail.refetch()}
+          >
+            Reintentar consulta
+          </Button>
+        ) : (
+          <>
+            <span className="inline-flex">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canOpen}
+                onClick={() => onOpenProductions(displayedProject.id, 'view')}
+              >
+                <Clapperboard aria-hidden="true" />
+                Ver producciones
+              </Button>
+            </span>
+
+            <span className="inline-flex">
+              <Button
+                type="button"
+                size="sm"
+                disabled={!canCreate}
+                onClick={() => onOpenProductions(displayedProject.id, 'create')}
+              >
+                <Plus aria-hidden="true" />
+                Nueva producción
+              </Button>
+            </span>
+          </>
+        )
+      }
+    >
+      <div className="min-w-0 space-y-2">
+        <div className="flex items-start gap-3">
+          <div className="shrink-0 rounded-lg bg-accent p-2 text-accent-foreground">
+            <FolderOpen className="size-5" aria-hidden="true" />
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1 pr-5">
+            <h3 className="line-clamp-2 h-10 font-semibold leading-5 wrap-break-word">
+              {displayedProject.name}
+            </h3>
+
+            <div className="flex min-w-0 items-center gap-2">
+              <ProjectStatusLabel status={displayedProject.status} />
+
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                Nicho: {displayedProject.niche || 'Sin definir'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="h-10 text-sm leading-5">
+          {detailFailed ? (
+            <p role="alert" className="line-clamp-2 text-destructive">
+              No se pudo consultar el proyecto seleccionado.
+            </p>
+          ) : detailPending ? (
+            <p role="status" className="text-muted-foreground">
+              Consultando proyecto...
+            </p>
+          ) : (
+            <p className="line-clamp-2 wrap-break-word whitespace-pre-wrap text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <p className="truncate">
+            Creación:{' '}
+            {dateFormatter.format(new Date(displayedProject.createdAt))}
+          </p>
+
+          <p className="truncate">
+            Modificación:{' '}
+            {dateFormatter.format(new Date(displayedProject.updatedAt))}
+          </p>
+        </div>
       </div>
-    </section>
+    </SelectableCard>
   );
 }
 
@@ -345,7 +309,7 @@ export function ProjectsPage({
               </p>
             </div>
           ) : (
-            <div className="kinetik-workspace-items items-start sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
+            <div className="kinetik-workspace-items auto-rows-max items-stretch sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
               {projects.data.map((project) => (
                 <ProjectCard
                   key={project.id}
