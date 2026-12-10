@@ -74,7 +74,7 @@ export function ResourceCatalog({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="resource-catalog-heading" className="text-sm font-semibold">
-            Tus recursos
+            Mis recursos
           </h2>
 
           {resources.isSuccess && (

@@ -325,7 +325,7 @@ describe('ResourcesPage', () => {
     );
 
     return screen.getByRole('region', {
-      name: 'Recurso seleccionado'
+      name: 'Detalles del archivo'
     });
   }
 
@@ -334,7 +334,7 @@ describe('ResourcesPage', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: 'Eliminar recurso'
+        name: 'Eliminar archivo'
       })
     );
 
@@ -416,7 +416,9 @@ describe('ResourcesPage', () => {
 
     const confirmation = await openDeletion(user);
 
-    await within(confirmation).findByText('Borradores afectados: 1');
+    await within(confirmation).findByText(
+      'Contenidos que usan este archivo: 1'
+    );
 
     await user.click(
       within(confirmation).getByRole('button', {
@@ -521,7 +523,7 @@ describe('ResourcesPage', () => {
 
     expect(panel).toHaveAttribute('open');
 
-    await user.click(screen.getByRole('heading', { name: 'Tus recursos' }));
+    await user.click(screen.getByRole('heading', { name: 'Mis recursos' }));
 
     expect(panel).not.toHaveAttribute('open');
 
@@ -721,9 +723,21 @@ describe('ResourcesPage', () => {
 
     expect(within(detail).getByText('1080 × 1920 px')).toBeInTheDocument();
 
-    expect(
-      within(detail).getByText(asset.file.originalFileName)
-    ).toBeInTheDocument();
+    const technicalInfo = within(detail).getByText('Información técnica');
+
+    const technicalPanel = technicalInfo.closest('details');
+
+    expect(technicalPanel).not.toHaveAttribute('open');
+
+    await user.click(technicalInfo);
+
+    expect(technicalPanel).toHaveAttribute('open');
+
+    expect(within(detail).getByText(asset.file.originalFileName)).toBeVisible();
+
+    expect(within(detail).getByText(asset.id)).toBeVisible();
+
+    expect(within(detail).getByText(asset.file.checksum)).toBeVisible();
   });
 
   it.each([
@@ -757,7 +771,13 @@ describe('ResourcesPage', () => {
 
       expect(player).toHaveAttribute('controls');
 
-      expect(within(detail).getByText(codec)).toBeInTheDocument();
+      const technicalInfo = within(detail).getByText('Información técnica');
+
+      expect(technicalInfo.closest('details')).not.toHaveAttribute('open');
+
+      await user.click(technicalInfo);
+
+      expect(within(detail).getByText(codec)).toBeVisible();
     }
   );
 
@@ -776,12 +796,12 @@ describe('ResourcesPage', () => {
     fireEvent.error(image);
 
     expect(within(detail).getByRole('alert')).toHaveTextContent(
-      'No se pudo reproducir o visualizar'
+      'No pudimos abrir la vista previa.'
     );
 
     await user.click(
       within(detail).getByRole('button', {
-        name: 'Reintentar vista previa'
+        name: 'Volver a intentar'
       })
     );
 
@@ -1134,7 +1154,7 @@ describe('ResourcesPage', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: 'Eliminar recurso'
+        name: 'Eliminar archivo'
       })
     ).toBeDisabled();
 
@@ -1150,11 +1170,13 @@ describe('ResourcesPage', () => {
     const confirmation = await openDeletion(user);
 
     expect(
-      await within(confirmation).findByText('Borradores afectados: 1')
+      await within(confirmation).findByText(
+        'Contenidos que usan este archivo: 1'
+      )
     ).toBeInTheDocument();
 
     expect(
-      within(confirmation).getByText(/Reel educativo · revisión 1/)
+      within(confirmation).getByText('Reel educativo')
     ).toBeInTheDocument();
 
     expect(api.remove).not.toHaveBeenCalled();
@@ -1186,7 +1208,7 @@ describe('ResourcesPage', () => {
 
     expect(
       await within(confirmation).findByText(
-        'No se pudo consultar el impacto de la eliminación.'
+        'No pudimos comprobar dónde se usa este archivo.'
       )
     ).toBeInTheDocument();
 
@@ -1207,7 +1229,9 @@ describe('ResourcesPage', () => {
 
     const confirmation = await openDeletion(user);
 
-    await within(confirmation).findByText('Borradores afectados: 1');
+    await within(confirmation).findByText(
+      'Contenidos que usan este archivo: 1'
+    );
 
     await user.click(
       within(confirmation).getByRole('button', {
@@ -1215,12 +1239,12 @@ describe('ResourcesPage', () => {
       })
     );
 
-    expect(
-      await screen.findByText('Recurso eliminado correctamente.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Archivo eliminado.')).toBeInTheDocument();
 
     expect(
-      screen.getByText('Archivo eliminado. Sus metadatos se conservan.')
+      screen.getByText(
+        'El archivo fue eliminado. Podés consultar sus detalles.'
+      )
     ).toBeInTheDocument();
 
     expect(
@@ -1248,7 +1272,9 @@ describe('ResourcesPage', () => {
 
     const confirmation = await openDeletion(user);
 
-    await within(confirmation).findByText('Borradores afectados: 1');
+    await within(confirmation).findByText(
+      'Contenidos que usan este archivo: 1'
+    );
 
     await user.click(
       within(confirmation).getByRole('button', {
@@ -1274,9 +1300,7 @@ describe('ResourcesPage', () => {
 
     await user.click(confirm);
 
-    expect(
-      await screen.findByText('Recurso eliminado correctamente.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Archivo eliminado.')).toBeInTheDocument();
 
     expect(api.remove).toHaveBeenCalledTimes(2);
 

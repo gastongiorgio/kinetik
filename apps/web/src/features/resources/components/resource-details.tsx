@@ -40,7 +40,7 @@ function ResourcePreview({ asset }: { asset: MediaAsset }) {
     return (
       <div className="space-y-3 rounded-lg border bg-muted p-4">
         <p role="alert" className="text-sm text-destructive">
-          No se pudo reproducir o visualizar este archivo.
+          No pudimos abrir la vista previa.
         </p>
 
         <Button
@@ -48,7 +48,7 @@ function ResourcePreview({ asset }: { asset: MediaAsset }) {
           variant="outline"
           onClick={() => setFailed(false)}
         >
-          Reintentar vista previa
+          Volver a intentar
         </Button>
       </div>
     );
@@ -97,14 +97,14 @@ function ResourceMetadata({
   const { file } = asset;
   const { metadata } = file;
 
-  const fields: Array<{
-    label: string;
-    value: string;
-  }> = [
-    {
-      label: 'Archivo original',
-      value: file.originalFileName
-    },
+  const scopeLabel =
+    asset.scope.type === 'GLOBAL'
+      ? 'Todos los proyectos'
+      : asset.scope.type === 'PRODUCTION'
+        ? 'Solo un contenido'
+        : getResourceScopeLabel(asset.scope, projects);
+
+  const fields = [
     {
       label: 'Tipo',
       value: mediaTypeLabels[metadata.mediaType]
@@ -116,10 +116,13 @@ function ResourceMetadata({
     {
       label: 'Tamaño',
       value: formatResourceSize(file.sizeBytes)
-    },
+    }
+  ];
+
+  const technicalFields = [
     {
-      label: 'Ámbito',
-      value: getResourceScopeLabel(asset.scope, projects)
+      label: 'Archivo original',
+      value: file.originalFileName
     }
   ];
 
@@ -131,34 +134,43 @@ function ResourceMetadata({
   }
 
   if (metadata.mediaType === 'IMAGE') {
-    fields.push({
+    technicalFields.push({
       label: 'Canal alfa',
       value: metadata.hasAlpha ? 'Sí' : 'No'
     });
   }
 
   if (metadata.mediaType !== 'IMAGE') {
-    fields.push(
-      {
-        label: 'Duración',
-        value: formatResourceDuration(metadata.durationMs)
-      },
-      {
-        label: 'Códec de audio',
-        value: metadata.audioCodec ?? 'Sin audio'
-      }
-    );
+    const duration =
+      metadata.durationMs < 60_000
+        ? new Intl.NumberFormat('es-AR', {
+            style: 'unit',
+            unit: 'second',
+            unitDisplay: 'long',
+            maximumFractionDigits: 2
+          }).format(metadata.durationMs / 1000)
+        : `${formatResourceDuration(metadata.durationMs)} min`;
+
+    fields.push({
+      label: 'Duración',
+      value: duration
+    });
+
+    technicalFields.push({
+      label: 'Códec de audio',
+      value: metadata.audioCodec ?? 'Sin audio'
+    });
   }
 
   if (metadata.mediaType === 'VIDEO') {
-    fields.push({
+    technicalFields.push({
       label: 'Códec de video',
       value: metadata.videoCodec
     });
   }
 
   if (metadata.mediaType === 'AUDIO') {
-    fields.push(
+    technicalFields.push(
       {
         label: 'Frecuencia de muestreo',
         value: `${metadata.sampleRate} Hz`
@@ -170,17 +182,42 @@ function ResourceMetadata({
     );
   }
 
+  fields.push(
+    {
+      label: 'Disponible en',
+      value: scopeLabel
+    },
+    {
+      label: 'Añadido',
+      value: new Intl.DateTimeFormat('es-AR', {
+        dateStyle: 'medium'
+      }).format(new Date(asset.createdAt))
+    }
+  );
+
+  technicalFields.push(
+    {
+      label: 'Identificador del recurso',
+      value: asset.id
+    },
+    {
+      label: 'Identificador del archivo',
+      value: file.id
+    },
+    {
+      label: 'SHA-256',
+      value: file.checksum
+    }
+  );
+
   return (
     <>
-      <dl className="space-y-2 text-xs">
+      <dl className="space-y-2.5 text-xs">
         {fields.map(({ label, value }) => (
-          <div
-            key={label}
-            className="flex flex-wrap justify-between gap-x-3 gap-y-1"
-          >
-            <dt className="text-muted-foreground">{label}</dt>
+          <div key={label} className="flex items-start justify-between gap-3">
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
 
-            <dd className="min-w-0 max-w-full wrap-break-word font-medium">
+            <dd className="min-w-0 text-right font-medium wrap-break-word">
               {value}
             </dd>
           </div>
@@ -188,7 +225,7 @@ function ResourceMetadata({
       </dl>
 
       {asset.description && (
-        <div className="space-y-1">
+        <div className="space-y-1 border-t pt-3">
           <h3 className="text-xs text-muted-foreground">Descripción</h3>
 
           <p className="text-sm wrap-break-word whitespace-pre-wrap">
@@ -197,34 +234,27 @@ function ResourceMetadata({
         </div>
       )}
 
-      <div className="space-y-1">
+      <div className="space-y-1 border-t pt-3">
         <h3 className="text-xs text-muted-foreground">Licencia y origen</h3>
 
         <p className="text-sm wrap-break-word whitespace-pre-wrap">
-          {asset.licenseInfo ?? 'No especificados'}
+          {asset.licenseInfo ?? 'Sin información'}
         </p>
       </div>
 
       <details className="space-y-3 border-t pt-3">
-        <summary className="cursor-pointer font-medium">
-          Información de integridad
+        <summary className="cursor-pointer text-sm font-medium">
+          Información técnica
         </summary>
 
         <dl className="space-y-3 text-xs">
-          <div>
-            <dt className="text-muted-foreground">Identificador del recurso</dt>
-            <dd className="font-mono wrap-break-word">{asset.id}</dd>
-          </div>
+          {technicalFields.map(({ label, value }) => (
+            <div key={label} className="space-y-1">
+              <dt className="text-muted-foreground">{label}</dt>
 
-          <div>
-            <dt className="text-muted-foreground">Identificador del archivo</dt>
-            <dd className="font-mono wrap-break-word">{file.id}</dd>
-          </div>
-
-          <div>
-            <dt className="text-muted-foreground">SHA-256</dt>
-            <dd className="font-mono break-all">{file.checksum}</dd>
-          </div>
+              <dd className="wrap-break-word">{value}</dd>
+            </div>
+          ))}
         </dl>
       </details>
     </>
@@ -303,19 +333,19 @@ export function ResourceDetails({
 
   return (
     <section
-      aria-labelledby="resource-details-heading"
+      aria-label="Detalles del archivo"
       className="workspace-panel flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 desktop:h-full desktop:min-h-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="resource-details-heading" className="font-semibold">
-          Recurso seleccionado
+        <h2 className="min-w-0 text-base font-semibold wrap-break-word">
+          {asset?.name ?? 'Detalles del archivo'}
         </h2>
       </div>
 
       {resource.isError ? (
         <div className="space-y-3">
           <p role="alert" className="text-sm text-destructive">
-            No se pudo consultar el recurso.
+            No pudimos abrir el archivo.
           </p>
 
           <Button
@@ -324,21 +354,17 @@ export function ResourceDetails({
             disabled={resource.isFetching}
             onClick={() => void resource.refetch()}
           >
-            Reintentar consulta
+            Volver a intentar
           </Button>
         </div>
       ) : !asset ? (
         <p role="status" className="text-muted-foreground">
-          Consultando recurso...
+          Cargando archivo...
         </p>
       ) : (
         <>
           <div className="grid min-w-0 gap-3 desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] desktop:grid-rows-[minmax(0,1fr)] desktop-wide:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
             <div className="flex min-w-0 flex-col gap-2 desktop:min-h-0">
-              <h3 className="shrink-0 text-sm font-semibold wrap-break-word">
-                {asset.name}
-              </h3>
-
               {asset.file.availability === 'AVAILABLE' && !confirming && (
                 <ResourcePreview key={asset.file.id} asset={asset} />
               )}
@@ -355,7 +381,7 @@ export function ResourceDetails({
 
               {asset.file.availability === 'DELETED' && (
                 <p role="status" className="rounded-lg border bg-muted p-3">
-                  Archivo eliminado. Sus metadatos se conservan.
+                  El archivo fue eliminado. Podés consultar sus detalles.
                 </p>
               )}
 
@@ -367,7 +393,9 @@ export function ResourceDetails({
             </div>
 
             <div className="flex min-w-0 flex-col gap-3 border-t pt-3 desktop:min-h-0 desktop:border-t-0 desktop:border-l desktop:pt-0 desktop:pl-3">
-              <h3 className="shrink-0 text-sm font-semibold">Propiedades</h3>
+              <h3 className="shrink-0 text-sm font-semibold">
+                Detalles del archivo
+              </h3>
 
               <div className="shrink-0 space-y-2">
                 {associatedProject?.status === 'ARCHIVED' && (
@@ -392,10 +420,9 @@ export function ResourceDetails({
                     </h3>
 
                     <p className="text-sm">
-                      Se eliminará definitivamente la copia gestionada por
-                      Kinetik. No hay papelera de reciclaje. Tu archivo original
-                      permanecerá intacto. Las producciones que utilicen este
-                      recurso podrían necesitar que lo reemplaces.
+                      El archivo se eliminará de Kinetik y no podrás
+                      recuperarlo. Tu archivo original no se modificará. Si
+                      algún contenido lo utiliza, tendrás que reemplazarlo.
                     </p>
 
                     {!canDelete && !deletion.isPending ? (
@@ -405,7 +432,7 @@ export function ResourceDetails({
                     ) : impact.isError ? (
                       <>
                         <p role="alert" className="text-sm text-destructive">
-                          No se pudo consultar el impacto de la eliminación.
+                          No pudimos comprobar dónde se usa este archivo.
                         </p>
 
                         <Button
@@ -414,7 +441,7 @@ export function ResourceDetails({
                           disabled={impact.isFetching}
                           onClick={() => void impact.refetch()}
                         >
-                          Reintentar impacto
+                          Volver a intentar
                         </Button>
                       </>
                     ) : impact.isFetching || !impact.data ? (
@@ -422,27 +449,26 @@ export function ResourceDetails({
                         role="status"
                         className="text-sm text-muted-foreground"
                       >
-                        Consultando borradores afectados...
+                        Buscando dónde se utiliza este archivo...
                       </p>
                     ) : (
                       <div className="space-y-2">
                         <p className="text-sm font-medium">
-                          Borradores afectados: {impact.data.drafts.length}
+                          Contenidos que usan este archivo:{' '}
+                          {impact.data.drafts.length}
                         </p>
 
                         {impact.data.drafts.length > 0 ? (
                           <ul className="max-h-48 list-disc space-y-1 overflow-auto pl-5 text-sm text-warning">
                             {impact.data.drafts.map((draft) => (
                               <li key={draft.productionId}>
-                                {draft.productionName} · revisión{' '}
-                                {draft.revision}
+                                {draft.productionName}
                               </li>
                             ))}
                           </ul>
                         ) : (
                           <p className="text-sm text-muted-foreground">
-                            No se encontraron referencias en los borradores
-                            actuales.
+                            Ningún contenido guardado utiliza este archivo.
                           </p>
                         )}
                       </div>
@@ -491,7 +517,7 @@ export function ResourceDetails({
 
                 {deletion.isSuccess && (
                   <p role="status" className="text-sm text-success">
-                    Recurso eliminado correctamente.
+                    Archivo eliminado.
                   </p>
                 )}
 
@@ -510,7 +536,7 @@ export function ResourceDetails({
 
                     {asset.file.availability === 'DELETION_PENDING'
                       ? 'Retomar eliminación'
-                      : 'Eliminar recurso'}
+                      : 'Eliminar archivo'}
                   </Button>
                 )}
               </div>
