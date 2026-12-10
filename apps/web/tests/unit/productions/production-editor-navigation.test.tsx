@@ -311,7 +311,7 @@ describe('Production editor navigation', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Editor de producciones',
+        name: 'Editor',
         level: 1
       })
     ).toBeInTheDocument();
@@ -324,7 +324,7 @@ describe('Production editor navigation', () => {
 
     await user.click(
       screen.getByRole('link', {
-        name: 'Volver a producciones'
+        name: 'Volver a Contenido'
       })
     );
 
@@ -340,7 +340,7 @@ describe('Production editor navigation', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Producciones',
+        name: 'Contenido',
         level: 1
       })
     ).toBeInTheDocument();
@@ -461,7 +461,7 @@ describe('Production editor navigation', () => {
 
     await user.click(
       screen.getByRole('link', {
-        name: 'Volver a producciones'
+        name: 'Volver a Contenido'
       })
     );
 
@@ -1135,7 +1135,7 @@ describe('Production editor navigation', () => {
 
     await user.click(
       screen.getByRole('link', {
-        name: 'Volver a producciones'
+        name: 'Volver a Contenido'
       })
     );
 

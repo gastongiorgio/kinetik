@@ -41,7 +41,7 @@ const navigationItems = [
   },
   {
     to: '/productions',
-    label: 'Producciones',
+    label: 'Contenido',
     icon: Clapperboard
   },
   {
@@ -73,7 +73,7 @@ export function AppShell() {
   const isEditorRoute = /^\/productions\/[^/]+\/editor\/?$/.test(pathname);
 
   const moduleLabel = isEditorRoute
-    ? 'Editor de producciones'
+    ? 'Editor'
     : (navigationItems.find((item) => item.to === pathname)?.label ??
       'Página no encontrada');
 

@@ -41,15 +41,15 @@ export function ProductionList({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="productions-list-heading" className="font-semibold">
-            Tus producciones
+            Mis contenidos
           </h2>
 
           {productions.isSuccess && (
             <p className="text-xs text-muted-foreground">
               {productions.data.length}{' '}
               {productions.data.length === 1
-                ? 'producción disponible'
-                : 'producciones disponibles'}
+                ? 'contenido disponible'
+                : 'contenidos disponibles'}
             </p>
           )}
         </div>
@@ -94,18 +94,18 @@ export function ProductionList({
 
       {selectedId === null && (
         <p className="text-xs text-muted-foreground">
-          Ninguna producción seleccionada
+          Ningún contenido seleccionado
         </p>
       )}
 
       {productions.isError ? (
         <div className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
           <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar las producciones.
+            No se pudieron cargar los contenidos.
           </p>
 
           <p className="text-sm text-muted-foreground">
-            Comprobá que el backend esté disponible e intentá nuevamente.
+            Revisá el estado de la conexión e intentá de nuevo.
           </p>
 
           <Button
@@ -121,7 +121,7 @@ export function ProductionList({
       ) : productions.isPending ? (
         <div className="workspace-panel rounded-xl border bg-card p-4">
           <p role="status" className="text-sm text-muted-foreground">
-            Cargando producciones...
+            Cargando contenidos...
           </p>
         </div>
       ) : productions.data.length === 0 ? (
@@ -133,13 +133,12 @@ export function ProductionList({
 
           <h3 className="font-semibold">
             {projectFilter
-              ? 'Este proyecto todavía no tiene producciones'
-              : 'Todavía no tenés producciones'}
+              ? 'Este proyecto todavía no tiene contenido'
+              : 'Todavía no tenés contenido'}
           </h3>
 
           <p className="text-sm text-muted-foreground">
-            Utilizá el formulario para crear una producción dentro de un
-            proyecto activo.
+            Creá contenido dentro de un proyecto activo.
           </p>
         </div>
       ) : (
@@ -188,7 +187,7 @@ export function ProductionList({
                     </p>
 
                     <p className="text-xs text-muted-foreground">
-                      Creada: {formatProductionDate(production.createdAt)}
+                      Creado: {formatProductionDate(production.createdAt)}
                     </p>
                   </div>
 

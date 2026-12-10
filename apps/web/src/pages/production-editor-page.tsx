@@ -81,7 +81,7 @@ function BackToProductions({ projectId }: { projectId?: string }) {
           intent: undefined
         }}
       >
-        Volver a producciones
+        Volver a Contenido
       </Link>
     </Button>
   );
@@ -621,7 +621,7 @@ export function ProductionEditorPage({
   return (
     <main className="flex w-full min-w-0 flex-col gap-3 p-3 sm:p-4 desktop:h-full desktop:min-h-0 desktop:gap-2 desktop:p-2">
       <h1 className="text-xl font-semibold tracking-tight desktop:sr-only">
-        Editor de producciones
+        Editor
       </h1>
 
       {result.success ? (

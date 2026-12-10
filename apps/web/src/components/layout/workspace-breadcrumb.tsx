@@ -105,7 +105,7 @@ export function WorkspaceBreadcrumb({
                   aria-current="page"
                   className="font-medium text-foreground"
                 >
-                  {context.creating ? 'Nueva producción' : 'Producciones'}
+                  {context.creating ? 'Crear contenido' : 'Contenido'}
                 </span>
               </li>
             </>

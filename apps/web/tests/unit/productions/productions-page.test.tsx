@@ -213,7 +213,7 @@ describe('ProductionsPage', () => {
 
   async function findCreationForm() {
     const form = screen.getByRole('region', {
-      name: 'Nueva producción'
+      name: 'Crear contenido'
     });
 
     await waitFor(() => {
@@ -234,7 +234,7 @@ describe('ProductionsPage', () => {
     );
 
     const details = screen.getByRole('region', {
-      name: 'Producción seleccionada'
+      name: 'Contenido seleccionado'
     });
 
     await within(details).findByText(item.name);
@@ -255,11 +255,11 @@ describe('ProductionsPage', () => {
 
     expect(screen.getByText('Cargando proyectos...')).toBeInTheDocument();
 
-    expect(screen.getByText('Cargando producciones...')).toBeInTheDocument();
+    expect(screen.getByText('Cargando contenidos...')).toBeInTheDocument();
 
     expect(
       screen.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
   });
@@ -270,7 +270,7 @@ describe('ProductionsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('Todavía no tenés producciones')
+      await screen.findByText('Todavía no tenés contenido')
     ).toBeInTheDocument();
   });
 
@@ -281,13 +281,13 @@ describe('ProductionsPage', () => {
 
     expect(
       await screen.findByText(
-        'Necesitás un proyecto activo para crear una producción.'
+        'Necesitás un proyecto activo para crear contenido.'
       )
     ).toBeInTheDocument();
 
     expect(
       screen.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
   });
@@ -392,7 +392,7 @@ describe('ProductionsPage', () => {
     expect(localStorage.getItem(storageKey)).toBeNull();
 
     expect(
-      screen.getByText('Ninguna producción seleccionada')
+      screen.getByText('Ningún contenido seleccionado')
     ).toBeInTheDocument();
   });
 
@@ -434,9 +434,9 @@ describe('ProductionsPage', () => {
       })
     ).toHaveLength(1);
 
-    expect(details.getByText(/^Creada:/)).toBeInTheDocument();
+    expect(details.getByText(/^Creado:/)).toBeInTheDocument();
 
-    expect(details.getByText(/^Modificada:/)).toBeInTheDocument();
+    expect(details.getByText(/^Último cambio:/)).toBeInTheDocument();
 
     expect(
       details.getByRole('button', {
@@ -469,7 +469,7 @@ describe('ProductionsPage', () => {
     renderPage();
 
     const details = await screen.findByRole('region', {
-      name: 'Producción seleccionada'
+      name: 'Contenido seleccionado'
     });
 
     expect(
@@ -484,11 +484,11 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    await screen.findByText('Todavía no tenés producciones');
+    await screen.findByText('Todavía no tenés contenido');
 
     expect(
       screen.queryByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     ).not.toBeInTheDocument();
   });
@@ -506,7 +506,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     ).not.toBeInTheDocument();
 
@@ -541,12 +541,12 @@ describe('ProductionsPage', () => {
 
       await user.click(
         form.getByRole('button', {
-          name: 'Crear producción'
+          name: 'Crear contenido'
         })
       );
 
       expect(
-        await form.findByText('Producción creada correctamente.')
+        await form.findByText('Contenido creado correctamente.')
       ).toBeInTheDocument();
 
       expect(
@@ -570,7 +570,7 @@ describe('ProductionsPage', () => {
       expect(localStorage.getItem(storageKey)).toBe(newProductionId);
 
       const details = await screen.findByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       });
 
       expect(
@@ -589,7 +589,7 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -598,7 +598,7 @@ describe('ProductionsPage', () => {
     ).toBeInTheDocument();
 
     expect(
-      form.getByText('Ingresá un nombre para la producción.')
+      form.getByText('Ingresá un nombre para el contenido.')
     ).toBeInTheDocument();
 
     expect(post).not.toHaveBeenCalled();
@@ -620,7 +620,7 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -652,7 +652,7 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -847,7 +847,7 @@ describe('ProductionsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('No se pudieron cargar las producciones.')
+      await screen.findByText('No se pudieron cargar los contenidos.')
     ).toBeInTheDocument();
 
     controls.failList = false;
@@ -883,7 +883,7 @@ describe('ProductionsPage', () => {
     });
 
     expect(
-      await screen.findByText('No se pudieron cargar las producciones.')
+      await screen.findByText('No se pudieron cargar los contenidos.')
     ).toBeInTheDocument();
 
     expect(
@@ -909,13 +909,13 @@ describe('ProductionsPage', () => {
 
     const details = within(
       screen.getByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     );
 
     expect(
       await details.findByText(
-        'No se pudo consultar la producción seleccionada.'
+        'No se pudo consultar el contenido seleccionado.'
       )
     ).toBeInTheDocument();
 
@@ -958,7 +958,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
 
@@ -979,7 +979,7 @@ describe('ProductionsPage', () => {
 
       expect(
         screen.getByRole('button', {
-          name: 'Crear producción'
+          name: 'Crear contenido'
         })
       ).toBeEnabled();
     });
@@ -1004,7 +1004,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     ).not.toBeInTheDocument();
   });
@@ -1032,11 +1032,11 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
-    await form.findByText('Producción creada correctamente.');
+    await form.findByText('Contenido creado correctamente.');
 
     expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
       project.id
@@ -1049,7 +1049,7 @@ describe('ProductionsPage', () => {
     ).toBeInTheDocument();
 
     const details = await screen.findByRole('region', {
-      name: 'Producción seleccionada'
+      name: 'Contenido seleccionado'
     });
 
     expect(

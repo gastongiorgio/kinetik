@@ -111,7 +111,7 @@ export function ProductionForm({
         if (field === 'name') {
           nextErrors.name = name.trim()
             ? 'El nombre no puede superar los 120 caracteres.'
-            : 'Ingresá un nombre para la producción.';
+            : 'Ingresá un nombre para el contenido.';
         }
 
         if (field === 'contentType') {
@@ -140,7 +140,7 @@ export function ProductionForm({
     >
       <div className="space-y-1">
         <h2 id="new-production-heading" className="text-base font-semibold">
-          Nueva producción
+          Crear contenido
         </h2>
 
         <p className="text-xs text-muted-foreground">
@@ -150,12 +150,12 @@ export function ProductionForm({
 
       {!projectsAvailable ? (
         <p className="text-sm text-muted-foreground">
-          Necesitamos confirmar los proyectos disponibles antes de crear una
-          producción.
+          Necesitamos comprobar los proyectos disponibles antes de crear
+          contenido.
         </p>
       ) : activeProjects.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Necesitás un proyecto activo para crear una producción.
+          Necesitás un proyecto activo para crear contenido.
         </p>
       ) : null}
 
@@ -217,7 +217,7 @@ export function ProductionForm({
                 setName(event.target.value);
                 clearFieldError('name');
               }}
-              placeholder="Nombre de la producción"
+              placeholder="Nombre del contenido"
               aria-invalid={Boolean(errors.name)}
               aria-describedby={
                 errors.name ? 'production-name-error' : undefined
@@ -291,21 +291,21 @@ export function ProductionForm({
           >
             <Plus aria-hidden="true" />
 
-            {creation.isPending ? 'Creando producción...' : 'Crear producción'}
+            {creation.isPending ? 'Creando contenido...' : 'Crear contenido'}
           </Button>
         </fieldset>
       </form>
 
       {creation.isSuccess && (
         <p role="status" className="text-sm text-success">
-          Producción creada correctamente.
+          Contenido creado correctamente.
         </p>
       )}
 
       {creation.isError && (
         <p role="alert" className="text-sm text-destructive">
-          No se pudo confirmar la creación de la producción. Actualizá el
-          listado antes de volver a intentarlo.
+          No se pudo confirmar la creación del contenido. Actualizá el listado
+          antes de volver a intentarlo.
         </p>
       )}
     </section>

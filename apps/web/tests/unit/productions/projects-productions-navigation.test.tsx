@@ -201,7 +201,7 @@ describe('Projects and Productions navigation', () => {
   async function findProductionForm() {
     const form = within(
       await screen.findByRole('region', {
-        name: 'Nueva producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -226,7 +226,7 @@ describe('Projects and Productions navigation', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Producciones',
+        name: 'Contenido',
         level: 1
       })
     ).toBeInTheDocument();
@@ -306,12 +306,12 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
     expect(
-      await form.findByText('Producción creada correctamente.')
+      await form.findByText('Contenido creado correctamente.')
     ).toBeInTheDocument();
 
     expect(
@@ -377,7 +377,7 @@ describe('Projects and Productions navigation', () => {
 
     const details = within(
       await screen.findByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     );
 
@@ -485,7 +485,7 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       screen.getByRole('link', {
-        name: 'Producciones'
+        name: 'Contenido'
       })
     );
 
@@ -650,7 +650,7 @@ describe('Projects and Productions navigation', () => {
         breadcrumb.queryByText(archivedProject.name)
       ).not.toBeInTheDocument();
 
-      expect(breadcrumb.getByText('Producciones')).toHaveAttribute(
+      expect(breadcrumb.getByText('Contenido')).toHaveAttribute(
         'aria-current',
         'page'
       );
@@ -670,7 +670,7 @@ describe('Projects and Productions navigation', () => {
       })
     );
 
-    expect(await breadcrumb.findByText('Nueva producción')).toHaveAttribute(
+    expect(await breadcrumb.findByText('Crear contenido')).toHaveAttribute(
       'aria-current',
       'page'
     );
@@ -684,21 +684,19 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
-    await form.findByText('Producción creada correctamente.');
+    await form.findByText('Contenido creado correctamente.');
 
     await waitFor(() => {
-      expect(breadcrumb.getByText('Producciones')).toHaveAttribute(
+      expect(breadcrumb.getByText('Contenido')).toHaveAttribute(
         'aria-current',
         'page'
       );
 
-      expect(
-        breadcrumb.queryByText('Nueva producción')
-      ).not.toBeInTheDocument();
+      expect(breadcrumb.queryByText('Crear contenido')).not.toBeInTheDocument();
     });
   });
 

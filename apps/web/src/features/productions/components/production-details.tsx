@@ -40,7 +40,7 @@ export function ProductionDetails({
 
   return (
     <section
-      aria-label="Producción seleccionada"
+      aria-label="Contenido seleccionado"
       className="workspace-panel workspace-selected min-w-0 space-y-3 rounded-xl border p-3"
     >
       <div className="flex items-start gap-3">
@@ -63,9 +63,9 @@ export function ProductionDetails({
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <p>Creada: {formatProductionDate(current.createdAt)}</p>
+        <p>Creado: {formatProductionDate(current.createdAt)}</p>
 
-        <p>Modificada: {formatProductionDate(current.updatedAt)}</p>
+        <p>Último cambio: {formatProductionDate(current.updatedAt)}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@ export function ProductionDetails({
       {production.isError ? (
         <div className="space-y-2">
           <p role="alert" className="text-xs text-destructive">
-            No se pudo consultar la producción seleccionada.
+            No se pudo consultar el contenido seleccionado.
           </p>
 
           <Button
@@ -103,19 +103,19 @@ export function ProductionDetails({
         </div>
       ) : production.isPending ? (
         <p role="status" className="text-xs text-muted-foreground">
-          Consultando producción...
+          Cargando contenido...
         </p>
       ) : (
         <>
           {project?.status === 'ARCHIVED' ? (
             <p className="rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-warning">
-              El proyecto está archivado. Esta producción solo está disponible
+              El proyecto está archivado. Este contenido solo está disponible
               para consulta.
             </p>
           ) : !projectsAvailable || !project ? (
             <p className="text-xs text-muted-foreground">
-              No se puede confirmar el estado del proyecto asociado. La edición
-              está deshabilitada.
+              No pudimos comprobar el estado del proyecto. La edición está
+              deshabilitada.
             </p>
           ) : null}
 

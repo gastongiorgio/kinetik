@@ -155,7 +155,7 @@ describe('Router', () => {
   it.each([
     ['Proyectos', '/projects'],
     ['Biblioteca de recursos', '/resources'],
-    ['Producciones', '/productions'],
+    ['Contenido', '/productions'],
     ['Plantillas', '/templates'],
     ['Herramientas', '/tools'],
     ['Configuración', '/settings']
@@ -202,14 +202,14 @@ describe('Router', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Producciones',
+        name: 'Contenido',
         level: 1
       })
     ).toBeInTheDocument();
 
     expect(
       screen.getByRole('link', {
-        name: 'Producciones'
+        name: 'Contenido'
       })
     ).toHaveAttribute('aria-current', 'page');
   });

@@ -114,11 +114,10 @@ export function ProductionsPage({
   return (
     <main className="kinetik-workspace-page">
       <div className="kinetik-workspace-heading space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Producciones</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Contenido</h1>
 
         <p className="text-sm text-muted-foreground">
-          Creá y administrá reels, historias y carruseles dentro de tus
-          proyectos.
+          Creá y organizá reels, historias y carruseles dentro de tus proyectos.
         </p>
       </div>
 
@@ -132,8 +131,8 @@ export function ProductionsPage({
           </p>
 
           <p className="text-xs text-muted-foreground">
-            Podés consultar producciones existentes, pero necesitás recuperar la
-            información de los proyectos para realizar modificaciones.
+            Podés consultar contenidos existentes, pero necesitás recuperar la
+            información de los proyectos para hacer cambios.
           </p>
 
           <Button
@@ -162,8 +161,8 @@ export function ProductionsPage({
             role="status"
             className="workspace-panel rounded-lg border bg-card p-3 text-xs text-muted-foreground"
           >
-            El proyecto solicitado no está disponible. Se muestran todas las
-            producciones.
+            El proyecto solicitado no está disponible. Se muestran todos los
+            contenidos.
           </p>
         )}
 

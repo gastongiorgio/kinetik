@@ -53,7 +53,7 @@ export function ProductionRenameForm({
       setError(
         name.trim()
           ? 'El nombre no puede superar los 120 caracteres.'
-          : 'Ingresá un nombre para la producción.'
+          : 'Ingresá un nombre para el contenido.'
       );
 
       return;
@@ -163,8 +163,8 @@ export function ProductionRenameForm({
 
       {rename.isError && (
         <p role="alert" className="text-sm text-destructive">
-          No se pudo confirmar el cambio de nombre. Consultá nuevamente la
-          producción antes de reintentar.
+          No se pudo confirmar el cambio de nombre. Consultá nuevamente el
+          contenido antes de reintentar.
         </p>
       )}
     </div>
