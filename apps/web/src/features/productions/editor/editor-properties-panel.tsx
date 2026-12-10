@@ -237,13 +237,13 @@ export function EditorPropertiesPanel({
   return (
     <section
       aria-label="Propiedades de selección"
-      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col"
+      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-l desktop:bg-transparent"
     >
-      <header className="workspace-panel-header shrink-0 px-3 py-2">
+      <header className="shrink-0 px-3 py-2">
         <h2 className="text-[0.8125rem] font-semibold">Propiedades</h2>
       </header>
 
-      <div className="space-y-4 p-4 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:p-2.5">
+      <div className="space-y-4 p-4 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
         {selectedElement ? (
           <>
             <dl className="space-y-3 text-sm">

@@ -27,9 +27,9 @@ export function EditorStructurePanel({
   return (
     <section
       aria-label={isStatic ? 'Páginas' : 'Escenas'}
-      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col"
+      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent"
     >
-      <header className="workspace-panel-header flex shrink-0 items-center justify-between gap-3 px-3 py-2">
+      <header className="flex shrink-0 items-center justify-between gap-3 px-3 py-2 desktop:py-1.5">
         <h2 className="text-[0.8125rem] font-semibold">
           {isStatic ? 'Páginas' : 'Escenas'}
         </h2>

@@ -249,17 +249,11 @@ export function EditorCanvas({
   return (
     <section
       aria-label="Lienzo de composición"
-      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col"
+      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0"
     >
-      <header className="workspace-panel-header flex shrink-0 items-center justify-between gap-2 px-3 py-2">
-        <h2 className="text-[0.8125rem] font-semibold">Lienzo</h2>
+      <h2 className="sr-only">Lienzo</h2>
 
-        <span className="text-xs text-muted-foreground">
-          {width} × {height} px
-        </span>
-      </header>
-
-      <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2.5 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
+      <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
         <div
           data-testid="composition-canvas"
           className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"

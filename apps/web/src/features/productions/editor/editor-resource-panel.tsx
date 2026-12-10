@@ -124,13 +124,13 @@ export function EditorResourcePanel({
   return (
     <section
       aria-label="Recursos del editor"
-      className="workspace-panel min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col"
+      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-r desktop:bg-transparent"
     >
-      <header className="workspace-panel-header shrink-0 px-3 py-2">
+      <header className="shrink-0 px-3 py-2">
         <h2 className="text-[0.8125rem] font-semibold">Recursos</h2>
       </header>
 
-      <div className="space-y-3 p-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:p-2.5">
+      <div className="space-y-3 p-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
         <label className="block space-y-1">
           <span className="text-xs text-muted-foreground">Buscar recursos</span>
 
