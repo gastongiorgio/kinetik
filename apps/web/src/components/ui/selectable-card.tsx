@@ -52,7 +52,7 @@ export function SelectableCard({
       <div className="min-w-0 flex-1">{children}</div>
 
       {actions && (
-        <div className="pointer-events-none relative z-20 flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
+        <div className="pointer-events-none relative z-20 flex flex-wrap items-center gap-2 *:pointer-events-auto">
           {actions}
         </div>
       )}
