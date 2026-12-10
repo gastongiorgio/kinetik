@@ -1,6 +1,7 @@
 import { useReducer, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
+import { ArrowLeft } from 'lucide-react';
 
 import {
   productionSchema,
@@ -23,6 +24,7 @@ import {
   hasUnsavedChanges
 } from '@/features/productions/editor-state';
 
+import { ProductionRenameForm } from '@/features/productions/components/production-rename-form';
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 import { EditorNavigationGuard } from '@/features/productions/editor/editor-navigation-guard';
 import { EditorRevisionConflict } from '@/features/productions/editor/editor-revision-conflict';
@@ -53,6 +55,8 @@ type EditorSource =
 
 interface EditorSessionProps {
   source: EditorSource;
+  production: Production;
+  projectName: string;
   projectId: string;
   canEdit: boolean;
   draft: ReturnType<typeof useProductionDraft>;
@@ -73,17 +77,53 @@ function initializeEditor(source: EditorSource) {
 
 function BackToProductions({ projectId }: { projectId?: string }) {
   return (
-    <Button asChild size="sm" variant="outline">
+    <Button asChild size="icon" variant="ghost" className="shrink-0">
       <Link
         to="/productions"
         search={{
           projectId,
           intent: undefined
         }}
+        aria-label="Volver a Contenido"
+        title="Volver a Contenido"
       >
-        Volver a Contenido
+        <ArrowLeft aria-hidden="true" />
       </Link>
     </Button>
+  );
+}
+
+function EditorIdentity({
+  production,
+  projectName,
+  canRename
+}: {
+  production: Production;
+  projectName: string;
+  canRename: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 max-w-full items-center gap-2">
+      <BackToProductions projectId={production.projectId} />
+
+      <div className="min-w-0 max-w-md">
+        <ProductionRenameForm
+          key={production.id}
+          production={production}
+          canRename={canRename}
+          asHeading
+        />
+
+        <p
+          title={`${projectName} · ${productionTypes[production.contentType].label}`}
+          className="truncate text-xs text-muted-foreground"
+        >
+          {projectName}
+          {' · '}
+          {productionTypes[production.contentType].label}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -116,6 +156,8 @@ function QueryError({
 
 function EditorSession({
   source,
+  production,
+  projectName,
   projectId,
   canEdit,
   draft,
@@ -351,6 +393,13 @@ function EditorSession({
       <EditorNavigationGuard dirty={hasUnsavedChanges(state)} saving={saving} />
 
       <EditorWorkspace
+        identity={
+          <EditorIdentity
+            production={production}
+            projectName={projectName}
+            canRename={sessionCanEdit && !saving}
+          />
+        }
         state={state}
         projectId={projectId}
         canEdit={sessionCanEdit}
@@ -488,23 +537,21 @@ function ProductionEditorEntry({
 
   const activeSource = source ?? initialSource;
 
+  const projectName = projectMatches
+    ? (project.data?.name ?? 'Proyecto no disponible')
+    : 'Proyecto no disponible';
+
   return (
     <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
-      <header className="workspace-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
-        <div className="min-w-0 space-y-1 desktop:flex desktop:flex-wrap desktop:items-baseline desktop:gap-x-3 desktop:gap-y-1 desktop:space-y-0">
-          <h2 className="text-[0.9375rem] leading-snug font-semibold wrap-break-word">
-            {production.name}
-          </h2>
-
-          <p className="text-xs text-muted-foreground">
-            {projectMatches ? project.data?.name : 'Proyecto no disponible'}
-            {' · '}
-            {productionTypes[production.contentType].label}
-          </p>
-        </div>
-
-        <BackToProductions projectId={production.projectId} />
-      </header>
+      {!activeSource && (
+        <header className="flex shrink-0 flex-wrap items-center gap-2 px-1 py-1">
+          <EditorIdentity
+            production={production}
+            projectName={projectName}
+            canRename={false}
+          />
+        </header>
+      )}
 
       {project.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -526,6 +573,8 @@ function ProductionEditorEntry({
       {activeSource ? (
         <EditorSession
           source={activeSource}
+          production={production}
+          projectName={projectName}
           projectId={production.projectId}
           canEdit={canEdit}
           draft={draft}

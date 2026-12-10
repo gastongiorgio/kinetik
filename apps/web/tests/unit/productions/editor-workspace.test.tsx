@@ -409,7 +409,7 @@ describe('EditorWorkspace', () => {
 
     expect(element).toHaveAttribute('aria-pressed', 'true');
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', {
@@ -457,7 +457,7 @@ describe('EditorWorkspace', () => {
     expect(zoomIn).toBeDisabled();
     expect(zoomOut).toBeEnabled();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('preserves zoom when changing the active page', async () => {
@@ -487,7 +487,7 @@ describe('EditorWorkspace', () => {
         .style.getPropertyValue('--editor-zoom')
     ).toBe('1.5');
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('applies a canvas preset immediately', async () => {
@@ -521,7 +521,7 @@ describe('EditorWorkspace', () => {
 
     expect(canvas.style.aspectRatio).toBe('1080 / 1350');
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('supports custom dimensions without changing element transforms', async () => {
@@ -594,7 +594,7 @@ describe('EditorWorkspace', () => {
       );
     }
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('prevents resizing in read-only mode', () => {
@@ -777,7 +777,7 @@ describe('EditorWorkspace', () => {
 
     expect(inspector.getByText('Título')).toBeInTheDocument();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('clears selection when clicking the canvas background', async () => {
@@ -944,6 +944,6 @@ describe('EditorWorkspace', () => {
       ).getByText('216 × 270')
     ).toBeInTheDocument();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 });

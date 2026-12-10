@@ -8,12 +8,16 @@ import { useRenameProduction } from '../hooks/use-productions';
 interface ProductionRenameFormProps {
   production: Production;
   canRename: boolean;
+  asHeading?: boolean;
 }
 
 export function ProductionRenameForm({
   production,
-  canRename
+  canRename,
+  asHeading = false
 }: ProductionRenameFormProps) {
+  const Name = asHeading ? 'h2' : 'p';
+
   const rename = useRenameProduction();
 
   const [editing, setEditing] = useState(false);
@@ -187,12 +191,12 @@ export function ProductionRenameForm({
         </form>
       ) : (
         <div className="flex min-w-0 items-center gap-1">
-          <p
+          <Name
             title={production.name}
             className="min-w-0 truncate text-sm font-semibold"
           >
             {production.name}
-          </p>
+          </Name>
 
           <Button
             ref={editButtonRef}

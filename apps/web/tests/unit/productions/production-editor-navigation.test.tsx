@@ -199,7 +199,7 @@ describe('Production editor navigation', () => {
       status: options.archived ? 'ARCHIVED' : 'ACTIVE'
     };
 
-    const currentProduction: Production = {
+    let currentProduction: Production = {
       ...production,
       contentType: options.contentType ?? 'REEL'
     };
@@ -282,13 +282,154 @@ describe('Production editor navigation', () => {
       .spyOn(apiClient, 'put')
       .mockRejectedValue(new Error('Unexpected write operation'));
 
+    const patch = vi
+      .spyOn(apiClient, 'patch')
+      .mockImplementation(async (url, input) => {
+        if (url !== `/productions/${currentProduction.id}`) {
+          throw new Error(`Unexpected request: ${url}`);
+        }
+
+        const { name } = input as Pick<Production, 'name'>;
+
+        currentProduction = {
+          ...currentProduction,
+          name
+        };
+
+        return {
+          data: { ...currentProduction }
+        };
+      });
+
     return {
       get,
       post,
       put,
+      patch,
       controls
     };
   }
+
+  it('renames content from the editor without discarding unsaved composition changes', async () => {
+    const user = userEvent.setup();
+
+    const { patch, post, put } = mockApi({
+      draft: createPersistedDraft()
+    });
+
+    renderRouter(editorPath);
+
+    const toolbar = await screen.findByRole('region', {
+      name: 'Estado del borrador'
+    });
+
+    await waitFor(() => {
+      expect(
+        within(toolbar).getByRole('button', {
+          name: 'Cambiar nombre'
+        })
+      ).toBeEnabled();
+    });
+
+    const editName = within(toolbar).getByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
+    const preset = screen.getByLabelText('Formato del lienzo');
+
+    await user.selectOptions(preset, 'square');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.click(editName);
+
+    const input = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Nuevo nombre'
+    });
+
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(production.name.length);
+
+    await user.clear(input);
+    await user.type(input, 'Contenido editado desde el editor');
+    await user.keyboard('{Enter}');
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Contenido editado desde el editor',
+        level: 2
+      })
+    ).toBeInTheDocument();
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith(
+      `/productions/${production.id}`,
+      { name: 'Contenido editado desde el editor' }
+    );
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByText('Revisión 4')).toBeInTheDocument();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('does not allow renaming content from an archived project', async () => {
+    const { patch } = mockApi({
+      archived: true,
+      draft: createPersistedDraft()
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Modo de solo lectura.');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Cambiar nombre'
+      })
+    ).toBeDisabled();
+
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('keeps technical information available in a compact disclosure', async () => {
+    const user = userEvent.setup();
+
+    mockApi({
+      draft: createPersistedDraft()
+    });
+
+    renderRouter(editorPath);
+
+    const toolbar = await screen.findByRole('region', {
+      name: 'Estado del borrador'
+    });
+
+    const summary = within(toolbar).getByLabelText('Información técnica');
+
+    const disclosure = summary.closest('details');
+
+    expect(disclosure).not.toBeNull();
+    expect(disclosure).not.toHaveAttribute('open');
+
+    await user.click(summary);
+
+    expect(disclosure).toHaveAttribute('open');
+
+    expect(within(toolbar).getByText('Revisión 4')).toBeVisible();
+
+    expect(within(toolbar).getByText('1080 × 1920')).toBeVisible();
+
+    await user.click(summary);
+
+    expect(disclosure).not.toHaveAttribute('open');
+  });
 
   it('opens the editor from the selected production and returns to its project context', async () => {
     mockApi();
@@ -429,7 +570,7 @@ describe('Production editor navigation', () => {
       '1080 / 1920'
     );
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     expect(post).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
@@ -457,7 +598,7 @@ describe('Production editor navigation', () => {
       })
     );
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     await user.click(
       screen.getByRole('link', {
@@ -486,7 +627,7 @@ describe('Production editor navigation', () => {
 
     expect(await screen.findByText('Revisión 4')).toBeInTheDocument();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     const properties = within(
       screen.getByRole('region', {
@@ -520,7 +661,7 @@ describe('Production editor navigation', () => {
       })
     ).toHaveAttribute('aria-pressed', 'true');
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('creates and updates a draft in the same editor session', async () => {
@@ -565,7 +706,7 @@ describe('Production editor navigation', () => {
       'square'
     );
 
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('Revisión 1')).toBeInTheDocument();
 
@@ -585,18 +726,16 @@ describe('Production editor navigation', () => {
 
     expect(put).not.toHaveBeenCalled();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
-    expect(
-      screen.getByRole('button', { name: 'Guardar borrador' })
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
 
     await user.selectOptions(
       screen.getByLabelText('Formato del lienzo'),
       'horizontal'
     );
 
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('Revisión 2')).toBeInTheDocument();
 
@@ -619,7 +758,7 @@ describe('Production editor navigation', () => {
       screen.queryByText(/Hay otra versión guardada de esta producción/)
     ).not.toBeInTheDocument();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     cleanup();
     queryClient.clear();
@@ -661,9 +800,7 @@ describe('Production editor navigation', () => {
 
     await waitFor(() => expect(preset).toBeEnabled());
 
-    expect(
-      screen.getByRole('button', { name: 'Guardar borrador' })
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
 
     await user.selectOptions(preset, 'square');
 
@@ -671,7 +808,7 @@ describe('Production editor navigation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Acercar lienzo' }));
 
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('Revisión 5')).toBeInTheDocument();
 
@@ -691,7 +828,7 @@ describe('Production editor navigation', () => {
       screen.getByRole('slider', { name: 'Zoom del lienzo' })
     ).toHaveAttribute('aria-valuetext', '125% del ajuste automático');
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     expect(
       screen.queryByText(/Hay otra versión guardada de esta producción/)
@@ -727,7 +864,7 @@ describe('Production editor navigation', () => {
     await user.selectOptions(preset, 'square');
 
     const save = screen.getByRole('button', {
-      name: 'Guardar borrador'
+      name: 'Guardar'
     });
 
     await user.click(save);
@@ -754,7 +891,7 @@ describe('Production editor navigation', () => {
       screen.queryByText(/No se pudo guardar el borrador/)
     ).not.toBeInTheDocument();
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('blocks repeated saves after a server conflict', async () => {
@@ -783,7 +920,7 @@ describe('Production editor navigation', () => {
     await user.selectOptions(preset, 'square');
 
     const save = screen.getByRole('button', {
-      name: 'Guardar borrador'
+      name: 'Guardar'
     });
 
     await user.click(save);
@@ -884,7 +1021,7 @@ describe('Production editor navigation', () => {
       expect(put).not.toHaveBeenCalled();
 
       const save = screen.getByRole('button', {
-        name: 'Guardar borrador'
+        name: 'Guardar'
       });
 
       if (strategy === 'server') {
@@ -892,7 +1029,7 @@ describe('Production editor navigation', () => {
           '1920 / 1080'
         );
 
-        expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
         expect(save).toBeDisabled();
       } else {
@@ -935,7 +1072,7 @@ describe('Production editor navigation', () => {
           })
         );
 
-        expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
       }
     }
   );
@@ -963,7 +1100,7 @@ describe('Production editor navigation', () => {
       'square'
     );
 
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await screen.findByText('Hay otra versión guardada de esta producción');
 
@@ -1017,7 +1154,7 @@ describe('Production editor navigation', () => {
       '1080 / 1920'
     );
 
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(put).not.toHaveBeenCalled();
@@ -1058,7 +1195,7 @@ describe('Production editor navigation', () => {
       await user.selectOptions(preset, 'square');
 
       const save = screen.getByRole('button', {
-        name: 'Guardar borrador'
+        name: 'Guardar'
       });
 
       await user.click(save);
@@ -1114,7 +1251,7 @@ describe('Production editor navigation', () => {
     await screen.findByText('Sin borrador guardado');
 
     const save = screen.getByRole('button', {
-      name: 'Guardar borrador'
+      name: 'Guardar'
     });
 
     await waitFor(() => expect(save).toBeEnabled());
@@ -1166,7 +1303,7 @@ describe('Production editor navigation', () => {
     });
 
     expect(await screen.findByText('Revisión 1')).toBeInTheDocument();
-    expect(screen.getByText('Sin cambios pendientes')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('does not allow saving an archived production', async () => {
@@ -1183,9 +1320,7 @@ describe('Production editor navigation', () => {
       await screen.findByText('Modo de solo lectura.')
     ).toBeInTheDocument();
 
-    expect(
-      screen.getByRole('button', { name: 'Guardar borrador' })
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
 
     expect(post).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();

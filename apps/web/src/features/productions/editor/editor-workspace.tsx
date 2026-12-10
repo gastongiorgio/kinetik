@@ -1,5 +1,5 @@
-import type { Dispatch } from 'react';
-import { Save } from 'lucide-react';
+import type { Dispatch, ReactNode } from 'react';
+import { Info, Save } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -19,6 +19,7 @@ import { EditorResourcePanel } from './editor-resource-panel';
 import { EditorStructurePanel } from './editor-structure-panel';
 
 interface EditorWorkspaceProps {
+  identity?: ReactNode;
   state: EditorState;
   projectId: string;
   canEdit: boolean;
@@ -32,6 +33,7 @@ interface EditorWorkspaceProps {
 }
 
 export function EditorWorkspace({
+  identity,
   state,
   projectId,
   canEdit,
@@ -92,28 +94,31 @@ export function EditorWorkspace({
     <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
       <section
         aria-label="Estado del borrador"
-        className="workspace-panel flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-xl border bg-toolbar px-3 py-2 text-xs"
+        className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-1 pb-2 text-xs"
       >
-        <h2 className="font-semibold">Composición</h2>
+        {identity ?? <h2 className="font-semibold">Composición</h2>}
 
-        <span>
-          {composition.canvas.width} × {composition.canvas.height}
-        </span>
-
-        <span>{composition.mode === 'STATIC' ? 'Estática' : 'Temporal'}</span>
-
-        <span>{composition.output.format}</span>
-
-        <span role="status" className="text-xs text-muted-foreground">
-          {revision === null ? 'Sin borrador guardado' : `Revisión ${revision}`}
-        </span>
+        {save && (
+          <Button
+            type="button"
+            size="sm"
+            className="shrink-0"
+            disabled={
+              !canEdit || !pendingChanges || save.pending || save.blocked
+            }
+            onClick={save.onSave}
+          >
+            <Save aria-hidden="true" />
+            {save.pending ? 'Guardando...' : 'Guardar'}
+          </Button>
+        )}
 
         <span
           className={
             pendingChanges ? 'text-xs text-warning' : 'text-xs text-success'
           }
         >
-          {pendingChanges ? 'Cambios sin guardar' : 'Sin cambios pendientes'}
+          {pendingChanges ? 'Cambios sin guardar' : 'Todo guardado'}
         </span>
 
         {!canEdit && !save?.pending && (
@@ -122,20 +127,49 @@ export function EditorWorkspace({
           </span>
         )}
 
-        {save && (
-          <Button
-            type="button"
-            size="sm"
-            className="ml-auto"
-            disabled={
-              !canEdit || !pendingChanges || save.pending || save.blocked
-            }
-            onClick={save.onSave}
+        <details className="relative ml-auto shrink-0">
+          <summary
+            aria-label="Información técnica"
+            title="Información técnica"
+            className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
           >
-            <Save aria-hidden="true" />
-            {save.pending ? 'Guardando...' : 'Guardar borrador'}
-          </Button>
-        )}
+            <Info aria-hidden="true" className="size-4" />
+          </summary>
+
+          <div className="absolute top-full right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xl">
+            <h3 className="font-semibold">Información técnica</h3>
+
+            <dl className="space-y-2 text-xs">
+              <div>
+                <dt className="text-muted-foreground">Dimensiones</dt>
+                <dd>
+                  {composition.canvas.width} × {composition.canvas.height}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-muted-foreground">Modalidad</dt>
+                <dd>
+                  {composition.mode === 'STATIC' ? 'Estática' : 'Temporal'}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-muted-foreground">Formato de salida</dt>
+                <dd>{composition.output.format}</dd>
+              </div>
+
+              <div>
+                <dt className="text-muted-foreground">Versión guardada</dt>
+                <dd>
+                  {revision === null
+                    ? 'Sin borrador guardado'
+                    : `Revisión ${revision}`}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </details>
 
         {save?.error && (
           <p role="alert" className="basis-full text-xs text-destructive">
