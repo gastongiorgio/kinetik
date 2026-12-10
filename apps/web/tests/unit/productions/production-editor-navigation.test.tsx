@@ -826,7 +826,7 @@ describe('Production editor navigation', () => {
 
     expect(
       screen.getByRole('slider', { name: 'Zoom del lienzo' })
-    ).toHaveAttribute('aria-valuetext', '125% del ajuste automático');
+    ).toHaveAttribute('aria-valuetext', '101% del ajuste automático');
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 

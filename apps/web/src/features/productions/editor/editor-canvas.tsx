@@ -11,9 +11,9 @@ import type {
 
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
-const MIN_ZOOM = 50;
+const MIN_ZOOM = 1;
 const MAX_ZOOM = 200;
-const ZOOM_LEVELS = [50, 62.5, 75, 87.5, 100, 125, 150, 175, 200];
+const ZOOM_STEP = 1;
 const FIT_ZOOM = 100;
 
 interface EditorCanvasProps {
@@ -222,9 +222,7 @@ export function EditorCanvas({
 }: EditorCanvasProps) {
   const { width, height, backgroundColor } = composition.canvas;
 
-  const [zoomIndex, setZoomIndex] = useState(ZOOM_LEVELS.indexOf(FIT_ZOOM));
-
-  const zoom = ZOOM_LEVELS[zoomIndex] ?? FIT_ZOOM;
+  const [zoom, setZoom] = useState(FIT_ZOOM);
 
   const previewMaxHeight = 520;
 
@@ -239,17 +237,17 @@ export function EditorCanvas({
   };
 
   function zoomOut() {
-    setZoomIndex((current) => Math.max(0, current - 1));
+    setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP));
   }
 
   function zoomIn() {
-    setZoomIndex((current) => Math.min(ZOOM_LEVELS.length - 1, current + 1));
+    setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP));
   }
 
   return (
     <section
       aria-label="Lienzo de composición"
-      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0"
+      className="min-w-0 overflow-hidden rounded-xl border bg-canvas desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0"
     >
       <h2 className="sr-only">Lienzo</h2>
 
@@ -318,10 +316,8 @@ export function EditorCanvas({
 
       <footer
         aria-label="Controles de visualización"
-        className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t px-2 py-1.5"
+        className="m-1.5 ml-auto flex w-fit max-w-[calc(100%-0.75rem)] shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-lg border bg-card px-2 py-1 shadow-sm"
       >
-        <span className="text-xs text-muted-foreground">Zoom</span>
-
         <Button
           type="button"
           variant="ghost"
@@ -338,12 +334,12 @@ export function EditorCanvas({
           type="range"
           aria-label="Zoom del lienzo"
           aria-valuetext={`${zoom}% del ajuste automático`}
-          min={0}
-          max={ZOOM_LEVELS.length - 1}
-          step={1}
-          value={zoomIndex}
-          onChange={(event) => setZoomIndex(Number(event.target.value))}
-          className="h-4 w-20 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-24"
+          min={MIN_ZOOM}
+          max={MAX_ZOOM}
+          step={ZOOM_STEP}
+          value={zoom}
+          onChange={(event) => setZoom(Number(event.target.value))}
+          className="h-4 w-28 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-44 desktop:w-60"
         />
 
         <Button
@@ -358,7 +354,7 @@ export function EditorCanvas({
           <Plus aria-hidden="true" />
         </Button>
 
-        <span className="min-w-10 text-center text-xs tabular-nums">
+        <span className="w-11 text-center text-xs font-medium tabular-nums">
           {zoom}%
         </span>
 
@@ -367,9 +363,9 @@ export function EditorCanvas({
           variant="outline"
           size="xs"
           aria-label="Ajustar al espacio disponible"
-          title="Restablecer el ajuste automático"
+          title="Restablecer el ajuste automático (100%)"
           disabled={zoom === FIT_ZOOM}
-          onClick={() => setZoomIndex(ZOOM_LEVELS.indexOf(FIT_ZOOM))}
+          onClick={() => setZoom(FIT_ZOOM)}
         >
           Ajustar
         </Button>

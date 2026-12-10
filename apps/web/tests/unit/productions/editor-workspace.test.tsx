@@ -355,7 +355,7 @@ describe('EditorWorkspace', () => {
 
     const canvas = screen.getByTestId('composition-canvas');
 
-    expect(slider).toHaveValue('4');
+    expect(slider).toHaveValue('100');
     expect(slider).toHaveAttribute(
       'aria-valuetext',
       '100% del ajuste automático'
@@ -393,9 +393,9 @@ describe('EditorWorkspace', () => {
       screen.getByRole('slider', {
         name: 'Zoom del lienzo'
       })
-    ).toHaveValue('5');
+    ).toHaveValue('101');
 
-    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.25');
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.01');
 
     expect(canvas.style.aspectRatio).toBe('1080 / 1350');
 
@@ -420,6 +420,65 @@ describe('EditorWorkspace', () => {
     expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
   });
 
+  it('supports arbitrary zoom percentages with one-percent increments', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(slider).toHaveAttribute('min', '1');
+    expect(slider).toHaveAttribute('max', '200');
+    expect(slider).toHaveAttribute('step', '1');
+
+    fireEvent.change(slider, {
+      target: { value: '37' }
+    });
+
+    expect(slider).toHaveValue('37');
+
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      '37% del ajuste automático'
+    );
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.37');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acercar lienzo'
+      })
+    );
+
+    expect(slider).toHaveValue('38');
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.38');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alejar lienzo'
+      })
+    );
+
+    expect(slider).toHaveValue('37');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    );
+
+    expect(slider).toHaveValue('100');
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('enforces zoom limits in read-only mode', async () => {
     const user = userEvent.setup();
 
@@ -438,22 +497,22 @@ describe('EditorWorkspace', () => {
     });
 
     fireEvent.change(slider, {
-      target: { value: '1' }
+      target: { value: '2' }
     });
 
     await user.click(zoomOut);
 
-    expect(slider).toHaveValue('0');
+    expect(slider).toHaveValue('1');
     expect(zoomOut).toBeDisabled();
     expect(zoomIn).toBeEnabled();
 
     fireEvent.change(slider, {
-      target: { value: '7' }
+      target: { value: '199' }
     });
 
     await user.click(zoomIn);
 
-    expect(slider).toHaveValue('8');
+    expect(slider).toHaveValue('200');
     expect(zoomIn).toBeDisabled();
     expect(zoomOut).toBeEnabled();
 
@@ -470,7 +529,7 @@ describe('EditorWorkspace', () => {
     });
 
     fireEvent.change(slider, {
-      target: { value: '6' }
+      target: { value: '73' }
     });
 
     await user.click(
@@ -479,13 +538,13 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    expect(slider).toHaveValue('6');
+    expect(slider).toHaveValue('73');
 
     expect(
       screen
         .getByTestId('composition-canvas')
         .style.getPropertyValue('--editor-zoom')
-    ).toBe('1.5');
+    ).toBe('0.73');
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
