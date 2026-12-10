@@ -50,6 +50,7 @@ export function ProductionsPage({
   const [projectFilter, setProjectFilter] = useState(initialProjectId);
 
   const [creationContext, setCreationContext] = useState(focusCreation);
+  const [creationOpen, setCreationOpen] = useState(focusCreation);
 
   const [selectedProductionId, setSelectedProductionId] = useState<
     string | null
@@ -96,6 +97,26 @@ export function ProductionsPage({
     setCreationContext(false);
     setProjectFilter(projectId);
     selectProduction(null);
+  }
+
+  function closeCreation() {
+    setCreationContext(false);
+    setCreationOpen(false);
+  }
+
+  function toggleCreation() {
+    if (creationOpen) {
+      closeCreation();
+      return;
+    }
+
+    setCreationOpen(true);
+  }
+
+  function handleChecked(projectId: string) {
+    if (effectiveProjectFilter !== projectId) {
+      changeProjectFilter(projectId);
+    }
   }
 
   function handleCreated(production: Production) {
@@ -166,28 +187,33 @@ export function ProductionsPage({
           </p>
         )}
 
-      <div className="kinetik-workspace-grid">
-        <ProductionList
-          productions={productions}
-          projects={availableProjects}
-          projectsAvailable={projectsAvailable}
-          projectFilter={effectiveProjectFilter}
-          selectedId={selectedProductionExists ? selectedProductionId : null}
-          onFilterChange={changeProjectFilter}
-          onSelect={selectProduction}
-          onOpenEditor={onOpenEditor}
-        />
-
-        <div className="kinetik-workspace-side">
+      <ProductionList
+        productions={productions}
+        projects={availableProjects}
+        projectsAvailable={projectsAvailable}
+        projectFilter={effectiveProjectFilter}
+        selectedId={selectedProductionExists ? selectedProductionId : null}
+        onFilterChange={changeProjectFilter}
+        onSelect={selectProduction}
+        onOpenEditor={onOpenEditor}
+        creationOpen={creationOpen}
+        canCreate={
+          projectsAvailable &&
+          availableProjects.some((project) => project.status === 'ACTIVE')
+        }
+        onToggleCreation={toggleCreation}
+        onCloseCreation={closeCreation}
+        creationPanel={
           <ProductionForm
             initialProjectId={initialProjectId}
             focusCreation={focusCreation}
             projects={availableProjects}
             projectsAvailable={projectsAvailable}
             onCreated={handleCreated}
+            onChecked={handleChecked}
           />
-        </div>
-      </div>
+        }
+      />
     </main>
   );
 }

@@ -9,7 +9,10 @@ import {
 import { Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { useCreateProduction } from '../hooks/use-productions';
+import {
+  useCheckExistingProductions,
+  useCreateProduction
+} from '../hooks/use-productions';
 import {
   productionFieldClassName,
   productionTypes
@@ -21,6 +24,7 @@ interface ProductionFormProps {
   projects: Project[];
   projectsAvailable: boolean;
   onCreated: (production: Production) => void;
+  onChecked: (projectId: string) => void;
 }
 
 type ProductionFormErrors = Partial<
@@ -32,9 +36,16 @@ export function ProductionForm({
   focusCreation = false,
   projects,
   projectsAvailable,
-  onCreated
+  onCreated,
+  onChecked
 }: ProductionFormProps) {
   const creation = useCreateProduction();
+  const checkExistingProductions = useCheckExistingProductions();
+
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState(false);
+  const [checkMessage, setCheckMessage] = useState<string>();
+  const [possibleDuplicate, setPossibleDuplicate] = useState(false);
 
   const [projectId, setProjectId] = useState(initialProjectId);
 
@@ -56,7 +67,11 @@ export function ProductionForm({
     : '';
 
   const disabled =
-    creation.isPending || !projectsAvailable || activeProjects.length === 0;
+    creation.isPending ||
+    creation.isError ||
+    checking ||
+    !projectsAvailable ||
+    activeProjects.length === 0;
 
   useEffect(() => {
     if (
@@ -72,6 +87,9 @@ export function ProductionForm({
   }, [focusCreation, disabled, selectedProjectId, initialProjectId]);
 
   function clearFieldError(field: keyof ProductionFormErrors) {
+    setCheckMessage(undefined);
+    setPossibleDuplicate(false);
+
     setErrors((previous) => ({
       ...previous,
       [field]: undefined
@@ -79,6 +97,41 @@ export function ProductionForm({
 
     if (creation.isSuccess || creation.isError) {
       creation.reset();
+    }
+  }
+
+  async function handleCheckExisting() {
+    const attempted = creation.variables;
+
+    if (!attempted || !creation.isError || checking) {
+      return;
+    }
+
+    setChecking(true);
+    setCheckError(false);
+
+    try {
+      const items = await checkExistingProductions(attempted.projectId);
+
+      const matching = items.some(
+        (item) =>
+          item.name === attempted.name &&
+          item.contentType === attempted.contentType
+      );
+
+      setPossibleDuplicate(matching);
+      setCheckMessage(
+        matching
+          ? 'Encontramos contenido con el mismo nombre y tipo. Revisá el listado antes de volver a crearlo.'
+          : 'No encontramos contenido con el mismo nombre y tipo. Podés volver a intentarlo.'
+      );
+
+      onChecked(attempted.projectId);
+      creation.reset();
+    } catch {
+      setCheckError(true);
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -91,6 +144,9 @@ export function ProductionForm({
 
     creation.reset();
     setErrors({});
+    setCheckMessage(undefined);
+    setCheckError(false);
+    setPossibleDuplicate(false);
 
     const result = createProductionSchema.safeParse({
       projectId: selectedProjectId,
@@ -291,7 +347,11 @@ export function ProductionForm({
           >
             <Plus aria-hidden="true" />
 
-            {creation.isPending ? 'Creando contenido...' : 'Crear contenido'}
+            {creation.isPending
+              ? 'Creando contenido...'
+              : possibleDuplicate
+                ? 'Crear de todos modos'
+                : 'Crear contenido'}
           </Button>
         </fieldset>
       </form>
@@ -303,9 +363,33 @@ export function ProductionForm({
       )}
 
       {creation.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          No se pudo confirmar la creación del contenido. Actualizá el listado
-          antes de volver a intentarlo.
+        <div className="space-y-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5">
+          <p role="alert" className="text-xs text-warning">
+            No se pudo confirmar la creación del contenido. Comprobá el listado
+            antes de volver a intentarlo.
+          </p>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={checking}
+            onClick={() => void handleCheckExisting()}
+          >
+            {checking ? 'Comprobando...' : 'Comprobar contenidos'}
+          </Button>
+
+          {checkError && (
+            <p role="alert" className="text-xs text-destructive">
+              No pudimos comprobar los contenidos. Intentá de nuevo.
+            </p>
+          )}
+        </div>
+      )}
+
+      {checkMessage && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {checkMessage}
         </p>
       )}
     </section>

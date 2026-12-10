@@ -199,6 +199,24 @@ describe('Projects and Productions navigation', () => {
   }
 
   async function findProductionForm() {
+    await screen.findByRole('heading', {
+      name: 'Contenido',
+      level: 1
+    });
+
+    if (!screen.queryByRole('region', { name: 'Crear contenido' })) {
+      const trigger = await screen.findByRole('button', {
+        name: 'Crear contenido',
+        expanded: false
+      });
+
+      await waitFor(() => {
+        expect(trigger).toBeEnabled();
+      });
+
+      await userEvent.setup().click(trigger);
+    }
+
     const form = within(
       await screen.findByRole('region', {
         name: 'Crear contenido'
@@ -397,13 +415,28 @@ describe('Projects and Productions navigation', () => {
   it('supports direct access with a valid project context', async () => {
     renderRouter(`/productions?projectId=${project.id}&intent=create`);
 
-    const form = await findProductionForm();
-
-    expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
-      project.id
+    const form = within(
+      await screen.findByRole('region', {
+        name: 'Crear contenido'
+      })
     );
 
-    expect(form.getByLabelText('Proyecto')).toHaveValue(project.id);
+    expect(
+      screen.getByRole('button', {
+        name: 'Crear contenido',
+        expanded: true
+      })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(form.getByLabelText('Proyecto')).toBeEnabled();
+
+      expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
+        project.id
+      );
+
+      expect(form.getByLabelText('Proyecto')).toHaveValue(project.id);
+    });
 
     await waitFor(() => {
       expect(

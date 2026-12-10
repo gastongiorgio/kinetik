@@ -1,5 +1,6 @@
 import type { Project } from '@kinetik/contracts';
-import { Clapperboard, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Clapperboard, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import type { useProductions } from '../hooks/use-productions';
@@ -21,6 +22,11 @@ interface ProductionListProps {
   onFilterChange: (projectId: string) => void;
   onSelect: (id: string | null) => void;
   onOpenEditor?: (id: string) => void;
+  creationOpen: boolean;
+  canCreate: boolean;
+  onToggleCreation: () => void;
+  onCloseCreation: () => void;
+  creationPanel: ReactNode;
 }
 
 export function ProductionList({
@@ -31,12 +37,64 @@ export function ProductionList({
   selectedId,
   onFilterChange,
   onSelect,
-  onOpenEditor
+  onOpenEditor,
+  creationOpen,
+  canCreate,
+  onToggleCreation,
+  onCloseCreation,
+  creationPanel
 }: ProductionListProps) {
+  const creationActionRef = useRef<HTMLDivElement>(null);
+  const creationTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!creationOpen) {
+      return;
+    }
+
+    function handleOutsideClick(event: PointerEvent) {
+      const action = creationActionRef.current;
+
+      if (
+        action &&
+        event.target instanceof Node &&
+        !action.contains(event.target)
+      ) {
+        onCloseCreation();
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
+
+      const restoreFocus = creationActionRef.current?.contains(
+        document.activeElement
+      );
+
+      onCloseCreation();
+
+      if (restoreFocus) {
+        creationTriggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', handleOutsideClick, true);
+
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick, true);
+
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [creationOpen, onCloseCreation]);
+
   return (
     <section
       aria-labelledby="productions-list-heading"
-      className="kinetik-workspace-list"
+      className="kinetik-workspace-list desktop:flex-1"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -54,16 +112,35 @@ export function ProductionList({
           )}
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={productions.isFetching}
-          onClick={() => void productions.refetch()}
+        <div
+          ref={creationActionRef}
+          className={
+            creationOpen
+              ? 'relative min-w-0 w-full desktop:w-auto'
+              : 'relative min-w-0'
+          }
         >
-          <RefreshCw aria-hidden="true" />
-          Actualizar
-        </Button>
+          <Button
+            ref={creationTriggerRef}
+            type="button"
+            size="sm"
+            disabled={!creationOpen && !canCreate}
+            aria-expanded={creationOpen}
+            aria-controls="production-creation-panel"
+            onClick={onToggleCreation}
+          >
+            <Plus aria-hidden="true" />
+            Crear contenido
+          </Button>
+
+          <div
+            id="production-creation-panel"
+            hidden={!creationOpen}
+            className="mt-2 w-full desktop:absolute desktop:top-full desktop:right-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-[22rem] desktop:overflow-y-auto desktop:rounded-xl desktop:shadow-xl"
+          >
+            {creationPanel}
+          </div>
+        </div>
       </div>
 
       <div className="workspace-panel flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
@@ -91,6 +168,12 @@ export function ProductionList({
           ))}
         </select>
       </div>
+
+      {!creationOpen && projectsAvailable && !canCreate && (
+        <p className="text-xs text-muted-foreground">
+          Necesitás un proyecto activo para empezar a crear contenido.
+        </p>
+      )}
 
       {selectedId === null && (
         <p className="text-xs text-muted-foreground">

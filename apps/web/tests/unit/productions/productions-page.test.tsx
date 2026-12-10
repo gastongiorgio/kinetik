@@ -212,6 +212,24 @@ describe('ProductionsPage', () => {
   }
 
   async function findCreationForm() {
+    await screen.findByRole('heading', {
+      name: 'Contenido',
+      level: 1
+    });
+
+    if (!screen.queryByRole('region', { name: 'Crear contenido' })) {
+      const trigger = await screen.findByRole('button', {
+        name: 'Crear contenido',
+        expanded: false
+      });
+
+      await waitFor(() => {
+        expect(trigger).toBeEnabled();
+      });
+
+      await userEvent.setup().click(trigger);
+    }
+
     const form = screen.getByRole('region', {
       name: 'Crear contenido'
     });
@@ -245,6 +263,248 @@ describe('ProductionsPage', () => {
 
     return within(details);
   }
+
+  it('keeps creation hidden until requested and preserves form values', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi();
+
+    renderPage();
+
+    await screen.findByRole('heading', {
+      name: production.name
+    });
+
+    expect(
+      screen.queryByRole('region', { name: 'Crear contenido' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', { name: 'Actualizar' })
+    ).not.toBeInTheDocument();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      'Contenido pendiente'
+    );
+
+    await user.click(form.getByRole('radio', { name: 'Historia' }));
+
+    const close = screen.getByRole('button', {
+      name: 'Crear contenido',
+      expanded: true
+    });
+
+    expect(close).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(close);
+
+    expect(
+      screen.queryByRole('region', { name: 'Crear contenido' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Crear contenido' })
+    ).toHaveAttribute('aria-expanded', 'false');
+
+    const reopened = await findCreationForm();
+
+    expect(reopened.getByLabelText('Proyecto')).toHaveValue(project.id);
+
+    expect(reopened.getByRole('textbox', { name: 'Nombre' })).toHaveValue(
+      'Contenido pendiente'
+    );
+
+    expect(reopened.getByRole('radio', { name: 'Historia' })).toBeChecked();
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('dismisses the creation overlay without losing its values', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi();
+
+    renderPage();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    const input = form.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    await user.type(input, 'Contenido sin terminar');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Crear contenido',
+        expanded: true
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('region', {
+        name: 'Mis contenidos'
+      })
+    );
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Crear contenido'
+      })
+    ).not.toBeInTheDocument();
+
+    const reopened = await findCreationForm();
+
+    const reopenedInput = reopened.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    expect(reopenedInput).toHaveValue('Contenido sin terminar');
+
+    await user.click(reopenedInput);
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Crear contenido'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Crear contenido',
+        expanded: false
+      })
+    ).toHaveFocus();
+
+    const restored = await findCreationForm();
+
+    expect(
+      restored.getByRole('textbox', {
+        name: 'Nombre'
+      })
+    ).toHaveValue('Contenido sin terminar');
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('requires checking existing content after an uncertain creation', async () => {
+    const user = userEvent.setup();
+    const { post, get, controls } = mockApi();
+
+    post.mockRejectedValueOnce(new Error('Creation failed'));
+
+    renderPage();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      production.name
+    );
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    expect(
+      await form.findByText(/No se pudo confirmar la creación/)
+    ).toBeInTheDocument();
+
+    expect(
+      form.getByRole('button', { name: 'Crear contenido' })
+    ).toBeDisabled();
+
+    controls.failList = true;
+
+    await user.click(
+      form.getByRole('button', { name: 'Comprobar contenidos' })
+    );
+
+    expect(
+      await form.findByText(/No pudimos comprobar los contenidos/)
+    ).toBeInTheDocument();
+
+    expect(
+      form.getByRole('button', { name: 'Crear contenido' })
+    ).toBeDisabled();
+
+    controls.failList = false;
+
+    await user.click(
+      form.getByRole('button', { name: 'Comprobar contenidos' })
+    );
+
+    expect(
+      await form.findByText(/Encontramos contenido con el mismo nombre y tipo/)
+    ).toBeInTheDocument();
+
+    expect(
+      form.getByRole('button', { name: 'Crear de todos modos' })
+    ).toBeEnabled();
+
+    expect(form.getByRole('textbox', { name: 'Nombre' })).toHaveValue(
+      production.name
+    );
+
+    expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
+      project.id
+    );
+
+    expect(get).toHaveBeenCalledWith(
+      '/productions',
+      expect.objectContaining({
+        params: { projectId: project.id }
+      })
+    );
+
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows retrying creation when no matching content is found', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi([]);
+
+    post.mockRejectedValueOnce(new Error('Creation failed'));
+
+    renderPage();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      'Historia nueva'
+    );
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    await user.click(
+      await form.findByRole('button', { name: 'Comprobar contenidos' })
+    );
+
+    expect(
+      await form.findByText(/No encontramos contenido con el mismo nombre/)
+    ).toBeInTheDocument();
+
+    expect(post).toHaveBeenCalledTimes(1);
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    expect(
+      await form.findByText('Contenido creado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(post).toHaveBeenCalledTimes(2);
+
+    expect(localStorage.getItem(storageKey)).toBe(newProductionId);
+  });
 
   it('shows loading states while retrieving data', () => {
     vi.spyOn(apiClient, 'get').mockImplementation(
@@ -281,7 +541,7 @@ describe('ProductionsPage', () => {
 
     expect(
       await screen.findByText(
-        'Necesitás un proyecto activo para crear contenido.'
+        'Necesitás un proyecto activo para empezar a crear contenido.'
       )
     ).toBeInTheDocument();
 
@@ -1016,12 +1276,16 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    const form = await findCreationForm();
+    await screen.findByRole('heading', {
+      name: production.name
+    });
 
     await user.selectOptions(
       screen.getByLabelText('Filtrar por proyecto'),
       archivedProject.id
     );
+
+    const form = await findCreationForm();
 
     await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
 
