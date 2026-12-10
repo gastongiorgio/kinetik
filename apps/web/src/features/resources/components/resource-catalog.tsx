@@ -1,8 +1,9 @@
 import type { MediaAsset, MediaType, Project } from '@kinetik/contracts';
 
-import { Check, Film, Images, Music } from 'lucide-react';
+import { Film, Images, Music } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { SelectableCard } from '@/components/ui/selectable-card';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 import { cn } from '@/lib/utils';
 
@@ -23,17 +24,18 @@ interface ResourceCatalogProps {
   mediaType: MediaType | '';
   search: string;
   selectedId: string | null;
+  selectionLocked: boolean;
   onProjectChange: (id: string) => void;
   onMediaTypeChange: (type: MediaType | '') => void;
   onSearchChange: (search: string) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
 }
 
 function ResourceThumbnail({ asset }: { asset: MediaAsset }) {
   const { metadata } = asset.file;
 
   return (
-    <div className="flex aspect-[4/3] w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-canvas">
+    <div className="flex aspect-4/3 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-canvas">
       {metadata.mediaType === 'IMAGE' ? (
         <img
           src={getMediaAssetContentUrl(asset.id)}
@@ -58,6 +60,7 @@ export function ResourceCatalog({
   mediaType,
   search,
   selectedId,
+  selectionLocked,
   onProjectChange,
   onMediaTypeChange,
   onSearchChange,
@@ -96,6 +99,7 @@ export function ResourceCatalog({
             type="search"
             maxLength={120}
             value={search}
+            disabled={selectionLocked}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Nombre o archivo original"
             className={cn(resourceFieldClassName, 'px-2 py-1.5 text-xs')}
@@ -113,7 +117,7 @@ export function ResourceCatalog({
           <select
             id="resource-project-filter"
             value={projectId}
-            disabled={!projectsAvailable}
+            disabled={!projectsAvailable || selectionLocked}
             onChange={(event) => onProjectChange(event.target.value)}
             className={cn(resourceFieldClassName, 'px-2 py-1.5 text-xs')}
           >
@@ -136,6 +140,7 @@ export function ResourceCatalog({
           <select
             id="resource-type-filter"
             value={mediaType}
+            disabled={selectionLocked}
             onChange={(event) => {
               const value = event.target.value;
 
@@ -187,66 +192,69 @@ export function ResourceCatalog({
           Cargando recursos...
         </p>
       ) : resources.data.length === 0 ? (
-        <div className="space-y-3 rounded-xl border border-dashed bg-card p-8 text-center">
-          <Images
-            aria-hidden="true"
-            className="mx-auto size-9 text-muted-foreground"
-          />
+        <div
+          className="kinetik-workspace-items auto-rows-max"
+          onClick={() => {
+            if (!selectionLocked) {
+              onSelect(null);
+            }
+          }}
+        >
+          <div className="space-y-3 rounded-xl border border-dashed bg-card p-8 text-center">
+            <Images
+              aria-hidden="true"
+              className="mx-auto size-9 text-muted-foreground"
+            />
 
-          <h3 className="font-semibold">No hay recursos para mostrar</h3>
+            <h3 className="font-semibold">No hay recursos para mostrar</h3>
 
-          <p className="text-sm text-muted-foreground">
-            Importá un archivo multimedia o cambiá los filtros.
-          </p>
+            <p className="text-sm text-muted-foreground">
+              Importá un archivo multimedia o cambiá los filtros.
+            </p>
+          </div>
         </div>
       ) : (
-        <div className="kinetik-workspace-items">
+        <div
+          className="kinetik-workspace-items auto-rows-max"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !selectionLocked) {
+              onSelect(null);
+            }
+          }}
+        >
           {resources.data.map((asset) => {
             const selected = selectedId === asset.id;
 
             return (
-              <article
+              <SelectableCard
                 key={asset.id}
-                className={cn(
-                  'workspace-panel min-w-0 rounded-lg border bg-card p-2',
-                  selected && 'workspace-selected'
-                )}
+                label={`Seleccionar ${asset.name}`}
+                selected={selected}
+                disabled={selectionLocked}
+                onSelect={() => onSelect(selected ? null : asset.id)}
+                selectionDescription={asset.name}
+                className="p-2"
               >
-                <button
-                  type="button"
-                  aria-label={`Seleccionar ${asset.name}`}
-                  aria-pressed={selected}
-                  onClick={() => onSelect(asset.id)}
-                  className="flex w-full items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <div className="flex min-w-0 items-center gap-2">
                   <ResourceThumbnail asset={asset} />
 
-                  <div className="flex min-w-0 flex-1 items-start gap-1">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h3 className="text-xs font-semibold wrap-break-word">
-                        {asset.name}
-                      </h3>
+                  <div className="min-w-0 flex-1 space-y-1 pr-5">
+                    <h3 className="line-clamp-2 h-8 text-xs leading-4 font-semibold wrap-break-word">
+                      {asset.name}
+                    </h3>
 
-                      <p className="text-xs text-muted-foreground">
-                        {mediaTypeLabels[asset.file.metadata.mediaType]} ·{' '}
-                        {asset.file.metadata.format} ·{' '}
-                        {formatResourceSize(asset.file.sizeBytes)}
-                      </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {mediaTypeLabels[asset.file.metadata.mediaType]} ·{' '}
+                      {asset.file.metadata.format} ·{' '}
+                      {formatResourceSize(asset.file.sizeBytes)}
+                    </p>
 
-                      <p className="text-xs wrap-break-word text-muted-foreground">
-                        {getResourceScopeLabel(asset.scope, projects)}
-                      </p>
-                    </div>
-
-                    {selected && (
-                      <Check
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-primary"
-                      />
-                    )}
+                    <p className="truncate text-xs text-muted-foreground">
+                      {getResourceScopeLabel(asset.scope, projects)}
+                    </p>
                   </div>
-                </button>
-              </article>
+                </div>
+              </SelectableCard>
             );
           })}
         </div>

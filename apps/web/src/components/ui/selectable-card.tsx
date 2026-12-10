@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 interface SelectableCardProps {
   label: string;
   selected: boolean;
+  disabled?: boolean;
   onSelect: () => void;
   children: ReactNode;
   actions?: ReactNode;
@@ -17,6 +18,7 @@ interface SelectableCardProps {
 export function SelectableCard({
   label,
   selected,
+  disabled = false,
   onSelect,
   children,
   actions,
@@ -37,9 +39,10 @@ export function SelectableCard({
         type="button"
         aria-label={label}
         aria-pressed={selected}
+        disabled={disabled}
         title={selectionDescription}
         onClick={onSelect}
-        className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] outline-none transition-shadow hover:ring-1 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute inset-0 z-10 cursor-pointer disabled:cursor-default rounded-[inherit] outline-none transition-shadow hover:ring-1 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring"
       />
 
       {selected && (

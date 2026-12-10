@@ -25,7 +25,7 @@ interface ResourceDetailsProps {
   id: string;
   projects: Project[];
   projectsAvailable: boolean;
-  onClear: () => void;
+
   onDeletionStarted: (id: string) => void;
   onDeleted: (id: string) => void;
 }
@@ -235,7 +235,7 @@ export function ResourceDetails({
   id,
   projects,
   projectsAvailable,
-  onClear,
+
   onDeletionStarted,
   onDeleted
 }: ResourceDetailsProps) {
@@ -310,16 +310,6 @@ export function ResourceDetails({
         <h2 id="resource-details-heading" className="font-semibold">
           Recurso seleccionado
         </h2>
-
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={deletion.isPending}
-          onClick={onClear}
-        >
-          Quitar selección
-        </Button>
       </div>
 
       {resource.isError ? (

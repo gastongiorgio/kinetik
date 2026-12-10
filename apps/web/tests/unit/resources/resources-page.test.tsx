@@ -343,6 +343,239 @@ describe('ResourcesPage', () => {
     });
   }
 
+  it('toggles resource selection without interfering with preview controls', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const first = await screen.findByRole('button', {
+      name: `Seleccionar ${asset.name}`
+    });
+
+    const second = screen.getByRole('button', {
+      name: `Seleccionar ${videoAsset.name}`
+    });
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(second);
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    const preview = await screen.findByLabelText(`Video de ${videoAsset.name}`);
+
+    await user.click(preview);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Quitar selección'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Ningún recurso seleccionado')).toBeInTheDocument();
+
+    await user.click(first);
+
+    const grid = first.closest('.kinetik-workspace-items');
+
+    if (!grid) {
+      throw new Error('Resource list not found.');
+    }
+
+    await user.click(grid);
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('locks resource selection and filters while deletion is pending', async () => {
+    const user = userEvent.setup();
+    const api = mockApi();
+
+    let finishDeletion: () => void = () => {};
+
+    const pendingDeletion = new Promise<void>((resolve) => {
+      finishDeletion = resolve;
+    });
+
+    api.remove.mockImplementationOnce(async () => {
+      await pendingDeletion;
+      throw new Error('File is locked');
+    });
+
+    renderPage();
+
+    const confirmation = await openDeletion(user);
+
+    await within(confirmation).findByText('Borradores afectados: 1');
+
+    await user.click(
+      within(confirmation).getByRole('button', {
+        name: 'Confirmar eliminación'
+      })
+    );
+
+    const first = screen.getByRole('button', {
+      name: `Seleccionar ${asset.name}`
+    });
+
+    const second = screen.getByRole('button', {
+      name: `Seleccionar ${videoAsset.name}`
+    });
+
+    try {
+      await waitFor(() => expect(first).toBeDisabled());
+
+      expect(second).toBeDisabled();
+
+      expect(screen.getByLabelText('Buscar recursos')).toBeDisabled();
+
+      expect(screen.getByLabelText('Tipo de recurso')).toBeDisabled();
+
+      expect(
+        screen.getByLabelText('Biblioteca', { exact: true })
+      ).toBeDisabled();
+
+      await user.click(second);
+
+      expect(first).toHaveAttribute('aria-pressed', 'true');
+      expect(second).toHaveAttribute('aria-pressed', 'false');
+
+      const grid = first.closest('.kinetik-workspace-items');
+
+      if (!grid) {
+        throw new Error('Resource list not found.');
+      }
+
+      await user.click(grid);
+
+      expect(first).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      await act(async () => {
+        finishDeletion();
+      });
+    }
+
+    await waitFor(() => expect(second).toBeEnabled());
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+
+    expect(api.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears a recovered resource when the library is empty', async () => {
+    const user = userEvent.setup();
+
+    localStorage.setItem(recoveryKey, asset.id);
+
+    mockApi([pendingAsset]);
+    renderPage();
+
+    await screen.findByText('No hay recursos para mostrar');
+
+    await user.click(screen.getByText('Recuperar un recurso por ID'));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Consultar por ID'
+      })
+    );
+
+    await screen.findByText(/Eliminación pendiente\. El recurso/);
+
+    await user.click(screen.getByText('No hay recursos para mostrar'));
+
+    expect(screen.getByText('Ningún recurso seleccionado')).toBeInTheDocument();
+
+    expect(localStorage.getItem(recoveryKey)).toBe(asset.id);
+  });
+
+  it('dismisses action panels without losing form values', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const trigger = screen.getByText('Recuperar un recurso por ID');
+    const panel = trigger.closest('details');
+
+    await user.click(trigger);
+
+    expect(panel).toHaveAttribute('open');
+
+    const recoveryInput = screen.getByLabelText('Identificador del recurso');
+
+    await user.type(recoveryInput, asset.id);
+
+    expect(panel).toHaveAttribute('open');
+
+    await user.click(screen.getByRole('heading', { name: 'Tus recursos' }));
+
+    expect(panel).not.toHaveAttribute('open');
+
+    await user.click(trigger);
+
+    expect(panel).toHaveAttribute('open');
+    expect(recoveryInput).toHaveValue(asset.id);
+
+    await user.click(recoveryInput);
+    await user.keyboard('{Escape}');
+
+    expect(panel).not.toHaveAttribute('open');
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+
+    expect(panel).toHaveAttribute('open');
+
+    await user.click(trigger);
+
+    expect(panel).not.toHaveAttribute('open');
+  });
+
+  it('keeps only one action panel open at a time', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const importTrigger = screen.getByText('Importar recurso', {
+      exact: true
+    });
+
+    const recoveryTrigger = screen.getByText('Recuperar un recurso por ID');
+
+    const importPanel = importTrigger.closest('details');
+    const recoveryPanel = recoveryTrigger.closest('details');
+
+    await user.click(importTrigger);
+
+    expect(importPanel).toHaveAttribute('open');
+    expect(recoveryPanel).not.toHaveAttribute('open');
+
+    await user.click(recoveryTrigger);
+
+    expect(importPanel).not.toHaveAttribute('open');
+    expect(recoveryPanel).toHaveAttribute('open');
+
+    await user.click(importTrigger);
+
+    expect(importPanel).toHaveAttribute('open');
+    expect(recoveryPanel).not.toHaveAttribute('open');
+  });
+
   it('shows the global library by default', async () => {
     mockApi();
     renderPage();

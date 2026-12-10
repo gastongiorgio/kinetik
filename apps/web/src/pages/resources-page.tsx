@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 
 import {
   mediaAssetSchema,
@@ -11,7 +12,10 @@ import { Plus, Search, Images } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 import { useProjects } from '@/features/projects/hooks/use-projects';
-import { useMediaAssets } from '@/features/resources/hooks/use-resources';
+import {
+  resourceKeys,
+  useMediaAssets
+} from '@/features/resources/hooks/use-resources';
 import { ResourceImportForm } from '@/features/resources/components/resource-import-form';
 import { ResourceCatalog } from '@/features/resources/components/resource-catalog';
 import { ResourceDetails } from '@/features/resources/components/resource-details';
@@ -51,6 +55,69 @@ function forgetDeletion(id: string): void {
 
 export function ResourcesPage() {
   const projects = useProjects();
+  const actionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function getOpenPanel() {
+      return actionsRef.current?.querySelector<HTMLDetailsElement>(
+        'details[name="resource-actions"][open]'
+      );
+    }
+
+    function handleOutsideClick(event: PointerEvent) {
+      const panel = getOpenPanel();
+
+      if (
+        panel &&
+        event.target instanceof Node &&
+        !panel.contains(event.target)
+      ) {
+        panel.open = false;
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
+
+      const panel = getOpenPanel();
+
+      if (!panel) {
+        return;
+      }
+
+      const restoreFocus = panel.contains(document.activeElement);
+
+      panel.open = false;
+
+      if (restoreFocus) {
+        panel.querySelector('summary')?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', handleOutsideClick, true);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick, true);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+  const queryClient = useQueryClient();
+
+  const selectionLocked =
+    useIsMutating({
+      mutationKey: resourceKeys.deletionMutation()
+    }) > 0;
+
+  function isSelectionLocked() {
+    return (
+      queryClient.isMutating({
+        mutationKey: resourceKeys.deletionMutation()
+      }) > 0
+    );
+  }
 
   const [projectId, setProjectId] = useState('');
   const [mediaType, setMediaType] = useState<MediaType | ''>('');
@@ -78,7 +145,16 @@ export function ResourcesPage() {
     search: search.trim() || undefined
   });
 
+  function selectResource(id: string | null) {
+    if (!isSelectionLocked()) {
+      setSelectedId(id);
+    }
+  }
+
   function handleImported(asset: MediaAsset) {
+    if (isSelectionLocked()) {
+      return;
+    }
     setProjectId(asset.scope.type === 'GLOBAL' ? '' : asset.scope.projectId);
     setMediaType('');
     setSearch('');
@@ -98,6 +174,9 @@ export function ResourcesPage() {
   }
 
   function recoverResource() {
+    if (isSelectionLocked()) {
+      return;
+    }
     const result = mediaAssetSchema.shape.id.safeParse(recoveryId.trim());
 
     if (!result.success) {
@@ -150,8 +229,14 @@ export function ResourcesPage() {
         </p>
       ) : null}
 
-      <div className="flex shrink-0 flex-wrap items-start gap-2">
-        <details className="group relative min-w-0 desktop:w-auto">
+      <div
+        ref={actionsRef}
+        className="flex shrink-0 flex-wrap items-start gap-2"
+      >
+        <details
+          name="resource-actions"
+          className="group relative min-w-0 desktop:w-auto"
+        >
           <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-primary/50 bg-primary px-3 text-xs font-medium text-primary-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <Plus aria-hidden="true" className="size-4" />
             Importar recurso
@@ -170,7 +255,10 @@ export function ResourcesPage() {
           </div>
         </details>
 
-        <details className="group relative min-w-0 desktop:w-auto">
+        <details
+          name="resource-actions"
+          className="group relative min-w-0 desktop:w-auto"
+        >
           <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-input/70 bg-field-surface px-3 text-xs font-medium outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <Search aria-hidden="true" className="size-3.5" />
             Recuperar un recurso por ID
@@ -205,6 +293,7 @@ export function ResourcesPage() {
                 type="button"
                 size="sm"
                 variant="outline"
+                disabled={selectionLocked}
                 onClick={recoverResource}
                 className="w-full"
               >
@@ -230,13 +319,16 @@ export function ResourcesPage() {
           mediaType={mediaType}
           search={search}
           selectedId={selectedId}
+          selectionLocked={selectionLocked}
           onProjectChange={(id) => {
+            if (isSelectionLocked()) return;
+
             setProjectId(id);
             setSelectedId(null);
           }}
           onMediaTypeChange={setMediaType}
           onSearchChange={setSearch}
-          onSelect={setSelectedId}
+          onSelect={selectResource}
         />
 
         <div className="min-w-0 desktop:min-h-0">
@@ -246,7 +338,7 @@ export function ResourcesPage() {
               id={selectedId}
               projects={availableProjects}
               projectsAvailable={projectsAvailable}
-              onClear={() => setSelectedId(null)}
+
               onDeletionStarted={handleDeletionStarted}
               onDeleted={handleDeleted}
             />
