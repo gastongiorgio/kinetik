@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, Pencil, X } from 'lucide-react';
 
 import {
   compositionCanvasSchema,
@@ -53,6 +54,21 @@ const canvasPresets = [
 const dimensionFieldClassName =
   'h-8 w-full min-w-0 rounded-md border border-input bg-field-surface px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 
+type CanvasDimension = 'width' | 'height';
+
+const canvasDimensions = [
+  {
+    id: 'width',
+    label: 'Ancho (px)',
+    action: 'ancho'
+  },
+  {
+    id: 'height',
+    label: 'Alto (px)',
+    action: 'alto'
+  }
+] as const;
+
 function CanvasDimensionsForm({
   canvas,
   canEdit,
@@ -62,29 +78,80 @@ function CanvasDimensionsForm({
   canEdit: boolean;
   onResize: (width: number, height: number) => void;
 }) {
-  const [width, setWidth] = useState(String(canvas.width));
-  const [height, setHeight] = useState(String(canvas.height));
+  const [editing, setEditing] = useState<CanvasDimension | null>(null);
 
-  const [preset, setPreset] = useState<string>(
-    canvasPresets.find(
-      (item) => item.width === canvas.width && item.height === canvas.height
-    )?.id ?? 'custom'
-  );
-
+  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const hasChanges =
-    Number(width) !== canvas.width || Number(height) !== canvas.height;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const widthButtonRef = useRef<HTMLButtonElement>(null);
+  const heightButtonRef = useRef<HTMLButtonElement>(null);
+
+  const restoreFocus = useRef<CanvasDimension | null>(null);
+
+  const matchingPreset = canvasPresets.find(
+    (item) => item.width === canvas.width && item.height === canvas.height
+  );
+
+  const preset = editing ? 'custom' : (matchingPreset?.id ?? 'custom');
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+
+    if (restoreFocus.current) {
+      const target = restoreFocus.current;
+
+      restoreFocus.current = null;
+
+      if (target === 'width') {
+        widthButtonRef.current?.focus();
+      } else {
+        heightButtonRef.current?.focus();
+      }
+    }
+  }, [editing]);
+
+  function startEditing(dimension: CanvasDimension) {
+    if (!canEdit) {
+      return;
+    }
+
+    setDraft(String(canvas[dimension]));
+    setError(null);
+    setEditing(dimension);
+  }
+
+  function finishEditing() {
+    restoreFocus.current = editing;
+    setError(null);
+    setEditing(null);
+  }
 
   function selectPreset(id: string) {
-    setPreset(id);
-    setError(null);
+    if (!canEdit) {
+      return;
+    }
+
+    if (id === 'custom') {
+      startEditing('width');
+      return;
+    }
 
     const selected = canvasPresets.find((item) => item.id === id);
 
-    if (selected && canEdit) {
-      setWidth(String(selected.width));
-      setHeight(String(selected.height));
+    if (!selected) {
+      return;
+    }
+
+    restoreFocus.current = null;
+    setEditing(null);
+    setError(null);
+
+    if (selected.width !== canvas.width || selected.height !== canvas.height) {
       onResize(selected.width, selected.height);
     }
   }
@@ -92,25 +159,36 @@ function CanvasDimensionsForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!canEdit || !hasChanges) {
+    if (!canEdit || !editing) {
       return;
     }
+
+    const value = Number(draft);
 
     const result = compositionCanvasSchema.safeParse({
       ...canvas,
-      width: Number(width),
-      height: Number(height)
+      [editing]: value
     });
 
-    if (!result.success) {
+    if (
+      !/^\d+$/.test(draft.trim()) ||
+      !Number.isSafeInteger(value) ||
+      !result.success
+    ) {
       setError('Ingresá dimensiones expresadas en números enteros positivos.');
 
+      inputRef.current?.focus();
       return;
     }
 
-    setError(null);
+    finishEditing();
 
-    onResize(result.data.width, result.data.height);
+    if (
+      result.data.width !== canvas.width ||
+      result.data.height !== canvas.height
+    ) {
+      onResize(result.data.width, result.data.height);
+    }
   }
 
   return (
@@ -149,70 +227,105 @@ function CanvasDimensionsForm({
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div className="min-w-0 space-y-1">
-            <label
-              htmlFor="editor-canvas-width"
-              className="text-xs text-muted-foreground"
-            >
-              Ancho (px)
-            </label>
+        <div
+          className={
+            editing ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'
+          }
+        >
+          {canvasDimensions.map((dimension) => (
+            <div key={dimension.id} className="min-w-0 space-y-1">
+              <p
+                id={`editor-canvas-${dimension.id}-label`}
+                className="text-xs text-muted-foreground"
+              >
+                {dimension.label}
+              </p>
 
-            <input
-              id="editor-canvas-width"
-              type="number"
-              min={1}
-              step={1}
-              value={width}
-              aria-invalid={Boolean(error)}
-              onChange={(event) => {
-                setWidth(event.target.value);
-                setPreset('custom');
-                setError(null);
-              }}
-              className={dimensionFieldClassName}
-            />
-          </div>
+              {editing === dimension.id ? (
+                <div className="flex min-w-0 items-center gap-1">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    inputMode="numeric"
+                    aria-labelledby={`editor-canvas-${dimension.id}-label`}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={
+                      error ? 'editor-canvas-dimension-error' : undefined
+                    }
+                    value={draft}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      setError(null);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        finishEditing();
+                      }
+                    }}
+                    className={dimensionFieldClassName}
+                  />
 
-          <div className="min-w-0 space-y-1">
-            <label
-              htmlFor="editor-canvas-height"
-              className="text-xs text-muted-foreground"
-            >
-              Alto (px)
-            </label>
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Guardar ${dimension.action}`}
+                    title={`Guardar ${dimension.action} (Enter)`}
+                    className="shrink-0 text-success hover:text-success"
+                  >
+                    <Check aria-hidden="true" />
+                  </Button>
 
-            <input
-              id="editor-canvas-height"
-              type="number"
-              min={1}
-              step={1}
-              value={height}
-              aria-invalid={Boolean(error)}
-              onChange={(event) => {
-                setHeight(event.target.value);
-                setPreset('custom');
-                setError(null);
-              }}
-              className={dimensionFieldClassName}
-            />
-          </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Cancelar edición del ${dimension.action}`}
+                    title="Cancelar (Escape)"
+                    onClick={finishEditing}
+                    className="shrink-0 text-muted-foreground"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex min-w-0 items-center gap-1">
+                  <span className="text-sm font-medium tabular-nums">
+                    {canvas[dimension.id]}
+                  </span>
+
+                  <Button
+                    ref={
+                      dimension.id === 'width'
+                        ? widthButtonRef
+                        : heightButtonRef
+                    }
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canEdit}
+                    aria-label={`Editar ${dimension.action}`}
+                    title={`Editar ${dimension.action}`}
+                    onClick={() => startEditing(dimension.id)}
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                  >
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
-
-        {preset === 'custom' && (
-          <Button
-            type="submit"
-            size="sm"
-            className="w-full"
-            disabled={!canEdit || !hasChanges}
-          >
-            Aplicar dimensiones
-          </Button>
-        )}
       </fieldset>
 
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p
+          id="editor-canvas-dimension-error"
+          role="alert"
+          className="text-xs text-destructive"
+        >
           {error}
         </p>
       )}
@@ -234,13 +347,22 @@ export function EditorPropertiesPanel({
   onResizeCanvas,
   onClearSelection
 }: EditorPropertiesPanelProps) {
+  const panelTitle = selectedElement
+    ? {
+        TEXT: 'Ajustes del texto',
+        IMAGE: 'Ajustes de la imagen',
+        VIDEO: 'Ajustes del video',
+        SHAPE: 'Ajustes de la forma'
+      }[selectedElement.type]
+    : 'Ajustes del lienzo';
+
   return (
     <section
       aria-label="Propiedades de selección"
       className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-l desktop:bg-transparent"
     >
       <header className="shrink-0 px-3 py-2">
-        <h2 className="text-[0.8125rem] font-semibold">Propiedades</h2>
+        <h2 className="text-[0.8125rem] font-semibold">{panelTitle}</h2>
       </header>
 
       <div className="space-y-4 p-4 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
@@ -310,12 +432,7 @@ export function EditorPropertiesPanel({
           </>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              Ningún elemento seleccionado.
-            </p>
-
             <CanvasDimensionsForm
-              key={`${composition.canvas.width}:${composition.canvas.height}`}
               canvas={composition.canvas}
               canEdit={canEdit}
               onResize={onResizeCanvas}

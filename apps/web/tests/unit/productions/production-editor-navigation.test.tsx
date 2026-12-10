@@ -652,7 +652,7 @@ describe('Production editor navigation', () => {
     );
 
     expect(
-      properties.getByText('Ningún elemento seleccionado.')
+      properties.getByRole('heading', { name: 'Ajustes del lienzo' })
     ).toBeInTheDocument();
 
     expect(

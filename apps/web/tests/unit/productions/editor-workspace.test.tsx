@@ -588,22 +588,40 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
+    expect(
+      screen.queryByRole('textbox', { name: 'Ancho (px)' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Alto (px)' })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Editar ancho' }));
+
     const width = screen.getByLabelText('Ancho (px)');
-    const height = screen.getByLabelText('Alto (px)');
+
+    expect(width).toHaveFocus();
 
     await user.clear(width);
     await user.type(width, '1200');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1350'
+    );
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Editar alto' }));
+
+    const height = screen.getByLabelText('Alto (px)');
 
     await user.clear(height);
     await user.type(height, '1600');
 
-    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('custom');
+    await user.click(screen.getByRole('button', { name: 'Guardar alto' }));
 
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Aplicar dimensiones'
-      })
-    );
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('custom');
 
     expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
       '1200 / 1600'
@@ -631,6 +649,8 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
+    await user.click(screen.getByRole('button', { name: 'Editar ancho' }));
+
     const width = screen.getByLabelText('Ancho (px)');
 
     for (const value of ['0', '-1', '1080.5', '']) {
@@ -640,7 +660,7 @@ describe('EditorWorkspace', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Aplicar dimensiones'
+          name: 'Guardar ancho'
         })
       );
 
@@ -656,14 +676,103 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('cancels independent dimension edits without changing the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await user.click(screen.getByRole('button', { name: 'Editar ancho' }));
+
+    const width = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    expect(width).toHaveFocus();
+    expect(width.selectionStart).toBe(0);
+    expect(width.selectionEnd).toBe(4);
+
+    await user.clear(width);
+    await user.type(width, '1500');
+    await user.keyboard('{Escape}');
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Ancho (px)' })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Editar alto' }));
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    await user.clear(height);
+    await user.type(height, '1800');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancelar edición del alto'
+      })
+    );
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(screen.getByRole('button', { name: 'Editar alto' })).toHaveFocus();
+
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('portrait');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates the contextual properties heading when selecting elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ajustes del lienzo'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ajustes de la forma'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección de elemento'
+      })
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ajustes del lienzo'
+      })
+    ).toBeInTheDocument();
+  });
+
   it('prevents resizing in read-only mode', () => {
     renderWorkspace(createComposition(), false);
 
     expect(screen.getByLabelText('Formato del lienzo')).toBeDisabled();
 
-    expect(screen.getByLabelText('Ancho (px)')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toBeDisabled();
 
-    expect(screen.getByLabelText('Alto (px)')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Editar alto' })).toBeDisabled();
 
     expect(
       screen.queryByRole('button', {
@@ -857,7 +966,7 @@ describe('EditorWorkspace', () => {
     );
 
     expect(
-      screen.getByText('Ningún elemento seleccionado.')
+      screen.getByRole('heading', { name: 'Ajustes del lienzo' })
     ).toBeInTheDocument();
   });
 
@@ -889,7 +998,7 @@ describe('EditorWorkspace', () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText('Ningún elemento seleccionado.')
+      screen.getByRole('heading', { name: 'Ajustes del lienzo' })
     ).toBeInTheDocument();
   });
 
