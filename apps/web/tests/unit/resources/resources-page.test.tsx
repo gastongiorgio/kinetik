@@ -920,7 +920,7 @@ describe('ResourcesPage', () => {
       codec: 'mp3'
     }
   ])(
-    'provides a native $tag player and technical metadata',
+    'provides a custom $tag player and technical metadata',
     async ({ item, label, tag, codec }) => {
       const user = userEvent.setup();
 
@@ -935,7 +935,25 @@ describe('ResourcesPage', () => {
 
       expect(player).toHaveAttribute('src', `/api/assets/${item.id}/content`);
 
-      expect(player).toHaveAttribute('controls');
+      expect(player).not.toHaveAttribute('controls');
+
+      expect(
+        within(detail).getByRole('button', {
+          name: 'Reproducir'
+        })
+      ).toBeEnabled();
+
+      expect(
+        within(detail).getByLabelText('Posición de reproducción')
+      ).toBeInTheDocument();
+
+      expect(within(detail).getByLabelText('Volumen')).toBeInTheDocument();
+
+      expect(
+        within(detail).getByRole('button', {
+          name: 'Silenciar'
+        })
+      ).toBeInTheDocument();
 
       await user.click(
         within(detail).getByRole('button', {
@@ -950,6 +968,134 @@ describe('ResourcesPage', () => {
       expect(within(technicalPanel).getByText(codec)).toBeVisible();
     }
   );
+
+  it('plays and pauses video using custom controls', async () => {
+    const user = userEvent.setup();
+
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockImplementation(async function (this: HTMLMediaElement) {
+        fireEvent.play(this);
+      });
+
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(function (this: HTMLMediaElement) {
+        fireEvent.pause(this);
+      });
+
+    mockApi();
+    renderPage();
+
+    const detail = await selectAsset(user, videoAsset.name);
+
+    const overlay = await within(detail).findByRole('button', {
+      name: 'Reproducir video'
+    });
+
+    await user.click(overlay);
+
+    expect(play).toHaveBeenCalledTimes(1);
+
+    expect(
+      within(detail).queryByRole('button', {
+        name: 'Reproducir video'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Pausar'
+      })
+    );
+
+    expect(pause).toHaveBeenCalledTimes(1);
+
+    expect(
+      within(detail).getByRole('button', {
+        name: 'Reproducir video'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Reproducir'
+      })
+    );
+
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('synchronizes playback position and volume with the media element', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const detail = await selectAsset(user, videoAsset.name);
+
+    const player = await within(detail).findByLabelText(
+      `Video de ${videoAsset.name}`
+    );
+
+    if (!(player instanceof HTMLVideoElement)) {
+      throw new Error('Expected a video element.');
+    }
+
+    Object.defineProperty(player, 'duration', {
+      configurable: true,
+      value: 5
+    });
+
+    fireEvent.loadedMetadata(player);
+
+    player.currentTime = 2;
+    fireEvent.timeUpdate(player);
+
+    const progress = within(detail).getByLabelText('Posición de reproducción');
+
+    expect(progress).toHaveValue('2');
+
+    expect(within(detail).getByText('0:02 / 0:05')).toBeInTheDocument();
+
+    fireEvent.change(progress, {
+      target: { value: '4' }
+    });
+
+    expect(player.currentTime).toBe(4);
+
+    const volume = within(detail).getByLabelText('Volumen');
+
+    fireEvent.change(volume, {
+      target: { value: '35' }
+    });
+
+    expect(player.volume).toBeCloseTo(0.35);
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Silenciar'
+      })
+    );
+
+    expect(player.muted).toBe(true);
+    expect(volume).toHaveValue('0');
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Activar sonido'
+      })
+    );
+
+    expect(player.muted).toBe(false);
+    expect(volume).toHaveValue('35');
+
+    expect(
+      within(detail).getByRole('button', {
+        name: 'Pantalla completa'
+      })
+    ).toBeInTheDocument();
+  });
 
   it('copies technical identifiers and handles clipboard failures', async () => {
     const user = userEvent.setup();

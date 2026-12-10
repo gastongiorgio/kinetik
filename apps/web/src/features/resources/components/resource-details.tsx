@@ -5,6 +5,7 @@ import type { MediaAsset, Project } from '@kinetik/contracts';
 import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { MediaPlayer } from '@/components/ui/media-player';
 import { ResourceTechnicalInfo } from './resource-technical-info';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
@@ -68,24 +69,14 @@ function ResourcePreview({ asset }: { asset: MediaAsset }) {
               : 'max-h-80 max-w-full object-contain desktop:absolute desktop:inset-0 desktop:size-full desktop:max-h-none desktop:p-2'
           }
         />
-      ) : metadata.mediaType === 'VIDEO' ? (
-        <video
-          src={url}
-          aria-label={`Video de ${asset.name}`}
-          controls
-          playsInline
-          preload="metadata"
-          onError={() => setFailed(true)}
-          className="max-h-80 w-full object-contain desktop:absolute desktop:inset-0 desktop:size-full desktop:max-h-none desktop:p-2"
-        />
       ) : (
-        <audio
+        <MediaPlayer
+          kind={metadata.mediaType === 'VIDEO' ? 'video' : 'audio'}
           src={url}
-          aria-label={`Audio de ${asset.name}`}
-          controls
-          preload="metadata"
+          name={asset.name}
+          durationSeconds={metadata.durationMs / 1000}
           onError={() => setFailed(true)}
-          className="w-full"
+          className="desktop:absolute desktop:inset-2 desktop:w-auto"
         />
       )}
     </div>
