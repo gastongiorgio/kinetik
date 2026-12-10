@@ -1,9 +1,10 @@
 import type { Project } from '@kinetik/contracts';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Clapperboard, Plus } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Clapperboard } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { SelectableCard } from '@/components/ui/selectable-card';
+import { WorkspaceCreationPanel } from '@/components/ui/workspace-creation-panel';
 import type { useProductions } from '../hooks/use-productions';
 
 import {
@@ -44,53 +45,6 @@ export function ProductionList({
   onCloseCreation,
   creationPanel
 }: ProductionListProps) {
-  const creationActionRef = useRef<HTMLDivElement>(null);
-  const creationTriggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!creationOpen) {
-      return;
-    }
-
-    function handleOutsideClick(event: PointerEvent) {
-      const action = creationActionRef.current;
-
-      if (
-        action &&
-        event.target instanceof Node &&
-        !action.contains(event.target)
-      ) {
-        onCloseCreation();
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) {
-        return;
-      }
-
-      const restoreFocus = creationActionRef.current?.contains(
-        document.activeElement
-      );
-
-      onCloseCreation();
-
-      if (restoreFocus) {
-        creationTriggerRef.current?.focus();
-      }
-    }
-
-    document.addEventListener('pointerdown', handleOutsideClick, true);
-
-    document.addEventListener('keydown', handleEscape);
-
-    return () => {
-      document.removeEventListener('pointerdown', handleOutsideClick, true);
-
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [creationOpen, onCloseCreation]);
-
   const selectedProduction = productions.isSuccess
     ? productions.data.find((production) => production.id === selectedId)
     : undefined;
@@ -121,35 +75,16 @@ export function ProductionList({
           )}
         </div>
 
-        <div
-          ref={creationActionRef}
-          className={
-            creationOpen
-              ? 'relative min-w-0 w-full desktop:w-auto'
-              : 'relative min-w-0'
-          }
+        <WorkspaceCreationPanel
+          id="production-creation-panel"
+          label="Crear contenido"
+          open={creationOpen}
+          canCreate={canCreate}
+          onToggle={onToggleCreation}
+          onClose={onCloseCreation}
         >
-          <Button
-            ref={creationTriggerRef}
-            type="button"
-            size="sm"
-            disabled={!creationOpen && !canCreate}
-            aria-expanded={creationOpen}
-            aria-controls="production-creation-panel"
-            onClick={onToggleCreation}
-          >
-            <Plus aria-hidden="true" />
-            Crear contenido
-          </Button>
-
-          <div
-            id="production-creation-panel"
-            hidden={!creationOpen}
-            className="mt-2 w-full desktop:absolute desktop:top-full desktop:right-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-[22rem] desktop:overflow-y-auto desktop:rounded-xl desktop:shadow-xl"
-          >
-            {creationPanel}
-          </div>
-        </div>
+          {creationPanel}
+        </WorkspaceCreationPanel>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">

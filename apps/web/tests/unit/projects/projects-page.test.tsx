@@ -38,6 +38,21 @@ describe('ProjectsPage', () => {
     );
   }
 
+  async function openCreation(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear proyecto',
+        expanded: false
+      })
+    );
+
+    return within(
+      screen.getByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    );
+  }
+
   beforeEach(() => {
     localStorage.clear();
 
@@ -60,6 +75,110 @@ describe('ProjectsPage', () => {
     queryClient.clear();
     vi.restoreAllMocks();
     localStorage.clear();
+  });
+
+  it('opens and dismisses the creation overlay without losing form values', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    const postRequest = vi.spyOn(apiClient, 'post');
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    const trigger = screen.getByRole('button', {
+      name: 'Crear proyecto',
+      expanded: false
+    });
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    ).not.toBeInTheDocument();
+
+    const form = await openCreation(user);
+
+    await user.type(
+      form.getByRole('textbox', {
+        name: 'Nombre'
+      }),
+      'Proyecto pendiente'
+    );
+
+    await user.type(
+      form.getByLabelText('Descripción (opcional)'),
+      'Descripción pendiente'
+    );
+
+    await user.type(form.getByLabelText('Temática (opcional)'), 'Educación');
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    // Cerrar desde el mismo boton.
+    await user.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    ).not.toBeInTheDocument();
+
+    await openCreation(user);
+
+    // Cerrar desde un espacio exterior.
+    await user.click(
+      screen.getByRole('region', {
+        name: 'Mis proyectos'
+      })
+    );
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    const reopened = await openCreation(user);
+
+    const nameInput = reopened.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    expect(nameInput).toHaveValue('Proyecto pendiente');
+
+    expect(reopened.getByLabelText('Descripción (opcional)')).toHaveValue(
+      'Descripción pendiente'
+    );
+
+    expect(reopened.getByLabelText('Temática (opcional)')).toHaveValue(
+      'Educación'
+    );
+
+    // Cerrar con Escape y devolver el foco al boton.
+    await user.click(nameInput);
+    await user.keyboard('{Escape}');
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    ).not.toBeInTheDocument();
+
+    const restored = await openCreation(user);
+
+    expect(
+      restored.getByRole('textbox', {
+        name: 'Nombre'
+      })
+    ).toHaveValue('Proyecto pendiente');
+
+    expect(postRequest).not.toHaveBeenCalled();
   });
 
   it('shows the loading state while retrieving projects', () => {
@@ -245,7 +364,9 @@ describe('ProjectsPage', () => {
 
     expect(card).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(screen.getByRole('textbox', { name: 'Nombre' }));
+    const form = await openCreation(user);
+
+    await user.click(form.getByRole('textbox', { name: 'Nombre' }));
 
     expect(card).toHaveAttribute('aria-pressed', 'true');
     expect(localStorage.getItem(storageKey)).toBe(project.id);
@@ -388,6 +509,8 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     await user.type(
       screen.getByRole('textbox', { name: 'Nombre' }),
       ` ${project.name} `
@@ -399,7 +522,11 @@ describe('ProjectsPage', () => {
     );
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
@@ -436,8 +563,14 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
@@ -462,6 +595,8 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     fireEvent.change(screen.getByRole('textbox', { name: 'Nombre' }), {
       target: { value: 'a'.repeat(121) }
     });
@@ -475,7 +610,11 @@ describe('ProjectsPage', () => {
     });
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
@@ -510,13 +649,19 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     await user.type(
       screen.getByRole('textbox', { name: 'Nombre' }),
       project.name
     );
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
@@ -547,6 +692,8 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     const nameInput = screen.getByRole('textbox', {
       name: 'Nombre'
     });
@@ -554,7 +701,11 @@ describe('ProjectsPage', () => {
     await user.type(nameInput, project.name);
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
