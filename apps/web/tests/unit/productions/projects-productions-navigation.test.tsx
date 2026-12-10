@@ -220,7 +220,7 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       selected.getByRole('button', {
-        name: 'Ver producciones'
+        name: 'Ver contenido'
       })
     );
 
@@ -270,7 +270,7 @@ describe('Projects and Productions navigation', () => {
     const selected = await selectProject(user);
 
     const creationButton = selected.getByRole('button', {
-      name: 'Nueva producción'
+      name: 'Crear contenido'
     });
 
     await waitFor(() => {
@@ -345,13 +345,13 @@ describe('Projects and Productions navigation', () => {
 
     expect(
       selected.getByRole('button', {
-        name: 'Nueva producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
 
     await user.click(
       selected.getByRole('button', {
-        name: 'Ver producciones'
+        name: 'Ver contenido'
       })
     );
 
@@ -526,9 +526,13 @@ describe('Projects and Productions navigation', () => {
       })
     );
 
-    expect(
-      await screen.findByText('Ningún proyecto seleccionado')
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {
+          name: `Seleccionar ${project.name}`
+        })
+      ).toHaveAttribute('aria-pressed', 'false');
+    });
 
     await waitFor(() => {
       expect(breadcrumb.queryByText(project.name)).not.toBeInTheDocument();
@@ -600,9 +604,13 @@ describe('Projects and Productions navigation', () => {
       })
     );
 
-    expect(
-      await screen.findByText('Ningún proyecto seleccionado')
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {
+          name: `Seleccionar ${project.name}`
+        })
+      ).toHaveAttribute('aria-pressed', 'false');
+    });
 
     await waitFor(() => {
       expect(localStorage.getItem('kinetik.selectedProjectId')).toBeNull();

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Project } from '@kinetik/contracts';
 
-import { Clapperboard, FolderOpen, Plus, RefreshCw } from 'lucide-react';
+import { Clapperboard, FolderOpen, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { SelectableCard } from '@/components/ui/selectable-card';
@@ -91,7 +91,7 @@ function ProjectCard({
             disabled={detail.isFetching}
             onClick={() => void detail.refetch()}
           >
-            Reintentar consulta
+            Volver a intentar
           </Button>
         ) : (
           <>
@@ -104,7 +104,7 @@ function ProjectCard({
                 onClick={() => onOpenProductions(displayedProject.id, 'view')}
               >
                 <Clapperboard aria-hidden="true" />
-                Ver producciones
+                Ver contenido
               </Button>
             </span>
 
@@ -116,7 +116,7 @@ function ProjectCard({
                 onClick={() => onOpenProductions(displayedProject.id, 'create')}
               >
                 <Plus aria-hidden="true" />
-                Nueva producción
+                Crear contenido
               </Button>
             </span>
           </>
@@ -138,7 +138,7 @@ function ProjectCard({
               <ProjectStatusLabel status={displayedProject.status} />
 
               <span className="min-w-0 truncate text-xs text-muted-foreground">
-                Nicho: {displayedProject.niche || 'Sin definir'}
+                Temática: {displayedProject.niche || 'Sin temática'}
               </span>
             </div>
           </div>
@@ -147,11 +147,11 @@ function ProjectCard({
         <div className="h-10 text-sm leading-5">
           {detailFailed ? (
             <p role="alert" className="line-clamp-2 text-destructive">
-              No se pudo consultar el proyecto seleccionado.
+              No pudimos abrir el proyecto.
             </p>
           ) : detailPending ? (
             <p role="status" className="text-muted-foreground">
-              Consultando proyecto...
+              Cargando proyecto...
             </p>
           ) : (
             <p className="line-clamp-2 wrap-break-word whitespace-pre-wrap text-muted-foreground">
@@ -162,12 +162,11 @@ function ProjectCard({
 
         <div className="space-y-1 text-xs text-muted-foreground">
           <p className="truncate">
-            Creación:{' '}
-            {dateFormatter.format(new Date(displayedProject.createdAt))}
+            Creado: {dateFormatter.format(new Date(displayedProject.createdAt))}
           </p>
 
           <p className="truncate">
-            Modificación:{' '}
+            Último cambio:{' '}
             {dateFormatter.format(new Date(displayedProject.updatedAt))}
           </p>
         </div>
@@ -226,7 +225,7 @@ export function ProjectsPage({
         <h1 className="text-xl font-semibold tracking-tight">Proyectos</h1>
 
         <p className="text-sm text-muted-foreground">
-          Organizá tus proyectos y su contenido multimedia.
+          Organizá tus proyectos y su contenido.
         </p>
       </div>
 
@@ -235,48 +234,27 @@ export function ProjectsPage({
           aria-labelledby="projects-list-heading"
           className="kinetik-workspace-list"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 id="projects-list-heading" className="font-semibold">
-                Tus proyectos
-              </h2>
+          <div>
+            <h2 id="projects-list-heading" className="font-semibold">
+              Mis proyectos
+            </h2>
 
-              {projects.isSuccess && (
-                <p className="text-xs text-muted-foreground">
-                  {projects.data.length}{' '}
-                  {projects.data.length === 1
-                    ? 'proyecto disponible'
-                    : 'proyectos disponibles'}
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={projects.isFetching}
-              onClick={() => void projects.refetch()}
-            >
-              <RefreshCw aria-hidden="true" />
-              Actualizar
-            </Button>
+            {projects.isSuccess && (
+              <p className="text-xs text-muted-foreground">
+                {projects.data.length}{' '}
+                {projects.data.length === 1 ? 'proyecto' : 'proyectos'}
+              </p>
+            )}
           </div>
-
-          {projects.isSuccess && !selectedProjectExists && (
-            <p className="text-xs text-muted-foreground">
-              Ningún proyecto seleccionado
-            </p>
-          )}
 
           {projects.isError ? (
             <div className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
               <p role="alert" className="text-sm text-destructive">
-                No se pudieron cargar los proyectos.
+                No pudimos cargar tus proyectos.
               </p>
 
               <p className="text-sm text-muted-foreground">
-                Comprobá que el backend esté disponible e intentá nuevamente.
+                Volvé a intentarlo.
               </p>
 
               <Button
@@ -286,7 +264,7 @@ export function ProjectsPage({
                 disabled={projects.isFetching}
                 onClick={() => void projects.refetch()}
               >
-                Reintentar listado
+                Volver a intentar
               </Button>
             </div>
           ) : projects.isPending ? (
@@ -305,11 +283,21 @@ export function ProjectsPage({
               <h3 className="font-semibold">Todavía no tenés proyectos</h3>
 
               <p className="text-sm text-muted-foreground">
-                Creá tu primer proyecto utilizando el formulario.
+                Creá tu primer proyecto para empezar.
               </p>
             </div>
           ) : (
-            <div className="kinetik-workspace-items auto-rows-max items-stretch sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
+            <div
+              className="kinetik-workspace-items auto-rows-max items-stretch sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]"
+              onClick={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  selectedProjectExists
+                ) {
+                  selectProject(null);
+                }
+              }}
+            >
               {projects.data.map((project) => (
                 <ProjectCard
                   key={project.id}
@@ -328,7 +316,10 @@ export function ProjectsPage({
         </section>
 
         <div className="kinetik-workspace-side">
-          <ProjectForm />
+          <ProjectForm
+            checkingProjects={projects.isFetching}
+            onCheckProjects={() => void projects.refetch()}
+          />
         </div>
       </div>
     </main>
