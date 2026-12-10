@@ -626,13 +626,13 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    const details = await selectProduction(user);
+    await selectProduction(user);
 
     expect(
-      details.getByRole('button', {
-        name: 'Quitar selección'
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
       })
-    ).toBeInTheDocument();
+    ).toHaveAttribute('aria-pressed', 'true');
 
     expect(localStorage.getItem(storageKey)).toBe(production.id);
 
@@ -644,19 +644,27 @@ describe('ProductionsPage', () => {
     );
 
     await user.click(
-      details.getByRole('button', {
-        name: 'Quitar selección'
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
       })
     );
 
     expect(localStorage.getItem(storageKey)).toBeNull();
 
     expect(
-      screen.getByText('Ningún contenido seleccionado')
-    ).toBeInTheDocument();
+      screen.queryByRole('region', {
+        name: 'Contenido seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    ).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('integrates editor actions into the selected production card', async () => {
+  it('integrates editor actions into the selected content panel', async () => {
     const user = userEvent.setup();
     const onOpenEditor = vi.fn();
 
@@ -674,14 +682,14 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Abrir editor'
+        name: 'Editar contenido'
       })
     ).not.toBeInTheDocument();
 
     const details = await selectProduction(user);
 
     const openEditor = details.getByRole('button', {
-      name: 'Abrir editor'
+      name: 'Editar contenido'
     });
 
     await waitFor(() => {
@@ -709,16 +717,93 @@ describe('ProductionsPage', () => {
     expect(onOpenEditor).toHaveBeenCalledExactlyOnceWith(production.id);
 
     await user.click(
-      details.getByRole('button', {
-        name: 'Quitar selección'
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
       })
     );
 
     expect(
       screen.queryByRole('button', {
-        name: 'Abrir editor'
+        name: 'Editar contenido'
       })
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps cards selectable and clears selection from the empty workspace', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+
+    renderPage();
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${production.name}`
+    });
+
+    const otherCard = await screen.findByRole('button', {
+      name: `Seleccionar ${archivedProduction.name}`
+    });
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(card);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(otherCard);
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(archivedProduction.id);
+
+    await user.click(
+      screen.getByRole('region', {
+        name: 'Mis contenidos'
+      })
+    );
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'false');
+
+    expect(localStorage.getItem(storageKey)).toBeNull();
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Contenido seleccionado'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the editor on double click without losing selection', async () => {
+    const user = userEvent.setup();
+    const onOpenEditor = vi.fn();
+
+    mockApi();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProductionsPage onOpenEditor={onOpenEditor} />
+      </QueryClientProvider>
+    );
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${production.name}`
+    });
+
+    await user.click(card);
+
+    expect(onOpenEditor).not.toHaveBeenCalled();
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+
+    await user.dblClick(card);
+
+    expect(onOpenEditor).toHaveBeenCalledExactlyOnceWith(production.id);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
   });
 
   it('restores a valid persisted selection', async () => {

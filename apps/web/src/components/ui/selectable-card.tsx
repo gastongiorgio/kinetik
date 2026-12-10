@@ -8,6 +8,7 @@ interface SelectableCardProps {
   selected: boolean;
   disabled?: boolean;
   onSelect: () => void;
+  onOpen?: () => void;
   children: ReactNode;
   actions?: ReactNode;
   className?: string;
@@ -20,6 +21,7 @@ export function SelectableCard({
   selected,
   disabled = false,
   onSelect,
+  onOpen,
   children,
   actions,
   className,
@@ -41,7 +43,14 @@ export function SelectableCard({
         aria-pressed={selected}
         disabled={disabled}
         title={selectionDescription}
-        onClick={onSelect}
+        onClick={(event) => {
+          if (onOpen && event.detail > 1) {
+            return;
+          }
+
+          onSelect();
+        }}
+        onDoubleClick={onOpen}
         className="absolute inset-0 z-10 cursor-pointer disabled:cursor-default rounded-[inherit] outline-none transition-shadow hover:ring-1 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring"
       />
 

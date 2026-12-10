@@ -3,10 +3,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Clapperboard, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { SelectableCard } from '@/components/ui/selectable-card';
 import type { useProductions } from '../hooks/use-productions';
 
 import {
-  formatProductionDate,
   productionFieldClassName,
   productionTypes
 } from '../production-presentation';
@@ -91,10 +91,19 @@ export function ProductionList({
     };
   }, [creationOpen, onCloseCreation]);
 
+  const selectedProduction = productions.isSuccess
+    ? productions.data.find((production) => production.id === selectedId)
+    : undefined;
+
   return (
     <section
       aria-labelledby="productions-list-heading"
       className="kinetik-workspace-list desktop:flex-1"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onSelect(null);
+        }
+      }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -175,12 +184,6 @@ export function ProductionList({
         </p>
       )}
 
-      {selectedId === null && (
-        <p className="text-xs text-muted-foreground">
-          Ningún contenido seleccionado
-        </p>
-      )}
-
       {productions.isError ? (
         <div className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
           <p role="alert" className="text-sm text-destructive">
@@ -225,20 +228,16 @@ export function ProductionList({
           </p>
         </div>
       ) : (
-        <div className="kinetik-workspace-items">
-          {productions.data.map((production) => {
-            if (selectedId === production.id) {
-              return (
-                <ProductionDetails
-                  key={production.id}
-                  summary={production}
-                  projects={projects}
-                  projectsAvailable={projectsAvailable}
-                  onClear={() => onSelect(null)}
-                  onOpenEditor={onOpenEditor}
-                />
-              );
+        <div
+          className="kinetik-workspace-items auto-rows-max grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))]"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              onSelect(null);
             }
+          }}
+        >
+          {productions.data.map((production) => {
+            const selected = selectedId === production.id;
 
             const project = projects.find(
               (item) => item.id === production.projectId
@@ -248,47 +247,69 @@ export function ProductionList({
               productionTypes[production.contentType];
 
             return (
-              <article
+              <SelectableCard
                 key={production.id}
-                className="workspace-panel min-w-0 rounded-lg border bg-card p-3"
+                label={`Seleccionar ${production.name}`}
+                selected={selected}
+                onSelect={() => {
+                  onSelect(selected ? null : production.id);
+                }}
+                onOpen={
+                  onOpenEditor
+                    ? () => {
+                        onSelect(production.id);
+                        onOpenEditor(production.id);
+                      }
+                    : undefined
+                }
+                selectionDescription={
+                  onOpenEditor
+                    ? 'Clic para seleccionar. Doble clic para abrir el editor.'
+                    : 'Clic para seleccionar o quitar la selección.'
+                }
+                className="gap-2 p-2"
               >
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="rounded-lg bg-accent p-2 text-accent-foreground">
-                    <Icon className="size-5" aria-hidden="true" />
+                <div className="space-y-2">
+                  <div className="flex aspect-[16/10] items-center justify-center rounded-md bg-canvas">
+                    <Icon
+                      aria-hidden="true"
+                      className="size-10 text-muted-foreground"
+                    />
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <h3 className="font-semibold wrap-break-word">
+                  <div className="min-w-0 space-y-1 px-1 pb-1">
+                    <h3
+                      title={production.name}
+                      className="truncate text-sm font-medium"
+                    >
                       {production.name}
                     </h3>
 
-                    <p className="text-xs wrap-break-word text-muted-foreground">
+                    <p
+                      title={`${label} · ${project?.name ?? 'Proyecto no disponible'}`}
+                      className="truncate text-xs text-muted-foreground"
+                    >
                       {label}
                       {' · '}
                       {project?.name ?? 'Proyecto no disponible'}
                       {project?.status === 'ARCHIVED' ? ' · Archivado' : ''}
                     </p>
-
-                    <p className="text-xs text-muted-foreground">
-                      Creado: {formatProductionDate(production.createdAt)}
-                    </p>
                   </div>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Seleccionar ${production.name}`}
-                    aria-pressed={false}
-                    onClick={() => onSelect(production.id)}
-                  >
-                    Seleccionar
-                  </Button>
                 </div>
-              </article>
+              </SelectableCard>
             );
           })}
         </div>
+      )}
+
+      {selectedProduction && (
+        <ProductionDetails
+          key={selectedProduction.id}
+          summary={selectedProduction}
+          projects={projects}
+          projectsAvailable={projectsAvailable}
+          onOpenEditor={onOpenEditor}
+        />
       )}
     </section>
   );

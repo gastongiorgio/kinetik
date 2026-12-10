@@ -133,7 +133,14 @@ export function ProductionsPage({
   }
 
   return (
-    <main className="kinetik-workspace-page">
+    <main
+      className="kinetik-workspace-page"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          selectProduction(null);
+        }
+      }}
+    >
       <div className="kinetik-workspace-heading space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Contenido</h1>
 

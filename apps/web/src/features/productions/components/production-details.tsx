@@ -1,5 +1,5 @@
 import type { Production, Project } from '@kinetik/contracts';
-import { Check } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useProduction } from '../hooks/use-productions';
@@ -13,7 +13,6 @@ interface ProductionDetailsProps {
   summary: Production;
   projects: Project[];
   projectsAvailable: boolean;
-  onClear: () => void;
   onOpenEditor?: (id: string) => void;
 }
 
@@ -21,7 +20,6 @@ export function ProductionDetails({
   summary,
   projects,
   projectsAvailable,
-  onClear,
   onOpenEditor
 }: ProductionDetailsProps) {
   const production = useProduction(summary.id);
@@ -41,34 +39,28 @@ export function ProductionDetails({
   return (
     <section
       aria-label="Contenido seleccionado"
-      className="workspace-panel workspace-selected min-w-0 space-y-3 rounded-xl border p-3"
+      className="workspace-panel min-w-0 space-y-2 rounded-lg border bg-card p-3 desktop:max-h-[40%] desktop:overflow-y-auto"
     >
-      <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-accent p-2 text-accent-foreground">
-          <Icon className="size-5" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="shrink-0 rounded-lg bg-accent p-2 text-accent-foreground">
+            <Icon className="size-5" aria-hidden="true" />
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <p title={current.name} className="truncate text-sm font-semibold">
+              {current.name}
+            </p>
+
+            <p className="truncate text-xs text-muted-foreground">
+              {label}
+              {' · '}
+              {project?.name ?? 'Proyecto no disponible'}
+              {project?.status === 'ARCHIVED' ? ' · Archivado' : ''}
+            </p>
+          </div>
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="font-semibold wrap-break-word">{current.name}</h3>
-
-          <p className="text-xs wrap-break-word text-muted-foreground">
-            {label}
-            {' · '}
-            {project?.name ?? 'Proyecto no disponible'}
-            {project?.status === 'ARCHIVED' ? ' · Archivado' : ''}
-          </p>
-        </div>
-
-        <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
-      </div>
-
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <p>Creado: {formatProductionDate(current.createdAt)}</p>
-
-        <p>Último cambio: {formatProductionDate(current.updatedAt)}</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
         {onOpenEditor && (
           <Button
             type="button"
@@ -76,13 +68,16 @@ export function ProductionDetails({
             disabled={!production.isSuccess || production.isFetching}
             onClick={() => onOpenEditor(current.id)}
           >
-            Abrir editor
+            <Pencil aria-hidden="true" />
+            Editar contenido
           </Button>
         )}
+      </div>
 
-        <Button type="button" size="sm" variant="ghost" onClick={onClear}>
-          Quitar selección
-        </Button>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <p>Creado: {formatProductionDate(current.createdAt)}</p>
+
+        <p>Último cambio: {formatProductionDate(current.updatedAt)}</p>
       </div>
 
       {production.isError ? (
