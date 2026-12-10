@@ -62,7 +62,11 @@ function ResourcePreview({ asset }: { asset: MediaAsset }) {
           src={url}
           alt={`Vista previa de ${asset.name}`}
           onError={() => setFailed(true)}
-          className="max-h-80 max-w-full object-contain desktop:absolute desktop:inset-0 desktop:size-full desktop:max-h-none desktop:p-2"
+          className={
+            metadata.hasAlpha
+              ? 'max-h-80 max-w-full object-contain bg-[repeating-conic-gradient(#cbd5e1_0%_25%,#f1f5f9_0%_50%)] bg-size-[16px_16px] desktop:absolute desktop:inset-0 desktop:m-auto desktop:max-h-[calc(100%-1rem)] desktop:max-w-[calc(100%-1rem)]'
+              : 'max-h-80 max-w-full object-contain desktop:absolute desktop:inset-0 desktop:size-full desktop:max-h-none desktop:p-2'
+          }
         />
       ) : metadata.mediaType === 'VIDEO' ? (
         <video
