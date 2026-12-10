@@ -487,7 +487,7 @@ describe('ResourcesPage', () => {
 
     await screen.findByText('No hay recursos para mostrar');
 
-    await user.click(screen.getByText('Recuperar un recurso por ID'));
+    await user.click(screen.getByLabelText('Opciones de biblioteca'));
 
     await user.click(
       screen.getByRole('button', {
@@ -510,7 +510,7 @@ describe('ResourcesPage', () => {
     mockApi();
     renderPage();
 
-    const trigger = screen.getByText('Recuperar un recurso por ID');
+    const trigger = screen.getByLabelText('Opciones de biblioteca');
     const panel = trigger.closest('details');
 
     await user.click(trigger);
@@ -557,7 +557,7 @@ describe('ResourcesPage', () => {
       exact: true
     });
 
-    const recoveryTrigger = screen.getByText('Recuperar un recurso por ID');
+    const recoveryTrigger = screen.getByLabelText('Opciones de biblioteca');
 
     const importPanel = importTrigger.closest('details');
     const recoveryPanel = recoveryTrigger.closest('details');
@@ -723,21 +723,37 @@ describe('ResourcesPage', () => {
 
     expect(within(detail).getByText('1080 × 1920 px')).toBeInTheDocument();
 
-    const technicalInfo = within(detail).getByText('Información técnica');
+    const trigger = within(detail).getByRole('button', {
+      name: 'Opciones del archivo'
+    });
 
-    const technicalPanel = technicalInfo.closest('details');
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Información técnica'
+      })
+    ).not.toBeInTheDocument();
 
-    expect(technicalPanel).not.toHaveAttribute('open');
+    await user.click(trigger);
 
-    await user.click(technicalInfo);
+    const technicalPanel = await screen.findByRole('dialog', {
+      name: 'Información técnica'
+    });
 
-    expect(technicalPanel).toHaveAttribute('open');
+    expect(
+      within(technicalPanel).getByText(asset.file.originalFileName)
+    ).toBeVisible();
 
-    expect(within(detail).getByText(asset.file.originalFileName)).toBeVisible();
+    expect(within(technicalPanel).getByText(asset.id)).toBeVisible();
 
-    expect(within(detail).getByText(asset.id)).toBeVisible();
+    expect(within(technicalPanel).getByText(asset.file.checksum)).toBeVisible();
 
-    expect(within(detail).getByText(asset.file.checksum)).toBeVisible();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(technicalPanel).not.toBeInTheDocument();
+    });
+
+    expect(trigger).toHaveFocus();
   });
 
   it.each([
@@ -771,15 +787,95 @@ describe('ResourcesPage', () => {
 
       expect(player).toHaveAttribute('controls');
 
-      const technicalInfo = within(detail).getByText('Información técnica');
+      await user.click(
+        within(detail).getByRole('button', {
+          name: 'Opciones del archivo'
+        })
+      );
 
-      expect(technicalInfo.closest('details')).not.toHaveAttribute('open');
+      const technicalPanel = await screen.findByRole('dialog', {
+        name: 'Información técnica'
+      });
 
-      await user.click(technicalInfo);
-
-      expect(within(detail).getByText(codec)).toBeVisible();
+      expect(within(technicalPanel).getByText(codec)).toBeVisible();
     }
   );
+
+  it('copies technical identifiers and handles clipboard failures', async () => {
+    const user = userEvent.setup();
+
+    const writeText = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined);
+
+    mockApi();
+    renderPage();
+
+    const detail = await selectAsset(user);
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Opciones del archivo'
+      })
+    );
+
+    const panel = await screen.findByRole('dialog', {
+      name: 'Información técnica'
+    });
+
+    const fields = [
+      {
+        label: 'Copiar identificador del recurso',
+        value: asset.id
+      },
+      {
+        label: 'Copiar identificador del archivo',
+        value: asset.file.id
+      },
+      {
+        label: 'Copiar huella digital (sha-256)',
+        value: asset.file.checksum
+      }
+    ];
+
+    for (const field of fields) {
+      await user.click(
+        within(panel).getByRole('button', {
+          name: field.label
+        })
+      );
+
+      expect(writeText).toHaveBeenLastCalledWith(field.value);
+
+      expect(await within(panel).findByRole('status')).toHaveTextContent(
+        'Copiado al portapapeles.'
+      );
+    }
+
+    expect(writeText).toHaveBeenCalledTimes(3);
+
+    writeText.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+
+    await user.click(
+      within(panel).getByRole('button', {
+        name: 'Copiar identificador del recurso'
+      })
+    );
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'No pudimos copiar el dato.'
+    );
+
+    await user.click(
+      screen.getByRole('heading', {
+        name: 'Mis recursos'
+      })
+    );
+
+    await waitFor(() => {
+      expect(panel).not.toBeInTheDocument();
+    });
+  });
 
   it('allows retrying an unavailable image preview', async () => {
     const user = userEvent.setup();
@@ -1315,7 +1411,7 @@ describe('ResourcesPage', () => {
     mockApi([pendingAsset]);
     renderPage();
 
-    await user.click(screen.getByText('Recuperar un recurso por ID'));
+    await user.click(screen.getByLabelText('Opciones de biblioteca'));
 
     expect(screen.getByLabelText('Identificador del recurso')).toHaveValue(
       asset.id

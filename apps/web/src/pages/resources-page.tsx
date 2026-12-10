@@ -7,7 +7,7 @@ import {
   type MediaType
 } from '@kinetik/contracts';
 
-import { Plus, Search, Images } from 'lucide-react';
+import { Plus, Ellipsis, Images } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -259,16 +259,27 @@ export function ResourcesPage() {
           name="resource-actions"
           className="group relative min-w-0 desktop:w-auto"
         >
-          <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-input/70 bg-field-surface px-3 text-xs font-medium outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <Search aria-hidden="true" className="size-3.5" />
-            Recuperar un recurso por ID
+          <summary
+            aria-label="Opciones de biblioteca"
+            title="Opciones avanzadas"
+            className="inline-flex size-(--control-height-compact) cursor-pointer list-none items-center justify-center rounded-control border border-input/70 bg-field-surface outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+          >
+            <Ellipsis aria-hidden="true" className="size-4" />
           </summary>
 
           <div className="workspace-panel mt-2 w-full space-y-3 rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-96 desktop:overflow-y-auto">
-            <p className="text-xs text-muted-foreground">
-              Consultá recursos históricos o retomá una eliminación pendiente.
-              Se recuerda el identificador de la última eliminación iniciada.
-            </p>
+            <h2 className="text-sm font-semibold">Opciones avanzadas</h2>
+
+            <div className="space-y-1 border-t pt-3">
+              <h3 className="text-sm font-medium">
+                Recuperar un archivo por ID
+              </h3>
+
+              <p className="text-xs text-muted-foreground">
+                Consultá archivos eliminados o retomá una eliminación pendiente.
+                Kinetik recuerda el último identificador.
+              </p>
+            </div>
 
             <div className="space-y-2">
               <label
@@ -285,7 +296,7 @@ export function ResourcesPage() {
                   setRecoveryId(event.target.value);
                   setRecoveryError(null);
                 }}
-                placeholder="UUID del recurso"
+                placeholder="Pegá el identificador"
                 className={resourceFieldClassName}
               />
 

@@ -5,6 +5,7 @@ import type { MediaAsset, Project } from '@kinetik/contracts';
 import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { ResourceTechnicalInfo } from './resource-technical-info';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
 import {
@@ -119,24 +120,10 @@ function ResourceMetadata({
     }
   ];
 
-  const technicalFields = [
-    {
-      label: 'Archivo original',
-      value: file.originalFileName
-    }
-  ];
-
   if (metadata.mediaType !== 'AUDIO') {
     fields.push({
       label: 'Resolución',
       value: `${metadata.width} × ${metadata.height} px`
-    });
-  }
-
-  if (metadata.mediaType === 'IMAGE') {
-    technicalFields.push({
-      label: 'Canal alfa',
-      value: metadata.hasAlpha ? 'Sí' : 'No'
     });
   }
 
@@ -155,31 +142,6 @@ function ResourceMetadata({
       label: 'Duración',
       value: duration
     });
-
-    technicalFields.push({
-      label: 'Códec de audio',
-      value: metadata.audioCodec ?? 'Sin audio'
-    });
-  }
-
-  if (metadata.mediaType === 'VIDEO') {
-    technicalFields.push({
-      label: 'Códec de video',
-      value: metadata.videoCodec
-    });
-  }
-
-  if (metadata.mediaType === 'AUDIO') {
-    technicalFields.push(
-      {
-        label: 'Frecuencia de muestreo',
-        value: `${metadata.sampleRate} Hz`
-      },
-      {
-        label: 'Canales',
-        value: String(metadata.channels)
-      }
-    );
   }
 
   fields.push(
@@ -192,21 +154,6 @@ function ResourceMetadata({
       value: new Intl.DateTimeFormat('es-AR', {
         dateStyle: 'medium'
       }).format(new Date(asset.createdAt))
-    }
-  );
-
-  technicalFields.push(
-    {
-      label: 'Identificador del recurso',
-      value: asset.id
-    },
-    {
-      label: 'Identificador del archivo',
-      value: file.id
-    },
-    {
-      label: 'SHA-256',
-      value: file.checksum
     }
   );
 
@@ -241,22 +188,6 @@ function ResourceMetadata({
           {asset.licenseInfo ?? 'Sin información'}
         </p>
       </div>
-
-      <details className="space-y-3 border-t pt-3">
-        <summary className="cursor-pointer text-sm font-medium">
-          Información técnica
-        </summary>
-
-        <dl className="space-y-3 text-xs">
-          {technicalFields.map(({ label, value }) => (
-            <div key={label} className="space-y-1">
-              <dt className="text-muted-foreground">{label}</dt>
-
-              <dd className="wrap-break-word">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
     </>
   );
 }
@@ -393,9 +324,11 @@ export function ResourceDetails({
             </div>
 
             <div className="flex min-w-0 flex-col gap-3 border-t pt-3 desktop:min-h-0 desktop:border-t-0 desktop:border-l desktop:pt-0 desktop:pl-3">
-              <h3 className="shrink-0 text-sm font-semibold">
-                Detalles del archivo
-              </h3>
+              <div className="flex shrink-0 items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">Detalles del archivo</h3>
+
+                <ResourceTechnicalInfo asset={asset} />
+              </div>
 
               <div className="shrink-0 space-y-2">
                 {associatedProject?.status === 'ARCHIVED' && (
