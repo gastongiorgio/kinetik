@@ -1379,6 +1379,84 @@ describe('EditorWorkspace', () => {
     ).toBeInTheDocument();
   });
 
+  it('preserves page and layer selection in the compact structure panel', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(
+      screen.getByRole('region', {
+        name: 'Páginas'
+      })
+    );
+
+    const pages = within(
+      panel.getByRole('group', {
+        name: 'Lista de páginas'
+      })
+    );
+
+    const firstPage = pages.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    const secondPage = pages.getByRole('button', {
+      name: 'Página 2'
+    });
+
+    expect(firstPage).toHaveAttribute('aria-pressed', 'true');
+    expect(secondPage).toHaveAttribute('aria-pressed', 'false');
+
+    const layers = within(
+      panel.getByRole('group', {
+        name: 'Elementos de Página 1'
+      })
+    );
+
+    const title = layers.getByRole('button', {
+      name: 'Título'
+    });
+
+    await user.click(title);
+
+    expect(title).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      layers.getByRole('button', {
+        name: 'Forma oculta (oculto)'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(secondPage);
+
+    expect(secondPage).toHaveAttribute('aria-pressed', 'true');
+    expect(firstPage).toHaveAttribute('aria-pressed', 'false');
+
+    expect(
+      panel.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    await user.click(firstPage);
+
+    expect(
+      within(
+        panel.getByRole('group', {
+          name: 'Elementos de Página 1'
+        })
+      ).getByRole('button', {
+        name: 'Título'
+      })
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('requests resources for the current production context', async () => {
     renderWorkspace();
 
