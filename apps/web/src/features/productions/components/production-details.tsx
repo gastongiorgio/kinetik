@@ -39,18 +39,29 @@ export function ProductionDetails({
   return (
     <section
       aria-label="Contenido seleccionado"
-      className="workspace-panel min-w-0 space-y-2 rounded-lg border bg-card p-3 desktop:max-h-[40%] desktop:overflow-y-auto"
+      className="workspace-panel w-fit max-w-full min-w-0 self-start space-y-1.5 rounded-lg border bg-card p-2.5 desktop:max-h-[40%] desktop:shrink-0 desktop:overflow-y-auto"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex max-w-full min-w-0 items-center gap-2">
           <div className="shrink-0 rounded-lg bg-accent p-2 text-accent-foreground">
             <Icon className="size-5" aria-hidden="true" />
           </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
-            <p title={current.name} className="truncate text-sm font-semibold">
-              {current.name}
-            </p>
+          <div className="min-w-0 max-w-md space-y-0.5">
+            {production.isSuccess ? (
+              <ProductionRenameForm
+                key={current.id}
+                production={current}
+                canRename={canRename}
+              />
+            ) : (
+              <p
+                title={current.name}
+                className="truncate text-sm font-semibold"
+              >
+                {current.name}
+              </p>
+            )}
 
             <p className="truncate text-xs text-muted-foreground">
               {label}
@@ -113,14 +124,6 @@ export function ProductionDetails({
               deshabilitada.
             </p>
           ) : null}
-
-          <div className="flex flex-wrap items-start gap-2">
-            <ProductionRenameForm
-              key={current.id}
-              production={current}
-              canRename={canRename}
-            />
-          </div>
         </>
       )}
     </section>

@@ -813,13 +813,27 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    const details = await screen.findByRole('region', {
-      name: 'Contenido seleccionado'
+    await waitFor(() => {
+      const details = screen.getByRole('region', {
+        name: 'Contenido seleccionado'
+      });
+
+      expect(
+        within(details).getByRole('button', {
+          name: 'Cambiar nombre'
+        })
+      ).toBeEnabled();
+
+      expect(within(details).getByText(production.name)).toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: `Seleccionar ${production.name}`
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
     });
 
-    expect(
-      await within(details).findByText(production.name)
-    ).toBeInTheDocument();
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
   });
 
   it('does not select a production absent from the list', async () => {
@@ -1117,6 +1131,104 @@ describe('ProductionsPage', () => {
         name: production.name
       })
     ).toBeInTheDocument();
+  });
+
+  it('focuses and selects the name during inline editing and saves with Enter', async () => {
+    const user = userEvent.setup();
+    const { patch } = mockApi();
+
+    renderPage();
+
+    const details = await selectProduction(user);
+
+    const edit = details.getByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+
+    await user.click(edit);
+
+    const input = details.getByRole<HTMLInputElement>('textbox', {
+      name: 'Nuevo nombre'
+    });
+
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(production.name.length);
+
+    await user.clear(input);
+    await user.type(input, 'Nombre editado en línea');
+    await user.keyboard('{Enter}');
+
+    expect(
+      await details.findByText('Nombre guardado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith(
+      `/productions/${production.id}`,
+      { name: 'Nombre editado en línea' }
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Nombre editado en línea'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      details.queryByRole('textbox', {
+        name: 'Nuevo nombre'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
+  });
+
+  it('cancels inline name editing with Escape and restores focus', async () => {
+    const user = userEvent.setup();
+    const { patch } = mockApi();
+
+    renderPage();
+
+    const details = await selectProduction(user);
+
+    const edit = details.getByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+
+    await user.click(edit);
+
+    const input = details.getByRole('textbox', {
+      name: 'Nuevo nombre'
+    });
+
+    await user.clear(input);
+    await user.type(input, 'Nombre descartado');
+    await user.keyboard('{Escape}');
+
+    expect(
+      details.queryByRole('textbox', {
+        name: 'Nuevo nombre'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      details.getByRole('button', {
+        name: 'Cambiar nombre'
+      })
+    ).toHaveFocus();
+
+    expect(details.getByText(production.name)).toBeInTheDocument();
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
   });
 
   it('allows cancelling a rename without writing', async () => {

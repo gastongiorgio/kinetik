@@ -152,7 +152,7 @@ export function ProductionList({
         </div>
       </div>
 
-      <div className="workspace-panel flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <label
           htmlFor="productions-project-filter"
           className="shrink-0 text-xs font-medium"
@@ -160,22 +160,24 @@ export function ProductionList({
           Filtrar por proyecto
         </label>
 
-        <select
-          id="productions-project-filter"
-          value={projectFilter}
-          disabled={!projectsAvailable}
-          onChange={(event) => onFilterChange(event.target.value)}
-          className={`${productionFieldClassName} min-w-0 flex-1`}
-        >
-          <option value="">Todos los proyectos</option>
+        <div className="w-64 max-w-full">
+          <select
+            id="productions-project-filter"
+            value={projectFilter}
+            disabled={!projectsAvailable}
+            onChange={(event) => onFilterChange(event.target.value)}
+            className={productionFieldClassName}
+          >
+            <option value="">Todos los proyectos</option>
 
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-              {project.status === 'ARCHIVED' ? ' (Archivado)' : ''}
-            </option>
-          ))}
-        </select>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+                {project.status === 'ARCHIVED' ? ' (Archivado)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {!creationOpen && projectsAvailable && !canCreate && (
