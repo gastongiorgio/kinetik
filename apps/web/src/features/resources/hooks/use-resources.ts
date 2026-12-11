@@ -29,6 +29,8 @@ export const resourceKeys = {
 
   lists: () => [...resourceKeys.all, 'list'] as const,
 
+  deletionMutation: () => [...resourceKeys.all, 'delete'] as const,
+
   list: (query: MediaAssetQuery = {}) =>
     [
       ...resourceKeys.lists(),
@@ -200,6 +202,8 @@ export function useDeleteMediaAsset() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: resourceKeys.deletionMutation(),
+
     mutationFn: ({ id, confirmation }: DeleteMediaAssetVariables) =>
       deleteMediaAsset(id, confirmation),
 

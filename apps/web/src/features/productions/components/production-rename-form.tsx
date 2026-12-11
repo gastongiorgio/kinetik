@@ -1,38 +1,71 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { updateProductionSchema, type Production } from '@kinetik/contracts';
-import { Pencil } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useRenameProduction } from '../hooks/use-productions';
-import { productionFieldClassName } from '../production-presentation';
 
 interface ProductionRenameFormProps {
   production: Production;
   canRename: boolean;
+  asHeading?: boolean;
 }
 
 export function ProductionRenameForm({
   production,
-  canRename
+  canRename,
+  asHeading = false
 }: ProductionRenameFormProps) {
+  const Name = asHeading ? 'h2' : 'p';
+
   const rename = useRenameProduction();
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(production.name);
   const [error, setError] = useState<string>();
 
+  const inputRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+
+    if (restoreFocus.current) {
+      restoreFocus.current = false;
+      editButtonRef.current?.focus();
+    }
+  }, [editing]);
+
   function startEditing() {
+    if (!canRename || rename.isPending) {
+      return;
+    }
+
     rename.reset();
     setName(production.name);
     setError(undefined);
     setEditing(true);
   }
 
+  function finishEditing() {
+    restoreFocus.current = true;
+    setEditing(false);
+  }
+
   function cancelEditing() {
+    if (rename.isPending) {
+      return;
+    }
+
     rename.reset();
     setName(production.name);
     setError(undefined);
-    setEditing(false);
+    finishEditing();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -53,9 +86,10 @@ export function ProductionRenameForm({
       setError(
         name.trim()
           ? 'El nombre no puede superar los 120 caracteres.'
-          : 'Ingresá un nombre para la producción.'
+          : 'Ingresá un nombre para el contenido.'
       );
 
+      inputRef.current?.focus();
       return;
     }
 
@@ -66,100 +100,130 @@ export function ProductionRenameForm({
       });
 
       setName(updated.name);
-      setEditing(false);
+      finishEditing();
     } catch {
-      // Se conserva el formulario para permitir la recuperación.
+      // Se conserva el nombre ingresado para permitir la recuperación.
     }
   }
 
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div className="min-w-0 space-y-1">
       {editing ? (
-        <form onSubmit={handleSubmit} noValidate className="space-y-3">
-          <fieldset
-            disabled={!canRename || rename.isPending}
-            className="space-y-3"
-          >
-            <div className="space-y-2">
-              <label
-                htmlFor="production-rename"
-                className="text-sm font-medium"
-              >
-                Nuevo nombre
-              </label>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="w-80 max-w-full space-y-1"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              cancelEditing();
+            }
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-1">
+            <label htmlFor="production-rename" className="sr-only">
+              Nuevo nombre
+            </label>
 
-              <input
-                id="production-rename"
-                type="text"
-                name="name"
-                required
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setError(undefined);
+            <input
+              ref={inputRef}
+              id="production-rename"
+              type="text"
+              name="name"
+              required
+              value={name}
+              disabled={!canRename || rename.isPending}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError(undefined);
 
-                  if (rename.isError || rename.isSuccess) {
-                    rename.reset();
-                  }
-                }}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'production-rename-error' : undefined}
-                className={productionFieldClassName}
-              />
-
-              {error && (
-                <p
-                  id="production-rename-error"
-                  role="alert"
-                  className="text-xs text-destructive"
-                >
-                  {error}
-                </p>
-              )}
-            </div>
+                if (rename.isError || rename.isSuccess) {
+                  rename.reset();
+                }
+              }}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'production-rename-error' : undefined}
+              className="h-8 min-w-0 flex-1 rounded-control border border-input bg-field-surface px-2 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive disabled:opacity-50"
+            />
 
             <Button
               type="submit"
+              variant="ghost"
+              size="icon-sm"
               disabled={!canRename || rename.isPending}
-              className="min-h-10 w-full"
+              aria-label="Guardar nombre"
+              title="Guardar nombre (Enter)"
+              className="shrink-0 text-success hover:text-success"
             >
-              {rename.isPending ? 'Guardando...' : 'Guardar nombre'}
+              <Check aria-hidden="true" className="size-4" />
             </Button>
-          </fieldset>
 
-          <Button
-            type="button"
-            variant="outline"
-            disabled={rename.isPending}
-            onClick={cancelEditing}
-            className="min-h-10 w-full"
-          >
-            Cancelar
-          </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={rename.isPending}
+              aria-label="Cancelar"
+              title="Cancelar (Escape)"
+              onClick={cancelEditing}
+              className="shrink-0 text-muted-foreground"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+
+          {error && (
+            <p
+              id="production-rename-error"
+              role="alert"
+              className="text-xs text-destructive"
+            >
+              {error}
+            </p>
+          )}
+
+          {rename.isPending && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Guardando nombre...
+            </p>
+          )}
         </form>
       ) : (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!canRename || rename.isPending}
-          onClick={startEditing}
-          className="min-h-10 w-full"
-        >
-          <Pencil aria-hidden="true" />
-          Cambiar nombre
-        </Button>
+        <div className="flex min-w-0 items-center gap-1">
+          <Name
+            title={production.name}
+            className="min-w-0 truncate text-sm font-semibold"
+          >
+            {production.name}
+          </Name>
+
+          <Button
+            ref={editButtonRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!canRename || rename.isPending}
+            aria-label="Cambiar nombre"
+            title="Cambiar nombre"
+            onClick={startEditing}
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            <Pencil aria-hidden="true" className="size-3.5" />
+          </Button>
+        </div>
       )}
 
       {rename.isSuccess && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-xs text-success">
           Nombre guardado correctamente.
         </p>
       )}
 
       {rename.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          No se pudo confirmar el cambio de nombre. Consultá nuevamente la
-          producción antes de reintentar.
+        <p role="alert" className="text-xs text-destructive">
+          No se pudo confirmar el cambio de nombre. Consultá nuevamente el
+          contenido antes de reintentar.
         </p>
       )}
     </div>

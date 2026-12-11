@@ -1,0 +1,554 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Dispatch,
+  type ReactNode
+} from 'react';
+import { compositionCanvasSchema } from '@kinetik/contracts';
+import {
+  CheckCircle2,
+  CircleAlert,
+  CircleX,
+  Info,
+  LoaderCircle,
+  Lock,
+  Save
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+
+import { useMediaAssets } from '@/features/resources/hooks/use-resources';
+
+import {
+  getActiveContainer,
+  getSelectedElement,
+  hasUnsavedChanges,
+  type EditorAction,
+  type EditorState
+} from '@/features/productions/editor-state';
+
+import { EditorCanvas } from './editor-canvas';
+import { EditorPropertiesPanel } from './editor-properties-panel';
+import { EditorResourcePanel } from './editor-resource-panel';
+import { EditorStructurePanel } from './editor-structure-panel';
+
+const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
+
+const MIN_STRUCTURE_HEIGHT = 96;
+const MAX_STRUCTURE_HEIGHT = 360;
+const STRUCTURE_RESIZE_STEP = 16;
+
+function clampStructureHeight(height: number, max: number) {
+  return Math.min(max, Math.max(MIN_STRUCTURE_HEIGHT, Math.round(height)));
+}
+
+function getDefaultStructureHeight() {
+  return Math.min(112, Math.max(96, Math.round(window.innerHeight * 0.13)));
+}
+
+function readStructureHeight(): number | null {
+  try {
+    const stored = localStorage.getItem(STRUCTURE_HEIGHT_KEY);
+
+    if (stored === null) {
+      return null;
+    }
+
+    const height = Number(stored);
+
+    if (!Number.isFinite(height) || height < MIN_STRUCTURE_HEIGHT) {
+      return null;
+    }
+
+    return clampStructureHeight(height, MAX_STRUCTURE_HEIGHT);
+  } catch {
+    return null;
+  }
+}
+
+interface EditorWorkspaceProps {
+  identity?: ReactNode;
+  state: EditorState;
+  projectId: string;
+  canEdit: boolean;
+  dispatch: Dispatch<EditorAction>;
+  save?: {
+    pending: boolean;
+    blocked: boolean;
+    error: string | null;
+    onSave: () => void;
+  };
+}
+
+export function EditorWorkspace({
+  identity,
+  state,
+  projectId,
+  canEdit,
+  dispatch,
+  save
+}: EditorWorkspaceProps) {
+  const resources = useMediaAssets({
+    projectId,
+    productionId: state.productionId
+  });
+
+  const assets = resources.data ?? [];
+
+  const { composition, revision } = state;
+
+  const [previewBackground, setPreviewBackground] = useState<string | null>(
+    null
+  );
+
+  const workspaceRef = useRef<HTMLDivElement>(null);
+
+  const [preferredHeight, setPreferredHeight] = useState<number | null>(
+    readStructureHeight
+  );
+
+  const [structureBounds, setStructureBounds] = useState(() => ({
+    max: MAX_STRUCTURE_HEIGHT,
+    defaultHeight: getDefaultStructureHeight()
+  }));
+
+  const resizeSession = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+  } | null>(null);
+
+  const structureHeight = clampStructureHeight(
+    preferredHeight ?? structureBounds.defaultHeight,
+    structureBounds.max
+  );
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+
+    if (!workspace) {
+      return;
+    }
+
+    function updateBounds() {
+      const availableHeight = workspace!.clientHeight;
+
+      const max =
+        availableHeight > 0
+          ? Math.max(
+              MIN_STRUCTURE_HEIGHT,
+              Math.min(MAX_STRUCTURE_HEIGHT, Math.floor(availableHeight / 2))
+            )
+          : MAX_STRUCTURE_HEIGHT;
+
+      setStructureBounds({
+        max,
+        defaultHeight: getDefaultStructureHeight()
+      });
+    }
+
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateBounds)
+        : null;
+
+    observer?.observe(workspace);
+
+    window.addEventListener('resize', updateBounds);
+
+    return () => {
+      observer?.disconnect();
+
+      window.removeEventListener('resize', updateBounds);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (preferredHeight === null) {
+        localStorage.removeItem(STRUCTURE_HEIGHT_KEY);
+      } else {
+        localStorage.setItem(STRUCTURE_HEIGHT_KEY, String(preferredHeight));
+      }
+    } catch {
+      // El editor funciona incluso sin almacenamiento local.
+    }
+  }, [preferredHeight]);
+
+  function resizeStructure(height: number) {
+    setPreferredHeight(clampStructureHeight(height, structureBounds.max));
+  }
+
+  const activeContainer = getActiveContainer(state);
+
+  const selectedElement = getSelectedElement(state);
+
+  const elements = activeContainer.layers.map((layer) => layer.element);
+
+  const pendingChanges = hasUnsavedChanges(state);
+  const canModifyComposition = canEdit && !save?.pending;
+
+  const saveStatus = save?.pending
+    ? {
+        label: 'Guardando cambios...',
+        icon: LoaderCircle,
+        className: 'text-primary'
+      }
+    : save?.error
+      ? {
+          label: 'Error de guardado',
+          icon: CircleX,
+          className: 'text-destructive'
+        }
+      : save?.blocked
+        ? {
+            label: 'Guardado bloqueado',
+            icon: Lock,
+            className: 'text-warning'
+          }
+        : pendingChanges
+          ? {
+              label: 'Cambios sin guardar',
+              icon: CircleAlert,
+              className: 'text-warning'
+            }
+          : {
+              label: 'Todo guardado',
+              icon: CheckCircle2,
+              className: 'text-success'
+            };
+
+  const SaveStatusIcon = saveStatus.icon;
+
+  const previewComposition =
+    previewBackground && canModifyComposition && !selectedElement
+      ? {
+          ...composition,
+          canvas: {
+            ...composition.canvas,
+            backgroundColor: previewBackground
+          }
+        }
+      : composition;
+
+  function changeBackground(color: string) {
+    if (!canModifyComposition) {
+      return;
+    }
+
+    const result = compositionCanvasSchema.safeParse({
+      ...composition.canvas,
+      backgroundColor: color
+    });
+
+    if (!result.success) {
+      return;
+    }
+
+    if (
+      result.data.backgroundColor.toUpperCase() ===
+      composition.canvas.backgroundColor.toUpperCase()
+    ) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: {
+        ...composition,
+        canvas: result.data
+      }
+    });
+  }
+
+  function resizeCanvas(width: number, height: number) {
+    if (!canModifyComposition) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: {
+        ...composition,
+        canvas: {
+          ...composition.canvas,
+          width,
+          height
+        }
+      }
+    });
+  }
+
+  function selectContainer(id: string) {
+    dispatch({
+      type: 'select-container',
+      containerId: id
+    });
+  }
+
+  function selectElement(id: string | null) {
+    dispatch({
+      type: 'select-element',
+      elementId: id
+    });
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1">
+      <section
+        aria-label="Estado del borrador"
+        className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-1 pb-2 text-xs"
+      >
+        {identity ?? <h2 className="font-semibold">Composición</h2>}
+
+        {save && (
+          <Button
+            type="button"
+            size="sm"
+            className="shrink-0"
+            disabled={
+              !canEdit || !pendingChanges || save.pending || save.blocked
+            }
+            onClick={save.onSave}
+          >
+            {save.pending ? (
+              <LoaderCircle
+                aria-hidden="true"
+                className="motion-safe:animate-spin"
+              />
+            ) : (
+              <Save aria-hidden="true" />
+            )}
+
+            {save.pending ? 'Guardando...' : 'Guardar'}
+          </Button>
+        )}
+
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${saveStatus.className}`}
+        >
+          <SaveStatusIcon aria-hidden="true" className="size-3.5 shrink-0" />
+
+          {saveStatus.label}
+        </span>
+
+        {pendingChanges && !save?.pending && (save?.error || save?.blocked) && (
+          <span
+            aria-live="polite"
+            className="inline-flex shrink-0 items-center gap-1 text-xs text-warning"
+          >
+            <span aria-hidden="true">·</span>
+            <span>Cambios sin guardar</span>
+          </span>
+        )}
+
+        {!canEdit && !save?.pending && (
+          <span className="rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-xs text-warning">
+            Modo de solo lectura.
+          </span>
+        )}
+
+        <details className="relative ml-auto shrink-0">
+          <summary
+            aria-label="Información técnica"
+            title="Información técnica"
+            className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+          >
+            <Info aria-hidden="true" className="size-4" />
+          </summary>
+
+          <div className="absolute top-full right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xl">
+            <h3 className="font-semibold">Información técnica</h3>
+
+            <dl className="space-y-2 text-xs">
+              <div>
+                <dt className="text-muted-foreground">Dimensiones</dt>
+                <dd>
+                  {composition.canvas.width} × {composition.canvas.height}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-muted-foreground">Modalidad</dt>
+                <dd>
+                  {composition.mode === 'STATIC' ? 'Estática' : 'Temporal'}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-muted-foreground">Formato de salida</dt>
+                <dd>{composition.output.format}</dd>
+              </div>
+
+              <div>
+                <dt className="text-muted-foreground">Versión guardada</dt>
+                <dd>
+                  {revision === null
+                    ? 'Sin borrador guardado'
+                    : `Revisión ${revision}`}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+
+        {save?.error && (
+          <p role="alert" className="basis-full text-xs text-destructive">
+            {save.error}
+          </p>
+        )}
+      </section>
+
+      <div
+        ref={workspaceRef}
+        style={
+          {
+            '--editor-structure-height': `${structureHeight}px`
+          } as CSSProperties
+        }
+        className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_var(--editor-structure-height)] desktop:items-stretch desktop:gap-0 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]"
+      >
+        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+          <EditorResourcePanel
+            assets={assets}
+            loading={resources.isPending || resources.isFetching}
+            failed={resources.isError}
+            onRetry={() => void resources.refetch()}
+          />
+        </div>
+
+        <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
+          <EditorCanvas
+            composition={previewComposition}
+            elements={elements}
+            selectedElementId={state.selectedElementId}
+            assets={assets}
+            onSelectElement={selectElement}
+          />
+        </div>
+
+        <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+          <EditorPropertiesPanel
+            composition={composition}
+            selectedElement={selectedElement}
+            canEdit={canModifyComposition}
+            onResizeCanvas={resizeCanvas}
+            onPreviewBackground={setPreviewBackground}
+            onChangeBackground={changeBackground}
+            onClearSelection={() => selectElement(null)}
+          />
+        </div>
+
+        <div
+          id="editor-structure-panel"
+          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-2 desktop:row-start-2 desktop:min-h-0"
+        >
+          <div
+            role="separator"
+            aria-label="Ajustar altura del panel inferior"
+            aria-orientation="horizontal"
+            aria-controls="editor-structure-panel"
+            aria-valuemin={MIN_STRUCTURE_HEIGHT}
+            aria-valuemax={structureBounds.max}
+            aria-valuenow={structureHeight}
+            aria-valuetext={`${structureHeight} píxeles`}
+            title="Arrastrá para ajustar la altura. Doble clic para restablecer."
+            tabIndex={0}
+            className="group absolute -top-1.5 right-0 left-0 z-10 hidden h-3 cursor-row-resize touch-none select-none items-center justify-center outline-none desktop:flex focus-visible:bg-primary/20"
+            onPointerDown={(event) => {
+              if (event.button !== 0) {
+                return;
+              }
+
+              event.preventDefault();
+
+              resizeSession.current = {
+                pointerId: event.pointerId,
+                startY: event.clientY,
+                startHeight: structureHeight
+              };
+
+              event.currentTarget.focus({
+                preventScroll: true
+              });
+
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const session = resizeSession.current;
+
+              if (!session || session.pointerId !== event.pointerId) {
+                return;
+              }
+
+              resizeStructure(
+                session.startHeight + session.startY - event.clientY
+              );
+            }}
+            onPointerUp={(event) => {
+              if (resizeSession.current?.pointerId === event.pointerId) {
+                resizeSession.current = null;
+              }
+            }}
+            onPointerCancel={() => {
+              resizeSession.current = null;
+            }}
+            onLostPointerCapture={() => {
+              resizeSession.current = null;
+            }}
+            onDoubleClick={() => {
+              setPreferredHeight(null);
+            }}
+            onKeyDown={(event) => {
+              const step = event.shiftKey
+                ? STRUCTURE_RESIZE_STEP * 4
+                : STRUCTURE_RESIZE_STEP;
+
+              switch (event.key) {
+                case 'ArrowUp':
+                  event.preventDefault();
+                  resizeStructure(structureHeight + step);
+                  break;
+
+                case 'ArrowDown':
+                  event.preventDefault();
+                  resizeStructure(structureHeight - step);
+                  break;
+
+                case 'Home':
+                  event.preventDefault();
+                  resizeStructure(MIN_STRUCTURE_HEIGHT);
+                  break;
+
+                case 'End':
+                  event.preventDefault();
+                  resizeStructure(structureBounds.max);
+                  break;
+
+                case 'Enter':
+                  event.preventDefault();
+                  setPreferredHeight(null);
+                  break;
+              }
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none h-1 w-9 rounded-full bg-muted-foreground/40 transition-colors group-hover:bg-primary group-focus-visible:bg-primary"
+            />
+          </div>
+
+          <EditorStructurePanel
+            state={state}
+            onSelectContainer={selectContainer}
+            onSelectElement={selectElement}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

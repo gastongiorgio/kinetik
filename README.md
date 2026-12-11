@@ -34,6 +34,10 @@ El operador podrá mostrar, ocultar y reordenar módulos, conservar preferencias
 
 Estas capacidades se desarrollarán progresivamente. El dashboard operativo inicial se implementará al final de v0.2.0 utilizando datos reales de Kinetik.
 
+## Continuidad del desarrollo
+
+Consultar [AGENTS.md](AGENTS.md) para conocer las instrucciones generales de desarrollo y [Estado y continuidad del desarrollo](docs/development-status.md) para retomar la unidad activa, verificar las funcionalidades implementadas, consultar los pendientes y continuar desde el siguiente paso documentado.
+
 ## Estado del proyecto
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
@@ -103,7 +107,9 @@ La API permite crear, consultar y actualizar un borrador editable por producció
 - Restricciones de escritura para proyectos archivados.
 - Endpoints REST de creación, consulta y actualización.
 
-La integración de borradores con el frontend, el editor interactivo, la resolución física de recursos, el historial de versiones, la vista previa, el renderizado y la exportación permanecen pendientes.
+La integración de borradores con el frontend está implementada. El editor permite crear, cargar y guardar borradores manualmente, detectar conflictos de revisión, recuperar cambios y proteger la navegación cuando existen modificaciones pendientes.
+
+El historial de versiones inmutables, el guardado automático, la edición interactiva completa, la resolución operativa de recursos para renderizado y la exportación permanecen pendientes.
 
 Consultar la [documentación de la API](apps/api/README.md) para conocer los contratos HTTP y las restricciones de persistencia.
 
@@ -120,7 +126,31 @@ La biblioteca permite importar, organizar, buscar, filtrar, seleccionar, previsu
 - Eliminación definitiva con confirmación de impacto, conservación de metadatos históricos y reintento de eliminaciones pendientes.
 - Integración mediante Axios, TanStack Query y contratos Zod compartidos.
 
-La biblioteca no modifica los archivos originales. La edición multimedia independiente, la papelera, la restauración de archivos eliminados y la integración directa con el editor permanecen pendientes.
+La biblioteca no modifica los archivos originales. El editor ya consulta y presenta los recursos disponibles según el contexto del proyecto y del contenido. La importación directa desde el editor, la inserción de recursos en el lienzo, la edición multimedia independiente, la papelera y la restauración de archivos eliminados permanecen pendientes.
+
+### Editor visual compartido
+
+La estructura inicial del editor común para reels, historias y carruseles está implementada en el frontend.
+
+- Creación de composiciones iniciales según el formato.
+- Modalidades estática y temporal.
+- Lienzo proporcional con dimensiones configurables.
+- Formatos predefinidos y resolución personalizada.
+- Zoom continuo y ajuste al espacio disponible.
+- Edición en línea del nombre y las dimensiones.
+- Selector cromático reutilizable para el fondo del lienzo.
+- Catálogo contextual de recursos con búsqueda y filtros.
+- Selección de páginas, escenas y elementos existentes.
+- Inspector de propiedades contextual.
+- Panel inferior compacto y redimensionable.
+- Guardado manual y recuperación de conflictos.
+- Protección contra pérdida de cambios durante la navegación.
+
+La estructura inicial no constituye todavía un editor audiovisual completo. La creación y manipulación directa de elementos, las operaciones sobre escenas y páginas, los controles temporales, la reproducción sincronizada, las transiciones y el renderizado se incorporarán conforme al roadmap vigente.
+
+La última validación web del código funcional del rediseño aprobó 420 pruebas distribuidas en 22 archivos.
+
+Consultar [la documentación del frontend](apps/web/README.md) y [el estado de continuidad](docs/development-status.md).
 
 ### Validación de recursos multimedia
 
@@ -351,7 +381,11 @@ Para detener los servicios, utilizar `Ctrl + C` en sus respectivas terminales.
 
 Kinetik utiliza Graphite Blue como identidad visual, con una variante oscura y una variante clara denominada Hybrid Studio. Ambos temas comparten variables CSS semánticas, tipografía Geist Variable, componentes reutilizables y navegación lateral oscura con degradados.
 
-La interfaz incorpora navegación lateral, marca Kinetik enlazada a Inicio, navegación contextual superior y espacios de trabajo independientes. La referencia visual clara todavía no está versionada. La fidelidad definitiva a las referencias se refinará incrementalmente.
+La interfaz incorpora navegación lateral plegable con preferencia persistente e iconos de posición estable, marca Kinetik enlazada a Inicio, navegación contextual superior y espacios de trabajo independientes.
+
+La distribución de escritorio prioriza el área de edición, los controles compactos y el desplazamiento interno de los paneles. Los formularios contextuales, tarjetas seleccionables, edición mediante lápiz e información técnica bajo demanda constituyen patrones compartidos.
+
+La referencia visual clara todavía no está versionada. La fidelidad definitiva a las referencias se refinará conforme evolucionen las funcionalidades.
 
 La [referencia visual del editor](docs/assets/kinetik-editor-reference.webp) representa el objetivo visual y funcional de Kinetik, no el estado actual de implementación. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
 

@@ -1,0 +1,207 @@
+# Instrucciones generales de desarrollo — Kinetik
+
+## Propósito
+
+Este documento establece las reglas generales para desarrollar Kinetik y retomar el trabajo entre sesiones, conversaciones y agentes de programación.
+
+El repositorio y su documentación versionada constituyen la fuente de verdad del proyecto. La memoria de conversaciones anteriores es complementaria y puede estar incompleta.
+
+## Protocolo obligatorio de continuidad
+
+Antes de iniciar o retomar una unidad de desarrollo:
+
+1. Leer este documento.
+2. Leer `docs/development-status.md`.
+3. Consultar el roadmap de `README.md`.
+4. Revisar los requisitos relacionados en `docs/software-engineering-specification.md`.
+5. Consultar los ADR y diagramas correspondientes cuando la tarea lo requiera.
+6. Revisar los archivos AGENTS específicos del paquete involucrado.
+7. Comprobar la rama activa, el último commit y los cambios pendientes.
+8. Consultar la issue correspondiente de GitHub y sus criterios de aceptación.
+9. Identificar la última unidad validada y el siguiente paso pendiente.
+10. Continuar desde ese punto sin repetir trabajo ya completado.
+
+No asumir que los cambios locales están publicados. No utilizar código remoto desactualizado como si fuera el contenido actual de archivos locales modificados.
+
+No inventar resultados de pruebas, commits, funcionalidades, estructuras de archivos ni decisiones que no estén respaldadas por evidencia.
+
+Si la documentación y el código no coinciden, identificar la discrepancia y verificar el estado real antes de modificar archivos.
+
+## Fuentes de información
+
+- `AGENTS.md`: metodología y reglas generales.
+- `docs/development-status.md`: estado operativo, continuidad y próximos pasos.
+- `README.md`: visión general, instalación y roadmap de versiones.
+- `docs/software-engineering-specification.md`: requisitos, arquitectura y planificación formal.
+- `docs/decisions/`: decisiones de arquitectura.
+- `docs/diagrams/`: modelos y representaciones técnicas.
+- Issues de GitHub: alcance y criterios de aceptación de las unidades funcionales.
+- Código y pruebas: evidencia de implementación.
+
+La numeración de las unidades internas de trabajo no sustituye el roadmap oficial ni los identificadores de las issues.
+
+Las propuestas conversadas no deben interpretarse automáticamente como modificaciones aprobadas del alcance o de las prioridades.
+
+## Visión y prioridades
+
+Kinetik es una aplicación web inicialmente local para edición visual, producción multimedia y automatización de contenido digital.
+
+Su objetivo principal es reducir el trabajo repetitivo y el tiempo necesario para producir contenido individual y por lotes, preservando la calidad, la reutilización y el control creativo.
+
+La aplicación debe permitir comenzar desde un lienzo vacío, una plantilla, una composición previa, datos importados o instrucciones para IA.
+
+Priorizar la primera aplicación web utilizable y el flujo completo de producción de reels previsto en v0.2.0.
+
+Incorporar capacidades compartidas de historias y carruseles cuando resulte viable sin bloquear el flujo principal.
+
+No confundir una consulta sobre funcionalidades futuras con una solicitud para implementarlas inmediatamente.
+
+No modificar las prioridades del roadmap sin una decisión explícita y documentada.
+
+## Alcance y restricciones
+
+- Priorizar el MVP local.
+- Mantener una única aplicación web.
+- Preservar la independencia de marcas, productos y nichos.
+- Evitar servicios pagos obligatorios y nuevos gastos no autorizados.
+- Evaluar servicios pagos cuando exista una justificación técnica o económica verificable.
+- Mantener la IA como capacidad opcional.
+- No incorporar comercialización del software, suscripciones ni planes premium durante el MVP.
+- No anticipar infraestructura cloud ni aplicaciones móviles nativas.
+- No trasladar código experimental de la POC sin una revisión técnica explícita.
+- Evitar sobreingeniería y dependencias innecesarias.
+- No ampliar el alcance de una rama con funcionalidades no relacionadas.
+
+## Metodología de implementación
+
+Dividir el trabajo en unidades técnicas pequeñas, coherentes y verificables.
+
+Para cada unidad:
+
+1. Revisar el código existente y las decisiones relacionadas.
+2. Delimitar el objetivo y los criterios de aceptación.
+3. Implementar únicamente los cambios necesarios.
+4. Incorporar pruebas cuando corresponda.
+5. Ejecutar las validaciones automatizadas.
+6. Realizar comprobaciones manuales cuando la funcionalidad lo requiera.
+7. Corregir los problemas encontrados.
+8. Revisar el diff.
+9. Preparar un commit atómico.
+10. Actualizar la documentación de seguimiento.
+
+No considerar una funcionalidad completada únicamente porque compila.
+
+No considerar una comprobación manual realizada si no existe confirmación o evidencia correspondiente.
+
+No debilitar pruebas existentes para ocultar regresiones.
+
+## Instrucciones para trabajo mediante PowerShell
+
+El entorno principal de desarrollo utiliza Windows y PowerShell.
+
+Cuando la implementación se realice mediante instrucciones manuales:
+
+- Proporcionar comandos ejecutables desde la raíz del monorepositorio.
+- Indicar las rutas exactas de los archivos.
+- Incluir comandos de creación de directorios y archivos nuevos.
+- Evitar sobrescribir archivos existentes accidentalmente.
+- Preferir bloques reproducibles que incorporen el contenido necesario.
+- Utilizar reemplazos verificados cuando se modifique código existente.
+- Comprobar que las coincidencias sean las esperadas antes de escribir.
+- Utilizar UTF-8 sin BOM.
+- Controlar los códigos de salida de los comandos de validación.
+- Evitar instrucciones de edición manual dispersas y ambiguas.
+
+Cuando sea necesario solicitar archivos locales, proporcionar comandos con `Get-Content -Raw` y `Set-Clipboard`.
+
+Para varios archivos, incluir encabezados que identifiquen claramente cada ruta.
+
+No solicitar nuevamente información que pueda obtenerse del repositorio o de los documentos de seguimiento.
+
+## Control de versiones
+
+- Utilizar GitHub Flow.
+- Trabajar mediante ramas por funcionalidad.
+- Realizar commits atómicos.
+- Utilizar Conventional Commits en inglés.
+- Escribir títulos de Pull Requests en inglés.
+- Escribir descripciones de Pull Requests en español.
+- Utilizar rutas explícitas al preparar commits.
+- No utilizar `git add .`.
+- No ejecutar automáticamente `git add`, `git commit`, `git push` ni `git pull`.
+- Revisar los cambios antes de confirmar y publicar.
+- No cerrar una issue sin comprobar sus criterios de aceptación.
+
+El usuario ejecuta manualmente las operaciones de incorporación, confirmación y sincronización de cambios.
+
+## Validaciones
+
+Reutilizar los scripts centralizados de pnpm.
+
+Para las pruebas de Vitest ejecutadas directamente, utilizar preferentemente `--reporter=dot`, manteniendo el resumen final de pruebas aprobadas y fallidas.
+
+Agrupar las comprobaciones repetitivas en bloques de comandos.
+
+No repetir validaciones innecesarias cuando no hubo cambios, pero ejecutar las comprobaciones integrales correspondientes antes de cerrar una rama.
+
+Registrar advertencias conocidas sin confundirlas con errores bloqueantes.
+
+## Principios de interfaz y experiencia de usuario
+
+- Mantener la identidad Graphite Blue y Hybrid Studio.
+- Priorizar una interfaz compacta, moderna y consistente.
+- Aprovechar el espacio de trabajo disponible.
+- Evitar contenedores, encabezados y textos redundantes.
+- Mostrar información técnica bajo demanda cuando no sea necesaria para el uso cotidiano.
+- Reutilizar componentes y patrones visuales.
+- Utilizar edición en línea mediante lápiz para campos cuya actualización esté implementada.
+- Permitir confirmar mediante Enter o check y cancelar mediante Escape o cruz cuando corresponda.
+- Mantener controles accesibles mediante teclado y alternativas adecuadas para interacción táctil.
+- Conservar el foco cuando corresponda.
+- No mostrar controles aparentemente funcionales que todavía no puedan realizar su operación.
+- Validar los temas claro y oscuro.
+- Separar las dimensiones reales del contenido de su visualización en pantalla.
+
+## Principios del editor audiovisual
+
+Mantener un modelo común de composición para reels, historias y carruseles, independiente del motor de renderizado.
+
+Equilibrar la automatización con el control manual.
+
+La producción rápida, la producción por lotes y la edición manual deben compartir composiciones, recursos, configuraciones y procesos compatibles.
+
+Mostrar herramientas avanzadas cuando el usuario las necesite, sin imponer complejidad en el flujo habitual.
+
+La referencia visual del editor es `docs/assets/kinetik-editor-reference.webp`.
+
+No replicar indiscriminadamente otras aplicaciones de edición. Incorporar las capacidades necesarias para el flujo creativo de Kinetik conforme al roadmap.
+
+## Actualización obligatoria del contexto
+
+Mantener `docs/development-status.md` actualizado después de las unidades relevantes y antes de cambiar de rama, cerrar una sesión extensa o iniciar una nueva etapa.
+
+Registrar:
+
+- Rama e issue activas.
+- Hito y unidad de trabajo.
+- Último commit conocido y verificado.
+- Funcionalidades realmente implementadas.
+- Archivos y componentes relevantes.
+- Decisiones adoptadas y sus motivos.
+- Validaciones ejecutadas y resultados.
+- Limitaciones, errores y advertencias pendientes.
+- Siguiente paso concreto.
+- Funcionalidades futuras y su prioridad.
+- Cambios locales pendientes de commit o publicación.
+
+No registrar como confirmado el hash del commit que todavía no existe. Utilizar el último commit verificable y distinguirlo del estado pendiente de documentación.
+
+Conservar las decisiones relevantes en sus documentos definitivos cuando corresponda. El seguimiento operativo no sustituye la especificación ni los ADR.
+
+## Privacidad
+
+El repositorio contiene documentación técnica del producto.
+
+No incorporar credenciales, secretos, información personal innecesaria, datos privados de conversaciones ni rutas absolutas personales.
+
+Utilizar ejemplos genéricos e independientes de marcas y productos particulares.

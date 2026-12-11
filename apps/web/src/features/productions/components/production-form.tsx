@@ -9,7 +9,10 @@ import {
 import { Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { useCreateProduction } from '../hooks/use-productions';
+import {
+  useCheckExistingProductions,
+  useCreateProduction
+} from '../hooks/use-productions';
 import {
   productionFieldClassName,
   productionTypes
@@ -21,6 +24,7 @@ interface ProductionFormProps {
   projects: Project[];
   projectsAvailable: boolean;
   onCreated: (production: Production) => void;
+  onChecked: (projectId: string) => void;
 }
 
 type ProductionFormErrors = Partial<
@@ -32,9 +36,16 @@ export function ProductionForm({
   focusCreation = false,
   projects,
   projectsAvailable,
-  onCreated
+  onCreated,
+  onChecked
 }: ProductionFormProps) {
   const creation = useCreateProduction();
+  const checkExistingProductions = useCheckExistingProductions();
+
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState(false);
+  const [checkMessage, setCheckMessage] = useState<string>();
+  const [possibleDuplicate, setPossibleDuplicate] = useState(false);
 
   const [projectId, setProjectId] = useState(initialProjectId);
 
@@ -56,7 +67,11 @@ export function ProductionForm({
     : '';
 
   const disabled =
-    creation.isPending || !projectsAvailable || activeProjects.length === 0;
+    creation.isPending ||
+    creation.isError ||
+    checking ||
+    !projectsAvailable ||
+    activeProjects.length === 0;
 
   useEffect(() => {
     if (
@@ -72,6 +87,9 @@ export function ProductionForm({
   }, [focusCreation, disabled, selectedProjectId, initialProjectId]);
 
   function clearFieldError(field: keyof ProductionFormErrors) {
+    setCheckMessage(undefined);
+    setPossibleDuplicate(false);
+
     setErrors((previous) => ({
       ...previous,
       [field]: undefined
@@ -79,6 +97,41 @@ export function ProductionForm({
 
     if (creation.isSuccess || creation.isError) {
       creation.reset();
+    }
+  }
+
+  async function handleCheckExisting() {
+    const attempted = creation.variables;
+
+    if (!attempted || !creation.isError || checking) {
+      return;
+    }
+
+    setChecking(true);
+    setCheckError(false);
+
+    try {
+      const items = await checkExistingProductions(attempted.projectId);
+
+      const matching = items.some(
+        (item) =>
+          item.name === attempted.name &&
+          item.contentType === attempted.contentType
+      );
+
+      setPossibleDuplicate(matching);
+      setCheckMessage(
+        matching
+          ? 'Encontramos contenido con el mismo nombre y tipo. Revisá el listado antes de volver a crearlo.'
+          : 'No encontramos contenido con el mismo nombre y tipo. Podés volver a intentarlo.'
+      );
+
+      onChecked(attempted.projectId);
+      creation.reset();
+    } catch {
+      setCheckError(true);
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -91,6 +144,9 @@ export function ProductionForm({
 
     creation.reset();
     setErrors({});
+    setCheckMessage(undefined);
+    setCheckError(false);
+    setPossibleDuplicate(false);
 
     const result = createProductionSchema.safeParse({
       projectId: selectedProjectId,
@@ -111,7 +167,7 @@ export function ProductionForm({
         if (field === 'name') {
           nextErrors.name = name.trim()
             ? 'El nombre no puede superar los 120 caracteres.'
-            : 'Ingresá un nombre para la producción.';
+            : 'Ingresá un nombre para el contenido.';
         }
 
         if (field === 'contentType') {
@@ -136,31 +192,31 @@ export function ProductionForm({
   return (
     <section
       aria-labelledby="new-production-heading"
-      className="workspace-panel min-w-0 space-y-5 rounded-xl border bg-card p-5 text-card-foreground"
+      className="workspace-panel min-w-0 space-y-3 rounded-xl border bg-card p-3.5 text-card-foreground"
     >
       <div className="space-y-1">
-        <h2 id="new-production-heading" className="text-lg font-semibold">
-          Nueva producción
+        <h2 id="new-production-heading" className="text-base font-semibold">
+          Crear contenido
         </h2>
 
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Creá un reel, una historia o un carrusel dentro de un proyecto.
         </p>
       </div>
 
       {!projectsAvailable ? (
         <p className="text-sm text-muted-foreground">
-          Necesitamos confirmar los proyectos disponibles antes de crear una
-          producción.
+          Necesitamos comprobar los proyectos disponibles antes de crear
+          contenido.
         </p>
       ) : activeProjects.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Necesitás un proyecto activo para crear una producción.
+          Necesitás un proyecto activo para crear contenido.
         </p>
       ) : null}
 
       <form onSubmit={handleSubmit} noValidate>
-        <fieldset disabled={disabled} className="space-y-4">
+        <fieldset disabled={disabled} className="space-y-3">
           <div className="space-y-2">
             <label htmlFor="production-project" className="text-sm font-medium">
               Proyecto
@@ -217,7 +273,7 @@ export function ProductionForm({
                 setName(event.target.value);
                 clearFieldError('name');
               }}
-              placeholder="Nombre de la producción"
+              placeholder="Nombre del contenido"
               aria-invalid={Boolean(errors.name)}
               aria-describedby={
                 errors.name ? 'production-name-error' : undefined
@@ -262,7 +318,7 @@ export function ProductionForm({
                       className="peer sr-only"
                     />
 
-                    <span className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg border bg-field-surface p-2 text-xs text-muted-foreground peer-checked:border-primary peer-checked:bg-selected-surface peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
+                    <span className="flex min-h-12 flex-col items-center justify-center gap-1.5 rounded-lg border bg-field-surface p-1.5 text-xs text-muted-foreground peer-checked:border-primary peer-checked:bg-selected-surface peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
                       <Icon className="size-5" aria-hidden="true" />
 
                       {label}
@@ -291,21 +347,49 @@ export function ProductionForm({
           >
             <Plus aria-hidden="true" />
 
-            {creation.isPending ? 'Creando producción...' : 'Crear producción'}
+            {creation.isPending
+              ? 'Creando contenido...'
+              : possibleDuplicate
+                ? 'Crear de todos modos'
+                : 'Crear contenido'}
           </Button>
         </fieldset>
       </form>
 
       {creation.isSuccess && (
         <p role="status" className="text-sm text-success">
-          Producción creada correctamente.
+          Contenido creado correctamente.
         </p>
       )}
 
       {creation.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          No se pudo confirmar la creación de la producción. Actualizá el
-          listado antes de volver a intentarlo.
+        <div className="space-y-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5">
+          <p role="alert" className="text-xs text-warning">
+            No se pudo confirmar la creación del contenido. Comprobá el listado
+            antes de volver a intentarlo.
+          </p>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={checking}
+            onClick={() => void handleCheckExisting()}
+          >
+            {checking ? 'Comprobando...' : 'Comprobar contenidos'}
+          </Button>
+
+          {checkError && (
+            <p role="alert" className="text-xs text-destructive">
+              No pudimos comprobar los contenidos. Intentá de nuevo.
+            </p>
+          )}
+        </div>
+      )}
+
+      {checkMessage && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {checkMessage}
         </p>
       )}
     </section>

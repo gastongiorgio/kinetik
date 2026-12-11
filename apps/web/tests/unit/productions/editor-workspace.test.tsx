@@ -1,0 +1,1790 @@
+import { useReducer, type ComponentProps } from 'react';
+
+import type {
+  CompositionShapeElement,
+  CompositionDocument,
+  MediaAsset,
+  StaticCompositionDocument
+} from '@kinetik/contracts';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/react';
+
+import userEvent from '@testing-library/user-event';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createInitialComposition } from '@/features/productions/create-initial-composition';
+
+import {
+  createEditorState,
+  editorReducer
+} from '@/features/productions/editor-state';
+
+import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
+
+import { apiClient } from '@/lib/api/client';
+import { getMediaAssetContentUrl } from '@/lib/api/resources';
+
+const id = (suffix: number) =>
+  `550e8400-e29b-41d4-a716-${String(suffix).padStart(12, '0')}`;
+
+const productionId = id(1);
+const projectId = id(2);
+const firstPageId = id(3);
+const secondPageId = id(4);
+const shapeId = id(5);
+const hiddenShapeId = id(6);
+const imageElementId = id(7);
+const imageResourceId = id(8);
+const textElementId = id(9);
+
+const date = '2026-12-09T12:00:00.000Z';
+
+const checksum = 'a'.repeat(64);
+
+const shape: CompositionShapeElement = {
+  id: shapeId,
+  name: 'Rectángulo',
+  type: 'SHAPE',
+  transform: {
+    x: 108,
+    y: 135,
+    width: 216,
+    height: 270,
+    rotation: 15
+  },
+  visible: true,
+  opacity: 0.75,
+  properties: {
+    shape: 'RECTANGLE',
+    fillColor: '#336699',
+    stroke: null,
+    cornerRadius: 0
+  }
+};
+
+const imageAsset: MediaAsset = {
+  id: id(10),
+  name: 'Fotografía del producto',
+  description: null,
+  scope: {
+    type: 'GLOBAL'
+  },
+  originType: 'IMPORTED',
+  licenseInfo: null,
+  createdAt: date,
+  updatedAt: date,
+  file: {
+    id: id(11),
+    originalFileName: 'producto.png',
+    sizeBytes: 1024,
+    checksum,
+    availability: 'AVAILABLE',
+    createdAt: date,
+    metadata: {
+      mediaType: 'IMAGE',
+      format: 'PNG',
+      width: 640,
+      height: 480,
+      hasAlpha: false
+    }
+  }
+};
+
+const audioAsset: MediaAsset = {
+  ...imageAsset,
+  id: id(12),
+  name: 'Narración comercial',
+  scope: {
+    type: 'PROJECT',
+    projectId
+  },
+  file: {
+    ...imageAsset.file,
+    id: id(13),
+    originalFileName: 'narracion.wav',
+    metadata: {
+      mediaType: 'AUDIO',
+      format: 'WAV',
+      durationMs: 5000,
+      audioCodec: 'pcm_s16le',
+      sampleRate: 44100,
+      channels: 1
+    }
+  }
+};
+
+const videoAsset: MediaAsset = {
+  ...imageAsset,
+  id: id(14),
+  name: 'Video exclusivo',
+  scope: {
+    type: 'PRODUCTION',
+    projectId,
+    productionId
+  },
+  file: {
+    ...imageAsset.file,
+    id: id(15),
+    originalFileName: 'video.mp4',
+    metadata: {
+      mediaType: 'VIDEO',
+      format: 'MP4',
+      width: 1080,
+      height: 1920,
+      durationMs: 5000,
+      videoCodec: 'h264',
+      audioCodec: null
+    }
+  }
+};
+
+function createComposition(): StaticCompositionDocument {
+  const composition = createInitialComposition(
+    {
+      contentType: 'CAROUSEL',
+      mode: 'STATIC'
+    },
+    () => firstPageId
+  );
+
+  if (composition.mode !== 'STATIC') {
+    throw new Error('Expected static composition');
+  }
+
+  return {
+    ...composition,
+
+    resources: [
+      {
+        id: imageResourceId,
+        assetFileId: imageAsset.file.id,
+        name: imageAsset.name,
+        checksum,
+        mediaType: 'IMAGE'
+      }
+    ],
+
+    pages: [
+      {
+        id: firstPageId,
+        name: 'Página 1',
+        layers: [
+          {
+            element: shape
+          },
+          {
+            element: {
+              ...shape,
+              id: hiddenShapeId,
+              name: 'Forma oculta',
+              visible: false
+            }
+          },
+          {
+            element: {
+              id: imageElementId,
+              name: 'Imagen de producto',
+              type: 'IMAGE',
+              transform: {
+                x: 0,
+                y: 400,
+                width: 400,
+                height: 300,
+                rotation: 0
+              },
+              visible: true,
+              opacity: 1,
+              properties: {
+                resourceId: imageResourceId,
+                fit: 'CONTAIN'
+              }
+            }
+          },
+          {
+            element: {
+              id: textElementId,
+              name: 'Título',
+              type: 'TEXT',
+              transform: {
+                x: 0,
+                y: 0,
+                width: 400,
+                height: 100,
+                rotation: 0
+              },
+              visible: true,
+              opacity: 1,
+              properties: {
+                text: 'Aprendé a organizar tus finanzas',
+                fontFamily: 'Arial',
+                fontSize: 48,
+                fontWeight: 600,
+                fontStyle: 'NORMAL',
+                color: '#123456',
+                alignment: 'CENTER',
+                verticalAlignment: 'MIDDLE',
+                lineHeight: 1.2,
+                letterSpacing: 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        id: secondPageId,
+        name: 'Página 2',
+        layers: []
+      }
+    ]
+  };
+}
+
+type WorkspaceSave = NonNullable<
+  ComponentProps<typeof EditorWorkspace>['save']
+>;
+
+function WorkspaceHarness({
+  composition,
+  canEdit = true,
+  save
+}: {
+  composition: CompositionDocument;
+  canEdit?: boolean;
+  save?: WorkspaceSave;
+}) {
+  const [state, dispatch] = useReducer(editorReducer, composition, (document) =>
+    createEditorState(productionId, document, 1)
+  );
+
+  return (
+    <EditorWorkspace
+      state={state}
+      projectId={projectId}
+      canEdit={canEdit}
+      dispatch={dispatch}
+      {...(save ? { save } : {})}
+    />
+  );
+}
+
+describe('EditorWorkspace', () => {
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          gcTime: 0
+        }
+      }
+    });
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: [imageAsset, audioAsset, videoAsset]
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
+    vi.restoreAllMocks();
+  });
+
+  function renderWorkspace(
+    composition: CompositionDocument = createComposition(),
+    canEdit = true
+  ) {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceHarness composition={composition} canEdit={canEdit} />
+      </QueryClientProvider>
+    );
+  }
+
+  it.each([
+    {
+      contentType: 'REEL',
+      mode: 'TEMPORAL',
+      height: 1920
+    },
+    {
+      contentType: 'STORY',
+      mode: 'STATIC',
+      height: 1920
+    },
+    {
+      contentType: 'STORY',
+      mode: 'TEMPORAL',
+      height: 1920
+    },
+    {
+      contentType: 'CAROUSEL',
+      mode: 'STATIC',
+      height: 1350
+    }
+  ] as const)(
+    'preserves the aspect ratio for $contentType $mode',
+    ({ contentType, mode, height }) => {
+      const composition = createInitialComposition({
+        contentType,
+        mode
+      } as Parameters<typeof createInitialComposition>[0]);
+
+      renderWorkspace(composition);
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      expect(canvas.style.aspectRatio).toBe(`1080 / ${height}`);
+
+      expect(canvas).toHaveStyle({
+        backgroundColor: '#FFFFFF'
+      });
+    }
+  );
+
+  it('starts with the automatic canvas fit', () => {
+    renderWorkspace();
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(slider).toHaveValue('100');
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      '100% del ajuste automático'
+    );
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    ).toBeDisabled();
+  });
+
+  it('changes zoom without modifying composition coordinates or dirty state', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acercar lienzo'
+      })
+    );
+
+    expect(
+      screen.getByRole('slider', {
+        name: 'Zoom del lienzo'
+      })
+    ).toHaveValue('101');
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.01');
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(element).toHaveStyle({
+      left: '10%',
+      top: '10%',
+      width: '20%',
+      height: '20%',
+      transform: 'rotate(15deg)'
+    });
+
+    expect(element).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    );
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+  });
+
+  it('supports arbitrary zoom percentages with one-percent increments', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(slider).toHaveAttribute('min', '1');
+    expect(slider).toHaveAttribute('max', '200');
+    expect(slider).toHaveAttribute('step', '1');
+
+    fireEvent.change(slider, {
+      target: { value: '37' }
+    });
+
+    expect(slider).toHaveValue('37');
+
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      '37% del ajuste automático'
+    );
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.37');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acercar lienzo'
+      })
+    );
+
+    expect(slider).toHaveValue('38');
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.38');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alejar lienzo'
+      })
+    );
+
+    expect(slider).toHaveValue('37');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    );
+
+    expect(slider).toHaveValue('100');
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('enforces zoom limits in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    const zoomOut = screen.getByRole('button', {
+      name: 'Alejar lienzo'
+    });
+
+    const zoomIn = screen.getByRole('button', {
+      name: 'Acercar lienzo'
+    });
+
+    fireEvent.change(slider, {
+      target: { value: '2' }
+    });
+
+    await user.click(zoomOut);
+
+    expect(slider).toHaveValue('1');
+    expect(zoomOut).toBeDisabled();
+    expect(zoomIn).toBeEnabled();
+
+    fireEvent.change(slider, {
+      target: { value: '199' }
+    });
+
+    await user.click(zoomIn);
+
+    expect(slider).toHaveValue('200');
+    expect(zoomIn).toBeDisabled();
+    expect(zoomOut).toBeEnabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves zoom when changing the active page', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    fireEvent.change(slider, {
+      target: { value: '73' }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    );
+
+    expect(slider).toHaveValue('73');
+
+    expect(
+      screen
+        .getByTestId('composition-canvas')
+        .style.getPropertyValue('--editor-zoom')
+    ).toBe('0.73');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('previews a background color without changing the saved composition', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+
+    renderWorkspace(composition);
+
+    const canvas = screen.getByTestId('composition-canvas');
+    const originalBackground = canvas.style.backgroundColor;
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Editar color de fondo'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#336699' }
+    });
+
+    expect(canvas.style.backgroundColor).toBe('rgb(51, 102, 153)');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      within(picker).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe(originalBackground);
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('commits valid background colors and remembers recently used colors', async () => {
+    const user = userEvent.setup();
+
+    localStorage.removeItem('kinetik.recentColors.v1');
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#ZZZZZZ' }
+    });
+
+    const confirm = within(picker).getByRole('button', {
+      name: 'Confirmar'
+    });
+
+    expect(confirm).toBeDisabled();
+
+    fireEvent.change(hex, {
+      target: { value: '#A1B2C3' }
+    });
+
+    expect(confirm).toBeEnabled();
+
+    await user.click(confirm);
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe('rgb(161, 178, 195)');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(localStorage.getItem('kinetik.recentColors.v1')).toBe('["#A1B2C3"]');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const reopened = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    expect(
+      within(reopened).getByRole('button', {
+        name: 'Usar color #A1B2C3'
+      })
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(reopened).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe('rgb(161, 178, 195)');
+
+    localStorage.removeItem('kinetik.recentColors.v1');
+  });
+
+  it('supports brightness and keyboard color-wheel adjustments', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+    const originalBackground = canvas.style.backgroundColor;
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#FF0000' }
+    });
+
+    fireEvent.change(
+      within(picker).getByRole('slider', {
+        name: 'Brillo'
+      }),
+      {
+        target: { value: '50' }
+      }
+    );
+
+    expect(hex).toHaveValue('#800000');
+
+    const wheel = within(picker).getByRole('button', {
+      name: 'Rueda cromática'
+    });
+
+    fireEvent.keyDown(wheel, {
+      key: 'ArrowRight',
+      shiftKey: true
+    });
+
+    expect(hex).not.toHaveValue('#800000');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe(originalBackground);
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents editing the background in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Editar color de fondo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows editing dimensions after closing the color picker', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    await user.click(
+      within(picker).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(document.body.style.pointerEvents).not.toBe('none');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar ancho'
+      })
+    );
+
+    const width = screen.getByRole('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    expect(width).toHaveFocus();
+
+    await user.clear(width);
+    await user.type(width, '1200');
+    await user.keyboard('{Enter}');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar alto'
+      })
+    );
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    expect(height).toHaveFocus();
+
+    await user.clear(height);
+    await user.type(height, '1600');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1600'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('cancels the color preview when starting a dimension edit', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+    const originalBackground = canvas.style.backgroundColor;
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    fireEvent.change(
+      within(picker).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      {
+        target: { value: '#336699' }
+      }
+    );
+
+    expect(canvas.style.backgroundColor).toBe('rgb(51, 102, 153)');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar ancho'
+      })
+    );
+
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+
+    expect(canvas.style.backgroundColor).toBe(originalBackground);
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveFocus();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('activates both dimension pencils using keyboard controls', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const widthButton = screen.getByRole('button', {
+      name: 'Editar ancho'
+    });
+
+    widthButton.focus();
+
+    await user.keyboard('{Enter}');
+
+    const width = screen.getByRole('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    expect(width).toHaveFocus();
+
+    await user.clear(width);
+    await user.type(width, '1200');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1350'
+    );
+
+    const heightButton = screen.getByRole('button', {
+      name: 'Editar alto'
+    });
+
+    heightButton.focus();
+
+    await user.keyboard(' ');
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    expect(height).toHaveFocus();
+
+    await user.clear(height);
+    await user.type(height, '1600');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1600'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    ).toBeEnabled();
+  });
+
+  it('applies a canvas preset immediately', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('portrait');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Aplicar dimensiones'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1080');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'portrait'
+    );
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('supports custom dimensions without changing element transforms', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Ancho (px)' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Alto (px)' })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Editar ancho' }));
+
+    const width = screen.getByLabelText('Ancho (px)');
+
+    expect(width).toHaveFocus();
+
+    await user.clear(width);
+    await user.type(width, '1200');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1350'
+    );
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Editar alto' }));
+
+    const height = screen.getByLabelText('Alto (px)');
+
+    await user.clear(height);
+    await user.type(height, '1600');
+
+    await user.click(screen.getByRole('button', { name: 'Guardar alto' }));
+
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('custom');
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1200 / 1600'
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    expect(inspector.getByText('216 × 270')).toBeInTheDocument();
+    expect(inspector.getByText('X: 108, Y: 135')).toBeInTheDocument();
+    expect(inspector.getByText('15°')).toBeInTheDocument();
+  });
+
+  it('rejects invalid canvas dimensions', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Editar ancho' }));
+
+    const width = screen.getByLabelText('Ancho (px)');
+
+    for (const value of ['0', '-1', '1080.5', '']) {
+      fireEvent.change(width, {
+        target: { value }
+      });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Guardar ancho'
+        })
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Ingresá dimensiones expresadas en números enteros positivos.'
+      );
+
+      expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+        '1080 / 1350'
+      );
+    }
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('cancels independent dimension edits without changing the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await user.click(screen.getByRole('button', { name: 'Editar ancho' }));
+
+    const width = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    expect(width).toHaveFocus();
+    expect(width.selectionStart).toBe(0);
+    expect(width.selectionEnd).toBe(4);
+
+    await user.clear(width);
+    await user.type(width, '1500');
+    await user.keyboard('{Escape}');
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Ancho (px)' })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Editar alto' }));
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    await user.clear(height);
+    await user.type(height, '1800');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancelar edición del alto'
+      })
+    );
+
+    expect(canvas.style.aspectRatio).toBe('1080 / 1350');
+
+    expect(screen.getByRole('button', { name: 'Editar alto' })).toHaveFocus();
+
+    expect(screen.getByLabelText('Formato del lienzo')).toHaveValue('portrait');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates the contextual properties heading when selecting elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ajustes del lienzo'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ajustes de la forma'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección de elemento'
+      })
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ajustes del lienzo'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('prevents resizing in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(screen.getByLabelText('Formato del lienzo')).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Editar alto' })).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Aplicar dimensiones'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('resizes temporal compositions without changing their timing', async () => {
+    const user = userEvent.setup();
+
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    renderWorkspace(composition);
+
+    expect(screen.getByText('30 FPS')).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'horizontal'
+    );
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1920 / 1080'
+    );
+
+    expect(screen.getByText('30 FPS')).toBeInTheDocument();
+    expect(screen.getByText('Temporal')).toBeInTheDocument();
+    expect(screen.getByText('MP4')).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('renders visible elements with proportional coordinates', () => {
+    renderWorkspace();
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(element).toHaveStyle({
+      left: '10%',
+      top: '10%',
+      width: '20%',
+      height: '20%',
+      transform: 'rotate(15deg)'
+    });
+
+    expect(
+      screen.getByText('Aprendé a organizar tus finanzas')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma oculta'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Forma oculta (oculto)'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('resolves image references by asset file identifier', async () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await waitFor(() => {
+      expect(canvas.querySelector('img')).toHaveAttribute(
+        'src',
+        getMediaAssetContentUrl(imageAsset.id)
+      );
+    });
+  });
+
+  it('shows a fallback when a referenced file has a different checksum', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: [
+        {
+          ...imageAsset,
+          file: {
+            ...imageAsset.file,
+            checksum: 'b'.repeat(64)
+          }
+        }
+      ]
+    });
+
+    renderWorkspace();
+
+    await screen.findByText(imageAsset.name);
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(
+      within(canvas).getByText('Recurso no disponible')
+    ).toBeInTheDocument();
+
+    expect(canvas.querySelector('img')).toBeNull();
+  });
+
+  it('handles a media content loading error', async () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await waitFor(() => {
+      expect(canvas.querySelector('img')).not.toBeNull();
+    });
+
+    const image = canvas.querySelector('img');
+
+    if (!image) {
+      throw new Error('Expected canvas image');
+    }
+
+    fireEvent.error(image);
+
+    expect(
+      within(canvas).getByText('Recurso no disponible')
+    ).toBeInTheDocument();
+  });
+
+  it('synchronizes canvas, layer and inspector selection', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvasButton = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const layerButton = screen.getByRole('button', {
+      name: 'Rectángulo'
+    });
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    await user.click(canvasButton);
+
+    expect(canvasButton).toHaveAttribute('aria-pressed', 'true');
+
+    expect(layerButton).toHaveAttribute('aria-pressed', 'true');
+
+    expect(inspector.getByText('216 × 270')).toBeInTheDocument();
+
+    expect(inspector.getByText('75%')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Título'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(inspector.getByText('Título')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('clears selection when clicking the canvas background', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Ajustes del lienzo' })
+    ).toBeInTheDocument();
+  });
+
+  it('updates the canvas when changing the active page', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('heading', { name: 'Ajustes del lienzo' })
+    ).toBeInTheDocument();
+  });
+
+  it('preserves page and layer selection in the compact structure panel', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(
+      screen.getByRole('region', {
+        name: 'Páginas'
+      })
+    );
+
+    const pages = within(
+      panel.getByRole('group', {
+        name: 'Lista de páginas'
+      })
+    );
+
+    const firstPage = pages.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    const secondPage = pages.getByRole('button', {
+      name: 'Página 2'
+    });
+
+    expect(firstPage).toHaveAttribute('aria-pressed', 'true');
+    expect(secondPage).toHaveAttribute('aria-pressed', 'false');
+
+    const layers = within(
+      panel.getByRole('group', {
+        name: 'Elementos de Página 1'
+      })
+    );
+
+    const title = layers.getByRole('button', {
+      name: 'Título'
+    });
+
+    await user.click(title);
+
+    expect(title).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      layers.getByRole('button', {
+        name: 'Forma oculta (oculto)'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(secondPage);
+
+    expect(secondPage).toHaveAttribute('aria-pressed', 'true');
+    expect(firstPage).toHaveAttribute('aria-pressed', 'false');
+
+    expect(
+      panel.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    await user.click(firstPage);
+
+    expect(
+      within(
+        panel.getByRole('group', {
+          name: 'Elementos de Página 1'
+        })
+      ).getByRole('button', {
+        name: 'Título'
+      })
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('resizes and resets the structure panel without modifying the composition', async () => {
+    const storageKey = 'kinetik.editor.structureHeight.v1';
+
+    localStorage.removeItem(storageKey);
+
+    try {
+      renderWorkspace();
+
+      const separator = screen.getByRole('separator', {
+        name: 'Ajustar altura del panel inferior'
+      });
+
+      const initialHeight = separator.getAttribute('aria-valuenow');
+
+      fireEvent.keyDown(separator, {
+        key: 'ArrowUp'
+      });
+
+      expect(Number(separator.getAttribute('aria-valuenow'))).toBe(
+        Number(initialHeight) + 16
+      );
+
+      expect(localStorage.getItem(storageKey)).toBe(
+        String(Number(initialHeight) + 16)
+      );
+
+      fireEvent.keyDown(separator, {
+        key: 'Home'
+      });
+
+      expect(separator).toHaveAttribute('aria-valuenow', '96');
+
+      fireEvent.keyDown(separator, {
+        key: 'End'
+      });
+
+      expect(separator).toHaveAttribute(
+        'aria-valuenow',
+        separator.getAttribute('aria-valuemax')!
+      );
+
+      fireEvent.doubleClick(separator);
+
+      expect(separator.getAttribute('aria-valuenow')).toBe(initialHeight);
+
+      expect(localStorage.getItem(storageKey)).toBeNull();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+
+  it('restores the preferred structure panel height', () => {
+    const storageKey = 'kinetik.editor.structureHeight.v1';
+
+    localStorage.setItem(storageKey, '200');
+
+    try {
+      renderWorkspace();
+
+      expect(
+        screen.getByRole('separator', {
+          name: 'Ajustar altura del panel inferior'
+        })
+      ).toHaveAttribute('aria-valuenow', '200');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+
+  it('communicates saving and recoverable failure states', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+    const onSave = vi.fn();
+
+    const idleSave: WorkspaceSave = {
+      pending: false,
+      blocked: false,
+      error: null,
+      onSave
+    };
+
+    function view(save: WorkspaceSave) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <WorkspaceHarness composition={composition} save={save} />
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(view(idleSave));
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', {
+      name: 'Guardar'
+    });
+
+    expect(saveButton).toBeEnabled();
+
+    await user.click(saveButton);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    rerender(
+      view({
+        ...idleSave,
+        pending: true
+      })
+    );
+
+    expect(screen.getByText('Guardando cambios...')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Guardando...' })).toBeDisabled();
+
+    expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toBeDisabled();
+
+    const error = 'No se pudo guardar el borrador.';
+
+    rerender(
+      view({
+        ...idleSave,
+        error
+      })
+    );
+
+    expect(screen.getByText('Error de guardado')).toBeInTheDocument();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(error);
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('communicates a blocked save without discarding local changes', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+    const onSave = vi.fn();
+
+    function view(blocked: boolean) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <WorkspaceHarness
+            composition={composition}
+            canEdit={!blocked}
+            save={{
+              pending: false,
+              blocked,
+              error: null,
+              onSave
+            }}
+          />
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(view(false));
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    rerender(view(true));
+
+    expect(screen.getByText('Guardado bloqueado')).toBeInTheDocument();
+
+    expect(screen.getByText('Modo de solo lectura.')).toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', {
+      name: 'Guardar'
+    });
+
+    expect(saveButton).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toBeDisabled();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    expect(onSave).not.toHaveBeenCalled();
+
+    rerender(view(false));
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
+  });
+
+  it('requests resources for the current production context', async () => {
+    renderWorkspace();
+
+    expect(await screen.findByText(imageAsset.name)).toBeInTheDocument();
+
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/assets',
+      expect.objectContaining({
+        params: {
+          projectId,
+          productionId
+        }
+      })
+    );
+
+    expect(screen.getByText(audioAsset.name)).toBeInTheDocument();
+
+    expect(screen.getByText(videoAsset.name)).toBeInTheDocument();
+  });
+
+  it('filters contextual resources by type and search', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const resources = within(
+      screen.getByRole('region', {
+        name: 'Recursos del editor'
+      })
+    );
+
+    await resources.findByText(imageAsset.name);
+
+    await user.click(
+      resources.getByRole('button', {
+        name: 'Audios'
+      })
+    );
+
+    expect(resources.getByText(audioAsset.name)).toBeInTheDocument();
+
+    expect(resources.queryByText(imageAsset.name)).not.toBeInTheDocument();
+
+    await user.click(
+      resources.getByRole('button', {
+        name: 'Todos'
+      })
+    );
+
+    await user.type(
+      resources.getByRole('searchbox', {
+        name: 'Buscar recursos'
+      }),
+      'producto.png'
+    );
+
+    expect(resources.getByText(imageAsset.name)).toBeInTheDocument();
+
+    expect(resources.queryByText(audioAsset.name)).not.toBeInTheDocument();
+  });
+
+  it('recovers from a failed resource request', async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce(
+      new Error('Resource request failed')
+    );
+
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      await screen.findByText('No se pudieron actualizar los recursos.')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reintentar recursos'
+      })
+    );
+
+    expect(await screen.findByText(imageAsset.name)).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('region', {
+        name: 'Lienzo de composición'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('supports visual inspection in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    expect(screen.getByText('Modo de solo lectura.')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(
+      within(
+        screen.getByRole('region', {
+          name: 'Propiedades de selección'
+        })
+      ).getByText('216 × 270')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+});

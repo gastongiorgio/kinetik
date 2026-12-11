@@ -155,7 +155,7 @@ describe('Router', () => {
   it.each([
     ['Proyectos', '/projects'],
     ['Biblioteca de recursos', '/resources'],
-    ['Producciones', '/productions'],
+    ['Contenido', '/productions'],
     ['Plantillas', '/templates'],
     ['Herramientas', '/tools'],
     ['Configuración', '/settings']
@@ -197,19 +197,97 @@ describe('Router', () => {
     ).not.toHaveAttribute('aria-current', 'page');
   });
 
+  it('collapses and expands navigation while preserving route access', async () => {
+    const user = userEvent.setup();
+    const router = renderRouter('/');
+
+    const toggle = await screen.findByRole('button', {
+      name: 'Contraer navegación lateral'
+    });
+
+    const sidebar = screen.getByRole('complementary', {
+      name: 'Barra lateral'
+    });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar).toHaveAttribute('data-collapsed', 'false');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).toHaveAttribute('data-collapsed', 'true');
+
+    expect(localStorage.getItem('kinetik.sidebar.collapsed.v1')).toBe('true');
+
+    const projects = screen.getByRole('link', {
+      name: 'Proyectos'
+    });
+
+    expect(projects).toHaveAttribute('title', 'Proyectos');
+
+    await user.click(projects);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Proyectos',
+        level: 1
+      })
+    ).toBeInTheDocument();
+
+    expect(router.state.location.pathname).toBe('/projects');
+    expect(projects).toHaveAttribute('aria-current', 'page');
+    expect(sidebar).toHaveAttribute('data-collapsed', 'true');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Expandir navegación lateral'
+      })
+    );
+
+    expect(sidebar).toHaveAttribute('data-collapsed', 'false');
+
+    expect(localStorage.getItem('kinetik.sidebar.collapsed.v1')).toBe('false');
+
+    expect(router.state.location.pathname).toBe('/projects');
+  });
+
+  it('restores the saved sidebar preference', async () => {
+    localStorage.setItem('kinetik.sidebar.collapsed.v1', 'true');
+
+    renderRouter('/projects');
+
+    const toggle = await screen.findByRole('button', {
+      name: 'Expandir navegación lateral'
+    });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    expect(
+      screen.getByRole('complementary', {
+        name: 'Barra lateral'
+      })
+    ).toHaveAttribute('data-collapsed', 'true');
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Proyectos'
+      })
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
   it('supports direct access to a module route', async () => {
     renderRouter('/productions');
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Producciones',
+        name: 'Contenido',
         level: 1
       })
     ).toBeInTheDocument();
 
     expect(
       screen.getByRole('link', {
-        name: 'Producciones'
+        name: 'Contenido'
       })
     ).toHaveAttribute('aria-current', 'page');
   });

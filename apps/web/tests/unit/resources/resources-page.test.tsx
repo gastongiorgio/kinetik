@@ -325,7 +325,7 @@ describe('ResourcesPage', () => {
     );
 
     return screen.getByRole('region', {
-      name: 'Recurso seleccionado'
+      name: 'Detalles del archivo'
     });
   }
 
@@ -334,7 +334,7 @@ describe('ResourcesPage', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: 'Eliminar recurso'
+        name: 'Eliminar archivo'
       })
     );
 
@@ -342,6 +342,243 @@ describe('ResourcesPage', () => {
       name: 'Confirmar eliminación'
     });
   }
+
+  it('toggles resource selection without interfering with preview controls', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const first = await screen.findByRole('button', {
+      name: `Seleccionar ${asset.name}`
+    });
+
+    const second = screen.getByRole('button', {
+      name: `Seleccionar ${videoAsset.name}`
+    });
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(second);
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    const preview = await screen.findByLabelText(`Video de ${videoAsset.name}`);
+
+    await user.click(preview);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Quitar selección'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Ningún recurso seleccionado')).toBeInTheDocument();
+
+    await user.click(first);
+
+    const grid = first.closest('.kinetik-workspace-items');
+
+    if (!grid) {
+      throw new Error('Resource list not found.');
+    }
+
+    await user.click(grid);
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('locks resource selection and filters while deletion is pending', async () => {
+    const user = userEvent.setup();
+    const api = mockApi();
+
+    let finishDeletion: () => void = () => {};
+
+    const pendingDeletion = new Promise<void>((resolve) => {
+      finishDeletion = resolve;
+    });
+
+    api.remove.mockImplementationOnce(async () => {
+      await pendingDeletion;
+      throw new Error('File is locked');
+    });
+
+    renderPage();
+
+    const confirmation = await openDeletion(user);
+
+    await within(confirmation).findByText(
+      'Contenidos que usan este archivo: 1'
+    );
+
+    await user.click(
+      within(confirmation).getByRole('button', {
+        name: 'Confirmar eliminación'
+      })
+    );
+
+    const first = screen.getByRole('button', {
+      name: `Seleccionar ${asset.name}`
+    });
+
+    const second = screen.getByRole('button', {
+      name: `Seleccionar ${videoAsset.name}`
+    });
+
+    try {
+      await waitFor(() => expect(first).toBeDisabled());
+
+      expect(second).toBeDisabled();
+
+      expect(screen.getByLabelText('Buscar recursos')).toBeDisabled();
+
+      expect(screen.getByLabelText('Tipo de recurso')).toBeDisabled();
+
+      expect(screen.getByLabelText('Ordenar por')).toBeDisabled();
+
+      expect(
+        screen.getByLabelText('Biblioteca', { exact: true })
+      ).toBeDisabled();
+
+      await user.click(second);
+
+      expect(first).toHaveAttribute('aria-pressed', 'true');
+      expect(second).toHaveAttribute('aria-pressed', 'false');
+
+      const grid = first.closest('.kinetik-workspace-items');
+
+      if (!grid) {
+        throw new Error('Resource list not found.');
+      }
+
+      await user.click(grid);
+
+      expect(first).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      await act(async () => {
+        finishDeletion();
+      });
+    }
+
+    await waitFor(() => expect(second).toBeEnabled());
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+
+    expect(api.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears a recovered resource when the library is empty', async () => {
+    const user = userEvent.setup();
+
+    localStorage.setItem(recoveryKey, asset.id);
+
+    mockApi([pendingAsset]);
+    renderPage();
+
+    await screen.findByText('No hay recursos para mostrar');
+
+    await user.click(screen.getByLabelText('Opciones de biblioteca'));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Consultar por ID'
+      })
+    );
+
+    await screen.findByText(/Eliminación pendiente\. El recurso/);
+
+    await user.click(screen.getByText('No hay recursos para mostrar'));
+
+    expect(screen.getByText('Ningún recurso seleccionado')).toBeInTheDocument();
+
+    expect(localStorage.getItem(recoveryKey)).toBe(asset.id);
+  });
+
+  it('dismisses action panels without losing form values', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const trigger = screen.getByLabelText('Opciones de biblioteca');
+    const panel = trigger.closest('details');
+
+    await user.click(trigger);
+
+    expect(panel).toHaveAttribute('open');
+
+    const recoveryInput = screen.getByLabelText('Identificador del recurso');
+
+    await user.type(recoveryInput, asset.id);
+
+    expect(panel).toHaveAttribute('open');
+
+    await user.click(screen.getByRole('heading', { name: 'Mis recursos' }));
+
+    expect(panel).not.toHaveAttribute('open');
+
+    await user.click(trigger);
+
+    expect(panel).toHaveAttribute('open');
+    expect(recoveryInput).toHaveValue(asset.id);
+
+    await user.click(recoveryInput);
+    await user.keyboard('{Escape}');
+
+    expect(panel).not.toHaveAttribute('open');
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+
+    expect(panel).toHaveAttribute('open');
+
+    await user.click(trigger);
+
+    expect(panel).not.toHaveAttribute('open');
+  });
+
+  it('keeps only one action panel open at a time', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const importTrigger = screen.getByText('Importar recurso', {
+      exact: true
+    });
+
+    const recoveryTrigger = screen.getByLabelText('Opciones de biblioteca');
+
+    const importPanel = importTrigger.closest('details');
+    const recoveryPanel = recoveryTrigger.closest('details');
+
+    await user.click(importTrigger);
+
+    expect(importPanel).toHaveAttribute('open');
+    expect(recoveryPanel).not.toHaveAttribute('open');
+
+    await user.click(recoveryTrigger);
+
+    expect(importPanel).not.toHaveAttribute('open');
+    expect(recoveryPanel).toHaveAttribute('open');
+
+    await user.click(importTrigger);
+
+    expect(importPanel).toHaveAttribute('open');
+    expect(recoveryPanel).not.toHaveAttribute('open');
+  });
 
   it('shows the global library by default', async () => {
     mockApi();
@@ -463,6 +700,154 @@ describe('ResourcesPage', () => {
     });
   });
 
+  it('sorts resources without losing the current selection', async () => {
+    const user = userEvent.setup();
+
+    const sortableAssets: MediaAsset[] = [
+      {
+        ...asset,
+        name: 'Zeta',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        file: {
+          ...asset.file,
+          sizeBytes: 200,
+          createdAt: '2026-01-01T00:00:00.000Z'
+        }
+      },
+      {
+        ...videoAsset,
+        name: 'Alfa',
+        createdAt: '2026-01-03T00:00:00.000Z',
+        updatedAt: '2026-01-03T00:00:00.000Z',
+        file: {
+          ...videoAsset.file,
+          sizeBytes: 300,
+          createdAt: '2026-01-03T00:00:00.000Z'
+        }
+      },
+      {
+        ...audioAsset,
+        name: 'Medio',
+        createdAt: '2026-01-02T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+        file: {
+          ...audioAsset.file,
+          sizeBytes: 100,
+          createdAt: '2026-01-02T00:00:00.000Z'
+        }
+      }
+    ];
+
+    const api = mockApi(sortableAssets);
+
+    renderPage();
+
+    const selected = await screen.findByRole('button', {
+      name: 'Seleccionar Zeta'
+    });
+
+    await user.click(selected);
+
+    const catalog = screen.getByRole('region', {
+      name: 'Mis recursos'
+    });
+
+    const sort = within(catalog).getByLabelText('Ordenar por');
+
+    function getResourceOrder() {
+      return within(catalog)
+        .getAllByRole('button', { name: /^Seleccionar / })
+        .map((button) => button.getAttribute('aria-label'));
+    }
+
+    const listRequestCount = () =>
+      api.get.mock.calls.filter(([url]) => url === '/assets').length;
+
+    const initialRequestCount = listRequestCount();
+
+    expect(sort).toHaveValue('newest');
+
+    const cases = [
+      ['newest', ['Alfa', 'Medio', 'Zeta']],
+      ['oldest', ['Zeta', 'Medio', 'Alfa']],
+      ['name-asc', ['Alfa', 'Medio', 'Zeta']],
+      ['name-desc', ['Zeta', 'Medio', 'Alfa']],
+      ['size-desc', ['Alfa', 'Zeta', 'Medio']],
+      ['size-asc', ['Medio', 'Zeta', 'Alfa']]
+    ] as const;
+
+    for (const [order, names] of cases) {
+      await user.selectOptions(sort, order);
+
+      expect(getResourceOrder()).toEqual(
+        names.map((name) => `Seleccionar ${name}`)
+      );
+
+      expect(
+        within(catalog).getByRole('button', {
+          name: 'Seleccionar Zeta'
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    expect(listRequestCount()).toBe(initialRequestCount);
+  });
+
+  it('clears search and media filters while preserving library and sort order', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const library = screen.getByLabelText('Biblioteca', {
+      exact: true
+    });
+
+    await waitFor(() => expect(library).toBeEnabled());
+
+    await user.selectOptions(library, project.id);
+
+    await screen.findByRole('button', {
+      name: `Seleccionar ${projectAsset.name}`
+    });
+
+    const search = screen.getByLabelText('Buscar recursos');
+    const mediaType = screen.getByLabelText('Tipo de recurso');
+    const sort = screen.getByLabelText('Ordenar por');
+
+    await user.selectOptions(sort, 'oldest');
+    await user.selectOptions(mediaType, 'AUDIO');
+    await user.type(search, 'recurso-inexistente');
+
+    expect(
+      await screen.findByText('No se encontraron recursos')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Limpiar filtros'
+      })
+    );
+
+    expect(search).toHaveValue('');
+    expect(mediaType).toHaveValue('');
+    expect(library).toHaveValue(project.id);
+    expect(sort).toHaveValue('oldest');
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Seleccionar ${projectAsset.name}`
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Limpiar filtros'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('shows an empty library state', async () => {
     mockApi([]);
     renderPage();
@@ -488,9 +873,37 @@ describe('ResourcesPage', () => {
 
     expect(within(detail).getByText('1080 × 1920 px')).toBeInTheDocument();
 
+    const trigger = within(detail).getByRole('button', {
+      name: 'Opciones del archivo'
+    });
+
     expect(
-      within(detail).getByText(asset.file.originalFileName)
-    ).toBeInTheDocument();
+      screen.queryByRole('dialog', {
+        name: 'Información técnica'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(trigger);
+
+    const technicalPanel = await screen.findByRole('dialog', {
+      name: 'Información técnica'
+    });
+
+    expect(
+      within(technicalPanel).getByText(asset.file.originalFileName)
+    ).toBeVisible();
+
+    expect(within(technicalPanel).getByText(asset.id)).toBeVisible();
+
+    expect(within(technicalPanel).getByText(asset.file.checksum)).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(technicalPanel).not.toBeInTheDocument();
+    });
+
+    expect(trigger).toHaveFocus();
   });
 
   it.each([
@@ -507,7 +920,7 @@ describe('ResourcesPage', () => {
       codec: 'mp3'
     }
   ])(
-    'provides a native $tag player and technical metadata',
+    'provides a custom $tag player and technical metadata',
     async ({ item, label, tag, codec }) => {
       const user = userEvent.setup();
 
@@ -522,11 +935,243 @@ describe('ResourcesPage', () => {
 
       expect(player).toHaveAttribute('src', `/api/assets/${item.id}/content`);
 
-      expect(player).toHaveAttribute('controls');
+      expect(player).not.toHaveAttribute('controls');
 
-      expect(within(detail).getByText(codec)).toBeInTheDocument();
+      expect(
+        within(detail).getByRole('button', {
+          name: 'Reproducir'
+        })
+      ).toBeEnabled();
+
+      expect(
+        within(detail).getByLabelText('Posición de reproducción')
+      ).toBeInTheDocument();
+
+      expect(within(detail).getByLabelText('Volumen')).toBeInTheDocument();
+
+      expect(
+        within(detail).getByRole('button', {
+          name: 'Silenciar'
+        })
+      ).toBeInTheDocument();
+
+      await user.click(
+        within(detail).getByRole('button', {
+          name: 'Opciones del archivo'
+        })
+      );
+
+      const technicalPanel = await screen.findByRole('dialog', {
+        name: 'Información técnica'
+      });
+
+      expect(within(technicalPanel).getByText(codec)).toBeVisible();
     }
   );
+
+  it('plays and pauses video using custom controls', async () => {
+    const user = userEvent.setup();
+
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockImplementation(async function (this: HTMLMediaElement) {
+        fireEvent.play(this);
+      });
+
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(function (this: HTMLMediaElement) {
+        fireEvent.pause(this);
+      });
+
+    mockApi();
+    renderPage();
+
+    const detail = await selectAsset(user, videoAsset.name);
+
+    const overlay = await within(detail).findByRole('button', {
+      name: 'Reproducir video'
+    });
+
+    await user.click(overlay);
+
+    expect(play).toHaveBeenCalledTimes(1);
+
+    expect(
+      within(detail).queryByRole('button', {
+        name: 'Reproducir video'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Pausar'
+      })
+    );
+
+    expect(pause).toHaveBeenCalledTimes(1);
+
+    expect(
+      within(detail).getByRole('button', {
+        name: 'Reproducir video'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Reproducir'
+      })
+    );
+
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('synchronizes playback position and volume with the media element', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+    renderPage();
+
+    const detail = await selectAsset(user, videoAsset.name);
+
+    const player = await within(detail).findByLabelText(
+      `Video de ${videoAsset.name}`
+    );
+
+    if (!(player instanceof HTMLVideoElement)) {
+      throw new Error('Expected a video element.');
+    }
+
+    Object.defineProperty(player, 'duration', {
+      configurable: true,
+      value: 5
+    });
+
+    fireEvent.loadedMetadata(player);
+
+    player.currentTime = 2;
+    fireEvent.timeUpdate(player);
+
+    const progress = within(detail).getByLabelText('Posición de reproducción');
+
+    expect(progress).toHaveValue('2');
+
+    expect(within(detail).getByText('0:02 / 0:05')).toBeInTheDocument();
+
+    fireEvent.change(progress, {
+      target: { value: '4' }
+    });
+
+    expect(player.currentTime).toBe(4);
+
+    const volume = within(detail).getByLabelText('Volumen');
+
+    fireEvent.change(volume, {
+      target: { value: '35' }
+    });
+
+    expect(player.volume).toBeCloseTo(0.35);
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Silenciar'
+      })
+    );
+
+    expect(player.muted).toBe(true);
+    expect(volume).toHaveValue('0');
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Activar sonido'
+      })
+    );
+
+    expect(player.muted).toBe(false);
+    expect(volume).toHaveValue('35');
+
+    expect(
+      within(detail).getByRole('button', {
+        name: 'Pantalla completa'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('copies technical identifiers and handles clipboard failures', async () => {
+    const user = userEvent.setup();
+
+    const writeText = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined);
+
+    mockApi();
+    renderPage();
+
+    const detail = await selectAsset(user);
+
+    await user.click(
+      within(detail).getByRole('button', {
+        name: 'Opciones del archivo'
+      })
+    );
+
+    const panel = await screen.findByRole('dialog', {
+      name: 'Información técnica'
+    });
+
+    const fields = [
+      {
+        label: 'Copiar identificador del recurso',
+        value: asset.id
+      },
+      {
+        label: 'Copiar identificador del archivo',
+        value: asset.file.id
+      },
+      {
+        label: 'Copiar huella digital (sha-256)',
+        value: asset.file.checksum
+      }
+    ];
+
+    for (const field of fields) {
+      await user.click(
+        within(panel).getByRole('button', {
+          name: field.label
+        })
+      );
+
+      expect(writeText).toHaveBeenLastCalledWith(field.value);
+
+      expect(await within(panel).findByRole('status')).toHaveTextContent(
+        'Copiado al portapapeles.'
+      );
+    }
+
+    expect(writeText).toHaveBeenCalledTimes(3);
+
+    writeText.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+
+    await user.click(
+      within(panel).getByRole('button', {
+        name: 'Copiar identificador del recurso'
+      })
+    );
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'No pudimos copiar el dato.'
+    );
+
+    await user.click(
+      screen.getByRole('heading', {
+        name: 'Mis recursos'
+      })
+    );
+
+    await waitFor(() => {
+      expect(panel).not.toBeInTheDocument();
+    });
+  });
 
   it('allows retrying an unavailable image preview', async () => {
     const user = userEvent.setup();
@@ -543,12 +1188,12 @@ describe('ResourcesPage', () => {
     fireEvent.error(image);
 
     expect(within(detail).getByRole('alert')).toHaveTextContent(
-      'No se pudo reproducir o visualizar'
+      'No pudimos abrir la vista previa.'
     );
 
     await user.click(
       within(detail).getByRole('button', {
-        name: 'Reintentar vista previa'
+        name: 'Volver a intentar'
       })
     );
 
@@ -901,7 +1546,7 @@ describe('ResourcesPage', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: 'Eliminar recurso'
+        name: 'Eliminar archivo'
       })
     ).toBeDisabled();
 
@@ -917,11 +1562,13 @@ describe('ResourcesPage', () => {
     const confirmation = await openDeletion(user);
 
     expect(
-      await within(confirmation).findByText('Borradores afectados: 1')
+      await within(confirmation).findByText(
+        'Contenidos que usan este archivo: 1'
+      )
     ).toBeInTheDocument();
 
     expect(
-      within(confirmation).getByText(/Reel educativo · revisión 1/)
+      within(confirmation).getByText('Reel educativo')
     ).toBeInTheDocument();
 
     expect(api.remove).not.toHaveBeenCalled();
@@ -953,7 +1600,7 @@ describe('ResourcesPage', () => {
 
     expect(
       await within(confirmation).findByText(
-        'No se pudo consultar el impacto de la eliminación.'
+        'No pudimos comprobar dónde se usa este archivo.'
       )
     ).toBeInTheDocument();
 
@@ -974,7 +1621,9 @@ describe('ResourcesPage', () => {
 
     const confirmation = await openDeletion(user);
 
-    await within(confirmation).findByText('Borradores afectados: 1');
+    await within(confirmation).findByText(
+      'Contenidos que usan este archivo: 1'
+    );
 
     await user.click(
       within(confirmation).getByRole('button', {
@@ -982,12 +1631,12 @@ describe('ResourcesPage', () => {
       })
     );
 
-    expect(
-      await screen.findByText('Recurso eliminado correctamente.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Archivo eliminado.')).toBeInTheDocument();
 
     expect(
-      screen.getByText('Archivo eliminado. Sus metadatos se conservan.')
+      screen.getByText(
+        'El archivo fue eliminado. Podés consultar sus detalles.'
+      )
     ).toBeInTheDocument();
 
     expect(
@@ -1015,7 +1664,9 @@ describe('ResourcesPage', () => {
 
     const confirmation = await openDeletion(user);
 
-    await within(confirmation).findByText('Borradores afectados: 1');
+    await within(confirmation).findByText(
+      'Contenidos que usan este archivo: 1'
+    );
 
     await user.click(
       within(confirmation).getByRole('button', {
@@ -1041,9 +1692,7 @@ describe('ResourcesPage', () => {
 
     await user.click(confirm);
 
-    expect(
-      await screen.findByText('Recurso eliminado correctamente.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Archivo eliminado.')).toBeInTheDocument();
 
     expect(api.remove).toHaveBeenCalledTimes(2);
 
@@ -1058,7 +1707,7 @@ describe('ResourcesPage', () => {
     mockApi([pendingAsset]);
     renderPage();
 
-    await user.click(screen.getByText('Recuperar un recurso por ID'));
+    await user.click(screen.getByLabelText('Opciones de biblioteca'));
 
     expect(screen.getByLabelText('Identificador del recurso')).toHaveValue(
       asset.id

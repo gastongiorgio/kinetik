@@ -6,7 +6,9 @@ Su objetivo es proporcionar una interfaz de trabajo común para edición visual,
 
 ## Estado de implementación
 
-La infraestructura del frontend, los workspaces básicos de Projects y Productions y la biblioteca multimedia están implementados.
+La infraestructura del frontend, los workspaces básicos de Projects y Productions, la biblioteca multimedia y la estructura inicial del editor visual compartido están implementados.
+
+Consultar las [instrucciones generales](../../AGENTS.md) y el [estado de continuidad](../../docs/development-status.md) antes de retomar una unidad de desarrollo.
 
 Actualmente incluye un sistema de diseño compartido, navegación tipada y contextual, temas claro y oscuro persistentes, gestión básica de proyectos y producciones y comunicación HTTP con el backend mediante contratos Zod compartidos.
 
@@ -117,7 +119,8 @@ La aplicación utiliza TanStack Router mediante rutas basadas en archivos.
 | `/` | Inicio |
 | `/projects` | Proyectos |
 | `/resources` | Biblioteca de recursos |
-| `/productions` | Producciones |
+| `/productions` | Contenido |
+| `/productions/$productionId/editor` | Editor de contenido |
 | `/templates` | Plantillas |
 | `/tools` | Herramientas |
 | `/settings` | Configuración |
@@ -169,7 +172,9 @@ Los colores, superficies, bordes, estados y demás valores compartidos se define
 
 ### Estructura principal
 
-- Menú lateral con navegación entre módulos.
+- Menú lateral con navegación entre módulos, plegable en escritorio.
+- Persistencia de la preferencia de navegación mediante `kinetik.sidebar.collapsed.v1`.
+- Iconos de posición y tamaño estables al contraer o expandir.
 - Identidad visual y logotipo de Kinetik enlazados a Inicio.
 - Barra superior con navegación contextual.
 - Indicador de disponibilidad del backend.
@@ -177,6 +182,10 @@ Los colores, superficies, bordes, estados y demás valores compartidos se define
 - Área de trabajo correspondiente a la ruta activa.
 
 Los componentes deben vincularse con funcionalidades reales y representar explícitamente los estados pendientes de implementación.
+
+Los workspaces utilizan distribuciones compartidas en `src/components/layout/workspace-layout.css`. La variante de escritorio prioriza el aprovechamiento del viewport y los desplazamientos internos. En ventanas pequeñas se conserva una distribución adaptable.
+
+Las tarjetas seleccionables, los formularios contextuales y los controles compactos se reutilizan cuando corresponde. Evitar encabezados, bordes y contenedores que no aporten información o funcionalidad.
 
 ### Temas
 
@@ -286,7 +295,7 @@ Permite crear, listar, consultar y seleccionar proyectos. La selección utiliza 
 
 Desde el proyecto seleccionado se puede consultar sus producciones o iniciar una nueva. La creación requiere un proyecto activo.
 
-### Productions
+### Contenido (Productions)
 
 Permite crear, listar, filtrar, seleccionar, consultar y renombrar producciones de tipo REEL, STORY y CAROUSEL.
 
@@ -294,11 +303,63 @@ La selección utiliza `kinetik.selectedProductionId`. Los proyectos archivados m
 
 TanStack Query administra consultas, mutaciones, caché e invalidación de listados. Los formularios conservan sus valores ante errores.
 
-La gestión actual corresponde a registros de producción.
+La interfaz utiliza las denominaciones Contenido, Mis contenidos, Crear contenido y Editor, manteniendo los identificadores técnicos de Productions.
+
+El catálogo incorpora tarjetas seleccionables, búsqueda normalizada por nombre, filtros por proyecto y tipo, ordenamiento y formulario de creación contextual.
+
+El nombre del contenido se modifica mediante edición en línea. El editor se abre mediante doble clic en la tarjeta o mediante la acción Abrir editor.
+
+La creación de registros de producción no implica generación multimedia.
 
 El contrato común de composición multimedia está implementado en `@kinetik/contracts`. Proporciona estructuras compartidas para representar lienzos, páginas, escenas, elementos visuales, pistas globales, recursos y zonas seguras.
 
-El backend dispone de persistencia de borradores con control de revisión mediante la API REST. Su integración con el frontend y el editor interactivo, la generación multimedia y la exportación permanecen pendientes.
+El backend dispone de persistencia de borradores con control de revisión mediante la API REST. El frontend integra las consultas y mutaciones necesarias para cargar, crear y actualizar estos documentos.
+
+### Editor visual compartido
+
+El editor se organiza mediante una barra superior compacta, un catálogo contextual de recursos, un lienzo central, un inspector de propiedades y un panel inferior de estructura.
+
+#### Estado y persistencia
+
+- `create-initial-composition.ts`: creación inicial del documento según el formato.
+- `editor-state.ts`: estado transitorio, selección y reducer.
+- `production-editor-page.tsx`: sesión de edición, integración de borradores y coordinación del guardado.
+- `editor-navigation-guard.tsx`: protección de cambios pendientes.
+- `editor-revision-conflict.tsx`: recuperación de conflictos entre revisiones.
+
+El guardado es manual. Se distingue entre cambios pendientes, guardado en curso, éxito, error y bloqueo. Los errores no deben ocultar la existencia de modificaciones locales pendientes.
+
+Las revisiones de concurrencia no constituyen un historial de versiones inmutables.
+
+#### Lienzo y propiedades
+
+El lienzo mantiene las dimensiones reales del documento independientemente del viewport. El zoom admite valores entre 1 % y 200 %, con ajuste al espacio disponible como referencia del 100 %.
+
+El inspector permite modificar el formato, las dimensiones y el color de fondo del lienzo. El nombre del contenido, el ancho y el alto utilizan edición en línea.
+
+El componente `src/components/ui/color-picker.tsx` permite elegir colores mediante una rueda cromática, ajustar el brillo, introducir valores hexadecimales y reutilizar colores recientes. La vista previa del color no modifica el documento hasta confirmar la elección.
+
+Las preferencias visuales, el zoom y la selección no modifican la composición persistida.
+
+#### Distribución y estructura
+
+- `editor-workspace.tsx`: coordinación visual y panel inferior redimensionable.
+- `editor-canvas.tsx`: representación proporcional y selección de elementos existentes.
+- `editor-resource-panel.tsx`: búsqueda y filtros de recursos disponibles.
+- `editor-properties-panel.tsx`: propiedades contextuales.
+- `editor-structure-panel.tsx`: selección de páginas, escenas y elementos.
+
+El panel inferior conserva su altura preferida en `localStorage` mediante `kinetik.editor.structureHeight.v1`. Puede redimensionarse mediante arrastre o teclado y restablecerse mediante doble clic.
+
+#### Capacidades pendientes
+
+El catálogo de recursos todavía no permite insertar elementos en el lienzo. Las operaciones de creación, transformación, eliminación, duplicación y reordenamiento de elementos, escenas y páginas corresponden a la issue #16.
+
+Los controles temporales y pistas multimedia corresponden a la issue #17. La reproducción sincronizada y la fidelidad frente al render definitivo se abordarán en las unidades posteriores.
+
+El panel inferior actual no constituye una línea de tiempo audiovisual operativa. La evolución multipista incorporará progresivamente imágenes, textos, subtítulos, formas, videos, narración, audio, música y transiciones entre escenas, conservando la simplicidad del flujo habitual.
+
+El guardado automático, el historial de versiones, la generación y la exportación permanecen pendientes.
 
 ### Biblioteca de recursos
 
@@ -316,15 +377,19 @@ El progreso distingue el envío de bytes del procesamiento posterior del servido
 
 - Biblioteca global: muestra los recursos compartidos entre proyectos.
 - Biblioteca de proyecto: incluye los globales y los propios del proyecto seleccionado, sin incluir recursos de otros proyectos.
-- Recursos exclusivos de producción: disponibles en la API; su integración visual se realizará desde el futuro editor.
+- Recursos exclusivos de producción: disponibles en la API y consultados en el catálogo contextual del editor. La importación directa y la inserción en la composición permanecen pendientes.
 
 La búsqueda admite el nombre del recurso y del archivo original. Los filtros permiten seleccionar imágenes, videos y audios. Una importación confirmada ajusta el contexto del catálogo y selecciona el recurso.
 
 #### Previsualización
 
-Las imágenes utilizan miniaturas con carga diferida de los archivos originales gestionados. Audio y video utilizan reproductores nativos, sin descargar previamente el archivo completo mediante Axios. El navegador puede solicitar rangos de bytes para la reproducción.
+Las imágenes utilizan miniaturas con carga diferida de los archivos originales gestionados. La previsualización de imágenes transparentes utiliza un fondo que permite distinguir su canal alfa.
 
-El panel de detalle presenta las características técnicas, ámbito, descripción, licencia, identificadores y SHA-256.
+Audio y video utilizan el componente compartido `MediaPlayer`, con controles personalizados sobre los elementos multimedia del navegador, sin descargar previamente el archivo completo mediante Axios. El navegador puede solicitar rangos de bytes para la reproducción.
+
+En escritorio, el catálogo ocupa la columna izquierda desde la parte superior. Las acciones de importación y recuperación se alinean arriba a la derecha, con la previsualización y los detalles inmediatamente debajo.
+
+El panel de detalle presenta las propiedades habituales, el ámbito, la descripción y la licencia. Los identificadores, SHA-256 y demás información técnica avanzada se mantienen accesibles bajo demanda.
 
 La reproducción depende de las capacidades del navegador. No existen todavía miniaturas optimizadas de video, proxies de edición ni garantías de reproducción universal.
 
@@ -376,13 +441,17 @@ Las pruebas que utilizan TanStack Query disponen de clientes independientes y si
 
 Las pruebas de componentes no requieren iniciar el backend ni PostgreSQL.
 
-Las pruebas de Resources simulan las respuestas HTTP y verifican la integración del formulario, las consultas, los reproductores nativos, los filtros, la eliminación, la recuperación y los límites de importación. jsdom no realiza una reproducción audiovisual real.
+Las pruebas de Resources simulan las respuestas HTTP y verifican la integración del formulario, las consultas, los controles de reproducción, los filtros, la eliminación, la recuperación y los límites de importación. jsdom no realiza una reproducción audiovisual real.
 
 La importación y reproducción de imágenes, audio WAV y videos MP4 se verificaron adicionalmente mediante uso manual de la aplicación local.
 
 ### Inventario de pruebas
 
-Última validación local del frontend: 9 de diciembre de 2026, código del commit `e28939d`.
+Última validación web registrada del rediseño: 10 de diciembre de 2026, código funcional del commit `fc9d5f4`. Se aprobaron 420 pruebas en 22 archivos, además de Prettier, ESLint, TypeScript y compilación.
+
+La cobertura funcional incluye consultas de borradores, composiciones iniciales, estado del editor, navegación, guardado, conflictos de revisión, selección, zoom, dimensiones, selector cromático, panel inferior redimensionable, navegación plegable y los workspaces de gestión.
+
+El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 420 pruebas.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |

@@ -38,6 +38,21 @@ describe('ProjectsPage', () => {
     );
   }
 
+  async function openCreation(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear proyecto',
+        expanded: false
+      })
+    );
+
+    return within(
+      screen.getByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    );
+  }
+
   beforeEach(() => {
     localStorage.clear();
 
@@ -60,6 +75,110 @@ describe('ProjectsPage', () => {
     queryClient.clear();
     vi.restoreAllMocks();
     localStorage.clear();
+  });
+
+  it('opens and dismisses the creation overlay without losing form values', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    const postRequest = vi.spyOn(apiClient, 'post');
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    const trigger = screen.getByRole('button', {
+      name: 'Crear proyecto',
+      expanded: false
+    });
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    ).not.toBeInTheDocument();
+
+    const form = await openCreation(user);
+
+    await user.type(
+      form.getByRole('textbox', {
+        name: 'Nombre'
+      }),
+      'Proyecto pendiente'
+    );
+
+    await user.type(
+      form.getByLabelText('Descripción (opcional)'),
+      'Descripción pendiente'
+    );
+
+    await user.type(form.getByLabelText('Temática (opcional)'), 'Educación');
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    // Cerrar desde el mismo boton.
+    await user.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    ).not.toBeInTheDocument();
+
+    await openCreation(user);
+
+    // Cerrar desde un espacio exterior.
+    await user.click(
+      screen.getByRole('region', {
+        name: 'Mis proyectos'
+      })
+    );
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    const reopened = await openCreation(user);
+
+    const nameInput = reopened.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    expect(nameInput).toHaveValue('Proyecto pendiente');
+
+    expect(reopened.getByLabelText('Descripción (opcional)')).toHaveValue(
+      'Descripción pendiente'
+    );
+
+    expect(reopened.getByLabelText('Temática (opcional)')).toHaveValue(
+      'Educación'
+    );
+
+    // Cerrar con Escape y devolver el foco al boton.
+    await user.click(nameInput);
+    await user.keyboard('{Escape}');
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Nuevo proyecto'
+      })
+    ).not.toBeInTheDocument();
+
+    const restored = await openCreation(user);
+
+    expect(
+      restored.getByRole('textbox', {
+        name: 'Nombre'
+      })
+    ).toHaveValue('Proyecto pendiente');
+
+    expect(postRequest).not.toHaveBeenCalled();
   });
 
   it('shows the loading state while retrieving projects', () => {
@@ -125,17 +244,143 @@ describe('ProjectsPage', () => {
       })
     );
 
-    await user.click(
-      within(selectedSection).getByRole('button', {
-        name: 'Quitar selección'
-      })
-    );
+    await user.click(selectButton);
+
+    expect(selectButton).toHaveAttribute('aria-pressed', 'false');
 
     expect(localStorage.getItem(storageKey)).toBeNull();
 
     expect(
-      screen.getByText('Ningún proyecto seleccionado')
-    ).toBeInTheDocument();
+      screen.queryByRole('region', {
+        name: 'Proyecto seleccionado'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('switches selection between project cards', async () => {
+    const user = userEvent.setup();
+
+    const anotherProject: Project = {
+      ...project,
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      name: 'Otro proyecto'
+    };
+
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/projects') {
+        return { data: [project, anotherProject] };
+      }
+
+      return {
+        data: url === `/projects/${project.id}` ? project : anotherProject
+      };
+    });
+
+    renderPage();
+
+    const first = await screen.findByRole('button', {
+      name: `Seleccionar ${project.name}`
+    });
+
+    const second = screen.getByRole('button', {
+      name: `Seleccionar ${anotherProject.name}`
+    });
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(second);
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(anotherProject.id);
+  });
+
+  it('opens project actions without requiring selection', async () => {
+    const user = userEvent.setup();
+    const onOpenProductions = vi.fn();
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: [project]
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProjectsPage onOpenProductions={onOpenProductions} />
+      </QueryClientProvider>
+    );
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${project.name}`
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ver contenido'
+      })
+    );
+
+    expect(onOpenProductions).toHaveBeenCalledWith(project.id, 'view');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Crear contenido'
+      })
+    );
+
+    expect(onOpenProductions).toHaveBeenCalledWith(project.id, 'create');
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it('clears selection only when clicking empty list space', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({
+        data: [project]
+      })
+      .mockResolvedValue({
+        data: project
+      });
+
+    renderPage();
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${project.name}`
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Actualizar'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(card);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+
+    const form = await openCreation(user);
+
+    await user.click(form.getByRole('textbox', { name: 'Nombre' }));
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(storageKey)).toBe(project.id);
+
+    const grid = card.closest('.kinetik-workspace-items');
+
+    if (!grid) {
+      throw new Error('Project grid not found.');
+    }
+
+    await user.click(grid);
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(localStorage.getItem(storageKey)).toBeNull();
   });
 
   it('restores a previously selected project', async () => {
@@ -170,7 +415,7 @@ describe('ProjectsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('Ningún proyecto seleccionado')
+      await screen.findByText('Todavía no tenés proyectos')
     ).toBeInTheDocument();
 
     expect(
@@ -192,12 +437,12 @@ describe('ProjectsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('No se pudieron cargar los proyectos.')
+      await screen.findByText('No pudimos cargar tus proyectos.')
     ).toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Reintentar listado'
+        name: 'Volver a intentar'
       })
     );
 
@@ -230,7 +475,7 @@ describe('ProjectsPage', () => {
     });
 
     expect(
-      await screen.findByText('No se pudieron cargar los proyectos.')
+      await screen.findByText('No pudimos cargar tus proyectos.')
     ).toBeInTheDocument();
 
     expect(
@@ -264,22 +509,29 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     await user.type(
       screen.getByRole('textbox', { name: 'Nombre' }),
       ` ${project.name} `
     );
 
-    await user.type(screen.getByLabelText('Nicho'), ' Educación ');
+    await user.type(
+      screen.getByLabelText('Temática (opcional)'),
+      ' Educación '
+    );
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
 
-    expect(
-      await screen.findByText('Proyecto creado correctamente.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Proyecto creado.')).toBeInTheDocument();
 
     expect(
       await screen.findByRole('heading', {
@@ -311,8 +563,14 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
@@ -337,20 +595,26 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     fireEvent.change(screen.getByRole('textbox', { name: 'Nombre' }), {
       target: { value: 'a'.repeat(121) }
     });
 
-    fireEvent.change(screen.getByLabelText('Descripción'), {
+    fireEvent.change(screen.getByLabelText('Descripción (opcional)'), {
       target: { value: 'a'.repeat(2001) }
     });
 
-    fireEvent.change(screen.getByLabelText('Nicho'), {
+    fireEvent.change(screen.getByLabelText('Temática (opcional)'), {
       target: { value: 'a'.repeat(121) }
     });
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
@@ -364,7 +628,7 @@ describe('ProjectsPage', () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText('El nicho no puede superar los 120 caracteres.')
+      screen.getByText('La temática no puede superar los 120 caracteres.')
     ).toBeInTheDocument();
 
     expect(postRequest).not.toHaveBeenCalled();
@@ -385,19 +649,25 @@ describe('ProjectsPage', () => {
 
     await screen.findByText('Todavía no tenés proyectos');
 
+    await openCreation(user);
+
     await user.type(
       screen.getByRole('textbox', { name: 'Nombre' }),
       project.name
     );
 
     await user.click(
-      screen.getByRole('button', {
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
         name: 'Crear proyecto'
       })
     );
 
     expect(
-      await screen.findByText(/No se pudo confirmar la creación del proyecto/)
+      await screen.findByText(/No pudimos confirmar que el proyecto se creó/)
     ).toBeInTheDocument();
 
     expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue(
@@ -405,6 +675,64 @@ describe('ProjectsPage', () => {
     );
 
     expect(postRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks existing projects after an uncertain creation', async () => {
+    const user = userEvent.setup();
+
+    const getRequest = vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: []
+    });
+
+    const postRequest = vi
+      .spyOn(apiClient, 'post')
+      .mockRejectedValue(new Error('Connection lost'));
+
+    renderPage();
+
+    await screen.findByText('Todavía no tenés proyectos');
+
+    await openCreation(user);
+
+    const nameInput = screen.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    await user.type(nameInput, project.name);
+
+    await user.click(
+      within(
+        screen.getByRole('region', {
+          name: 'Nuevo proyecto'
+        })
+      ).getByRole('button', {
+        name: 'Crear proyecto'
+      })
+    );
+
+    expect(
+      await screen.findByText(/No pudimos confirmar que el proyecto se creó/)
+    ).toBeInTheDocument();
+
+    getRequest.mockResolvedValue({
+      data: [project]
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Comprobar proyectos'
+      })
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: project.name
+      })
+    ).toBeInTheDocument();
+
+    expect(nameInput).toHaveValue(project.name);
+    expect(postRequest).toHaveBeenCalledTimes(1);
+    expect(getRequest).toHaveBeenCalledTimes(2);
   });
 
   it('allows recovering from a selected project request failure', async () => {
@@ -424,12 +752,12 @@ describe('ProjectsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('No se pudo consultar el proyecto seleccionado.')
+      await screen.findByText('No pudimos abrir el proyecto.')
     ).toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Reintentar consulta'
+        name: 'Volver a intentar'
       })
     );
 

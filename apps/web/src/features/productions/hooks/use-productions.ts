@@ -99,3 +99,28 @@ export function useRenameProduction() {
     }
   });
 }
+
+export function useCheckExistingProductions() {
+  const queryClient = useQueryClient();
+
+  return async (projectId: string): Promise<Production[]> => {
+    const query = { projectId };
+    const queryKey = productionKeys.list(query);
+
+    await queryClient.cancelQueries({
+      queryKey,
+      exact: true
+    });
+
+    const items = await getProductions(query);
+
+    await queryClient.invalidateQueries({
+      queryKey: productionKeys.lists(),
+      refetchType: 'none'
+    });
+
+    queryClient.setQueryData(queryKey, items);
+
+    return items;
+  };
+}

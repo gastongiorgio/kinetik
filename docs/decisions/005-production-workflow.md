@@ -61,7 +61,11 @@ Implementar desde v0.2 las capacidades compartidas de producción individual de 
 
 El contrato común `CompositionDocument` está implementado y validado en `packages/contracts` mediante la issue #9. Proporciona una representación compartida de reels, historias estáticas y animadas, y carruseles.
 
-La issue #11 incorpora la persistencia y recuperación de borradores mediante la API, con control optimista de revisión. Todavía no existe un flujo de producción audiovisual operativo. La edición interactiva, integración de borradores con el frontend, previsualización, generación, revisión, exportación y automatización se incorporarán mediante las siguientes unidades funcionales.
+La issue #11 incorpora la persistencia y recuperación de borradores mediante la API, con control optimista de revisión. La issue #15 integra estas operaciones en el frontend mediante un editor inicial compartido, guardado manual, protección de cambios y recuperación de conflictos.
+
+Todavía no existe un flujo de producción audiovisual completo. La edición directa de elementos, los controles temporales, la previsualización sincronizada, la generación, la revisión del resultado, la exportación y la automatización se incorporarán mediante las siguientes unidades funcionales.
+
+La preparación automatizada y por lotes conservará la posibilidad de edición manual individual. El usuario deberá poder intervenir en la composición sin reconstruir el flujo de producción completo.
 
 La POC conserva sus capacidades experimentales como evidencia técnica independiente. La integración con los motores y herramientas multimedia se validará posteriormente.
 

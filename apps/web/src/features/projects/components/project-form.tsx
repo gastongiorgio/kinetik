@@ -23,7 +23,15 @@ const initialValues: ProjectFormValues = {
 const fieldClassName =
   'w-full rounded-lg border border-input bg-field-surface px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive';
 
-export function ProjectForm() {
+interface ProjectFormProps {
+  checkingProjects: boolean;
+  onCheckProjects: () => void;
+}
+
+export function ProjectForm({
+  checkingProjects,
+  onCheckProjects
+}: ProjectFormProps) {
   const creation = useCreateProject();
 
   const [values, setValues] = useState<ProjectFormValues>(initialValues);
@@ -80,7 +88,7 @@ export function ProjectForm() {
         }
 
         if (field === 'niche') {
-          nextErrors.niche = 'El nicho no puede superar los 120 caracteres.';
+          nextErrors.niche = 'La temática no puede superar los 120 caracteres.';
         }
       }
 
@@ -100,20 +108,20 @@ export function ProjectForm() {
   return (
     <section
       aria-labelledby="new-project-heading"
-      className="workspace-panel min-w-0 space-y-5 rounded-xl border bg-card p-5 text-card-foreground"
+      className="workspace-panel min-w-0 space-y-3 rounded-xl border bg-card p-3.5 text-card-foreground"
     >
       <div className="space-y-1">
-        <h2 id="new-project-heading" className="text-lg font-semibold">
+        <h2 id="new-project-heading" className="text-base font-semibold">
           Nuevo proyecto
         </h2>
 
-        <p className="text-sm text-muted-foreground">
-          Creá un espacio de trabajo para organizar tu contenido.
+        <p className="text-xs text-muted-foreground">
+          Organizá el contenido de tu marca o negocio.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        <fieldset disabled={creation.isPending} className="space-y-4">
+        <fieldset disabled={creation.isPending} className="space-y-3">
           <div className="space-y-2">
             <label htmlFor="project-name" className="text-sm font-medium">
               Nombre <span aria-hidden="true">*</span>
@@ -126,7 +134,7 @@ export function ProjectForm() {
               required
               value={values.name}
               onChange={(event) => updateField('name', event.target.value)}
-              placeholder="Nombre del proyecto"
+              placeholder="Ej.: FinanFIT"
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'project-name-error' : undefined}
               className={fieldClassName}
@@ -148,7 +156,7 @@ export function ProjectForm() {
               htmlFor="project-description"
               className="text-sm font-medium"
             >
-              Descripción
+              Descripción (opcional)
             </label>
 
             <textarea
@@ -159,7 +167,7 @@ export function ProjectForm() {
               onChange={(event) =>
                 updateField('description', event.target.value)
               }
-              placeholder="Descripción opcional"
+              placeholder="¿De qué trata tu proyecto?"
               aria-invalid={Boolean(errors.description)}
               aria-describedby={
                 errors.description ? 'project-description-error' : undefined
@@ -180,7 +188,7 @@ export function ProjectForm() {
 
           <div className="space-y-2">
             <label htmlFor="project-niche" className="text-sm font-medium">
-              Nicho
+              Temática (opcional)
             </label>
 
             <input
@@ -189,7 +197,7 @@ export function ProjectForm() {
               type="text"
               value={values.niche}
               onChange={(event) => updateField('niche', event.target.value)}
-              placeholder="Ej. Educación"
+              placeholder="Ej.: Finanzas personales"
               aria-invalid={Boolean(errors.niche)}
               aria-describedby={
                 errors.niche ? 'project-niche-error' : undefined
@@ -223,15 +231,27 @@ export function ProjectForm() {
 
       {creation.isSuccess && (
         <p role="status" className="text-sm text-success">
-          Proyecto creado correctamente.
+          Proyecto creado.
         </p>
       )}
 
       {creation.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          No se pudo confirmar la creación del proyecto. Actualizá el listado
-          antes de volver a intentarlo.
-        </p>
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-destructive">
+            No pudimos confirmar que el proyecto se creó. Comprobá si aparece en
+            tus proyectos antes de volver a intentarlo.
+          </p>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={checkingProjects}
+            onClick={onCheckProjects}
+          >
+            {checkingProjects ? 'Comprobando...' : 'Comprobar proyectos'}
+          </Button>
+        </div>
       )}
     </section>
   );

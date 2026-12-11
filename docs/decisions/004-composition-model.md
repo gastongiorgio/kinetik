@@ -68,9 +68,13 @@ No se modificaron las aplicaciones ni se introdujeron tablas, migraciones o depe
 
 La issue #11 implementa la persistencia de borradores mediante una entidad ProductionDraft asociada a Production, almacenamiento JSONB y revisión de concurrencia. La creación es explícita y la actualización reemplaza el documento completo. PostgreSQL garantiza la inserción única y la actualización condicionada por revisión.
 
-La revisión de concurrencia no representa una versión histórica. Los snapshots inmutables, el guardado automático, deshacer/rehacer y la recuperación de conflictos desde el editor se incorporarán posteriormente.
+La revisión de concurrencia no representa una versión histórica. Los snapshots inmutables, el guardado automático y deshacer/rehacer se incorporarán posteriormente.
 
-La siguiente unidad funcional corresponde a la importación y gestión de recursos multimedia.
+La issue #14 incorpora la biblioteca multimedia. La issue #15 integra los borradores en el frontend, establece la estructura inicial del editor compartido y permite recuperar conflictos de revisión mediante estrategias explícitas.
+
+La siguiente unidad funcional, después del cierre de la issue #15, corresponde a la edición de escenas, páginas y capas prevista en la issue #16. Se conserva la independencia del modelo respecto del renderizador.
+
+Consultar [el estado de continuidad](../development-status.md) para conocer la unidad activa y la evidencia de implementación vigente.
 
 El detalle de propiedades, unidades, reglas y limitaciones se encuentra en [@kinetik/contracts](../../packages/contracts/README.md).
 

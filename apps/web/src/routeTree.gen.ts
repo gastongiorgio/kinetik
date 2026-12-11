@@ -16,6 +16,7 @@ import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as ToolsRouteImport } from './routes/tools'
+import { Route as ProductionsProductionIdEditorRouteImport } from './routes/productions_.$productionId.editor'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,12 @@ const ToolsRoute = ToolsRouteImport.update({
   path: '/tools',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProductionsProductionIdEditorRoute =
+  ProductionsProductionIdEditorRouteImport.update({
+    id: '/productions_/$productionId/editor',
+    path: '/productions/$productionId/editor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +68,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
   '/tools': typeof ToolsRoute
+  '/productions/$productionId/editor': typeof ProductionsProductionIdEditorRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +78,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
   '/tools': typeof ToolsRoute
+  '/productions/$productionId/editor': typeof ProductionsProductionIdEditorRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,6 +89,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
   '/tools': typeof ToolsRoute
+  '/productions_/$productionId/editor': typeof ProductionsProductionIdEditorRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +101,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/tools'
+    | '/productions/$productionId/editor'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +111,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/tools'
+    | '/productions/$productionId/editor'
   id:
     | '__root__'
     | '/'
@@ -109,6 +121,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/tools'
+    | '/productions_/$productionId/editor'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -119,6 +132,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   TemplatesRoute: typeof TemplatesRoute
   ToolsRoute: typeof ToolsRoute
+  ProductionsProductionIdEditorRoute: typeof ProductionsProductionIdEditorRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -172,6 +186,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/productions_/$productionId/editor': {
+      id: '/productions_/$productionId/editor'
+      path: '/productions/$productionId/editor'
+      fullPath: '/productions/$productionId/editor'
+      preLoaderRoute: typeof ProductionsProductionIdEditorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -183,6 +204,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   TemplatesRoute: TemplatesRoute,
   ToolsRoute: ToolsRoute,
+  ProductionsProductionIdEditorRoute: ProductionsProductionIdEditorRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

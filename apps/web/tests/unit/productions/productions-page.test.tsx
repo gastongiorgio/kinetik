@@ -212,8 +212,26 @@ describe('ProductionsPage', () => {
   }
 
   async function findCreationForm() {
+    await screen.findByRole('heading', {
+      name: 'Contenido',
+      level: 1
+    });
+
+    if (!screen.queryByRole('region', { name: 'Crear contenido' })) {
+      const trigger = await screen.findByRole('button', {
+        name: 'Crear contenido',
+        expanded: false
+      });
+
+      await waitFor(() => {
+        expect(trigger).toBeEnabled();
+      });
+
+      await userEvent.setup().click(trigger);
+    }
+
     const form = screen.getByRole('region', {
-      name: 'Nueva producción'
+      name: 'Crear contenido'
     });
 
     await waitFor(() => {
@@ -234,13 +252,259 @@ describe('ProductionsPage', () => {
     );
 
     const details = screen.getByRole('region', {
-      name: 'Producción seleccionada'
+      name: 'Contenido seleccionado'
     });
 
     await within(details).findByText(item.name);
 
+    await within(details).findByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
     return within(details);
   }
+
+  it('keeps creation hidden until requested and preserves form values', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi();
+
+    renderPage();
+
+    await screen.findByRole('heading', {
+      name: production.name
+    });
+
+    expect(
+      screen.queryByRole('region', { name: 'Crear contenido' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', { name: 'Actualizar' })
+    ).not.toBeInTheDocument();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      'Contenido pendiente'
+    );
+
+    await user.click(form.getByRole('radio', { name: 'Historia' }));
+
+    const close = screen.getByRole('button', {
+      name: 'Crear contenido',
+      expanded: true
+    });
+
+    expect(close).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(close);
+
+    expect(
+      screen.queryByRole('region', { name: 'Crear contenido' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Crear contenido' })
+    ).toHaveAttribute('aria-expanded', 'false');
+
+    const reopened = await findCreationForm();
+
+    expect(reopened.getByLabelText('Proyecto')).toHaveValue(project.id);
+
+    expect(reopened.getByRole('textbox', { name: 'Nombre' })).toHaveValue(
+      'Contenido pendiente'
+    );
+
+    expect(reopened.getByRole('radio', { name: 'Historia' })).toBeChecked();
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('dismisses the creation overlay without losing its values', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi();
+
+    renderPage();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    const input = form.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    await user.type(input, 'Contenido sin terminar');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Crear contenido',
+        expanded: true
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('region', {
+        name: 'Mis contenidos'
+      })
+    );
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Crear contenido'
+      })
+    ).not.toBeInTheDocument();
+
+    const reopened = await findCreationForm();
+
+    const reopenedInput = reopened.getByRole('textbox', {
+      name: 'Nombre'
+    });
+
+    expect(reopenedInput).toHaveValue('Contenido sin terminar');
+
+    await user.click(reopenedInput);
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Crear contenido'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Crear contenido',
+        expanded: false
+      })
+    ).toHaveFocus();
+
+    const restored = await findCreationForm();
+
+    expect(
+      restored.getByRole('textbox', {
+        name: 'Nombre'
+      })
+    ).toHaveValue('Contenido sin terminar');
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('requires checking existing content after an uncertain creation', async () => {
+    const user = userEvent.setup();
+    const { post, get, controls } = mockApi();
+
+    post.mockRejectedValueOnce(new Error('Creation failed'));
+
+    renderPage();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      production.name
+    );
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    expect(
+      await form.findByText(/No se pudo confirmar la creación/)
+    ).toBeInTheDocument();
+
+    expect(
+      form.getByRole('button', { name: 'Crear contenido' })
+    ).toBeDisabled();
+
+    controls.failList = true;
+
+    await user.click(
+      form.getByRole('button', { name: 'Comprobar contenidos' })
+    );
+
+    expect(
+      await form.findByText(/No pudimos comprobar los contenidos/)
+    ).toBeInTheDocument();
+
+    expect(
+      form.getByRole('button', { name: 'Crear contenido' })
+    ).toBeDisabled();
+
+    controls.failList = false;
+
+    await user.click(
+      form.getByRole('button', { name: 'Comprobar contenidos' })
+    );
+
+    expect(
+      await form.findByText(/Encontramos contenido con el mismo nombre y tipo/)
+    ).toBeInTheDocument();
+
+    expect(
+      form.getByRole('button', { name: 'Crear de todos modos' })
+    ).toBeEnabled();
+
+    expect(form.getByRole('textbox', { name: 'Nombre' })).toHaveValue(
+      production.name
+    );
+
+    expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
+      project.id
+    );
+
+    expect(get).toHaveBeenCalledWith(
+      '/productions',
+      expect.objectContaining({
+        params: { projectId: project.id }
+      })
+    );
+
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows retrying creation when no matching content is found', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi([]);
+
+    post.mockRejectedValueOnce(new Error('Creation failed'));
+
+    renderPage();
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      'Historia nueva'
+    );
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    await user.click(
+      await form.findByRole('button', { name: 'Comprobar contenidos' })
+    );
+
+    expect(
+      await form.findByText(/No encontramos contenido con el mismo nombre/)
+    ).toBeInTheDocument();
+
+    expect(post).toHaveBeenCalledTimes(1);
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    expect(
+      await form.findByText('Contenido creado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(post).toHaveBeenCalledTimes(2);
+
+    expect(localStorage.getItem(storageKey)).toBe(newProductionId);
+  });
 
   it('shows loading states while retrieving data', () => {
     vi.spyOn(apiClient, 'get').mockImplementation(
@@ -251,11 +515,11 @@ describe('ProductionsPage', () => {
 
     expect(screen.getByText('Cargando proyectos...')).toBeInTheDocument();
 
-    expect(screen.getByText('Cargando producciones...')).toBeInTheDocument();
+    expect(screen.getByText('Cargando contenidos...')).toBeInTheDocument();
 
     expect(
       screen.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
   });
@@ -266,7 +530,7 @@ describe('ProductionsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('Todavía no tenés producciones')
+      await screen.findByText('Todavía no tenés contenido')
     ).toBeInTheDocument();
   });
 
@@ -277,13 +541,13 @@ describe('ProductionsPage', () => {
 
     expect(
       await screen.findByText(
-        'Necesitás un proyecto activo para crear una producción.'
+        'Necesitás un proyecto activo para empezar a crear contenido.'
       )
     ).toBeInTheDocument();
 
     expect(
       screen.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
   });
@@ -362,7 +626,7 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    const details = await selectProduction(user);
+    await selectProduction(user);
 
     expect(
       screen.getByRole('button', {
@@ -380,16 +644,401 @@ describe('ProductionsPage', () => {
     );
 
     await user.click(
-      details.getByRole('button', {
-        name: 'Quitar selección'
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
       })
     );
 
     expect(localStorage.getItem(storageKey)).toBeNull();
 
     expect(
-      screen.getByText('Ninguna producción seleccionada')
+      screen.queryByRole('region', {
+        name: 'Contenido seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('integrates editor actions into the selected content panel', async () => {
+    const user = userEvent.setup();
+    const onOpenEditor = vi.fn();
+
+    mockApi();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProductionsPage onOpenEditor={onOpenEditor} />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('heading', {
+      name: production.name
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Abrir editor'
+      })
+    ).not.toBeInTheDocument();
+
+    const details = await selectProduction(user);
+
+    const openEditor = details.getByRole('button', {
+      name: 'Abrir editor'
+    });
+
+    await waitFor(() => {
+      expect(openEditor).toBeEnabled();
+    });
+
+    expect(
+      screen.getAllByRole('heading', {
+        name: production.name
+      })
+    ).toHaveLength(1);
+
+    expect(details.getByText(/^Creado:/)).toBeInTheDocument();
+
+    expect(details.getByText(/^Último cambio:/)).toBeInTheDocument();
+
+    expect(
+      details.getByRole('button', {
+        name: 'Cambiar nombre'
+      })
     ).toBeInTheDocument();
+
+    await user.click(openEditor);
+
+    expect(onOpenEditor).toHaveBeenCalledExactlyOnceWith(production.id);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Abrir editor'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps cards selectable and clears selection from the empty workspace', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+
+    renderPage();
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${production.name}`
+    });
+
+    const otherCard = await screen.findByRole('button', {
+      name: `Seleccionar ${archivedProduction.name}`
+    });
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(card);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(otherCard);
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(archivedProduction.id);
+
+    await user.click(
+      screen.getByRole('region', {
+        name: 'Mis contenidos'
+      })
+    );
+
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(otherCard).toHaveAttribute('aria-pressed', 'false');
+
+    expect(localStorage.getItem(storageKey)).toBeNull();
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Contenido seleccionado'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the editor on double click without losing selection', async () => {
+    const user = userEvent.setup();
+    const onOpenEditor = vi.fn();
+
+    mockApi();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProductionsPage onOpenEditor={onOpenEditor} />
+      </QueryClientProvider>
+    );
+
+    const card = await screen.findByRole('button', {
+      name: `Seleccionar ${production.name}`
+    });
+
+    await user.click(card);
+
+    expect(onOpenEditor).not.toHaveBeenCalled();
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+
+    await user.dblClick(card);
+
+    expect(onOpenEditor).toHaveBeenCalledExactlyOnceWith(production.id);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
+  });
+
+  it('combines normalized name search, content type and project filters', async () => {
+    const user = userEvent.setup();
+
+    const story: Production = {
+      ...production,
+      id: newProductionId,
+      name: 'Educación financiera',
+      contentType: 'STORY'
+    };
+
+    mockApi([production, archivedProduction, story]);
+
+    renderPage();
+
+    await screen.findByRole('heading', {
+      name: story.name
+    });
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Buscar contenido'
+    });
+
+    const typeFilter = screen.getByLabelText('Filtrar por tipo');
+    const projectFilter = screen.getByLabelText('Filtrar por proyecto');
+
+    await user.type(search, 'EDUCACION');
+
+    expect(screen.getByText('1 de 3 contenidos')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('heading', { name: story.name })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('heading', { name: production.name })
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(typeFilter, 'REEL');
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'No encontramos contenidos'
+      })
+    ).toBeInTheDocument();
+
+    await user.selectOptions(typeFilter, 'STORY');
+
+    expect(
+      screen.getByRole('heading', { name: story.name })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(projectFilter).toBeEnabled();
+    });
+
+    await user.selectOptions(projectFilter, project.id);
+
+    expect(await screen.findByText('1 de 2 contenidos')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+
+    expect(search).toHaveValue('');
+    expect(typeFilter).toHaveValue('');
+    expect(projectFilter).toHaveValue('');
+
+    expect(
+      await screen.findByText('3 contenidos disponibles')
+    ).toBeInTheDocument();
+  });
+
+  it('sorts contents by creation, modification and name without clearing selection', async () => {
+    const user = userEvent.setup();
+
+    const older: Production = {
+      ...production,
+      name: 'Zeta',
+      updatedAt: '2026-12-09T10:00:00.000Z'
+    };
+
+    const newer: Production = {
+      ...archivedProduction,
+      name: 'Alfa',
+      createdAt: updateDate,
+      updatedAt: updateDate
+    };
+
+    mockApi([older, newer]);
+
+    renderPage();
+
+    const card = await screen.findByRole('button', {
+      name: 'Seleccionar Zeta'
+    });
+
+    const list = within(
+      screen.getByRole('region', {
+        name: 'Mis contenidos'
+      })
+    );
+
+    const sort = screen.getByLabelText('Ordenar contenidos');
+
+    function expectOrder(names: string[]) {
+      expect(
+        list
+          .getAllByRole('button', { name: /^Seleccionar / })
+          .map((button) => button.getAttribute('aria-label'))
+      ).toEqual(names.map((name) => `Seleccionar ${name}`));
+    }
+
+    expectOrder(['Alfa', 'Zeta']);
+
+    await user.click(card);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+
+    await user.selectOptions(sort, 'oldest');
+    expectOrder(['Zeta', 'Alfa']);
+
+    await user.selectOptions(sort, 'updated');
+    expectOrder(['Zeta', 'Alfa']);
+
+    await user.selectOptions(sort, 'name-asc');
+    expectOrder(['Alfa', 'Zeta']);
+
+    await user.selectOptions(sort, 'name-desc');
+    expectOrder(['Zeta', 'Alfa']);
+
+    await user.selectOptions(sort, 'recent');
+    expectOrder(['Alfa', 'Zeta']);
+
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(storageKey)).toBe(older.id);
+  });
+
+  it('clears a selection hidden by filters and does not restore it when cleared', async () => {
+    const user = userEvent.setup();
+
+    mockApi();
+
+    renderPage();
+
+    await selectProduction(user);
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Buscar contenido'
+    });
+
+    await user.type(search, 'educativa');
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.selectOptions(
+      screen.getByLabelText('Filtrar por tipo'),
+      'CAROUSEL'
+    );
+
+    await waitFor(() => {
+      expect(localStorage.getItem(storageKey)).toBeNull();
+    });
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Contenido seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar todos los resultados'
+      })
+    );
+
+    expect(search).toHaveValue('');
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar ${production.name}`
+      })
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('clears local filters when creating content so the new item remains visible', async () => {
+    const user = userEvent.setup();
+    const { post } = mockApi();
+
+    renderPage();
+
+    await screen.findByRole('heading', {
+      name: production.name
+    });
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Buscar contenido'
+    });
+
+    const typeFilter = screen.getByLabelText('Filtrar por tipo');
+
+    await user.type(search, 'No existe');
+    await user.selectOptions(typeFilter, 'CAROUSEL');
+
+    const form = await findCreationForm();
+
+    await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
+
+    await user.type(
+      form.getByRole('textbox', { name: 'Nombre' }),
+      'Contenido recién creado'
+    );
+
+    await user.click(form.getByRole('radio', { name: 'Reel' }));
+
+    await user.click(form.getByRole('button', { name: 'Crear contenido' }));
+
+    expect(
+      await form.findByText('Contenido creado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(search).toHaveValue('');
+    expect(typeFilter).toHaveValue('');
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Seleccionar Contenido recién creado'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem(storageKey)).toBe(newProductionId);
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it('restores a valid persisted selection', async () => {
@@ -399,13 +1048,27 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    const details = await screen.findByRole('region', {
-      name: 'Producción seleccionada'
+    await waitFor(() => {
+      const details = screen.getByRole('region', {
+        name: 'Contenido seleccionado'
+      });
+
+      expect(
+        within(details).getByRole('button', {
+          name: 'Cambiar nombre'
+        })
+      ).toBeEnabled();
+
+      expect(within(details).getByText(production.name)).toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: `Seleccionar ${production.name}`
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
     });
 
-    expect(
-      await within(details).findByText(production.name)
-    ).toBeInTheDocument();
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
   });
 
   it('does not select a production absent from the list', async () => {
@@ -415,11 +1078,11 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    await screen.findByText('Todavía no tenés producciones');
+    await screen.findByText('Todavía no tenés contenido');
 
     expect(
       screen.queryByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     ).not.toBeInTheDocument();
   });
@@ -437,7 +1100,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     ).not.toBeInTheDocument();
 
@@ -472,12 +1135,12 @@ describe('ProductionsPage', () => {
 
       await user.click(
         form.getByRole('button', {
-          name: 'Crear producción'
+          name: 'Crear contenido'
         })
       );
 
       expect(
-        await form.findByText('Producción creada correctamente.')
+        await form.findByText('Contenido creado correctamente.')
       ).toBeInTheDocument();
 
       expect(
@@ -501,7 +1164,7 @@ describe('ProductionsPage', () => {
       expect(localStorage.getItem(storageKey)).toBe(newProductionId);
 
       const details = await screen.findByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       });
 
       expect(
@@ -520,7 +1183,7 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -529,7 +1192,7 @@ describe('ProductionsPage', () => {
     ).toBeInTheDocument();
 
     expect(
-      form.getByText('Ingresá un nombre para la producción.')
+      form.getByText('Ingresá un nombre para el contenido.')
     ).toBeInTheDocument();
 
     expect(post).not.toHaveBeenCalled();
@@ -551,7 +1214,7 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -583,7 +1246,7 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -705,6 +1368,104 @@ describe('ProductionsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('focuses and selects the name during inline editing and saves with Enter', async () => {
+    const user = userEvent.setup();
+    const { patch } = mockApi();
+
+    renderPage();
+
+    const details = await selectProduction(user);
+
+    const edit = details.getByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+
+    await user.click(edit);
+
+    const input = details.getByRole<HTMLInputElement>('textbox', {
+      name: 'Nuevo nombre'
+    });
+
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(production.name.length);
+
+    await user.clear(input);
+    await user.type(input, 'Nombre editado en línea');
+    await user.keyboard('{Enter}');
+
+    expect(
+      await details.findByText('Nombre guardado correctamente.')
+    ).toBeInTheDocument();
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith(
+      `/productions/${production.id}`,
+      { name: 'Nombre editado en línea' }
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Nombre editado en línea'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      details.queryByRole('textbox', {
+        name: 'Nuevo nombre'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
+  });
+
+  it('cancels inline name editing with Escape and restores focus', async () => {
+    const user = userEvent.setup();
+    const { patch } = mockApi();
+
+    renderPage();
+
+    const details = await selectProduction(user);
+
+    const edit = details.getByRole('button', {
+      name: 'Cambiar nombre'
+    });
+
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+
+    await user.click(edit);
+
+    const input = details.getByRole('textbox', {
+      name: 'Nuevo nombre'
+    });
+
+    await user.clear(input);
+    await user.type(input, 'Nombre descartado');
+    await user.keyboard('{Escape}');
+
+    expect(
+      details.queryByRole('textbox', {
+        name: 'Nuevo nombre'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      details.getByRole('button', {
+        name: 'Cambiar nombre'
+      })
+    ).toHaveFocus();
+
+    expect(details.getByText(production.name)).toBeInTheDocument();
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(localStorage.getItem(storageKey)).toBe(production.id);
+  });
+
   it('allows cancelling a rename without writing', async () => {
     const user = userEvent.setup();
     const { patch } = mockApi();
@@ -778,7 +1539,7 @@ describe('ProductionsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText('No se pudieron cargar las producciones.')
+      await screen.findByText('No se pudieron cargar los contenidos.')
     ).toBeInTheDocument();
 
     controls.failList = false;
@@ -814,7 +1575,7 @@ describe('ProductionsPage', () => {
     });
 
     expect(
-      await screen.findByText('No se pudieron cargar las producciones.')
+      await screen.findByText('No se pudieron cargar los contenidos.')
     ).toBeInTheDocument();
 
     expect(
@@ -840,13 +1601,13 @@ describe('ProductionsPage', () => {
 
     const details = within(
       screen.getByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     );
 
     expect(
       await details.findByText(
-        'No se pudo consultar la producción seleccionada.'
+        'No se pudo consultar el contenido seleccionado.'
       )
     ).toBeInTheDocument();
 
@@ -859,6 +1620,12 @@ describe('ProductionsPage', () => {
     );
 
     expect(await details.findByText(production.name)).toBeInTheDocument();
+
+    expect(
+      await details.findByRole('button', {
+        name: 'Cambiar nombre'
+      })
+    ).toBeInTheDocument();
   });
 
   it('blocks writes when project data is unavailable and allows recovery', async () => {
@@ -883,7 +1650,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
 
@@ -904,7 +1671,7 @@ describe('ProductionsPage', () => {
 
       expect(
         screen.getByRole('button', {
-          name: 'Crear producción'
+          name: 'Crear contenido'
         })
       ).toBeEnabled();
     });
@@ -929,7 +1696,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     ).not.toBeInTheDocument();
   });
@@ -941,12 +1708,16 @@ describe('ProductionsPage', () => {
 
     renderPage();
 
-    const form = await findCreationForm();
+    await screen.findByRole('heading', {
+      name: production.name
+    });
 
     await user.selectOptions(
       screen.getByLabelText('Filtrar por proyecto'),
       archivedProject.id
     );
+
+    const form = await findCreationForm();
 
     await user.selectOptions(form.getByLabelText('Proyecto'), project.id);
 
@@ -957,11 +1728,11 @@ describe('ProductionsPage', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
-    await form.findByText('Producción creada correctamente.');
+    await form.findByText('Contenido creado correctamente.');
 
     expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
       project.id
@@ -974,7 +1745,7 @@ describe('ProductionsPage', () => {
     ).toBeInTheDocument();
 
     const details = await screen.findByRole('region', {
-      name: 'Producción seleccionada'
+      name: 'Contenido seleccionado'
     });
 
     expect(

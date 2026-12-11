@@ -19,10 +19,11 @@ export function useProjects() {
   });
 }
 
-export function useProject(id: string) {
+export function useProject(id: string, enabled = true) {
   return useQuery({
     queryKey: projectKeys.detail(id),
     queryFn: ({ signal }) => getProject(id, signal),
+    enabled,
     networkMode: 'always',
     retry: false
   });

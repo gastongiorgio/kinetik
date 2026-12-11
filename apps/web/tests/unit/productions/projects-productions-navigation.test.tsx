@@ -199,9 +199,27 @@ describe('Projects and Productions navigation', () => {
   }
 
   async function findProductionForm() {
+    await screen.findByRole('heading', {
+      name: 'Contenido',
+      level: 1
+    });
+
+    if (!screen.queryByRole('region', { name: 'Crear contenido' })) {
+      const trigger = await screen.findByRole('button', {
+        name: 'Crear contenido',
+        expanded: false
+      });
+
+      await waitFor(() => {
+        expect(trigger).toBeEnabled();
+      });
+
+      await userEvent.setup().click(trigger);
+    }
+
     const form = within(
       await screen.findByRole('region', {
-        name: 'Nueva producción'
+        name: 'Crear contenido'
       })
     );
 
@@ -220,13 +238,13 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       selected.getByRole('button', {
-        name: 'Ver producciones'
+        name: 'Ver contenido'
       })
     );
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Producciones',
+        name: 'Contenido',
         level: 1
       })
     ).toBeInTheDocument();
@@ -270,7 +288,7 @@ describe('Projects and Productions navigation', () => {
     const selected = await selectProject(user);
 
     const creationButton = selected.getByRole('button', {
-      name: 'Nueva producción'
+      name: 'Crear contenido'
     });
 
     await waitFor(() => {
@@ -306,12 +324,12 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
     expect(
-      await form.findByText('Producción creada correctamente.')
+      await form.findByText('Contenido creado correctamente.')
     ).toBeInTheDocument();
 
     expect(
@@ -345,13 +363,13 @@ describe('Projects and Productions navigation', () => {
 
     expect(
       selected.getByRole('button', {
-        name: 'Nueva producción'
+        name: 'Crear contenido'
       })
     ).toBeDisabled();
 
     await user.click(
       selected.getByRole('button', {
-        name: 'Ver producciones'
+        name: 'Ver contenido'
       })
     );
 
@@ -377,7 +395,7 @@ describe('Projects and Productions navigation', () => {
 
     const details = within(
       await screen.findByRole('region', {
-        name: 'Producción seleccionada'
+        name: 'Contenido seleccionado'
       })
     );
 
@@ -397,13 +415,28 @@ describe('Projects and Productions navigation', () => {
   it('supports direct access with a valid project context', async () => {
     renderRouter(`/productions?projectId=${project.id}&intent=create`);
 
-    const form = await findProductionForm();
-
-    expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
-      project.id
+    const form = within(
+      await screen.findByRole('region', {
+        name: 'Crear contenido'
+      })
     );
 
-    expect(form.getByLabelText('Proyecto')).toHaveValue(project.id);
+    expect(
+      screen.getByRole('button', {
+        name: 'Crear contenido',
+        expanded: true
+      })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(form.getByLabelText('Proyecto')).toBeEnabled();
+
+      expect(screen.getByLabelText('Filtrar por proyecto')).toHaveValue(
+        project.id
+      );
+
+      expect(form.getByLabelText('Proyecto')).toHaveValue(project.id);
+    });
 
     await waitFor(() => {
       expect(
@@ -485,7 +518,7 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       screen.getByRole('link', {
-        name: 'Producciones'
+        name: 'Contenido'
       })
     );
 
@@ -526,9 +559,13 @@ describe('Projects and Productions navigation', () => {
       })
     );
 
-    expect(
-      await screen.findByText('Ningún proyecto seleccionado')
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {
+          name: `Seleccionar ${project.name}`
+        })
+      ).toHaveAttribute('aria-pressed', 'false');
+    });
 
     await waitFor(() => {
       expect(breadcrumb.queryByText(project.name)).not.toBeInTheDocument();
@@ -600,9 +637,13 @@ describe('Projects and Productions navigation', () => {
       })
     );
 
-    expect(
-      await screen.findByText('Ningún proyecto seleccionado')
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {
+          name: `Seleccionar ${project.name}`
+        })
+      ).toHaveAttribute('aria-pressed', 'false');
+    });
 
     await waitFor(() => {
       expect(localStorage.getItem('kinetik.selectedProjectId')).toBeNull();
@@ -642,7 +683,7 @@ describe('Projects and Productions navigation', () => {
         breadcrumb.queryByText(archivedProject.name)
       ).not.toBeInTheDocument();
 
-      expect(breadcrumb.getByText('Producciones')).toHaveAttribute(
+      expect(breadcrumb.getByText('Contenido')).toHaveAttribute(
         'aria-current',
         'page'
       );
@@ -662,7 +703,7 @@ describe('Projects and Productions navigation', () => {
       })
     );
 
-    expect(await breadcrumb.findByText('Nueva producción')).toHaveAttribute(
+    expect(await breadcrumb.findByText('Crear contenido')).toHaveAttribute(
       'aria-current',
       'page'
     );
@@ -676,21 +717,19 @@ describe('Projects and Productions navigation', () => {
 
     await user.click(
       form.getByRole('button', {
-        name: 'Crear producción'
+        name: 'Crear contenido'
       })
     );
 
-    await form.findByText('Producción creada correctamente.');
+    await form.findByText('Contenido creado correctamente.');
 
     await waitFor(() => {
-      expect(breadcrumb.getByText('Producciones')).toHaveAttribute(
+      expect(breadcrumb.getByText('Contenido')).toHaveAttribute(
         'aria-current',
         'page'
       );
 
-      expect(
-        breadcrumb.queryByText('Nueva producción')
-      ).not.toBeInTheDocument();
+      expect(breadcrumb.queryByText('Crear contenido')).not.toBeInTheDocument();
     });
   });
 
