@@ -1,5 +1,8 @@
 import {
   compositionDocumentSchema,
+  mediaAssetSchema,
+  type CompositionResourceReference,
+  type MediaAsset,
   productionDraftRevisionSchema,
   productionDraftSchema,
   type CompositionDocument,
@@ -11,6 +14,11 @@ import {
 } from '@kinetik/contracts';
 
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
+
+import {
+  canInsertMediaAsset,
+  createMediaInsertion
+} from './create-media-insertion';
 
 import {
   createInitialElement,
@@ -29,6 +37,13 @@ export interface EditorState {
 export type EditorContainer = CompositionPage | CompositionScene;
 
 export type EditorAction =
+  | {
+      type: 'add-media-element';
+      asset: MediaAsset;
+      projectId: string;
+      elementId: string;
+      resourceId: string;
+    }
   | {
       type: 'add-element';
       elementId: string;
@@ -369,65 +384,122 @@ export function getSelectedElement(
   );
 }
 
+function appendElement(
+  state: EditorState,
+  element: CompositionTemporalElement,
+  resources: CompositionResourceReference[] = state.composition.resources,
+  maxDurationMs: number | null = null
+): EditorState {
+  const current = state.composition;
+  const activeContainer = getActiveContainer(state);
+
+  if (current.mode === 'STATIC' && element.type === 'VIDEO') {
+    return state;
+  }
+
+  const result = compositionDocumentSchema.safeParse(
+    current.mode === 'STATIC'
+      ? {
+          ...current,
+          resources,
+          pages: current.pages.map((page) =>
+            sameId(page.id, activeContainer.id)
+              ? {
+                  ...page,
+                  layers: [...page.layers, { element }]
+                }
+              : page
+          )
+        }
+      : {
+          ...current,
+          resources,
+          scenes: current.scenes.map((scene) =>
+            sameId(scene.id, activeContainer.id)
+              ? {
+                  ...scene,
+                  layers: [
+                    ...scene.layers,
+                    {
+                      element,
+                      startMs: 0,
+                      durationMs: Math.min(
+                        scene.durationMs,
+                        maxDurationMs ?? scene.durationMs
+                      )
+                    }
+                  ]
+                }
+              : scene
+          )
+        }
+  );
+
+  if (!result.success) {
+    return state;
+  }
+
+  return reconcileSelection(
+    {
+      ...state,
+      selectedElementId: element.id
+    },
+    result.data
+  );
+}
+
 export function editorReducer(
   state: EditorState,
   action: EditorAction
 ): EditorState {
   switch (action.type) {
     case 'add-element': {
-      const current = state.composition;
       const activeContainer = getActiveContainer(state);
 
       const element = createInitialElement(
-        current.canvas,
+        state.composition.canvas,
         action.kind,
         action.elementId,
         activeContainer.layers.map((layer) => layer.element.name)
       );
 
-      const result = compositionDocumentSchema.safeParse(
-        current.mode === 'STATIC'
-          ? {
-              ...current,
-              pages: current.pages.map((page) =>
-                sameId(page.id, activeContainer.id)
-                  ? {
-                      ...page,
-                      layers: [...page.layers, { element }]
-                    }
-                  : page
-              )
-            }
-          : {
-              ...current,
-              scenes: current.scenes.map((scene) =>
-                sameId(scene.id, activeContainer.id)
-                  ? {
-                      ...scene,
-                      layers: [
-                        ...scene.layers,
-                        {
-                          element,
-                          startMs: 0,
-                          durationMs: scene.durationMs
-                        }
-                      ]
-                    }
-                  : scene
-              )
-            }
-      );
+      return appendElement(state, element);
+    }
 
-      if (!result.success) {
+    case 'add-media-element': {
+      const asset = mediaAssetSchema.safeParse(action.asset);
+
+      if (
+        !asset.success ||
+        !canInsertMediaAsset(
+          asset.data,
+          state.composition.mode,
+          action.projectId,
+          state.productionId
+        )
+      ) {
         return state;
       }
 
-      return reconcileSelection(
-        {
-          ...state,
-          selectedElementId: element.id
-        },
-        result.data
+      const activeContainer = getActiveContainer(state);
+
+      const insertion = createMediaInsertion(
+        state.composition,
+        asset.data,
+        action.elementId,
+        action.resourceId,
+        activeContainer.layers.map((layer) => layer.element.name)
+      );
+
+      if (!insertion) {
+        return state;
+      }
+
+      return appendElement(
+        state,
+        insertion.element,
+        insertion.resources,
+        insertion.maxDurationMs
       );
     }
 
