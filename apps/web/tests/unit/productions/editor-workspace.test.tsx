@@ -1457,6 +1457,79 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('resizes and resets the structure panel without modifying the composition', async () => {
+    const storageKey = 'kinetik.editor.structureHeight.v1';
+
+    localStorage.removeItem(storageKey);
+
+    try {
+      renderWorkspace();
+
+      const separator = screen.getByRole('separator', {
+        name: 'Ajustar altura del panel inferior'
+      });
+
+      const initialHeight = separator.getAttribute('aria-valuenow');
+
+      fireEvent.keyDown(separator, {
+        key: 'ArrowUp'
+      });
+
+      expect(Number(separator.getAttribute('aria-valuenow'))).toBe(
+        Number(initialHeight) + 16
+      );
+
+      expect(localStorage.getItem(storageKey)).toBe(
+        String(Number(initialHeight) + 16)
+      );
+
+      fireEvent.keyDown(separator, {
+        key: 'Home'
+      });
+
+      expect(separator).toHaveAttribute('aria-valuenow', '96');
+
+      fireEvent.keyDown(separator, {
+        key: 'End'
+      });
+
+      expect(separator).toHaveAttribute(
+        'aria-valuenow',
+        separator.getAttribute('aria-valuemax')!
+      );
+
+      fireEvent.doubleClick(separator);
+
+      expect(separator.getAttribute('aria-valuenow')).toBe(initialHeight);
+
+      expect(localStorage.getItem(storageKey)).toBeNull();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+
+  it('restores the preferred structure panel height', () => {
+    const storageKey = 'kinetik.editor.structureHeight.v1';
+
+    localStorage.setItem(storageKey, '200');
+
+    try {
+      renderWorkspace();
+
+      expect(
+        screen.getByRole('separator', {
+          name: 'Ajustar altura del panel inferior'
+        })
+      ).toHaveAttribute('aria-valuenow', '200');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+
   it('requests resources for the current production context', async () => {
     renderWorkspace();
 
