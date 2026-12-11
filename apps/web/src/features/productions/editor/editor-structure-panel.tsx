@@ -17,6 +17,8 @@ interface EditorStructurePanelProps {
   canDuplicateContainer: (id: string) => boolean;
   onAddContainer: () => void;
   onDuplicateContainer: (id: string) => void;
+  canMoveContainer: (id: string, targetId: string) => boolean;
+  onMoveContainer: (id: string, targetId: string) => void;
   onSelectContainer: (id: string) => void;
 }
 
@@ -28,6 +30,8 @@ export function EditorStructurePanel({
   canDeleteContainer,
   onDeleteContainer,
   onDuplicateContainer,
+  canMoveContainer,
+  onMoveContainer,
   onSelectContainer
 }: EditorStructurePanelProps) {
   const { composition } = state;
@@ -45,6 +49,22 @@ export function EditorStructurePanel({
   const duplicateSourceRef = useRef<string | null>(null);
 
   const deletionSourceRef = useRef<string | null>(null);
+
+  const dragSourceRef = useRef<string | null>(null);
+
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+
+  const draggedIndex = containers.findIndex(
+    (container) => container.id === draggedId
+  );
+
+  function resetDrag() {
+    dragSourceRef.current = null;
+    setDraggedId(null);
+    setDropTargetId(null);
+  }
 
   const [pendingDeletionId, setPendingDeletionId] = useState<string | null>(
     null
@@ -123,6 +143,25 @@ export function EditorStructurePanel({
 
         <div
           ref={containerListRef}
+          onDragOver={(event) => {
+            if (!dragSourceRef.current) {
+              return;
+            }
+
+            const list = event.currentTarget;
+            const bounds = list.getBoundingClientRect();
+            const edge = Math.min(32, bounds.width / 4);
+
+            if (edge <= 0) {
+              return;
+            }
+
+            if (event.clientX < bounds.left + edge) {
+              list.scrollLeft -= 12;
+            } else if (event.clientX > bounds.right - edge) {
+              list.scrollLeft += 12;
+            }
+          }}
           role="group"
           aria-label={isStatic ? 'Lista de páginas' : 'Lista de escenas'}
           className="kinetik-editor-horizontal-scroll min-w-0 shrink-0 overflow-x-auto overflow-y-hidden"
@@ -139,11 +178,73 @@ export function EditorStructurePanel({
 
               const canDelete = canDeleteContainer(container.id);
 
+              const previous = containers[index - 1];
+              const next = containers[index + 1];
+
+              const canMoveLeft =
+                previous !== undefined &&
+                canMoveContainer(container.id, previous.id);
+
+              const canMoveRight =
+                next !== undefined && canMoveContainer(container.id, next.id);
+
+              const canDrag = canMoveLeft || canMoveRight;
+
+              const isDropTarget =
+                dropTargetId === container.id && draggedIndex !== -1;
+
               return (
                 <div
                   key={container.id}
                   className="relative shrink-0"
-                  style={{ width: cardWidth }}
+                  style={{
+                    width: cardWidth,
+                    opacity: draggedId === container.id ? 0.5 : 1
+                  }}
+                  onDragOver={(event) => {
+                    const sourceId = dragSourceRef.current;
+
+                    if (
+                      !sourceId ||
+                      !canMoveContainer(sourceId, container.id)
+                    ) {
+                      setDropTargetId(null);
+                      return;
+                    }
+
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    setDropTargetId(container.id);
+                  }}
+                  onDragLeave={(event) => {
+                    const related = event.relatedTarget;
+
+                    if (
+                      related instanceof Node &&
+                      event.currentTarget.contains(related)
+                    ) {
+                      return;
+                    }
+
+                    setDropTargetId((current) =>
+                      current === container.id ? null : current
+                    );
+                  }}
+                  onDrop={(event) => {
+                    const sourceId = dragSourceRef.current;
+
+                    if (!sourceId) {
+                      return;
+                    }
+
+                    event.preventDefault();
+
+                    if (canMoveContainer(sourceId, container.id)) {
+                      onMoveContainer(sourceId, container.id);
+                    }
+
+                    resetDrag();
+                  }}
                 >
                   <button
                     type="button"
@@ -151,9 +252,54 @@ export function EditorStructurePanel({
                     aria-pressed={selected}
                     title={positionLabel}
                     onClick={() => onSelectContainer(container.id)}
+                    draggable={canDrag}
+                    aria-keyshortcuts={
+                      canDrag ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined
+                    }
+                    onDragStart={(event) => {
+                      if (!canDrag) {
+                        event.preventDefault();
+                        return;
+                      }
+
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', container.id);
+
+                      dragSourceRef.current = container.id;
+
+                      setDraggedId(container.id);
+                      setDropTargetId(null);
+                    }}
+                    onDragEnd={resetDrag}
+                    onKeyDown={(event) => {
+                      if (
+                        !event.altKey ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey
+                      ) {
+                        return;
+                      }
+
+                      if (
+                        event.key === 'ArrowLeft' &&
+                        previous &&
+                        canMoveLeft
+                      ) {
+                        event.preventDefault();
+                        onMoveContainer(container.id, previous.id);
+                      } else if (
+                        event.key === 'ArrowRight' &&
+                        next &&
+                        canMoveRight
+                      ) {
+                        event.preventDefault();
+                        onMoveContainer(container.id, next.id);
+                      }
+                    }}
                     className={`relative flex h-[5.5rem] w-full items-center justify-center overflow-hidden rounded-md border bg-field-surface p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
                       selected ? 'workspace-selected' : 'hover:bg-muted'
-                    }`}
+                    } ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   >
                     <span
                       aria-hidden="true"
@@ -176,6 +322,15 @@ export function EditorStructurePanel({
                       </span>
                     )}
                   </button>
+
+                  {isDropTarget && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-y-0 z-10 w-1 rounded-full bg-primary ${
+                        draggedIndex < index ? 'right-0' : 'left-0'
+                      }`}
+                    />
+                  )}
 
                   <Popover.Root modal={false}>
                     <Popover.Trigger asChild>

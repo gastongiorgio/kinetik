@@ -869,6 +869,191 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('moving containers', () => {
+    it.each([createStaticComposition, createTemporalComposition])(
+      'reorders containers while preserving their contents %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'move-container',
+          containerId: firstContainerId,
+          targetContainerId: secondContainerId
+        });
+
+        const original =
+          composition.mode === 'STATIC'
+            ? composition.pages
+            : composition.scenes;
+
+        const reordered =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages
+            : changed.composition.scenes;
+
+        expect(reordered).toEqual([original[1], original[0]]);
+
+        expect(changed.activeContainerId).toBe(firstContainerId);
+        expect(changed.selectedElementId).toBe(firstElementId);
+        expect(getSelectedElement(changed)).toEqual(firstElement);
+
+        expect(changed.composition.resources).toEqual(composition.resources);
+
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(changed.revision).toBe(1);
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        const restored = editorReducer(changed, {
+          type: 'move-container',
+          containerId: firstContainerId,
+          targetContainerId: secondContainerId
+        });
+
+        expect(restored.composition).toEqual(composition);
+        expect(hasUnsavedChanges(restored)).toBe(false);
+      }
+    );
+
+    it('ignores invalid and unchanged destinations', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      for (const [source, target] of [
+        ['unknown', secondContainerId],
+        [firstContainerId, 'unknown'],
+        [firstContainerId, firstContainerId]
+      ]) {
+        expect(
+          editorReducer(state, {
+            type: 'move-container',
+            containerId: source,
+            targetContainerId: target
+          })
+        ).toBe(state);
+      }
+    });
+
+    it('moves a container across multiple positions', () => {
+      const composition = createStaticComposition();
+
+      const thirdId = '550e8400-e29b-41d4-a716-446655440099';
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          pages: [
+            ...composition.pages,
+            {
+              id: thirdId,
+              name: 'Página 3',
+              layers: []
+            }
+          ]
+        },
+        1
+      );
+
+      const changed = editorReducer(state, {
+        type: 'move-container',
+        containerId: firstContainerId,
+        targetContainerId: thirdId
+      });
+
+      if (changed.composition.mode !== 'STATIC') {
+        throw new Error('Expected static composition');
+      }
+
+      expect(changed.composition.pages.map((page) => page.id)).toEqual([
+        secondContainerId,
+        thirdId,
+        firstContainerId
+      ]);
+    });
+
+    it('protects overlapping global tracks and permits unaffected moves', () => {
+      const composition = createTemporalComposition();
+
+      const thirdId = '550e8400-e29b-41d4-a716-446655440099';
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          scenes: [
+            ...composition.scenes,
+            {
+              id: thirdId,
+              name: 'Escena 3',
+              durationMs: 5000,
+              layers: []
+            }
+          ],
+          tracks: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440097',
+              name: 'Superposición',
+              type: 'OVERLAY',
+              enabled: true,
+              items: [
+                {
+                  element: {
+                    ...firstElement,
+                    id: '550e8400-e29b-41d4-a716-446655440098'
+                  },
+                  startMs: 0,
+                  durationMs: 5000
+                }
+              ]
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'move-container',
+          containerId: firstContainerId,
+          targetContainerId: secondContainerId
+        })
+      ).toBe(state);
+
+      const changed = editorReducer(state, {
+        type: 'move-container',
+        containerId: secondContainerId,
+        targetContainerId: thirdId
+      });
+
+      if (
+        changed.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal composition');
+      }
+
+      expect(changed.composition.scenes.map((scene) => scene.id)).toEqual([
+        firstContainerId,
+        thirdId,
+        secondContainerId
+      ]);
+
+      expect(changed.composition.tracks).toEqual(state.composition.tracks);
+    });
+  });
+
   describe('composition changes', () => {
     it('detects pending changes without modifying the saved document', () => {
       const state = createEditorState(

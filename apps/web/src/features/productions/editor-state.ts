@@ -39,6 +39,11 @@ export type EditorAction =
       containerId: string;
     }
   | {
+      type: 'move-container';
+      containerId: string;
+      targetContainerId: string;
+    }
+  | {
       type: 'replace-composition';
       composition: CompositionDocument;
     }
@@ -162,6 +167,64 @@ export function canDeleteContainer(
   return !composition.tracks.some((track) =>
     track.items.some((item) => item.startMs + item.durationMs > deletionStartMs)
   );
+}
+
+export function canMoveContainer(
+  composition: CompositionDocument,
+  containerId: string,
+  targetContainerId: string
+): boolean {
+  const containers = getContainers(composition);
+
+  const fromIndex = containers.findIndex((container) =>
+    sameId(container.id, containerId)
+  );
+
+  const toIndex = containers.findIndex((container) =>
+    sameId(container.id, targetContainerId)
+  );
+
+  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
+    return false;
+  }
+
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const firstIndex = Math.min(fromIndex, toIndex);
+  const lastIndex = Math.max(fromIndex, toIndex);
+
+  const affectedStartMs = composition.scenes
+    .slice(0, firstIndex)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  const affectedEndMs = composition.scenes
+    .slice(0, lastIndex + 1)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  return !composition.tracks.some((track) =>
+    track.items.some(
+      (item) =>
+        item.startMs < affectedEndMs &&
+        item.startMs + item.durationMs > affectedStartMs
+    )
+  );
+}
+
+function moveContainer<T>(
+  containers: readonly T[],
+  fromIndex: number,
+  toIndex: number
+): T[] {
+  const reordered = [...containers];
+
+  const moved = reordered[fromIndex];
+
+  reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, moved);
+
+  return reordered;
 }
 
 export function getContainerPositionLabel(
@@ -474,6 +537,44 @@ export function editorReducer(
         },
         result.data
       );
+    }
+
+    case 'move-container': {
+      const current = state.composition;
+
+      if (
+        !canMoveContainer(current, action.containerId, action.targetContainerId)
+      ) {
+        return state;
+      }
+
+      const containers = getContainers(current);
+
+      const fromIndex = containers.findIndex((container) =>
+        sameId(container.id, action.containerId)
+      );
+
+      const toIndex = containers.findIndex((container) =>
+        sameId(container.id, action.targetContainerId)
+      );
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: moveContainer(current.pages, fromIndex, toIndex)
+            }
+          : {
+              ...current,
+              scenes: moveContainer(current.scenes, fromIndex, toIndex)
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
     }
 
     case 'replace-composition': {

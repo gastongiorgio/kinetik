@@ -25,6 +25,7 @@ import {
   canAddContainer,
   canDeleteContainer,
   canDuplicateContainer,
+  canMoveContainer,
   getActiveContainer,
   getSelectedElement,
   hasUnsavedChanges,
@@ -329,6 +330,18 @@ export function EditorWorkspace({
     });
   }
 
+  function moveContainer(id: string, targetId: string) {
+    if (!canModifyComposition || !canMoveContainer(composition, id, targetId)) {
+      return;
+    }
+
+    dispatch({
+      type: 'move-container',
+      containerId: id,
+      targetContainerId: targetId
+    });
+  }
+
   function selectContainer(id: string) {
     dispatch({
       type: 'select-container',
@@ -606,6 +619,11 @@ export function EditorWorkspace({
               canModifyComposition && canDeleteContainer(composition, id)
             }
             onDeleteContainer={deleteContainer}
+            canMoveContainer={(id, targetId) =>
+              canModifyComposition &&
+              canMoveContainer(composition, id, targetId)
+            }
+            onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
           />
         </div>

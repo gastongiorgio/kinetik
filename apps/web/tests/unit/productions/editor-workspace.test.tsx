@@ -900,6 +900,113 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('reorders pages by dragging while preserving selection', () => {
+    renderWorkspace();
+
+    const first = screen.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    const second = screen.getByRole('button', {
+      name: 'Página 2'
+    });
+
+    const dataTransfer = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn()
+    };
+
+    expect(first).toHaveAttribute('draggable', 'true');
+
+    fireEvent.dragStart(first, { dataTransfer });
+    fireEvent.dragOver(second, { dataTransfer });
+    fireEvent.drop(second, { dataTransfer });
+    fireEvent.dragEnd(first, { dataTransfer });
+
+    expect(first).toHaveAccessibleName('Página 2');
+    expect(second).toHaveAccessibleName('Página 1');
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Elementos de Página 2'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('does not modify the composition when dragging is cancelled', () => {
+    renderWorkspace();
+
+    const first = screen.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    const second = screen.getByRole('button', {
+      name: 'Página 2'
+    });
+
+    const dataTransfer = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn()
+    };
+
+    fireEvent.dragStart(first, { dataTransfer });
+    fireEvent.dragOver(second, { dataTransfer });
+    fireEvent.dragEnd(first, { dataTransfer });
+
+    expect(first).toHaveAccessibleName('Página 1');
+    expect(second).toHaveAccessibleName('Página 2');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('supports keyboard reordering without additional controls', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const first = screen.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    await user.click(first);
+    await user.keyboard('{Alt>}{ArrowRight}{/Alt}');
+
+    expect(first).toHaveAccessibleName('Página 2');
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('prevents reordering in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Página 1'
+      })
+    ).toHaveAttribute('draggable', 'false');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    ).toHaveAttribute('draggable', 'false');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
