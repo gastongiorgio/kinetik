@@ -12,6 +12,11 @@ import {
 
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
+import {
+  createInitialElement,
+  type InitialElementKind
+} from './create-initial-element';
+
 export interface EditorState {
   productionId: string;
   composition: CompositionDocument;
@@ -24,6 +29,11 @@ export interface EditorState {
 export type EditorContainer = CompositionPage | CompositionScene;
 
 export type EditorAction =
+  | {
+      type: 'add-element';
+      elementId: string;
+      kind: InitialElementKind;
+    }
   | {
       type: 'add-container';
       containerId: string;
@@ -364,6 +374,63 @@ export function editorReducer(
   action: EditorAction
 ): EditorState {
   switch (action.type) {
+    case 'add-element': {
+      const current = state.composition;
+      const activeContainer = getActiveContainer(state);
+
+      const element = createInitialElement(
+        current.canvas,
+        action.kind,
+        action.elementId,
+        activeContainer.layers.map((layer) => layer.element.name)
+      );
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: [...page.layers, { element }]
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: [
+                        ...scene.layers,
+                        {
+                          element,
+                          startMs: 0,
+                          durationMs: scene.durationMs
+                        }
+                      ]
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          selectedElementId: element.id
+        },
+        result.data
+      );
+    }
+
     case 'add-container': {
       if (!canAddContainer(state.composition)) {
         return state;

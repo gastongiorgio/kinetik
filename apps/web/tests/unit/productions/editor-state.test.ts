@@ -314,6 +314,198 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('adding elements', () => {
+    const newElementId = '550e8400-e29b-41d4-a716-446655440097';
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'adds supported elements to the active container and selects them %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-container',
+            containerId: secondContainerId
+          }
+        );
+
+        for (const kind of ['TEXT', 'RECTANGLE', 'ELLIPSE'] as const) {
+          const next = editorReducer(state, {
+            type: 'add-element',
+            elementId: newElementId,
+            kind
+          });
+
+          const active = getActiveContainer(next);
+          const layer = active.layers[active.layers.length - 1];
+          const element = layer.element;
+
+          expect(active.id).toBe(secondContainerId);
+          expect(active.layers).toHaveLength(2);
+          expect(active.layers[0].element).toEqual(secondElement);
+
+          expect(element.id).toBe(newElementId);
+          expect(element.type).toBe(kind === 'TEXT' ? 'TEXT' : 'SHAPE');
+
+          if (element.type === 'SHAPE') {
+            expect(element.properties.shape).toBe(kind);
+          }
+
+          if (element.type === 'TEXT') {
+            expect(element.properties.text).toBe('Escribí tu texto');
+          }
+
+          expect(element.visible).toBe(true);
+          expect(element.opacity).toBe(1);
+          expect(element.transform.rotation).toBe(0);
+
+          expect(element.transform.x + element.transform.width / 2).toBeCloseTo(
+            composition.canvas.width / 2
+          );
+
+          expect(
+            element.transform.y + element.transform.height / 2
+          ).toBeCloseTo(composition.canvas.height / 2);
+
+          if ('startMs' in layer && 'durationMs' in active) {
+            expect(layer.startMs).toBe(0);
+            expect(layer.durationMs).toBe(active.durationMs);
+          } else {
+            expect(layer).not.toHaveProperty('startMs');
+            expect(layer).not.toHaveProperty('durationMs');
+          }
+
+          const nextContainers =
+            next.composition.mode === 'STATIC'
+              ? next.composition.pages
+              : next.composition.scenes;
+
+          const originalContainers =
+            composition.mode === 'STATIC'
+              ? composition.pages
+              : composition.scenes;
+
+          expect(nextContainers[0]).toEqual(originalContainers[0]);
+          expect(getSelectedElement(next)).toEqual(element);
+          expect(next.savedComposition).toEqual(composition);
+          expect(next.revision).toBe(1);
+          expect(hasUnsavedChanges(next)).toBe(true);
+          expect(state.composition).toEqual(composition);
+        }
+      }
+    );
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'rejects invalid or duplicated composition identifiers %#',
+      (createComposition) => {
+        const state = createEditorState(productionId, createComposition(), 1);
+
+        for (const elementId of [
+          'invalid-id',
+          firstContainerId,
+          secondContainerId,
+          firstElementId,
+          secondElementId.toUpperCase()
+        ]) {
+          expect(
+            editorReducer(state, {
+              type: 'add-element',
+              elementId,
+              kind: 'TEXT'
+            })
+          ).toBe(state);
+        }
+      }
+    );
+
+    it('generates independent elements and sequential names', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const first = editorReducer(state, {
+        type: 'add-element',
+        elementId: newElementId,
+        kind: 'TEXT'
+      });
+
+      const second = editorReducer(first, {
+        type: 'add-element',
+        elementId: '550e8400-e29b-41d4-a716-446655440098',
+        kind: 'TEXT'
+      });
+
+      expect(getSelectedElement(first)?.name).toBe('Texto 1');
+      expect(getSelectedElement(second)?.name).toBe('Texto 2');
+      expect(getActiveContainer(first).layers).toHaveLength(2);
+      expect(getActiveContainer(second).layers).toHaveLength(3);
+    });
+
+    it.each(['TEXT', 'RECTANGLE', 'ELLIPSE'] as const)(
+      'uses a contrasting initial color on a dark canvas for %s',
+      (kind) => {
+        const composition = createStaticComposition();
+
+        const state = createEditorState(productionId, {
+          ...composition,
+          canvas: {
+            ...composition.canvas,
+            backgroundColor: '#000000'
+          }
+        });
+
+        const next = editorReducer(state, {
+          type: 'add-element',
+          elementId: newElementId,
+          kind
+        });
+
+        const element = getSelectedElement(next);
+
+        expect(element).not.toBeNull();
+
+        if (kind === 'TEXT') {
+          expect(element?.properties).toMatchObject({
+            color: '#FFFFFF'
+          });
+        } else {
+          expect(element?.properties).toMatchObject({
+            fillColor: '#FFFFFF'
+          });
+        }
+      }
+    );
+
+    it('preserves added elements when confirming a draft save', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const changed = editorReducer(state, {
+        type: 'add-element',
+        elementId: newElementId,
+        kind: 'TEXT'
+      });
+
+      const saved = editorReducer(changed, {
+        type: 'confirm-save',
+        draft: createDraft(changed.composition, 2),
+        expectedRevision: 1,
+        submittedComposition: changed.composition
+      });
+
+      expect(saved.revision).toBe(2);
+      expect(saved.savedComposition).toEqual(changed.composition);
+      expect(saved.selectedElementId).toBe(newElementId);
+      expect(hasUnsavedChanges(saved)).toBe(false);
+    });
+  });
+
   describe('adding containers', () => {
     const newContainerId = '550e8400-e29b-41d4-a716-446655440099';
 
