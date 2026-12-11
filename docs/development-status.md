@@ -10,16 +10,17 @@
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Próxima issue | #16 — Implementar la edición de escenas, páginas y capas |
+| Issue activa | #16 — Implementar la edición de escenas, páginas y capas |
 | Rama base integrada | main |
-| Último commit funcional verificado | fc9d5f4 |
-| Última unidad completada | 7.8.3 — Cierre de la issue #15 |
-| Unidad actual | Preparación de la issue #16 |
-| Próxima acción | Revisar los contratos, estado y componentes del editor; planificar la implementación incremental de la issue #16 |
-| Siguiente issue funcional | #16 — Implementar la edición de escenas, páginas y capas |
-| Pruebas web verificadas | 420/420, en 22 archivos |
-| Validación integral | 2120/2120, aprobada |
-| Último commit validado | 1239950 |
+| Rama activa | feature/scene-layer-editing |
+| Último commit funcional verificado | 1d0243f |
+| Última unidad implementada | 8.2.3 — Reordenamiento de escenas y páginas |
+| Unidad actual | 8.3 — Incorporación de textos y formas |
+| Próxima acción | Implementar la incorporación de textos y formas al contenedor activo |
+| Siguiente issue funcional | #17 — Controles temporales y pistas multimedia |
+| Pruebas web verificadas | 473/473, en 22 archivos |
+| Última validación integral | 2120/2120, correspondiente al cierre de la issue #15 |
+| Último commit funcional validado mediante pruebas web | 1d0243f |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
 | Integración continua | Aprobada en PR #29 y main |
 | Última integración verificada | 8b2c498 |
@@ -28,7 +29,7 @@
 
 Issue completada: https://github.com/gastongiorgio/kinetik/issues/15
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/16
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/16
 
 La unidad 7.8 está completada. La issue #15 fue integrada mediante el PR #29 el 11 de diciembre de 2026, commit `8b2c498`. La validación integral local aprobó 2120 pruebas. GitHub Actions aprobó tanto el Pull Request como la integración en main.
 
@@ -160,7 +161,16 @@ El guardado automático y el historial de versiones siguen pendientes.
 - Edición independiente de ancho y alto.
 - Selector cromático reutilizable con rueda, brillo, entrada hexadecimal y colores recientes.
 - Vista previa del color antes de confirmar, con cancelación sin modificar el borrador.
-- Panel inferior compacto para páginas, escenas y elementos.
+- Panel inferior compacto para páginas y escenas.
+- Panel de elementos y capas plegable, ubicado debajo del inspector.
+- Creación de páginas y escenas vacías.
+- Duplicación con nuevos identificadores y conservación de contenido, duración y referencias a recursos.
+- Eliminación contextual con confirmación y protección del último contenedor.
+- Reordenamiento mediante arrastre directo y alternativa de teclado sin controles visibles adicionales.
+- Numeración dinámica según posición, independiente de los nombres internos.
+- Tarjetas compactas con menú individual, fondo del lienzo y duración para escenas temporales.
+- Conservación de la selección según el identificador del contenedor.
+- Protección provisional de pistas globales ante operaciones estructurales incompatibles.
 - Redimensionamiento vertical del panel inferior.
 - Persistencia local de su altura.
 - Restablecimiento de altura mediante doble clic y controles de teclado.
@@ -221,6 +231,10 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | 1239950 | Documentación técnica del editor y rediseño |
 | 3be90db | Registro de la validación integral |
 | 8b2c498 | Integración del editor visual mediante PR #29 |
+| fa5e591 | Creación de escenas y páginas |
+| f7505ce | Duplicación, numeración dinámica y diseño compacto de tarjetas |
+| d1f4542 | Eliminación de escenas y páginas |
+| 1d0243f | Reordenamiento mediante arrastre |
 
 ## 6. Archivos relevantes para continuar
 
@@ -239,7 +253,8 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | `apps/web/src/features/productions/editor/editor-canvas.tsx` | Representación proporcional del lienzo |
 | `apps/web/src/features/productions/editor/editor-resource-panel.tsx` | Catálogo contextual del editor |
 | `apps/web/src/features/productions/editor/editor-properties-panel.tsx` | Inspector y dimensiones |
-| `apps/web/src/features/productions/editor/editor-structure-panel.tsx` | Escenas, páginas y elementos |
+| `apps/web/src/features/productions/editor/editor-structure-panel.tsx` | Creación, duplicación, eliminación y reordenamiento de escenas y páginas |
+| `apps/web/src/features/productions/editor/editor-layers-panel.tsx` | Selección y representación de capas del contenedor activo |
 | `apps/web/src/features/productions/editor/editor-navigation-guard.tsx` | Protección de cambios pendientes |
 | `apps/web/src/features/productions/editor/editor-revision-conflict.tsx` | Recuperación de conflictos |
 | `apps/web/src/features/productions/components/production-rename-form.tsx` | Edición reutilizable del nombre |
@@ -341,7 +356,7 @@ Cierre verificado el 11 de diciembre de 2026:
 
 ### Issue #16 — Edición de escenas, páginas y capas
 
-Próxima unidad funcional del roadmap. La issue #15 ya está cerrada.
+Issue activa en la rama feature/scene-layer-editing. La issue #15 ya está cerrada.
 
 Criterios de aceptación registrados:
 
@@ -353,7 +368,22 @@ Criterios de aceptación registrados:
 
 Contemplar incorporación de recursos al lienzo mediante clic y arrastre, con alternativas accesibles.
 
-El orden interno de implementación se definirá al comenzar la issue, mediante revisión técnica y unidades pequeñas. No iniciar funcionalidades fuera de su alcance por anticipado.
+Plan interno de implementación:
+
+- [x] 8.1 — Creación de escenas y páginas.
+- [x] 8.2.1 — Duplicación y numeración dinámica.
+- [x] 8.2.2 — Eliminación.
+- [x] 8.2.3 — Reordenamiento; validación visual detallada pendiente cuando existan miniaturas reales.
+- [ ] 8.3 — Incorporación de textos y formas.
+- [ ] 8.4 — Incorporación de imágenes y videos.
+- [ ] 8.5 — Edición de propiedades y estilos.
+- [ ] 8.6 — Manipulación directa en el lienzo.
+- [ ] 8.7 — Gestión de capas.
+- [ ] 8.8 — Persistencia y validación integral.
+
+El renombrado individual de escenas y páginas queda pospuesto. Se conservan los nombres internos por compatibilidad; la interfaz muestra etiquetas derivadas de la posición.
+
+No iniciar funcionalidades fuera del alcance de la issue por anticipado.
 
 ### Issue #17 — Controles temporales y pistas multimedia
 
@@ -430,15 +460,19 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ### Última validación web registrada
 
-- 420 pruebas aprobadas de 420.
+- 473 pruebas aprobadas de 473.
 - 22 archivos de pruebas aprobados.
-- Prettier correcto.
-- ESLint correcto.
-- Compilación de contratos y frontend correcta.
-- `git diff --check` correcto.
-- Comprobaciones visuales del rediseño realizadas progresivamente durante su implementación.
+- 67 pruebas del estado del editor.
+- 61 pruebas de EditorWorkspace.
+- Prettier, ESLint, TypeScript y compilación correctos.
+- Comprobaciones Git correctas.
+- Creación, duplicación y eliminación verificadas manualmente.
+- Arrastre, indicador de destino, cambio de opacidad y numeración observados en el navegador.
+- Validación visual detallada del reordenamiento pendiente hasta disponer de miniaturas con contenido real.
 
-Esta evidencia corresponde al cierre funcional de la unidad 7.7.
+Validaciones incrementales: 434 pruebas en 8.1, 449 en 8.2.1, 464 en 8.2.2 y 473 en 8.2.3.
+
+La validación integral siguiente se realizará antes del cierre e integración de la issue #16.
 
 ### Validación integral de cierre
 
@@ -468,7 +502,7 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 
 ### Limitaciones y deuda técnica
 
-- El bundle JavaScript supera el umbral de advertencia de Vite de 500 kB; última medición aproximada de 750 kB antes de gzip.
+- El bundle JavaScript supera el umbral de advertencia de Vite de 500 kB; última medición de 761,08 kB antes de gzip.
 - La optimización mediante división de código se evaluará en una unidad apropiada.
 - No existe todavía edición completa de elementos mediante manipulación directa.
 - No existe todavía reproducción sincronizada de composiciones.
@@ -476,6 +510,9 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - No existe todavía una línea de tiempo audiovisual operativa.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
+- Repetir la comprobación visual del arrastre con escenas y páginas que tengan contenido distinguible.
+- La protección de pistas globales restringe provisionalmente ciertas operaciones de duplicación, eliminación y reordenamiento; revisar durante la issue #17.
+- La interacción táctil de reordenamiento y el historial de deshacer y rehacer quedan pendientes.
 - Las operaciones de actualización de proyectos y recursos están pendientes.
 - La validación móvil integral está pendiente.
 - El origen exacto de una regresión anterior en los clics de edición de dimensiones no quedó determinado. La interacción se corrigió y validó utilizando controles nativos y manejo de eventos en captura. Evitar modificar este comportamiento sin pruebas y comprobación real en el navegador.
@@ -518,21 +555,20 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-La próxima sesión debe continuar con la issue #16: edición de escenas, páginas y capas.
-
-Antes de implementar:
+Continuar en la rama feature/scene-layer-editing, issue #16, unidad 8.3.
 
 1. Leer AGENTS.md y este documento.
-2. Comprobar el estado de main y las ramas existentes.
-3. Consultar los criterios vigentes de la issue #16.
-4. Revisar la especificación y los contratos de composición.
-5. Revisar el estado, reducer, lienzo, inspector, catálogo de recursos y panel de estructura del editor.
-6. Identificar las operaciones y validaciones reutilizables.
-7. Definir un plan de implementación incremental con unidades técnicas pequeñas.
-8. Crear la rama funcional correspondiente.
-9. Implementar la primera unidad del plan.
+2. Verificar la rama, el último commit y los cambios locales.
+3. Revisar los contratos de elementos TEXT y SHAPE.
+4. Revisar el reducer, el lienzo, el inspector y el panel de capas.
+5. Implementar la incorporación de textos y formas al contenedor activo.
+6. Validar identificadores, propiedades iniciales, intervalos temporales, selección, restricciones de escritura y persistencia.
+7. Incorporar pruebas y realizar comprobaciones manuales.
+8. Confirmar los avances mediante commits atómicos en la rama actual.
 
-No repetir el desarrollo de la issue #15 ni adelantar funcionalidades de las issues posteriores.
+No abrir otro Pull Request hasta completar los criterios de aceptación de la issue #16.
+
+### Historial de cierre de la issue #15
 
 ### 7.8.1 — Continuidad
 

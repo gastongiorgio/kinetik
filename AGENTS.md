@@ -118,6 +118,8 @@ Para varios archivos, incluir encabezados que identifiquen claramente cada ruta.
 
 No solicitar nuevamente información que pueda obtenerse del repositorio o de los documentos de seguimiento.
 
+Al proporcionar cambios visuales, incluir al final de las instrucciones los comandos `pnpm dev:api` y `pnpm dev:web`, indicando que se ejecutan en terminales independientes, junto con la URL local de la aplicación. Si los servidores ya están activos, no exigir su reinicio sin motivo técnico.
+
 ## Control de versiones
 
 - Utilizar GitHub Flow.
@@ -177,6 +179,12 @@ Registrar advertencias conocidas sin confundirlas con errores bloqueantes.
 Mantener un modelo común de composición para reels, historias y carruseles, independiente del motor de renderizado.
 
 Equilibrar la automatización con el control manual.
+
+Simplificar el proceso de creación y edición sin limitar innecesariamente la libertad creativa.
+
+Las plantillas, las composiciones generadas mediante IA y las producciones por lotes deben ser puntos de partida editables, no moldes rígidos. Permitir modificar individualmente los elementos y propiedades compatibles sin reconstruir ni regenerar toda la composición.
+
+Priorizar las operaciones habituales mediante controles sencillos y ofrecer edición avanzada bajo demanda. El MVP no requiere paridad funcional completa con otros editores, pero las capacidades implementadas deben permitir un control manual suficiente sobre el resultado.
 
 La producción rápida, la producción por lotes y la edición manual deben compartir composiciones, recursos, configuraciones y procesos compatibles.
 
