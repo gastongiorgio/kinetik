@@ -863,7 +863,28 @@ Se realizaron comprobaciones visuales progresivas de los controles y distribucio
 
 El bundle principal ocupa aproximadamente 750,07 kB minificados y 231,63 kB comprimidos con gzip. Se conserva la advertencia no bloqueante de Vite.
 
-La validación integral del monorepositorio correspondiente al cierre de la issue #15 y su integración continua permanecen pendientes de la unidad 7.8.3. No sumar estas pruebas a las cifras históricas como si todas las suites se hubieran ejecutado conjuntamente.
+#### Validación integral de cierre de la issue #15
+
+La validación integral local del 10 de diciembre de 2026, ejecutada sobre el commit `1239950` mediante `pnpm check`, aprobó las siguientes suites:
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| Contracts | 864 |
+| API unitarias | 397 |
+| API E2E | 251 |
+| Web | 420 |
+| POC | 188 |
+| Total | 2120 |
+
+No se registraron pruebas fallidas ni omitidas. Se aprobaron las comprobaciones de formato, análisis estático, tipado, compilación y estado del repositorio correspondientes a cada paquete.
+
+Se incorporaron 206 pruebas web respecto de la línea base integral de Resources, que comprendía 1914 casos.
+
+La comprobación `pnpm git:check:poc` confirmó que el directorio de la POC permanece intacto respecto de v0.1.0.
+
+Se mantiene la advertencia no bloqueante de Vite sobre el tamaño del bundle principal.
+
+La validación local está aprobada. La integración mediante Pull Request y la comprobación de GitHub Actions permanecen pendientes. Las pruebas históricas de navegador y la aceptación audiovisual integral del MVP no forman parte de estas 2120 pruebas.
 
 #### Continuidad y unidades siguientes
 
@@ -1468,4 +1489,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia y editor visual inicial implementados, completar las validaciones de cierre de la issue #15. Continuar v0.2.0 mediante las entregas funcionales previstas: issue #16 para edición de escenas, páginas y capas; issue #17 para controles temporales y pistas; issue #18 para zonas seguras; y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia y editor visual inicial implementados, completar la integración mediante Pull Request y verificar CI de la issue #15, cuya validación integral local ya fue aprobada. Continuar v0.2.0 mediante las entregas funcionales previstas: issue #16 para edición de escenas, páginas y capas; issue #17 para controles temporales y pistas; issue #18 para zonas seguras; y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

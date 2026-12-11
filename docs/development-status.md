@@ -14,17 +14,21 @@
 | Rama | feature/visual-editor |
 | Último commit funcional verificado | fc9d5f4 |
 | Última unidad funcional completada | 7.7 — Coherencia visual y edición en línea |
-| Unidad actual | 7.8.3 — Validación integral y cierre |
-| Próxima acción | Publicar la documentación de 7.8.2 y ejecutar pnpm check para validar integralmente el monorepositorio |
+| Unidad actual | 7.8.3 — Validación aprobada; cierre mediante Pull Request pendiente |
+| Próxima acción | Publicar la evidencia de validación, preparar el Pull Request de la issue #15 y verificar CI |
 | Siguiente issue funcional | #16 — Implementar la edición de escenas, páginas y capas |
 | Pruebas web verificadas | 420/420, en 22 archivos |
+| Validación integral | 2120/2120, aprobada |
+| Último commit validado | 1239950 |
+| Integridad de la POC | Verificada respecto de v0.1.0 |
+| Integración continua | Pendiente de comprobar en el Pull Request |
 | Estado del MVP | En desarrollo; todavía no utilizable para producir un reel completo desde la interfaz |
 
 Issue activa: https://github.com/gastongiorgio/kinetik/issues/15
 
 Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/16
 
-La unidad 7.8 todavía no está finalizada. La unidad 7.8.1 ha sido implementada, validada y publicada mediante el commit `698417d`. La actualización documental de 7.8.2 ha sido aplicada y validada localmente en los ocho documentos previstos. No iniciar la issue #16 ni dar por cerrada la rama actual hasta completar las comprobaciones y el Pull Request correspondiente.
+La unidad 7.8 todavía no está finalizada. La unidad 7.8.1 ha sido implementada, validada y publicada mediante el commit `698417d`. La actualización documental de 7.8.2 ha sido aplicada, validada y publicada mediante el commit `1239950`. La validación integral local de 7.8.3 está aprobada. No iniciar la issue #16 ni dar por cerrada la rama actual hasta completar las comprobaciones y el Pull Request correspondiente.
 
 ## 2. Visión del producto
 
@@ -209,6 +213,8 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | f628be9 | Estados visuales de guardado |
 | a8d2d24 | Navegación lateral plegable |
 | fc9d5f4 | Coherencia final de workspaces y acciones |
+| 698417d | Contexto permanente e instrucciones generales |
+| 1239950 | Documentación técnica del editor y rediseño |
 
 ## 6. Archivos relevantes para continuar
 
@@ -428,7 +434,26 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 Esta evidencia corresponde al cierre funcional de la unidad 7.7.
 
-No se ha registrado todavía una nueva validación integral de todo el monorepositorio posterior a la documentación de la unidad 7.8.
+### Validación integral de cierre
+
+Ejecutada el 10 de diciembre de 2026 sobre el commit `1239950`.
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| Contracts | 864 |
+| API unitarias | 397 |
+| API E2E | 251 |
+| Web | 420 |
+| POC | 188 |
+| Total | 2120 |
+
+- Pruebas fallidas: 0.
+- Pruebas omitidas: 0.
+- `pnpm check`: aprobado.
+- `pnpm git:check:poc`: aprobado.
+- Repositorio limpio y sincronizado al finalizar la validación.
+
+La integración mediante Pull Request y la comprobación de GitHub Actions permanecen pendientes.
 
 ### Limitaciones y deuda técnica
 
@@ -482,7 +507,7 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-La próxima sesión debe continuar la unidad 7.8, no comenzar todavía nuevas funcionalidades del editor.
+La próxima sesión debe continuar el cierre de la unidad 7.8.3 mediante el Pull Request y la verificación de CI. No comenzar todavía nuevas funcionalidades del editor.
 
 ### 7.8.1 — Continuidad
 
@@ -504,14 +529,14 @@ La próxima sesión debe continuar la unidad 7.8, no comenzar todavía nuevas fu
 
 La revisión documental 1.13 actualiza el estado de implementación, las convenciones visuales, el diagrama del editor y la evidencia de las 420 pruebas web. También actualiza el seguimiento de los ADR 004 y 005.
 
-El diff documental ha sido validado correctamente. Publicar el commit de 7.8.2 antes de iniciar las validaciones integrales de 7.8.3.
+El diff documental fue validado correctamente y publicado mediante el commit `1239950`. La unidad 7.8.2 está completada.
 
 ### 7.8.3 — Cierre
 
-- Ejecutar validaciones integrales.
+- [x] Ejecutar validaciones integrales: 2120 pruebas aprobadas.
 - Revisar los criterios de aceptación de la issue #15.
 - Revisar los cambios y preparar los commits correspondientes.
-- Actualizar este documento con el estado final verificable.
+- [x] Registrar en este documento el resultado de la validación integral local.
 - Preparar el Pull Request en inglés para su título y español para su descripción.
 - Verificar integración y CI.
 
