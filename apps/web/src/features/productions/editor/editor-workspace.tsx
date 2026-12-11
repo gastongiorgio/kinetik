@@ -33,6 +33,8 @@ import {
   type EditorState
 } from '@/features/productions/editor-state';
 
+import type { InitialElementKind } from '@/features/productions/create-initial-element';
+
 import { EditorCanvas } from './editor-canvas';
 import { EditorLayersPanel } from './editor-layers-panel';
 import { EditorPropertiesPanel } from './editor-properties-panel';
@@ -286,6 +288,18 @@ export function EditorWorkspace({
     });
   }
 
+  function addElement(kind: InitialElementKind) {
+    if (!canModifyComposition) {
+      return;
+    }
+
+    dispatch({
+      type: 'add-element',
+      elementId: crypto.randomUUID(),
+      kind
+    });
+  }
+
   function addContainer() {
     if (!canModifyComposition || !canAddContainer(composition)) {
       return;
@@ -357,7 +371,7 @@ export function EditorWorkspace({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1">
+    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-0">
       <section
         aria-label="Estado del borrador"
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-1 pb-2 text-xs"
@@ -489,6 +503,8 @@ export function EditorWorkspace({
             selectedElementId={state.selectedElementId}
             assets={assets}
             onSelectElement={selectElement}
+            canEdit={canModifyComposition}
+            onAddElement={addElement}
           />
         </div>
 

@@ -409,6 +409,268 @@ describe('EditorWorkspace', () => {
     }
   );
 
+  it.each([
+    { contentType: 'REEL', mode: 'TEMPORAL' },
+    { contentType: 'STORY', mode: 'TEMPORAL' },
+    { contentType: 'STORY', mode: 'STATIC' },
+    { contentType: 'CAROUSEL', mode: 'STATIC' }
+  ] as const)(
+    'inserts text and shapes into the active container for $contentType $mode',
+    async (profile) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createInitialComposition(profile, () => firstPageId));
+
+      const isStatic = profile.mode === 'STATIC';
+      const firstName = isStatic ? 'Página 1' : 'Escena 1';
+      const secondName = isStatic ? 'Página 2' : 'Escena 2';
+
+      const canvas = within(screen.getByTestId('composition-canvas'));
+
+      const tools = within(
+        screen.getByRole('group', {
+          name: 'Herramientas de inserción'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: isStatic ? 'Agregar página' : 'Agregar escena'
+        })
+      );
+
+      await user.click(tools.getByRole('button', { name: 'Textos' }));
+
+      const textPanel = within(
+        await screen.findByRole('dialog', {
+          name: 'Insertar textos'
+        })
+      );
+
+      await user.click(
+        textPanel.getByRole('button', { name: 'Agregar texto' })
+      );
+
+      expect(
+        canvas.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto 1'
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      expect(canvas.getByText('Escribí tu texto')).toBeInTheDocument();
+
+      expect(
+        screen.getByRole('heading', {
+          name: 'Ajustes del texto'
+        })
+      ).toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Insertar textos' })
+      ).not.toBeInTheDocument();
+
+      for (const shape of [
+        { action: 'Agregar rectángulo', name: 'Rectángulo 1' },
+        { action: 'Agregar elipse', name: 'Elipse 1' }
+      ]) {
+        await user.click(tools.getByRole('button', { name: 'Formas' }));
+
+        const shapePanel = within(
+          await screen.findByRole('dialog', {
+            name: 'Insertar formas'
+          })
+        );
+
+        await user.click(
+          shapePanel.getByRole('button', {
+            name: shape.action
+          })
+        );
+
+        expect(
+          canvas.getByRole('button', {
+            name: `Seleccionar en lienzo: ${shape.name}`
+          })
+        ).toHaveAttribute('aria-pressed', 'true');
+
+        expect(
+          screen.getByRole('heading', {
+            name: 'Ajustes de la forma'
+          })
+        ).toBeInTheDocument();
+      }
+
+      const layers = within(
+        screen.getByRole('group', {
+          name: `Elementos de ${secondName}`
+        })
+      );
+
+      expect(
+        layers
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label'))
+      ).toEqual(['Elipse 1', 'Rectángulo 1', 'Texto 1']);
+
+      expect(layers.getByRole('button', { name: 'Elipse 1' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: firstName }));
+
+      expect(
+        canvas.queryByRole('button', {
+          name: 'Seleccionar en lienzo: Texto 1'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        canvas.queryByRole('button', {
+          name: 'Seleccionar en lienzo: Elipse 1'
+        })
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: secondName }));
+
+      expect(
+        canvas.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto 1'
+        })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it('dismisses insertion tools without modifying the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const trigger = screen.getByRole('button', {
+      name: 'Textos'
+    });
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Insertar textos'
+      })
+    ).not.toBeInTheDocument();
+
+    trigger.focus();
+
+    await user.keyboard('{Enter}');
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Insertar textos'
+      })
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Insertar textos'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(trigger).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Formas' }));
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Insertar formas'
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Insertar formas'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('disables insertion tools in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(screen.getByRole('button', { name: 'Textos' })).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Formas' })).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeEnabled();
+  });
+
+  it('closes and disables insertion tools while saving', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+    const onSave = vi.fn();
+
+    function view(pending: boolean) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <WorkspaceHarness
+            composition={composition}
+            save={{
+              pending,
+              blocked: false,
+              error: null,
+              onSave
+            }}
+          />
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(view(false));
+
+    await user.click(screen.getByRole('button', { name: 'Formas' }));
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Insertar formas'
+      })
+    ).toBeInTheDocument();
+
+    rerender(view(true));
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Insertar formas'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Textos' })).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Formas' })).toBeDisabled();
+
+    rerender(view(false));
+
+    expect(screen.getByRole('button', { name: 'Formas' })).toBeEnabled();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Insertar formas'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('disables adding containers in read-only mode', () => {
     renderWorkspace(createComposition(), false);
 

@@ -3,6 +3,10 @@ import { Minus, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
+import type { InitialElementKind } from '@/features/productions/create-initial-element';
+
+import { EditorInsertionTools } from './editor-insertion-tools';
+
 import type {
   CompositionDocument,
   CompositionTemporalElement,
@@ -22,6 +26,8 @@ interface EditorCanvasProps {
   selectedElementId: string | null;
   assets: readonly MediaAsset[];
   onSelectElement: (id: string | null) => void;
+  canEdit: boolean;
+  onAddElement: (kind: InitialElementKind) => void;
 }
 
 function canvasUnit(value: number, canvasWidth: number): string {
@@ -218,7 +224,9 @@ export function EditorCanvas({
   elements,
   selectedElementId,
   assets,
-  onSelectElement
+  onSelectElement,
+  canEdit,
+  onAddElement
 }: EditorCanvasProps) {
   const { width, height, backgroundColor } = composition.canvas;
 
@@ -251,125 +259,135 @@ export function EditorCanvas({
     >
       <h2 className="sr-only">Lienzo</h2>
 
-      <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
-        <div
-          data-testid="composition-canvas"
-          className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
-          style={canvasStyle}
-        >
-          <button
-            type="button"
-            aria-label="Quitar selección desde el lienzo"
-            className="absolute inset-0 cursor-default"
-            onClick={() => onSelectElement(null)}
-          />
-
-          {elements
-            .filter((element) => element.visible)
-            .map((element) => {
-              const transform = element.transform;
-
-              const selected = selectedElementId === element.id;
-
-              const position: CSSProperties = {
-                left: `${(transform.x / width) * 100}%`,
-                top: `${(transform.y / height) * 100}%`,
-                width: `${(transform.width / width) * 100}%`,
-                height: `${(transform.height / height) * 100}%`,
-                transform: `rotate(${transform.rotation}deg)`
-              };
-
-              return (
-                <button
-                  key={element.id}
-                  type="button"
-                  aria-label={`Seleccionar en lienzo: ${element.name}`}
-                  aria-pressed={selected}
-                  className="absolute cursor-pointer border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
-                  style={position}
-                  onClick={() => onSelectElement(element.id)}
-                >
-                  <div
-                    className="pointer-events-none size-full overflow-hidden"
-                    style={{
-                      opacity: element.opacity
-                    }}
-                  >
-                    <ElementContent
-                      element={element}
-                      composition={composition}
-                      assets={assets}
-                    />
-                  </div>
-
-                  {selected && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 border-2 border-selected-border"
-                    />
-                  )}
-                </button>
-              );
-            })}
-        </div>
-      </div>
-
-      <footer
-        aria-label="Controles de visualización"
-        className="m-1.5 ml-auto flex w-fit max-w-[calc(100%-0.75rem)] shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-lg border bg-card px-2 py-1 shadow-sm"
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Alejar lienzo"
-          title="Alejar lienzo"
-          disabled={zoom <= MIN_ZOOM}
-          onClick={zoomOut}
-        >
-          <Minus aria-hidden="true" />
-        </Button>
-
-        <input
-          type="range"
-          aria-label="Zoom del lienzo"
-          aria-valuetext={`${zoom}% del ajuste automático`}
-          min={MIN_ZOOM}
-          max={MAX_ZOOM}
-          step={ZOOM_STEP}
-          value={zoom}
-          onChange={(event) => setZoom(Number(event.target.value))}
-          className="h-4 w-28 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-44 desktop:w-60"
+      <div className="flex min-w-0 flex-col sm:flex-row desktop:min-h-0 desktop:flex-1">
+        <EditorInsertionTools
+          key={canEdit ? 'editable' : 'read-only'}
+          canEdit={canEdit}
+          onAddElement={onAddElement}
         />
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Acercar lienzo"
-          title="Acercar lienzo"
-          disabled={zoom >= MAX_ZOOM}
-          onClick={zoomIn}
-        >
-          <Plus aria-hidden="true" />
-        </Button>
+        <div className="flex min-w-0 flex-1 flex-col desktop:min-h-0">
+          <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
+            <div
+              data-testid="composition-canvas"
+              className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
+              style={canvasStyle}
+            >
+              <button
+                type="button"
+                aria-label="Quitar selección desde el lienzo"
+                className="absolute inset-0 cursor-default"
+                onClick={() => onSelectElement(null)}
+              />
 
-        <span className="w-11 text-center text-xs font-medium tabular-nums">
-          {zoom}%
-        </span>
+              {elements
+                .filter((element) => element.visible)
+                .map((element) => {
+                  const transform = element.transform;
 
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          aria-label="Ajustar al espacio disponible"
-          title="Restablecer el ajuste automático (100%)"
-          disabled={zoom === FIT_ZOOM}
-          onClick={() => setZoom(FIT_ZOOM)}
-        >
-          Ajustar
-        </Button>
-      </footer>
+                  const selected = selectedElementId === element.id;
+
+                  const position: CSSProperties = {
+                    left: `${(transform.x / width) * 100}%`,
+                    top: `${(transform.y / height) * 100}%`,
+                    width: `${(transform.width / width) * 100}%`,
+                    height: `${(transform.height / height) * 100}%`,
+                    transform: `rotate(${transform.rotation}deg)`
+                  };
+
+                  return (
+                    <button
+                      key={element.id}
+                      type="button"
+                      aria-label={`Seleccionar en lienzo: ${element.name}`}
+                      aria-pressed={selected}
+                      className="absolute cursor-pointer border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                      style={position}
+                      onClick={() => onSelectElement(element.id)}
+                    >
+                      <div
+                        className="pointer-events-none size-full overflow-hidden"
+                        style={{
+                          opacity: element.opacity
+                        }}
+                      >
+                        <ElementContent
+                          element={element}
+                          composition={composition}
+                          assets={assets}
+                        />
+                      </div>
+
+                      {selected && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 border-2 border-selected-border"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          <footer
+            aria-label="Controles de visualización"
+            className="m-1.5 ml-auto flex w-fit max-w-[calc(100%-0.75rem)] shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-lg border bg-card px-2 py-1 shadow-sm"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Alejar lienzo"
+              title="Alejar lienzo"
+              disabled={zoom <= MIN_ZOOM}
+              onClick={zoomOut}
+            >
+              <Minus aria-hidden="true" />
+            </Button>
+
+            <input
+              type="range"
+              aria-label="Zoom del lienzo"
+              aria-valuetext={`${zoom}% del ajuste automático`}
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={ZOOM_STEP}
+              value={zoom}
+              onChange={(event) => setZoom(Number(event.target.value))}
+              className="h-4 w-28 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-44 desktop:w-60"
+            />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Acercar lienzo"
+              title="Acercar lienzo"
+              disabled={zoom >= MAX_ZOOM}
+              onClick={zoomIn}
+            >
+              <Plus aria-hidden="true" />
+            </Button>
+
+            <span className="w-11 text-center text-xs font-medium tabular-nums">
+              {zoom}%
+            </span>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              aria-label="Ajustar al espacio disponible"
+              title="Restablecer el ajuste automático (100%)"
+              disabled={zoom === FIT_ZOOM}
+              onClick={() => setZoom(FIT_ZOOM)}
+            >
+              Ajustar
+            </Button>
+          </footer>
+        </div>
+      </div>
     </section>
   );
 }
