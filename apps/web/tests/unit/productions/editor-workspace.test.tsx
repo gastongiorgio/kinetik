@@ -1,4 +1,4 @@
-import { useReducer } from 'react';
+import { useReducer, type ComponentProps } from 'react';
 
 import type {
   CompositionShapeElement,
@@ -249,12 +249,18 @@ function createComposition(): StaticCompositionDocument {
   };
 }
 
+type WorkspaceSave = NonNullable<
+  ComponentProps<typeof EditorWorkspace>['save']
+>;
+
 function WorkspaceHarness({
   composition,
-  canEdit = true
+  canEdit = true,
+  save
 }: {
   composition: CompositionDocument;
   canEdit?: boolean;
+  save?: WorkspaceSave;
 }) {
   const [state, dispatch] = useReducer(editorReducer, composition, (document) =>
     createEditorState(productionId, document, 1)
@@ -266,6 +272,7 @@ function WorkspaceHarness({
       projectId={projectId}
       canEdit={canEdit}
       dispatch={dispatch}
+      {...(save ? { save } : {})}
     />
   );
 }
@@ -1528,6 +1535,144 @@ describe('EditorWorkspace', () => {
     } finally {
       localStorage.removeItem(storageKey);
     }
+  });
+
+  it('communicates saving and recoverable failure states', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+    const onSave = vi.fn();
+
+    const idleSave: WorkspaceSave = {
+      pending: false,
+      blocked: false,
+      error: null,
+      onSave
+    };
+
+    function view(save: WorkspaceSave) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <WorkspaceHarness composition={composition} save={save} />
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(view(idleSave));
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', {
+      name: 'Guardar'
+    });
+
+    expect(saveButton).toBeEnabled();
+
+    await user.click(saveButton);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    rerender(
+      view({
+        ...idleSave,
+        pending: true
+      })
+    );
+
+    expect(screen.getByText('Guardando cambios...')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Guardando...' })).toBeDisabled();
+
+    expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toBeDisabled();
+
+    const error = 'No se pudo guardar el borrador.';
+
+    rerender(
+      view({
+        ...idleSave,
+        error
+      })
+    );
+
+    expect(screen.getByText('Error de guardado')).toBeInTheDocument();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(error);
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('communicates a blocked save without discarding local changes', async () => {
+    const user = userEvent.setup();
+    const composition = createComposition();
+    const onSave = vi.fn();
+
+    function view(blocked: boolean) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <WorkspaceHarness
+            composition={composition}
+            canEdit={!blocked}
+            save={{
+              pending: false,
+              blocked,
+              error: null,
+              onSave
+            }}
+          />
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(view(false));
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    rerender(view(true));
+
+    expect(screen.getByText('Guardado bloqueado')).toBeInTheDocument();
+
+    expect(screen.getByText('Modo de solo lectura.')).toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', {
+      name: 'Guardar'
+    });
+
+    expect(saveButton).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Editar ancho' })).toBeDisabled();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    expect(onSave).not.toHaveBeenCalled();
+
+    rerender(view(false));
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
   });
 
   it('requests resources for the current production context', async () => {

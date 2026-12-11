@@ -7,7 +7,15 @@ import {
   type ReactNode
 } from 'react';
 import { compositionCanvasSchema } from '@kinetik/contracts';
-import { Info, Save } from 'lucide-react';
+import {
+  CheckCircle2,
+  CircleAlert,
+  CircleX,
+  Info,
+  LoaderCircle,
+  Lock,
+  Save
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -182,6 +190,38 @@ export function EditorWorkspace({
   const pendingChanges = hasUnsavedChanges(state);
   const canModifyComposition = canEdit && !save?.pending;
 
+  const saveStatus = save?.pending
+    ? {
+        label: 'Guardando cambios...',
+        icon: LoaderCircle,
+        className: 'text-primary'
+      }
+    : save?.error
+      ? {
+          label: 'Error de guardado',
+          icon: CircleX,
+          className: 'text-destructive'
+        }
+      : save?.blocked
+        ? {
+            label: 'Guardado bloqueado',
+            icon: Lock,
+            className: 'text-warning'
+          }
+        : pendingChanges
+          ? {
+              label: 'Cambios sin guardar',
+              icon: CircleAlert,
+              className: 'text-warning'
+            }
+          : {
+              label: 'Todo guardado',
+              icon: CheckCircle2,
+              className: 'text-success'
+            };
+
+  const SaveStatusIcon = saveStatus.icon;
+
   const previewComposition =
     previewBackground && canModifyComposition && !selectedElement
       ? {
@@ -273,18 +313,38 @@ export function EditorWorkspace({
             }
             onClick={save.onSave}
           >
-            <Save aria-hidden="true" />
+            {save.pending ? (
+              <LoaderCircle
+                aria-hidden="true"
+                className="motion-safe:animate-spin"
+              />
+            ) : (
+              <Save aria-hidden="true" />
+            )}
+
             {save.pending ? 'Guardando...' : 'Guardar'}
           </Button>
         )}
 
         <span
-          className={
-            pendingChanges ? 'text-xs text-warning' : 'text-xs text-success'
-          }
+          aria-live="polite"
+          aria-atomic="true"
+          className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${saveStatus.className}`}
         >
-          {pendingChanges ? 'Cambios sin guardar' : 'Todo guardado'}
+          <SaveStatusIcon aria-hidden="true" className="size-3.5 shrink-0" />
+
+          {saveStatus.label}
         </span>
+
+        {pendingChanges && !save?.pending && (save?.error || save?.blocked) && (
+          <span
+            aria-live="polite"
+            className="inline-flex shrink-0 items-center gap-1 text-xs text-warning"
+          >
+            <span aria-hidden="true">·</span>
+            <span>Cambios sin guardar</span>
+          </span>
+        )}
 
         {!canEdit && !save?.pending && (
           <span className="rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-xs text-warning">
