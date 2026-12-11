@@ -34,6 +34,10 @@ El operador podrá mostrar, ocultar y reordenar módulos, conservar preferencias
 
 Estas capacidades se desarrollarán progresivamente. El dashboard operativo inicial se implementará al final de v0.2.0 utilizando datos reales de Kinetik.
 
+## Continuidad del desarrollo
+
+Consultar [AGENTS.md](AGENTS.md) para conocer las instrucciones generales de desarrollo y [Estado y continuidad del desarrollo](docs/development-status.md) para retomar la unidad activa, verificar las funcionalidades implementadas, consultar los pendientes y continuar desde el siguiente paso documentado.
+
 ## Estado del proyecto
 
 La validación técnica de la prueba de concepto (POC) `v0.1.0` se encuentra finalizada, con sus capacidades y limitaciones documentadas.
