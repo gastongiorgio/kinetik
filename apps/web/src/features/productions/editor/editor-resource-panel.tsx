@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { MediaAsset, MediaType } from '@kinetik/contracts';
 
-import { Film, Image as ImageIcon, Music } from 'lucide-react';
+import { Film, Image as ImageIcon, Music, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -18,6 +18,8 @@ interface EditorResourcePanelProps {
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
+  getInsertionBlockReason: (asset: MediaAsset) => string | null;
+  onInsertAsset: (assetId: string) => void;
 }
 
 type ResourceFilter = 'ALL' | MediaType;
@@ -56,44 +58,81 @@ const scopeLabels = {
   PRODUCTION: 'Producción'
 };
 
-function ResourceItem({ asset }: { asset: MediaAsset }) {
+function ResourceItem({
+  asset,
+  blockReason,
+  onInsert
+}: {
+  asset: MediaAsset;
+  blockReason: string | null;
+  onInsert: () => void;
+}) {
   const [previewFailed, setPreviewFailed] = useState(false);
 
   const mediaType = asset.file.metadata.mediaType;
-
   const Icon = resourceIcons[mediaType];
-
   const available = asset.file.availability === 'AVAILABLE';
+  const canInsert = blockReason === null;
 
   return (
     <li className="min-w-0 overflow-hidden rounded-lg border bg-field-surface">
-      <div className="flex aspect-4/3 items-center justify-center overflow-hidden bg-canvas">
-        {available && mediaType === 'IMAGE' && !previewFailed ? (
-          <img
-            src={getMediaAssetContentUrl(asset.id)}
-            alt=""
-            loading="lazy"
-            onError={() => setPreviewFailed(true)}
-            className="size-full object-contain"
-          />
-        ) : (
-          <Icon aria-hidden="true" className="size-7 text-muted-foreground" />
-        )}
-      </div>
+      <button
+        type="button"
+        disabled={!canInsert}
+        aria-label={`Agregar al lienzo: ${asset.name}`}
+        title={blockReason ?? `Agregar al lienzo: ${asset.name}`}
+        onClick={onInsert}
+        className="group block h-full w-full min-w-0 rounded-lg text-left transition-colors enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+      >
+        <span className="relative flex aspect-4/3 items-center justify-center overflow-hidden bg-canvas">
+          {available && mediaType === 'IMAGE' && !previewFailed ? (
+            <img
+              src={getMediaAssetContentUrl(asset.id)}
+              alt=""
+              loading="lazy"
+              draggable={false}
+              onError={() => setPreviewFailed(true)}
+              className="pointer-events-none size-full object-contain"
+            />
+          ) : (
+            <Icon aria-hidden="true" className="size-7 text-muted-foreground" />
+          )}
 
-      <div className="space-y-1 p-2">
-        <p title={asset.name} className="truncate text-xs font-medium">
-          {asset.name}
-        </p>
+          {canInsert && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-md border bg-card text-foreground shadow-sm transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
+            >
+              <Plus className="size-3.5" />
+            </span>
+          )}
+        </span>
 
-        <p className="text-[11px] text-muted-foreground">
-          {mediaTypeLabels[mediaType]}
-          {' · '}
-          {scopeLabels[asset.scope.type]}
-        </p>
+        <span className="block space-y-1 p-2">
+          <span
+            title={asset.name}
+            className="block truncate text-xs font-medium"
+          >
+            {asset.name}
+          </span>
 
-        {!available && <p className="text-xs text-warning">No disponible</p>}
-      </div>
+          <span className="block text-[11px] text-muted-foreground">
+            {mediaTypeLabels[mediaType]}
+            {' · '}
+            {scopeLabels[asset.scope.type]}
+          </span>
+
+          {!available && (
+            <span className="block text-xs text-warning">No disponible</span>
+          )}
+
+          {available && blockReason && (
+            <span className="block text-[10px] leading-tight text-muted-foreground">
+              {blockReason}
+            </span>
+          )}
+        </span>
+      </button>
     </li>
   );
 }
@@ -102,7 +141,9 @@ export function EditorResourcePanel({
   assets,
   loading,
   failed,
-  onRetry
+  onRetry,
+  getInsertionBlockReason,
+  onInsertAsset
 }: EditorResourcePanelProps) {
   const [filter, setFilter] = useState<ResourceFilter>('ALL');
 
@@ -193,7 +234,12 @@ export function EditorResourcePanel({
             className="grid max-h-112 grid-cols-2 gap-2 overflow-y-auto desktop:max-h-none desktop:overflow-visible"
           >
             {filteredAssets.map((asset) => (
-              <ResourceItem key={asset.id} asset={asset} />
+              <ResourceItem
+                key={asset.id}
+                asset={asset}
+                blockReason={getInsertionBlockReason(asset)}
+                onInsert={() => onInsertAsset(asset.id)}
+              />
             ))}
           </ul>
         )}

@@ -6,7 +6,7 @@ import {
   type Dispatch,
   type ReactNode
 } from 'react';
-import { compositionCanvasSchema } from '@kinetik/contracts';
+import { compositionCanvasSchema, type MediaAsset } from '@kinetik/contracts';
 import {
   CheckCircle2,
   CircleAlert,
@@ -34,6 +34,8 @@ import {
 } from '@/features/productions/editor-state';
 
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
+
+import { canInsertMediaAsset } from '@/features/productions/create-media-insertion';
 
 import { EditorCanvas } from './editor-canvas';
 import { EditorLayersPanel } from './editor-layers-panel';
@@ -300,6 +302,59 @@ export function EditorWorkspace({
     });
   }
 
+  function getInsertionBlockReason(asset: MediaAsset): string | null {
+    if (asset.file.availability !== 'AVAILABLE') {
+      return 'No disponible';
+    }
+
+    const mediaType = asset.file.metadata.mediaType;
+
+    if (mediaType === 'AUDIO') {
+      return 'Audio: próxima etapa';
+    }
+
+    if (mediaType === 'VIDEO' && composition.mode === 'STATIC') {
+      return 'Solo en contenido temporal';
+    }
+
+    if (!canModifyComposition) {
+      return 'Edición no disponible';
+    }
+
+    if (resources.isError) {
+      return 'Recursos sin actualizar';
+    }
+
+    if (
+      !canInsertMediaAsset(
+        asset,
+        composition.mode,
+        projectId,
+        state.productionId
+      )
+    ) {
+      return 'Fuera del ámbito';
+    }
+
+    return null;
+  }
+
+  function addMediaAsset(assetId: string) {
+    const asset = assets.find((item) => item.id === assetId);
+
+    if (!asset || getInsertionBlockReason(asset) !== null) {
+      return;
+    }
+
+    dispatch({
+      type: 'add-media-element',
+      asset,
+      projectId,
+      elementId: crypto.randomUUID(),
+      resourceId: crypto.randomUUID()
+    });
+  }
+
   function addContainer() {
     if (!canModifyComposition || !canAddContainer(composition)) {
       return;
@@ -493,6 +548,8 @@ export function EditorWorkspace({
             loading={resources.isPending || resources.isFetching}
             failed={resources.isError}
             onRetry={() => void resources.refetch()}
+            getInsertionBlockReason={getInsertionBlockReason}
+            onInsertAsset={addMediaAsset}
           />
         </div>
 

@@ -2665,6 +2665,259 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText(videoAsset.name)).toBeInTheDocument();
   });
 
+  it('inserts an image into the active page and selects its layer', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const insertButton = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Página 2' }));
+
+    await user.click(insertButton);
+
+    const canvas = within(screen.getByTestId('composition-canvas'));
+
+    const inserted = canvas.getByRole('button', {
+      name: `Seleccionar en lienzo: ${imageAsset.name}`
+    });
+
+    expect(inserted).toHaveAttribute('aria-pressed', 'true');
+
+    expect(inserted.querySelector('img')).toHaveAttribute(
+      'src',
+      getMediaAssetContentUrl(imageAsset.id)
+    );
+
+    const layers = within(screen.getByRole('region', { name: 'Capas' }));
+
+    expect(
+      layers.getByRole('button', { name: imageAsset.name })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('heading', { name: 'Ajustes de la imagen' })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Página 1' }));
+
+    expect(
+      canvas.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${imageAsset.name}`
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Página 2' }));
+
+    expect(
+      canvas.getByRole('button', {
+        name: `Seleccionar en lienzo: ${imageAsset.name}`
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('supports repeated insertion and places new layers on top', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const insertButton = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    await user.click(insertButton);
+    await user.click(insertButton);
+
+    const layers = within(
+      screen.getByRole('group', {
+        name: 'Elementos de Página 1'
+      })
+    );
+
+    const buttons = layers.getAllByRole('button');
+
+    expect(buttons[0]).toHaveAccessibleName(`${imageAsset.name} 2`);
+
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+
+    expect(buttons[1]).toHaveAccessibleName(imageAsset.name);
+
+    const canvas = within(screen.getByTestId('composition-canvas'));
+
+    expect(
+      canvas.getByRole('button', {
+        name: `Seleccionar en lienzo: ${imageAsset.name} 2`
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('inserts a video into a temporal composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${videoAsset.name}`
+      })
+    );
+
+    const canvas = within(screen.getByTestId('composition-canvas'));
+
+    const inserted = canvas.getByRole('button', {
+      name: `Seleccionar en lienzo: ${videoAsset.name}`
+    });
+
+    expect(inserted).toHaveAttribute('aria-pressed', 'true');
+
+    expect(inserted.querySelector('video')).toHaveAttribute(
+      'src',
+      getMediaAssetContentUrl(videoAsset.id)
+    );
+
+    expect(
+      within(screen.getByRole('region', { name: 'Capas' })).getByRole(
+        'button',
+        { name: videoAsset.name }
+      )
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('heading', { name: 'Ajustes del video' })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('keeps incompatible media visible without allowing insertion', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const audio = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${audioAsset.name}`
+    });
+
+    const video = screen.getByRole('button', {
+      name: `Agregar al lienzo: ${videoAsset.name}`
+    });
+
+    expect(audio).toBeDisabled();
+    expect(video).toBeDisabled();
+
+    expect(screen.getByText('Audio: próxima etapa')).toBeInTheDocument();
+
+    expect(screen.getByText('Solo en contenido temporal')).toBeInTheDocument();
+
+    await user.click(audio);
+    await user.click(video);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('blocks unavailable and out-of-scope assets', async () => {
+    const pending: MediaAsset = {
+      ...imageAsset,
+      name: 'Imagen pendiente',
+      file: {
+        ...imageAsset.file,
+        availability: 'DELETION_PENDING'
+      }
+    };
+
+    const foreign: MediaAsset = {
+      ...imageAsset,
+      id: id(90),
+      name: 'Imagen de otro proyecto',
+      scope: {
+        type: 'PROJECT',
+        projectId: id(91)
+      }
+    };
+
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: [pending, foreign]
+    });
+
+    renderWorkspace();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Agregar al lienzo: Imagen pendiente'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Agregar al lienzo: Imagen de otro proyecto'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('No disponible')).toBeInTheDocument();
+
+    expect(screen.getByText('Fuera del ámbito')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('disables resource insertion in read-only mode', async () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('disables resource insertion while saving and restores it afterward', async () => {
+    const composition = createComposition();
+    const onSave = vi.fn();
+
+    function view(pending: boolean) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <WorkspaceHarness
+            composition={composition}
+            save={{
+              pending,
+              blocked: false,
+              error: null,
+              onSave
+            }}
+          />
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(view(false));
+
+    const button = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    expect(button).toBeEnabled();
+
+    rerender(view(true));
+
+    expect(button).toBeDisabled();
+
+    rerender(view(false));
+
+    expect(button).toBeEnabled();
+  });
+
   it('filters contextual resources by type and search', async () => {
     const user = userEvent.setup();
 
