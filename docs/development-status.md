@@ -6,29 +6,33 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 10/12/2026 |
+| Última actualización | 11/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #15 — Implementar el editor visual compartido |
-| Rama | feature/visual-editor |
+| Próxima issue | #16 — Implementar la edición de escenas, páginas y capas |
+| Rama base integrada | main |
 | Último commit funcional verificado | fc9d5f4 |
-| Última unidad funcional completada | 7.7 — Coherencia visual y edición en línea |
-| Unidad actual | 7.8.3 — Validación aprobada; cierre mediante Pull Request pendiente |
-| Próxima acción | Publicar la evidencia de validación, preparar el Pull Request de la issue #15 y verificar CI |
+| Última unidad completada | 7.8.3 — Cierre de la issue #15 |
+| Unidad actual | Preparación de la issue #16 |
+| Próxima acción | Revisar los contratos, estado y componentes del editor; planificar la implementación incremental de la issue #16 |
 | Siguiente issue funcional | #16 — Implementar la edición de escenas, páginas y capas |
 | Pruebas web verificadas | 420/420, en 22 archivos |
 | Validación integral | 2120/2120, aprobada |
 | Último commit validado | 1239950 |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua | Pendiente de comprobar en el Pull Request |
+| Integración continua | Aprobada en PR #29 y main |
+| Última integración verificada | 8b2c498 |
+| Issue completada | #15 |
 | Estado del MVP | En desarrollo; todavía no utilizable para producir un reel completo desde la interfaz |
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/15
+Issue completada: https://github.com/gastongiorgio/kinetik/issues/15
 
 Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/16
 
-La unidad 7.8 todavía no está finalizada. La unidad 7.8.1 ha sido implementada, validada y publicada mediante el commit `698417d`. La actualización documental de 7.8.2 ha sido aplicada, validada y publicada mediante el commit `1239950`. La validación integral local de 7.8.3 está aprobada. No iniciar la issue #16 ni dar por cerrada la rama actual hasta completar las comprobaciones y el Pull Request correspondiente.
+La unidad 7.8 está completada. La issue #15 fue integrada mediante el PR #29 el 11 de diciembre de 2026, commit `8b2c498`. La validación integral local aprobó 2120 pruebas. GitHub Actions aprobó tanto el Pull Request como la integración en main.
+
+La rama feature/visual-editor fue eliminada local y remotamente después de comprobar su integración completa. La siguiente unidad funcional corresponde a la issue #16.
 
 ## 2. Visión del producto
 
@@ -215,6 +219,8 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | fc9d5f4 | Coherencia final de workspaces y acciones |
 | 698417d | Contexto permanente e instrucciones generales |
 | 1239950 | Documentación técnica del editor y rediseño |
+| 3be90db | Registro de la validación integral |
+| 8b2c498 | Integración del editor visual mediante PR #29 |
 
 ## 6. Archivos relevantes para continuar
 
@@ -320,22 +326,22 @@ Conservar el roadmap oficial de versiones del README y los criterios de aceptaci
 
 ### Issue #15 — Editor visual compartido
 
-Implementación funcional y rediseño validados en la rama actual.
+Issue completada, validada e integrada en main mediante el PR #29.
 
-Pendiente:
+Cierre verificado el 11 de diciembre de 2026:
 
-1. Completar la documentación.
-2. Ejecutar las validaciones correspondientes al cierre.
-3. Revisar los cambios y confirmar los commits.
-4. Preparar el Pull Request.
-5. Verificar CI y los criterios de aceptación.
-6. Integrar la rama mediante el procedimiento habitual.
-
-No declarar cerrada la issue hasta completar este proceso.
+- [x] Documentación actualizada.
+- [x] Validación integral local: 2120 pruebas aprobadas.
+- [x] Criterios de aceptación revisados.
+- [x] Pull Request #29 integrado.
+- [x] CI del Pull Request aprobado.
+- [x] CI de main aprobado.
+- [x] Issue cerrada.
+- [x] Ramas de desarrollo eliminadas.
 
 ### Issue #16 — Edición de escenas, páginas y capas
 
-Siguiente unidad funcional después del cierre de la issue #15.
+Próxima unidad funcional del roadmap. La issue #15 ya está cerrada.
 
 Criterios de aceptación registrados:
 
@@ -453,7 +459,12 @@ Ejecutada el 10 de diciembre de 2026 sobre el commit `1239950`.
 - `pnpm git:check:poc`: aprobado.
 - Repositorio limpio y sincronizado al finalizar la validación.
 
-La integración mediante Pull Request y la comprobación de GitHub Actions permanecen pendientes.
+El PR #29 fue integrado en main mediante el commit `8b2c498`.
+
+- CI del Pull Request: aprobado, ejecución 48769915526.
+- CI posterior al merge: aprobado, ejecución 48770518034.
+- Repositorio local sincronizado.
+- Rama feature/visual-editor eliminada local y remotamente.
 
 ### Limitaciones y deuda técnica
 
@@ -507,7 +518,21 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-La próxima sesión debe continuar el cierre de la unidad 7.8.3 mediante el Pull Request y la verificación de CI. No comenzar todavía nuevas funcionalidades del editor.
+La próxima sesión debe continuar con la issue #16: edición de escenas, páginas y capas.
+
+Antes de implementar:
+
+1. Leer AGENTS.md y este documento.
+2. Comprobar el estado de main y las ramas existentes.
+3. Consultar los criterios vigentes de la issue #16.
+4. Revisar la especificación y los contratos de composición.
+5. Revisar el estado, reducer, lienzo, inspector, catálogo de recursos y panel de estructura del editor.
+6. Identificar las operaciones y validaciones reutilizables.
+7. Definir un plan de implementación incremental con unidades técnicas pequeñas.
+8. Crear la rama funcional correspondiente.
+9. Implementar la primera unidad del plan.
+
+No repetir el desarrollo de la issue #15 ni adelantar funcionalidades de las issues posteriores.
 
 ### 7.8.1 — Continuidad
 
@@ -534,13 +559,13 @@ El diff documental fue validado correctamente y publicado mediante el commit `12
 ### 7.8.3 — Cierre
 
 - [x] Ejecutar validaciones integrales: 2120 pruebas aprobadas.
-- Revisar los criterios de aceptación de la issue #15.
-- Revisar los cambios y preparar los commits correspondientes.
+- [x] Revisar los criterios de aceptación de la issue #15.
+- [x] Revisar los cambios y preparar los commits correspondientes.
 - [x] Registrar en este documento el resultado de la validación integral local.
-- Preparar el Pull Request en inglés para su título y español para su descripción.
-- Verificar integración y CI.
+- [x] Preparar el Pull Request #29.
+- [x] Verificar integración y CI del Pull Request y de main.
 
-Una vez cerrada la issue #15, continuar con la issue #16 según el roadmap vigente.
+La issue #15 está cerrada. Continuar con la issue #16 según el roadmap vigente.
 
 ## 13. Cómo utilizar este documento en otra conversación
 
