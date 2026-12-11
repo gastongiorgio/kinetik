@@ -14,8 +14,8 @@
 | Rama | feature/visual-editor |
 | Último commit funcional verificado | fc9d5f4 |
 | Última unidad funcional completada | 7.7 — Coherencia visual y edición en línea |
-| Unidad actual | 7.8.2 — Actualización documental del rediseño |
-| Próxima acción | Actualizar README, documentación web, especificación y diagrama del editor |
+| Unidad actual | 7.8.3 — Validación integral y cierre |
+| Próxima acción | Publicar la documentación de 7.8.2 y ejecutar pnpm check para validar integralmente el monorepositorio |
 | Siguiente issue funcional | #16 — Implementar la edición de escenas, páginas y capas |
 | Pruebas web verificadas | 420/420, en 22 archivos |
 | Estado del MVP | En desarrollo; todavía no utilizable para producir un reel completo desde la interfaz |
@@ -24,7 +24,7 @@ Issue activa: https://github.com/gastongiorgio/kinetik/issues/15
 
 Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/16
 
-La unidad 7.8 todavía no está finalizada. La unidad 7.8.1 ha sido implementada y validada localmente. No iniciar la issue #16 ni dar por cerrada la rama actual hasta completar las comprobaciones y el Pull Request correspondiente.
+La unidad 7.8 todavía no está finalizada. La unidad 7.8.1 ha sido implementada, validada y publicada mediante el commit `698417d`. La actualización documental de 7.8.2 ha sido aplicada y validada localmente en los ocho documentos previstos. No iniciar la issue #16 ni dar por cerrada la rama actual hasta completar las comprobaciones y el Pull Request correspondiente.
 
 ## 2. Visión del producto
 
@@ -502,7 +502,9 @@ La próxima sesión debe continuar la unidad 7.8, no comenzar todavía nuevas fu
 - Diferenciar el editor implementado de su evolución audiovisual prevista.
 - Conservar el roadmap oficial y los requisitos existentes.
 
-La documentación anterior contiene referencias desactualizadas que presentan la integración de borradores y la estructura inicial del editor como pendientes. Corregirlas en este bloque.
+La revisión documental 1.13 actualiza el estado de implementación, las convenciones visuales, el diagrama del editor y la evidencia de las 420 pruebas web. También actualiza el seguimiento de los ADR 004 y 005.
+
+El diff documental ha sido validado correctamente. Publicar el commit de 7.8.2 antes de iniciar las validaciones integrales de 7.8.3.
 
 ### 7.8.3 — Cierre
 

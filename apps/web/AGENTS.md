@@ -4,6 +4,8 @@
 
 Este paquete contiene el frontend de Kinetik y forma parte de un monorepositorio administrado mediante pnpm Workspaces.
 
+Leer primero `../../AGENTS.md` y `../../docs/development-status.md` para recuperar las instrucciones generales, el estado operativo y la unidad pendiente.
+
 Consultar `../../docs/software-engineering-specification.md` antes de introducir cambios de arquitectura o funcionalidades.
 
 Consultar el README del frontend para conocer las tecnologías, convenciones y funcionalidades implementadas. Consultar `../../docs/decisions/` y `../../docs/diagrams/`; la especificación vigente y los ADR prevalecen sobre referencias históricas.
@@ -56,6 +58,21 @@ Incorporar las dependencias adicionales aprobadas en la especificación únicame
 La referencia visual principal del editor se encuentra en `../../docs/assets/kinetik-editor-reference.webp`. Mantenerla como objetivo visual y funcional a largo plazo. El esquema de `../../docs/diagrams/editor-layout.md` complementa la imagen y no la sustituye.
 
 Construir la interfaz incrementalmente, incorporando controles vinculados con funcionalidades reales.
+
+### Patrones visuales consolidados
+
+- Reutilizar las distribuciones compartidas de workspace y las variables semánticas.
+- Priorizar el espacio disponible para el contenido; evitar títulos y contenedores redundantes.
+- Mantener estable la posición de los iconos de navegación al plegar la barra lateral.
+- Conservar la selección, el foco y los valores de formularios durante interacciones que no deban descartarlos.
+- Reutilizar tarjetas seleccionables y formularios contextuales.
+- Utilizar edición mediante lápiz para valores editables existentes.
+- Confirmar mediante Enter o check y cancelar mediante Escape o cruz cuando corresponda.
+- Reutilizar el selector cromático para propiedades de color.
+- Separar las vistas previas transitorias de las modificaciones confirmadas.
+- No convertir preferencias visuales en propiedades del documento multimedia.
+- Mostrar información técnica bajo demanda.
+- Verificar físicamente los controles del editor en el navegador; las pruebas unitarias no sustituyen las comprobaciones visuales.
 
 Priorizar una experiencia de producción multimedia completa y optimizada para escritorio durante el MVP local. Diseñar interfaces responsive y accesibles desde el inicio: evitar dependencias exclusivas de hover, ratón o teclado; utilizar controles táctiles cuando corresponda y adaptar paneles y navegación progresivamente. Mantener independientes el tamaño del lienzo y el zoom de la vista previa; no reducir la calidad de salida según el dispositivo.
 
@@ -167,6 +184,8 @@ Priorizar la implementación incremental de funcionalidades utilizables.
 - Limpiar los recursos y restaurar las simulaciones después de cada prueba.
 - No ocultar errores de consola de forma indiscriminada.
 - Verificar comportamientos de edición, guardado, conflictos, selección de lotes y autorización de render cuando se implementen.
+- Utilizar preferentemente `--reporter=dot` en las ejecuciones directas de Vitest.
+- Mantener la cobertura de selección, protección de cambios, recuperación de conflictos y preferencias visuales.
 - Complementar pruebas de componentes con comprobaciones visuales de diseño adaptable, controles táctiles, accesibilidad, ambos temas y fidelidad de vista previa según la funcionalidad. No considerar jsdom una validación real del navegador móvil.
 
 ## Validación

@@ -38,7 +38,46 @@ El contrato compartido de composición ya representa el lienzo, las transformaci
 
 Las coordenadas se expresan en píxeles del lienzo real y los tiempos en milisegundos enteros, independientemente del viewport. La modalidad del documento determina si corresponde presentar páginas estáticas o una organización temporal.
 
-El lienzo interactivo, la biblioteca multimedia, el inspector de propiedades y los controles visuales de escenas, capas y timeline permanecen pendientes. La existencia de los contratos no implica que estas interfaces estén implementadas.
+La biblioteca multimedia y la estructura inicial del editor están implementadas. El lienzo permite configurar dimensiones y fondo, ajustar el zoom y seleccionar elementos existentes. El inspector muestra propiedades contextuales y permite modificar las propiedades del lienzo actualmente soportadas.
+
+La integración de borradores, el guardado manual, la protección de cambios y la recuperación de conflictos están implementados.
+
+El panel inferior permite seleccionar páginas, escenas y elementos existentes, y conserva una altura configurable. Todavía no constituye una línea de tiempo audiovisual operativa.
+
+### Distribución actual
+
+```mermaid
+flowchart TB
+    NAV["Navegación lateral plegable"]
+    TOP["Breadcrumb, conexión y tema"]
+    BAR["Nombre, guardado e información técnica"]
+
+    subgraph WORK["Área principal del editor"]
+        direction LR
+        LEFT["Recursos: búsqueda y filtros"]
+        CENTER["Lienzo proporcional y zoom"]
+        RIGHT["Propiedades contextuales"]
+    end
+
+    STRUCTURE["Panel inferior redimensionable: páginas, escenas y elementos"]
+
+    NAV --- TOP
+    TOP --> BAR
+    BAR --> CENTER
+    LEFT --- CENTER
+    CENTER --- RIGHT
+    CENTER --- STRUCTURE
+```
+
+La navegación mantiene su preferencia de expansión y la posición de sus iconos. Las preferencias visuales no modifican el documento multimedia.
+
+### Evolución prevista
+
+La edición directa de elementos, la creación y organización de escenas y páginas, las transformaciones, la reproducción sincronizada y los controles temporales se incorporarán conforme a las issues correspondientes.
+
+La línea de tiempo evolucionará hacia pistas horizontales diferenciadas de imágenes, textos, títulos, subtítulos, formas, videos, narración, audios, efectos sonoros y música. Las transiciones se podrán gestionar desde la separación entre escenas cuando se implemente esa capacidad.
+
+La automatización y la edición manual compartirán el mismo documento de composición. Las funcionalidades avanzadas se incorporarán progresivamente, sin imponer complejidad innecesaria ni adelantar unidades del roadmap.
 
 La evaluación geométrica de zonas seguras y la fidelidad entre la previsualización y el render deberán validarse durante su integración operativa.
 
