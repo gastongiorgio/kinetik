@@ -29,6 +29,12 @@ export type EditorAction =
       containerId: string;
     }
   | {
+      type: 'duplicate-container';
+      containerId: string;
+      newContainerId: string;
+      newElementIds: string[];
+    }
+  | {
       type: 'replace-composition';
       composition: CompositionDocument;
     }
@@ -83,6 +89,53 @@ export function canAddContainer(composition: CompositionDocument): boolean {
   );
 
   return Number.isSafeInteger(totalDurationMs + DEFAULT_SCENE_DURATION_MS);
+}
+
+export function canDuplicateContainer(
+  composition: CompositionDocument,
+  containerId: string
+): boolean {
+  const containers = getContainers(composition);
+
+  const index = containers.findIndex((container) =>
+    sameId(container.id, containerId)
+  );
+
+  if (index === -1) {
+    return false;
+  }
+
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const durationMs = composition.scenes[index].durationMs;
+
+  const totalDurationMs = composition.scenes.reduce(
+    (total, scene) => total + scene.durationMs,
+    0
+  );
+
+  if (!Number.isSafeInteger(totalDurationMs + durationMs)) {
+    return false;
+  }
+
+  const insertionTimeMs = composition.scenes
+    .slice(0, index + 1)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  return !composition.tracks.some((track) =>
+    track.items.some((item) => item.startMs + item.durationMs > insertionTimeMs)
+  );
+}
+
+export function getContainerPositionLabel(
+  mode: CompositionDocument['mode'],
+  index: number
+): string {
+  const prefix = mode === 'STATIC' ? 'Página' : 'Escena';
+
+  return `${prefix} ${index + 1}`;
 }
 
 function getNextContainerName(composition: CompositionDocument): string {
@@ -252,6 +305,87 @@ export function editorReducer(
         {
           ...state,
           activeContainerId: action.containerId,
+          selectedElementId: null
+        },
+        result.data
+      );
+    }
+
+    case 'duplicate-container': {
+      const current = state.composition;
+
+      if (!canDuplicateContainer(current, action.containerId)) {
+        return state;
+      }
+
+      const containers = getContainers(current);
+
+      const index = containers.findIndex((container) =>
+        sameId(container.id, action.containerId)
+      );
+
+      const source = containers[index];
+
+      if (!source || source.layers.length !== action.newElementIds.length) {
+        return state;
+      }
+
+      const name = getNextContainerName(current);
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: [
+                ...current.pages.slice(0, index + 1),
+                {
+                  ...current.pages[index],
+                  id: action.newContainerId,
+                  name,
+                  layers: current.pages[index].layers.map(
+                    (layer, layerIndex) => ({
+                      ...layer,
+                      element: {
+                        ...layer.element,
+                        id: action.newElementIds[layerIndex]
+                      }
+                    })
+                  )
+                },
+                ...current.pages.slice(index + 1)
+              ]
+            }
+          : {
+              ...current,
+              scenes: [
+                ...current.scenes.slice(0, index + 1),
+                {
+                  ...current.scenes[index],
+                  id: action.newContainerId,
+                  name,
+                  layers: current.scenes[index].layers.map(
+                    (layer, layerIndex) => ({
+                      ...layer,
+                      element: {
+                        ...layer.element,
+                        id: action.newElementIds[layerIndex]
+                      }
+                    })
+                  )
+                },
+                ...current.scenes.slice(index + 1)
+              ]
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          activeContainerId: action.newContainerId,
           selectedElementId: null
         },
         result.data

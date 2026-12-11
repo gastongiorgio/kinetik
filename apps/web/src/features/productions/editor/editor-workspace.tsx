@@ -23,6 +23,7 @@ import { useMediaAssets } from '@/features/resources/hooks/use-resources';
 
 import {
   canAddContainer,
+  canDuplicateContainer,
   getActiveContainer,
   getSelectedElement,
   hasUnsavedChanges,
@@ -294,6 +295,27 @@ export function EditorWorkspace({
     });
   }
 
+  function duplicateContainer(id: string) {
+    if (!canModifyComposition || !canDuplicateContainer(composition, id)) {
+      return;
+    }
+
+    const containers =
+      composition.mode === 'STATIC' ? composition.pages : composition.scenes;
+
+    const source = containers.find((container) => container.id === id);
+
+    if (!source) {
+      return;
+    }
+
+    dispatch({
+      type: 'duplicate-container',
+      containerId: source.id,
+      newContainerId: crypto.randomUUID(),
+      newElementIds: source.layers.map(() => crypto.randomUUID())
+    });
+  }
   function selectContainer(id: string) {
     dispatch({
       type: 'select-container',
@@ -563,6 +585,10 @@ export function EditorWorkspace({
               canModifyComposition && canAddContainer(composition)
             }
             onAddContainer={addContainer}
+            canDuplicateContainer={(id) =>
+              canModifyComposition && canDuplicateContainer(composition, id)
+            }
+            onDuplicateContainer={duplicateContainer}
             onSelectContainer={selectContainer}
           />
         </div>

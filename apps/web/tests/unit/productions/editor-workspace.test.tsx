@@ -441,6 +441,11 @@ describe('EditorWorkspace', () => {
     const getButtonLabels = () =>
       within(list)
         .getAllByRole('button')
+        .filter(
+          (button) =>
+            button.hasAttribute('aria-pressed') ||
+            button.getAttribute('aria-label') === 'Agregar página'
+        )
         .map((button) => button.getAttribute('aria-label'));
 
     expect(getButtonLabels()).toEqual([
@@ -497,6 +502,234 @@ describe('EditorWorkspace', () => {
     } finally {
       localStorage.removeItem(storageKey);
     }
+  });
+
+  it('duplicates a page with its visual elements from the contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Duplicar página'
+      })
+    );
+
+    const list = within(
+      screen.getByRole('group', {
+        name: 'Lista de páginas'
+      })
+    );
+
+    expect(
+      list
+        .getAllByRole('button')
+        .filter(
+          (button) =>
+            button.hasAttribute('aria-pressed') ||
+            button.getAttribute('aria-label') === 'Agregar página'
+        )
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual(['Página 1', 'Página 2', 'Página 3', 'Agregar página']);
+
+    expect(list.getByRole('button', { name: 'Página 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Elementos de Página 2'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('duplicates a temporal scene with its original duration', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Duplicar escena'
+      })
+    );
+
+    const copy = screen.getByRole('button', {
+      name: 'Escena 2'
+    });
+
+    expect(copy).toHaveAttribute('aria-pressed', 'true');
+    expect(within(copy).getByText('5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('prevents duplication in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Duplicar página'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('duplicates an unselected page directly from its own menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const list = within(
+      screen.getByRole('group', {
+        name: 'Lista de páginas'
+      })
+    );
+
+    const firstPage = list.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    const secondPage = list.getByRole('button', {
+      name: 'Página 2'
+    });
+
+    expect(firstPage).toHaveAttribute('aria-pressed', 'true');
+    expect(secondPage).toHaveAttribute('aria-pressed', 'false');
+
+    expect(
+      list.getByRole('button', { name: 'Acciones de Página 1' })
+    ).toBeInTheDocument();
+
+    await user.click(
+      list.getByRole('button', { name: 'Acciones de Página 2' })
+    );
+
+    expect(firstPage).toHaveAttribute('aria-pressed', 'true');
+    expect(secondPage).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Duplicar página'
+      })
+    );
+
+    const copy = list.getByRole('button', {
+      name: 'Página 3'
+    });
+
+    expect(copy).toHaveAttribute('aria-pressed', 'true');
+    expect(firstPage).toHaveAttribute('aria-pressed', 'false');
+
+    expect(
+      screen.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    expect(
+      list
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed'))
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual(['Página 1', 'Página 2', 'Página 3']);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('derives page labels from position without modifying stored names', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: [
+        {
+          ...composition.pages[1],
+          name: 'Página 1 (copia)'
+        },
+        {
+          ...composition.pages[0],
+          name: 'Nombre personalizado'
+        }
+      ]
+    });
+
+    const first = screen.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    const second = screen.getByRole('button', {
+      name: 'Página 2'
+    });
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Elementos de Página 1'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    await user.click(second);
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Elementos de Página 2'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('starts with the automatic canvas fit', () => {

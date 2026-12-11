@@ -1,21 +1,29 @@
 import { useEffect, useRef } from 'react';
-import { Plus } from 'lucide-react';
+import { Copy, Ellipsis, Plus } from 'lucide-react';
+import { Popover } from 'radix-ui';
 
 import { Button } from '@/components/ui/button';
 
-import type { EditorState } from '@/features/productions/editor-state';
+import {
+  getContainerPositionLabel,
+  type EditorState
+} from '@/features/productions/editor-state';
 
 interface EditorStructurePanelProps {
   state: EditorState;
   canAddContainer: boolean;
+  canDuplicateContainer: (id: string) => boolean;
   onAddContainer: () => void;
+  onDuplicateContainer: (id: string) => void;
   onSelectContainer: (id: string) => void;
 }
 
 export function EditorStructurePanel({
   state,
   canAddContainer,
+  canDuplicateContainer,
   onAddContainer,
+  onDuplicateContainer,
   onSelectContainer
 }: EditorStructurePanelProps) {
   const { composition } = state;
@@ -24,24 +32,45 @@ export function EditorStructurePanel({
 
   const containers = isStatic ? composition.pages : composition.scenes;
 
+  const lastContainerId = containers[containers.length - 1].id;
+
   const containerListRef = useRef<HTMLDivElement>(null);
 
   const previousContainerCount = useRef(containers.length);
 
+  const duplicateSourceRef = useRef<string | null>(null);
+
   const thumbnailScale = Math.min(
-    76 / composition.canvas.width,
-    42 / composition.canvas.height
+    152 / composition.canvas.width,
+    84 / composition.canvas.height
   );
+
+  const cardWidth = Math.max(64, composition.canvas.width * thumbnailScale + 4);
 
   useEffect(() => {
     const list = containerListRef.current;
 
     if (list && containers.length > previousContainerCount.current) {
-      list.scrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
+      if (state.activeContainerId === lastContainerId) {
+        list.scrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
+      } else {
+        const selected = list.querySelector('button[aria-pressed="true"]');
+
+        if (selected) {
+          const listBounds = list.getBoundingClientRect();
+          const selectedBounds = selected.getBoundingClientRect();
+
+          if (selectedBounds.left < listBounds.left) {
+            list.scrollLeft -= listBounds.left - selectedBounds.left;
+          } else if (selectedBounds.right > listBounds.right) {
+            list.scrollLeft += selectedBounds.right - listBounds.right;
+          }
+        }
+      }
     }
 
     previousContainerCount.current = containers.length;
-  }, [containers.length]);
+  }, [containers.length, lastContainerId, state.activeContainerId]);
 
   const containerLabel = isStatic
     ? containers.length === 1
@@ -74,45 +103,125 @@ export function EditorStructurePanel({
           className="kinetik-editor-horizontal-scroll min-w-0 shrink-0 overflow-x-auto overflow-y-hidden"
         >
           <div className="flex w-max min-w-full items-center gap-2 px-0.5 pt-0.5 pb-2">
-            {containers.map((container) => {
+            {containers.map((container, index) => {
+              const positionLabel = getContainerPositionLabel(
+                composition.mode,
+                index
+              );
               const selected = container.id === state.activeContainerId;
 
-              return (
-                <button
-                  key={container.id}
-                  type="button"
-                  aria-label={container.name}
-                  aria-pressed={selected}
-                  title={container.name}
-                  onClick={() => onSelectContainer(container.id)}
-                  className={`grid h-[5.5rem] w-28 shrink-0 grid-rows-[auto_minmax(0,1fr)_auto] items-center gap-0.5 rounded-md border bg-field-surface p-1.5 text-center text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
-                    selected ? 'workspace-selected' : 'hover:bg-muted'
-                  }`}
-                >
-                  <span className="min-w-0 truncate font-medium">
-                    {container.name}
-                  </span>
+              const canDuplicate = canDuplicateContainer(container.id);
 
-                  <span
-                    aria-hidden="true"
-                    className="flex min-h-0 items-center justify-center"
+              return (
+                <div
+                  key={container.id}
+                  className="relative shrink-0"
+                  style={{ width: cardWidth }}
+                >
+                  <button
+                    type="button"
+                    aria-label={positionLabel}
+                    aria-pressed={selected}
+                    title={positionLabel}
+                    onClick={() => onSelectContainer(container.id)}
+                    className={`relative flex h-[5.5rem] w-full items-center justify-center overflow-hidden rounded-md border bg-field-surface p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
+                      selected ? 'workspace-selected' : 'hover:bg-muted'
+                    }`}
                   >
                     <span
-                      className="block shrink-0 rounded-sm border"
+                      aria-hidden="true"
+                      className="absolute inset-0"
                       style={{
-                        width: composition.canvas.width * thumbnailScale,
-                        height: composition.canvas.height * thumbnailScale,
                         backgroundColor: composition.canvas.backgroundColor
                       }}
                     />
-                  </span>
 
-                  <span className="truncate text-[0.625rem] text-muted-foreground">
-                    {'durationMs' in container
-                      ? `${container.durationMs / 1000} s`
-                      : `${container.layers.length} elementos`}
-                  </span>
-                </button>
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 left-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white"
+                    >
+                      {index + 1}
+                    </span>
+
+                    {'durationMs' in container && (
+                      <span className="absolute right-1 bottom-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white">
+                        {`${container.durationMs / 1000} s`}
+                      </span>
+                    )}
+                  </button>
+
+                  <Popover.Root modal={false}>
+                    <Popover.Trigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-0.5 right-0.5 size-6 bg-black/75 text-white hover:bg-black/90 hover:text-white"
+                        aria-label={`Acciones de ${positionLabel}`}
+                        title={`Acciones de ${positionLabel}`}
+                      >
+                        <Ellipsis aria-hidden="true" className="size-4" />
+                      </Button>
+                    </Popover.Trigger>
+
+                    <Popover.Portal>
+                      <Popover.Content
+                        aria-label={`Acciones de ${positionLabel}`}
+                        side="top"
+                        align="start"
+                        sideOffset={6}
+                        collisionPadding={8}
+                        className="z-50 w-52 rounded-lg border bg-card p-1 text-card-foreground shadow-xl outline-none"
+                        onCloseAutoFocus={(event) => {
+                          if (duplicateSourceRef.current !== container.id) {
+                            return;
+                          }
+
+                          duplicateSourceRef.current = null;
+
+                          event.preventDefault();
+
+                          containerListRef.current
+                            ?.querySelector<HTMLButtonElement>(
+                              'button[aria-pressed="true"]'
+                            )
+                            ?.focus({ preventScroll: true });
+                        }}
+                      >
+                        <p
+                          title={positionLabel}
+                          className="truncate px-2 py-1.5 text-xs text-muted-foreground"
+                        >
+                          {positionLabel}
+                        </p>
+
+                        <Popover.Close asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="w-full justify-start gap-2"
+                            disabled={!canDuplicate}
+                            onClick={() => {
+                              duplicateSourceRef.current = container.id;
+                              onDuplicateContainer(container.id);
+                            }}
+                          >
+                            <Copy aria-hidden="true" className="size-4" />
+
+                            {isStatic ? 'Duplicar página' : 'Duplicar escena'}
+                          </Button>
+                        </Popover.Close>
+
+                        {!canDuplicate && (
+                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                            Duplicación no disponible en el estado actual.
+                          </p>
+                        )}
+                      </Popover.Content>
+                    </Popover.Portal>
+                  </Popover.Root>
+                </div>
               );
             })}
 

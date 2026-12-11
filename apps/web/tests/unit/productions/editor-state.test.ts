@@ -410,6 +410,244 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('duplicating containers', () => {
+    const copyId = '550e8400-e29b-41d4-a716-446655440091';
+    const copyElementId = '550e8400-e29b-41d4-a716-446655440092';
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'duplicates a container independently and preserves the saved document %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: copyId,
+          newElementIds: [copyElementId]
+        });
+
+        const source = getActiveContainer(state);
+        const copy = getActiveContainer(changed);
+
+        expect(copy.id).toBe(copyId);
+        expect(copy.name).toBe(
+          composition.mode === 'STATIC' ? 'Página 3' : 'Escena 3'
+        );
+
+        expect(copy.layers).toEqual(
+          source.layers.map((layer) => ({
+            ...layer,
+            element: {
+              ...layer.element,
+              id: copyElementId
+            }
+          }))
+        );
+
+        expect(copy.layers[0].element).not.toBe(source.layers[0].element);
+
+        expect(copy.layers[0].element.transform).not.toBe(
+          source.layers[0].element.transform
+        );
+
+        expect(changed.selectedElementId).toBeNull();
+        expect(changed.revision).toBe(1);
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(changed.composition.resources).toEqual(composition.resources);
+
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        const containers =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages
+            : changed.composition.scenes;
+
+        expect(containers.map((container) => container.id)).toEqual([
+          firstContainerId,
+          copyId,
+          secondContainerId
+        ]);
+
+        if ('durationMs' in source && 'durationMs' in copy) {
+          expect(copy.durationMs).toBe(source.durationMs);
+        }
+      }
+    );
+
+    it('assigns a different name to repeated copies', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const first = editorReducer(state, {
+        type: 'duplicate-container',
+        containerId: firstContainerId,
+        newContainerId: copyId,
+        newElementIds: [copyElementId]
+      });
+
+      const second = editorReducer(first, {
+        type: 'duplicate-container',
+        containerId: firstContainerId,
+        newContainerId: '550e8400-e29b-41d4-a716-446655440093',
+        newElementIds: ['550e8400-e29b-41d4-a716-446655440094']
+      });
+
+      expect(getActiveContainer(second).name).toBe('Página 4');
+    });
+
+    it.each([{ ids: [] }, { ids: [firstElementId] }, { ids: ['invalid-id'] }])(
+      'rejects invalid or conflicting element identifiers %#',
+      ({ ids }) => {
+        const state = createEditorState(
+          productionId,
+          createStaticComposition(),
+          1
+        );
+
+        expect(
+          editorReducer(state, {
+            type: 'duplicate-container',
+            containerId: firstContainerId,
+            newContainerId: copyId,
+            newElementIds: ids
+          })
+        ).toBe(state);
+      }
+    );
+
+    it('rejects a conflicting container identifier', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: secondContainerId,
+          newElementIds: [copyElementId]
+        })
+      ).toBe(state);
+    });
+
+    it('rejects an unknown source container', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: copyId,
+          newContainerId: copyId,
+          newElementIds: [copyElementId]
+        })
+      ).toBe(state);
+    });
+
+    it('preserves global track timing when inserting a copy', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          tracks: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440095',
+              name: 'Superposición',
+              type: 'OVERLAY',
+              enabled: true,
+              items: [
+                {
+                  element: {
+                    ...firstElement,
+                    id: '550e8400-e29b-41d4-a716-446655440096'
+                  },
+                  startMs: 5000,
+                  durationMs: 5000
+                }
+              ]
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: copyId,
+          newElementIds: [copyElementId]
+        })
+      ).toBe(state);
+
+      const changed = editorReducer(state, {
+        type: 'duplicate-container',
+        containerId: secondContainerId,
+        newContainerId: copyId,
+        newElementIds: [copyElementId]
+      });
+
+      expect(getActiveContainer(changed).id).toBe(copyId);
+
+      if (
+        changed.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal composition');
+      }
+
+      expect(changed.composition.tracks).toEqual(state.composition.tracks);
+    });
+
+    it('rejects a copy that exceeds the safe temporal duration', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          scenes: [
+            {
+              id: firstContainerId,
+              name: 'Escena 1',
+              durationMs: Number.MAX_SAFE_INTEGER,
+              layers: []
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: copyId,
+          newElementIds: []
+        })
+      ).toBe(state);
+    });
+  });
+
   describe('composition changes', () => {
     it('detects pending changes without modifying the saved document', () => {
       const state = createEditorState(

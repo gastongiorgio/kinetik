@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 
 import {
   getActiveContainer,
+  getContainerPositionLabel,
   type EditorState
 } from '@/features/productions/editor-state';
 
@@ -29,6 +30,16 @@ export function EditorLayersPanel({
   const contentId = useId();
 
   const activeContainer = getActiveContainer(state);
+
+  const containers =
+    state.composition.mode === 'STATIC'
+      ? state.composition.pages
+      : state.composition.scenes;
+
+  const positionLabel = getContainerPositionLabel(
+    state.composition.mode,
+    containers.findIndex((container) => container.id === activeContainer.id)
+  );
 
   return (
     <section aria-label="Capas" className="min-w-0 space-y-2 border-t pt-3">
@@ -60,10 +71,10 @@ export function EditorLayersPanel({
         {expanded && (
           <div className="min-w-0 space-y-2">
             <h3
-              title={`Elementos de ${activeContainer.name}`}
+              title={`Elementos de ${positionLabel}`}
               className="truncate text-xs text-muted-foreground"
             >
-              Elementos de {activeContainer.name}
+              Elementos de {positionLabel}
             </h3>
 
             {activeContainer.layers.length === 0 ? (
@@ -73,7 +84,7 @@ export function EditorLayersPanel({
             ) : (
               <div
                 role="group"
-                aria-label={`Elementos de ${activeContainer.name}`}
+                aria-label={`Elementos de ${positionLabel}`}
                 className="flex min-w-0 flex-col gap-1"
               >
                 {[...activeContainer.layers].reverse().map(({ element }) => {
