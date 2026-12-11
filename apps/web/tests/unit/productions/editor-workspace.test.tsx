@@ -732,6 +732,174 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('deletes the selected page after confirmation', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Eliminar página'
+      })
+    );
+
+    const dialog = within(screen.getByRole('alertdialog'));
+
+    expect(dialog.getByText('¿Eliminar Página 1?')).toBeInTheDocument();
+
+    await user.click(
+      dialog.getByRole('button', {
+        name: 'Eliminar página'
+      })
+    );
+
+    expect(screen.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Página 2' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText('No hay elementos en esta composición.')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves the active page when deleting another page', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 2'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Eliminar página'
+      })
+    );
+
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Eliminar página'
+      })
+    );
+
+    expect(screen.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', { name: 'Página 2' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('cancels deletion without modifying the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Eliminar página'
+      })
+    );
+
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Página 2' })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents deleting the only remaining scene', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Eliminar escena'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByText('Debe quedar al menos una escena.')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents deleting containers in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Eliminar página'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 

@@ -35,6 +35,10 @@ export type EditorAction =
       newElementIds: string[];
     }
   | {
+      type: 'delete-container';
+      containerId: string;
+    }
+  | {
       type: 'replace-composition';
       composition: CompositionDocument;
     }
@@ -126,6 +130,37 @@ export function canDuplicateContainer(
 
   return !composition.tracks.some((track) =>
     track.items.some((item) => item.startMs + item.durationMs > insertionTimeMs)
+  );
+}
+
+export function canDeleteContainer(
+  composition: CompositionDocument,
+  containerId: string
+): boolean {
+  const containers = getContainers(composition);
+
+  if (containers.length <= 1) {
+    return false;
+  }
+
+  const index = containers.findIndex((container) =>
+    sameId(container.id, containerId)
+  );
+
+  if (index === -1) {
+    return false;
+  }
+
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const deletionStartMs = composition.scenes
+    .slice(0, index)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  return !composition.tracks.some((track) =>
+    track.items.some((item) => item.startMs + item.durationMs > deletionStartMs)
   );
 }
 
@@ -386,6 +421,55 @@ export function editorReducer(
         {
           ...state,
           activeContainerId: action.newContainerId,
+          selectedElementId: null
+        },
+        result.data
+      );
+    }
+
+    case 'delete-container': {
+      const current = state.composition;
+
+      if (!canDeleteContainer(current, action.containerId)) {
+        return state;
+      }
+
+      const index = getContainers(current).findIndex((container) =>
+        sameId(container.id, action.containerId)
+      );
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.filter(
+                (page) => !sameId(page.id, action.containerId)
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.filter(
+                (scene) => !sameId(scene.id, action.containerId)
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      if (!sameId(state.activeContainerId, action.containerId)) {
+        return reconcileSelection(state, result.data);
+      }
+
+      const remaining = getContainers(result.data);
+
+      const nextContainer = remaining[Math.min(index, remaining.length - 1)];
+
+      return reconcileSelection(
+        {
+          ...state,
+          activeContainerId: nextContainer.id,
           selectedElementId: null
         },
         result.data

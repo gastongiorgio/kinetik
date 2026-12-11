@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { Copy, Ellipsis, Plus } from 'lucide-react';
-import { Popover } from 'radix-ui';
+import { useEffect, useRef, useState } from 'react';
+import { Copy, Ellipsis, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { AlertDialog, Popover } from 'radix-ui';
 
 import { Button } from '@/components/ui/button';
 
@@ -12,6 +12,8 @@ import {
 interface EditorStructurePanelProps {
   state: EditorState;
   canAddContainer: boolean;
+  canDeleteContainer: (id: string) => boolean;
+  onDeleteContainer: (id: string) => void;
   canDuplicateContainer: (id: string) => boolean;
   onAddContainer: () => void;
   onDuplicateContainer: (id: string) => void;
@@ -23,6 +25,8 @@ export function EditorStructurePanel({
   canAddContainer,
   canDuplicateContainer,
   onAddContainer,
+  canDeleteContainer,
+  onDeleteContainer,
   onDuplicateContainer,
   onSelectContainer
 }: EditorStructurePanelProps) {
@@ -40,6 +44,24 @@ export function EditorStructurePanel({
 
   const duplicateSourceRef = useRef<string | null>(null);
 
+  const deletionSourceRef = useRef<string | null>(null);
+
+  const [pendingDeletionId, setPendingDeletionId] = useState<string | null>(
+    null
+  );
+
+  const pendingDeletionIndex = containers.findIndex(
+    (container) => container.id === pendingDeletionId
+  );
+
+  const pendingDeletion = containers[pendingDeletionIndex];
+
+  const deletionLabel = pendingDeletion
+    ? getContainerPositionLabel(composition.mode, pendingDeletionIndex)
+    : isStatic
+      ? 'página'
+      : 'escena';
+
   const thumbnailScale = Math.min(
     152 / composition.canvas.width,
     84 / composition.canvas.height
@@ -50,8 +72,11 @@ export function EditorStructurePanel({
   useEffect(() => {
     const list = containerListRef.current;
 
-    if (list && containers.length > previousContainerCount.current) {
-      if (state.activeContainerId === lastContainerId) {
+    if (list && containers.length !== previousContainerCount.current) {
+      if (
+        containers.length > previousContainerCount.current &&
+        state.activeContainerId === lastContainerId
+      ) {
         list.scrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
       } else {
         const selected = list.querySelector('button[aria-pressed="true"]');
@@ -112,6 +137,8 @@ export function EditorStructurePanel({
 
               const canDuplicate = canDuplicateContainer(container.id);
 
+              const canDelete = canDeleteContainer(container.id);
+
               return (
                 <div
                   key={container.id}
@@ -159,6 +186,7 @@ export function EditorStructurePanel({
                         className="absolute top-0.5 right-0.5 size-6 bg-black/75 text-white hover:bg-black/90 hover:text-white"
                         aria-label={`Acciones de ${positionLabel}`}
                         title={`Acciones de ${positionLabel}`}
+                        data-container-menu={container.id}
                       >
                         <Ellipsis aria-hidden="true" className="size-4" />
                       </Button>
@@ -173,6 +201,11 @@ export function EditorStructurePanel({
                         collisionPadding={8}
                         className="z-50 w-52 rounded-lg border bg-card p-1 text-card-foreground shadow-xl outline-none"
                         onCloseAutoFocus={(event) => {
+                          if (deletionSourceRef.current === container.id) {
+                            event.preventDefault();
+                            return;
+                          }
+
                           if (duplicateSourceRef.current !== container.id) {
                             return;
                           }
@@ -218,6 +251,35 @@ export function EditorStructurePanel({
                             Duplicación no disponible en el estado actual.
                           </p>
                         )}
+
+                        <div className="my-1 border-t" />
+
+                        <Popover.Close asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={!canDelete}
+                            onClick={() => {
+                              deletionSourceRef.current = container.id;
+                              setPendingDeletionId(container.id);
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" className="size-4" />
+                            {isStatic ? 'Eliminar página' : 'Eliminar escena'}
+                          </Button>
+                        </Popover.Close>
+
+                        {!canDelete && (
+                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                            {containers.length === 1
+                              ? isStatic
+                                ? 'Debe quedar al menos una página.'
+                                : 'Debe quedar al menos una escena.'
+                              : 'Eliminación no disponible en el estado actual.'}
+                          </p>
+                        )}
                       </Popover.Content>
                     </Popover.Portal>
                   </Popover.Root>
@@ -240,6 +302,94 @@ export function EditorStructurePanel({
           </div>
         </div>
       </div>
+
+      <AlertDialog.Root
+        open={pendingDeletionId !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDeletionId(null);
+          }
+        }}
+      >
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
+
+          <AlertDialog.Content
+            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl outline-none"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+
+              const sourceId = deletionSourceRef.current;
+
+              deletionSourceRef.current = null;
+
+              const sourceMenu = sourceId
+                ? containerListRef.current?.querySelector<HTMLButtonElement>(
+                    `button[data-container-menu="${sourceId}"]`
+                  )
+                : null;
+
+              const selected =
+                containerListRef.current?.querySelector<HTMLButtonElement>(
+                  'button[aria-pressed="true"]'
+                );
+
+              (sourceMenu ?? selected)?.focus({
+                preventScroll: true
+              });
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <TriangleAlert
+                aria-hidden="true"
+                className="size-5 shrink-0 text-warning"
+              />
+
+              <AlertDialog.Title className="font-semibold">
+                ¿Eliminar {deletionLabel}?
+              </AlertDialog.Title>
+            </div>
+
+            <AlertDialog.Description className="text-sm text-muted-foreground">
+              {isStatic
+                ? 'Se eliminará la página junto con sus elementos.'
+                : 'Se eliminará la escena junto con sus elementos.'}
+              {
+                ' Los archivos de la biblioteca se conservarán. El cambio se aplicará al borrador cuando lo guardes.'
+              }
+            </AlertDialog.Description>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <AlertDialog.Cancel asChild>
+                <Button type="button" variant="outline" size="sm">
+                  Cancelar
+                </Button>
+              </AlertDialog.Cancel>
+
+              <AlertDialog.Action asChild>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={
+                    !pendingDeletion || !canDeleteContainer(pendingDeletion.id)
+                  }
+                  onClick={() => {
+                    if (
+                      pendingDeletion &&
+                      canDeleteContainer(pendingDeletion.id)
+                    ) {
+                      onDeleteContainer(pendingDeletion.id);
+                    }
+                  }}
+                >
+                  {isStatic ? 'Eliminar página' : 'Eliminar escena'}
+                </Button>
+              </AlertDialog.Action>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </section>
   );
 }

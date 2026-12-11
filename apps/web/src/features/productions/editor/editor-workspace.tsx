@@ -23,6 +23,7 @@ import { useMediaAssets } from '@/features/resources/hooks/use-resources';
 
 import {
   canAddContainer,
+  canDeleteContainer,
   canDuplicateContainer,
   getActiveContainer,
   getSelectedElement,
@@ -316,6 +317,18 @@ export function EditorWorkspace({
       newElementIds: source.layers.map(() => crypto.randomUUID())
     });
   }
+
+  function deleteContainer(id: string) {
+    if (!canModifyComposition || !canDeleteContainer(composition, id)) {
+      return;
+    }
+
+    dispatch({
+      type: 'delete-container',
+      containerId: id
+    });
+  }
+
   function selectContainer(id: string) {
     dispatch({
       type: 'select-container',
@@ -589,6 +602,10 @@ export function EditorWorkspace({
               canModifyComposition && canDuplicateContainer(composition, id)
             }
             onDuplicateContainer={duplicateContainer}
+            canDeleteContainer={(id) =>
+              canModifyComposition && canDeleteContainer(composition, id)
+            }
+            onDeleteContainer={deleteContainer}
             onSelectContainer={selectContainer}
           />
         </div>
