@@ -123,7 +123,7 @@ export function AppShell() {
             data-collapsed={sidebarCollapsed}
             className="kinetik-sidebar flex min-w-0 flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:border-r lg:border-b-0 desktop:min-h-0 desktop:overflow-x-hidden desktop:overflow-y-auto"
           >
-            <div className="border-b border-sidebar-border p-5 desktop:px-3">
+            <div className="p-5 desktop:px-3">
               <Link
                 to="/"
                 aria-label="Kinetik, ir a Inicio"

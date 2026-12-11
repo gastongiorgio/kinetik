@@ -446,7 +446,7 @@ describe('Production editor navigation', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: 'Editar contenido'
+        name: 'Abrir editor'
       })
     );
 

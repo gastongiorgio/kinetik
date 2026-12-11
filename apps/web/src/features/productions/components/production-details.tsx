@@ -80,7 +80,7 @@ export function ProductionDetails({
             onClick={() => onOpenEditor(current.id)}
           >
             <Pencil aria-hidden="true" />
-            Editar contenido
+            Abrir editor
           </Button>
         )}
       </div>

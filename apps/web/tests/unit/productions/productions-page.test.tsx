@@ -682,14 +682,14 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Editar contenido'
+        name: 'Abrir editor'
       })
     ).not.toBeInTheDocument();
 
     const details = await selectProduction(user);
 
     const openEditor = details.getByRole('button', {
-      name: 'Editar contenido'
+      name: 'Abrir editor'
     });
 
     await waitFor(() => {
@@ -724,7 +724,7 @@ describe('ProductionsPage', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Editar contenido'
+        name: 'Abrir editor'
       })
     ).not.toBeInTheDocument();
   });

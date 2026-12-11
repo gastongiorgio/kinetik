@@ -229,120 +229,122 @@ export function ResourcesPage() {
         </p>
       ) : null}
 
-      <div
-        ref={actionsRef}
-        className="flex shrink-0 flex-wrap items-start gap-2"
-      >
-        <details
-          name="resource-actions"
-          className="group relative min-w-0 desktop:w-auto"
+      <div className="grid min-w-0 gap-3 desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] desktop:grid-rows-[auto_minmax(0,1fr)] desktop-wide:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div
+          ref={actionsRef}
+          className="flex min-w-0 shrink-0 flex-wrap items-start gap-2 desktop:col-start-2 desktop:row-start-1 desktop:justify-end"
         >
-          <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-primary/50 bg-primary px-3 text-xs font-medium text-primary-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <Plus aria-hidden="true" className="size-4" />
-            Importar recurso
-          </summary>
-
-          <div className="workspace-panel mt-2 w-full rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-[min(44rem,calc(100vw-18rem))] desktop:overflow-y-auto">
-            <h2 className="mb-3 text-base font-semibold">
-              Importación multimedia
-            </h2>
-
-            <ResourceImportForm
-              projects={availableProjects}
-              projectsAvailable={projectsAvailable}
-              onImported={handleImported}
-            />
-          </div>
-        </details>
-
-        <details
-          name="resource-actions"
-          className="group relative min-w-0 desktop:w-auto"
-        >
-          <summary
-            aria-label="Opciones de biblioteca"
-            title="Opciones avanzadas"
-            className="inline-flex size-(--control-height-compact) cursor-pointer list-none items-center justify-center rounded-control border border-input/70 bg-field-surface outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+          <details
+            name="resource-actions"
+            className="group relative min-w-0 desktop:w-auto"
           >
-            <Ellipsis aria-hidden="true" className="size-4" />
-          </summary>
+            <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-primary/50 bg-primary px-3 text-xs font-medium text-primary-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <Plus aria-hidden="true" className="size-4" />
+              Importar recurso
+            </summary>
 
-          <div className="workspace-panel mt-2 w-full space-y-3 rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:left-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-96 desktop:overflow-y-auto">
-            <h2 className="text-sm font-semibold">Opciones avanzadas</h2>
+            <div className="workspace-panel mt-2 w-full rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:right-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-[min(44rem,calc(100vw-18rem))] desktop:overflow-y-auto">
+              <h2 className="mb-3 text-base font-semibold">
+                Importación multimedia
+              </h2>
 
-            <div className="space-y-1 border-t pt-3">
-              <h3 className="text-sm font-medium">
-                Recuperar un archivo por ID
-              </h3>
-
-              <p className="text-xs text-muted-foreground">
-                Consultá archivos eliminados o retomá una eliminación pendiente.
-                Kinetik recuerda el último identificador.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="resource-recovery-id"
-                className="text-sm font-medium"
-              >
-                Identificador del recurso
-              </label>
-
-              <input
-                id="resource-recovery-id"
-                value={recoveryId}
-                onChange={(event) => {
-                  setRecoveryId(event.target.value);
-                  setRecoveryError(null);
-                }}
-                placeholder="Pegá el identificador"
-                className={resourceFieldClassName}
+              <ResourceImportForm
+                projects={availableProjects}
+                projectsAvailable={projectsAvailable}
+                onImported={handleImported}
               />
-
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={selectionLocked}
-                onClick={recoverResource}
-                className="w-full"
-              >
-                Consultar por ID
-              </Button>
             </div>
+          </details>
 
-            {recoveryError && (
-              <p role="alert" className="text-xs text-destructive">
-                {recoveryError}
-              </p>
-            )}
-          </div>
-        </details>
-      </div>
+          <details
+            name="resource-actions"
+            className="group relative min-w-0 desktop:w-auto"
+          >
+            <summary
+              aria-label="Opciones de biblioteca"
+              title="Opciones avanzadas"
+              className="inline-flex size-(--control-height-compact) cursor-pointer list-none items-center justify-center rounded-control border border-input/70 bg-field-surface outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+            >
+              <Ellipsis aria-hidden="true" className="size-4" />
+            </summary>
 
-      <div className="grid min-w-0 gap-3 desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] desktop:grid-rows-[minmax(0,1fr)] desktop-wide:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <ResourceCatalog
-          resources={resources}
-          projects={availableProjects}
-          projectsAvailable={projectsAvailable}
-          projectId={effectiveProjectId}
-          mediaType={mediaType}
-          search={search}
-          selectedId={selectedId}
-          selectionLocked={selectionLocked}
-          onProjectChange={(id) => {
-            if (isSelectionLocked()) return;
+            <div className="workspace-panel mt-2 w-full space-y-3 rounded-xl border bg-card p-4 desktop:absolute desktop:top-full desktop:right-0 desktop:z-30 desktop:max-h-[calc(100dvh-8rem)] desktop:w-96 desktop:overflow-y-auto">
+              <h2 className="text-sm font-semibold">Opciones avanzadas</h2>
 
-            setProjectId(id);
-            setSelectedId(null);
-          }}
-          onMediaTypeChange={setMediaType}
-          onSearchChange={setSearch}
-          onSelect={selectResource}
-        />
+              <div className="space-y-1 border-t pt-3">
+                <h3 className="text-sm font-medium">
+                  Recuperar un archivo por ID
+                </h3>
 
-        <div className="min-w-0 desktop:min-h-0">
+                <p className="text-xs text-muted-foreground">
+                  Consultá archivos eliminados o retomá una eliminación
+                  pendiente. Kinetik recuerda el último identificador.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="resource-recovery-id"
+                  className="text-sm font-medium"
+                >
+                  Identificador del recurso
+                </label>
+
+                <input
+                  id="resource-recovery-id"
+                  value={recoveryId}
+                  onChange={(event) => {
+                    setRecoveryId(event.target.value);
+                    setRecoveryError(null);
+                  }}
+                  placeholder="Pegá el identificador"
+                  className={resourceFieldClassName}
+                />
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={selectionLocked}
+                  onClick={recoverResource}
+                  className="w-full"
+                >
+                  Consultar por ID
+                </Button>
+              </div>
+
+              {recoveryError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {recoveryError}
+                </p>
+              )}
+            </div>
+          </details>
+        </div>
+
+        <div className="min-w-0 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1 desktop:grid desktop:min-h-0 desktop:grid-rows-[minmax(0,1fr)]">
+          <ResourceCatalog
+            resources={resources}
+            projects={availableProjects}
+            projectsAvailable={projectsAvailable}
+            projectId={effectiveProjectId}
+            mediaType={mediaType}
+            search={search}
+            selectedId={selectedId}
+            selectionLocked={selectionLocked}
+            onProjectChange={(id) => {
+              if (isSelectionLocked()) return;
+
+              setProjectId(id);
+              setSelectedId(null);
+            }}
+            onMediaTypeChange={setMediaType}
+            onSearchChange={setSearch}
+            onSelect={selectResource}
+          />
+        </div>
+
+        <div className="min-w-0 desktop:col-start-2 desktop:row-start-2 desktop:min-h-0">
           {selectedId ? (
             <ResourceDetails
               key={selectedId}
