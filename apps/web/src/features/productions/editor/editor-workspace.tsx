@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { useMediaAssets } from '@/features/resources/hooks/use-resources';
 
 import {
+  canAddContainer,
   getActiveContainer,
   getSelectedElement,
   hasUnsavedChanges,
@@ -30,13 +31,14 @@ import {
 } from '@/features/productions/editor-state';
 
 import { EditorCanvas } from './editor-canvas';
+import { EditorLayersPanel } from './editor-layers-panel';
 import { EditorPropertiesPanel } from './editor-properties-panel';
 import { EditorResourcePanel } from './editor-resource-panel';
 import { EditorStructurePanel } from './editor-structure-panel';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
-const MIN_STRUCTURE_HEIGHT = 96;
+const MIN_STRUCTURE_HEIGHT = 144;
 const MAX_STRUCTURE_HEIGHT = 360;
 const STRUCTURE_RESIZE_STEP = 16;
 
@@ -45,7 +47,7 @@ function clampStructureHeight(height: number, max: number) {
 }
 
 function getDefaultStructureHeight() {
-  return Math.min(112, Math.max(96, Math.round(window.innerHeight * 0.13)));
+  return 160;
 }
 
 function readStructureHeight(): number | null {
@@ -281,6 +283,17 @@ export function EditorWorkspace({
     });
   }
 
+  function addContainer() {
+    if (!canModifyComposition || !canAddContainer(composition)) {
+      return;
+    }
+
+    dispatch({
+      type: 'add-container',
+      containerId: crypto.randomUUID()
+    });
+  }
+
   function selectContainer(id: string) {
     dispatch({
       type: 'select-container',
@@ -440,7 +453,9 @@ export function EditorWorkspace({
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
             onClearSelection={() => selectElement(null)}
-          />
+          >
+            <EditorLayersPanel state={state} onSelectElement={selectElement} />
+          </EditorPropertiesPanel>
         </div>
 
         <div
@@ -544,8 +559,11 @@ export function EditorWorkspace({
 
           <EditorStructurePanel
             state={state}
+            canAddContainer={
+              canModifyComposition && canAddContainer(composition)
+            }
+            onAddContainer={addContainer}
             onSelectContainer={selectContainer}
-            onSelectElement={selectElement}
           />
         </div>
       </div>

@@ -641,7 +641,9 @@ describe('Production editor navigation', () => {
       })
     );
 
-    expect(properties.getByText('Rectángulo de prueba')).toBeInTheDocument();
+    expect(
+      properties.getByText('Rectángulo de prueba', { selector: 'dd' })
+    ).toBeInTheDocument();
 
     expect(properties.getByText('300 × 400')).toBeInTheDocument();
 

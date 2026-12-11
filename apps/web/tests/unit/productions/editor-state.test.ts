@@ -314,6 +314,102 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('adding containers', () => {
+    const newContainerId = '550e8400-e29b-41d4-a716-446655440099';
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'adds an empty container and selects it without modifying the saved document %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'add-container',
+          containerId: newContainerId
+        });
+
+        const active = getActiveContainer(changed);
+
+        expect(active.id).toBe(newContainerId);
+        expect(active.layers).toEqual([]);
+        expect(changed.selectedElementId).toBeNull();
+        expect(changed.revision).toBe(1);
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        if (changed.composition.mode === 'STATIC') {
+          expect(changed.composition.pages).toHaveLength(3);
+          expect(active).toEqual({
+            id: newContainerId,
+            name: 'Página 3',
+            layers: []
+          });
+        } else {
+          expect(changed.composition.scenes).toHaveLength(3);
+          expect(active).toEqual({
+            id: newContainerId,
+            name: 'Escena 3',
+            durationMs: 5000,
+            layers: []
+          });
+        }
+      }
+    );
+
+    it.each([firstContainerId, firstElementId, 'invalid-id'])(
+      'rejects invalid or conflicting identifiers: %s',
+      (id) => {
+        const state = createEditorState(
+          productionId,
+          createStaticComposition(),
+          1
+        );
+
+        expect(
+          editorReducer(state, {
+            type: 'add-container',
+            containerId: id
+          })
+        ).toBe(state);
+      }
+    );
+
+    it('prevents exceeding the safe total temporal duration', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          scenes: [
+            {
+              id: firstContainerId,
+              name: 'Escena 1',
+              durationMs: Number.MAX_SAFE_INTEGER,
+              layers: []
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'add-container',
+          containerId: newContainerId
+        })
+      ).toBe(state);
+    });
+  });
+
   describe('composition changes', () => {
     it('detects pending changes without modifying the saved document', () => {
       const state = createEditorState(

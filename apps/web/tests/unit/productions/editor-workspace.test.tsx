@@ -353,6 +353,152 @@ describe('EditorWorkspace', () => {
     }
   );
 
+  it.each([
+    { contentType: 'REEL', mode: 'TEMPORAL' },
+    { contentType: 'STORY', mode: 'STATIC' },
+    { contentType: 'STORY', mode: 'TEMPORAL' },
+    { contentType: 'CAROUSEL', mode: 'STATIC' }
+  ] as const)(
+    'adds and selects an empty container for $contentType $mode',
+    async ({ contentType, mode }) => {
+      const user = userEvent.setup();
+
+      const composition = createInitialComposition({
+        contentType,
+        mode
+      } as Parameters<typeof createInitialComposition>[0]);
+
+      renderWorkspace(composition);
+
+      const isStatic = mode === 'STATIC';
+
+      const firstName = isStatic ? 'Página 1' : 'Escena 1';
+
+      const secondName = isStatic ? 'Página 2' : 'Escena 2';
+
+      expect(screen.getByRole('button', { name: firstName })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: isStatic ? 'Agregar página' : 'Agregar escena'
+        })
+      );
+
+      expect(screen.getByRole('button', { name: secondName })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(screen.getByRole('button', { name: firstName })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
+
+      expect(
+        screen.getByRole('heading', {
+          name: `Elementos de ${secondName}`
+        })
+      ).toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('disables adding containers in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', { name: 'Agregar página' })
+    ).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Página 1' })).toBeEnabled();
+  });
+
+  it('places the add button after the containers and scrolls to new pages', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const list = screen.getByRole('group', {
+      name: 'Lista de páginas'
+    });
+
+    Object.defineProperty(list, 'scrollWidth', {
+      configurable: true,
+      value: 1000
+    });
+
+    Object.defineProperty(list, 'clientWidth', {
+      configurable: true,
+      value: 400
+    });
+
+    const getButtonLabels = () =>
+      within(list)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'));
+
+    expect(getButtonLabels()).toEqual([
+      'Página 1',
+      'Página 2',
+      'Agregar página'
+    ]);
+
+    expect(list.scrollLeft).toBe(0);
+
+    await user.click(
+      within(list).getByRole('button', {
+        name: 'Agregar página'
+      })
+    );
+
+    expect(getButtonLabels()).toEqual([
+      'Página 1',
+      'Página 2',
+      'Página 3',
+      'Agregar página'
+    ]);
+
+    expect(list.scrollLeft).toBe(600);
+
+    expect(
+      within(list).getByRole('button', { name: 'Página 3' })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    list.scrollLeft = 0;
+
+    await user.click(within(list).getByRole('button', { name: 'Página 1' }));
+
+    expect(list.scrollLeft).toBe(0);
+  });
+
+  it('discards an obsolete structure panel height', () => {
+    const storageKey = 'kinetik.editor.structureHeight.v1';
+
+    localStorage.setItem(storageKey, '96');
+
+    try {
+      renderWorkspace();
+
+      expect(
+        screen.getByRole('separator', {
+          name: 'Ajustar altura del panel inferior'
+        })
+      ).toHaveAttribute('aria-valuenow', '160');
+
+      expect(localStorage.getItem(storageKey)).toBeNull();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
@@ -1327,7 +1473,9 @@ describe('EditorWorkspace', () => {
       })
     ).toHaveAttribute('aria-pressed', 'true');
 
-    expect(inspector.getByText('Título')).toBeInTheDocument();
+    expect(
+      inspector.getByText('Título', { selector: 'dd' })
+    ).toBeInTheDocument();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -1414,8 +1562,16 @@ describe('EditorWorkspace', () => {
     expect(firstPage).toHaveAttribute('aria-pressed', 'true');
     expect(secondPage).toHaveAttribute('aria-pressed', 'false');
 
+    const layerPanel = within(screen.getByRole('region', { name: 'Capas' }));
+
+    expect(
+      panel.queryByRole('group', {
+        name: 'Elementos de Página 1'
+      })
+    ).not.toBeInTheDocument();
+
     const layers = within(
-      panel.getByRole('group', {
+      layerPanel.getByRole('group', {
         name: 'Elementos de Página 1'
       })
     );
@@ -1446,20 +1602,60 @@ describe('EditorWorkspace', () => {
     expect(firstPage).toHaveAttribute('aria-pressed', 'false');
 
     expect(
-      panel.getByText('No hay elementos en esta composición.')
+      layerPanel.getByText('No hay elementos en esta composición.')
     ).toBeInTheDocument();
 
     await user.click(firstPage);
 
     expect(
       within(
-        panel.getByRole('group', {
+        layerPanel.getByRole('group', {
           name: 'Elementos de Página 1'
         })
       ).getByRole('button', {
         name: 'Título'
       })
     ).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('collapses and expands layers without modifying the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    const layerPanel = within(inspector.getByRole('region', { name: 'Capas' }));
+
+    const toggle = layerPanel.getByRole('button', { name: 'Capas' });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    expect(
+      layerPanel.getByRole('button', { name: 'Título' })
+    ).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    expect(
+      layerPanel.queryByRole('button', { name: 'Título' })
+    ).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    expect(
+      layerPanel.getByRole('button', { name: 'Título' })
+    ).toBeInTheDocument();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -1478,6 +1674,10 @@ describe('EditorWorkspace', () => {
 
       const initialHeight = separator.getAttribute('aria-valuenow');
 
+      expect(initialHeight).toBe('160');
+
+      expect(separator).toHaveAttribute('aria-valuemin', '144');
+
       fireEvent.keyDown(separator, {
         key: 'ArrowUp'
       });
@@ -1494,7 +1694,7 @@ describe('EditorWorkspace', () => {
         key: 'Home'
       });
 
-      expect(separator).toHaveAttribute('aria-valuenow', '96');
+      expect(separator).toHaveAttribute('aria-valuenow', '144');
 
       fireEvent.keyDown(separator, {
         key: 'End'

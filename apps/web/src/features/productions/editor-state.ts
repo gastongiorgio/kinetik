@@ -10,6 +10,8 @@ import {
   type ProductionDraftRevision
 } from '@kinetik/contracts';
 
+import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
+
 export interface EditorState {
   productionId: string;
   composition: CompositionDocument;
@@ -22,6 +24,10 @@ export interface EditorState {
 export type EditorContainer = CompositionPage | CompositionScene;
 
 export type EditorAction =
+  | {
+      type: 'add-container';
+      containerId: string;
+    }
   | {
       type: 'replace-composition';
       composition: CompositionDocument;
@@ -64,6 +70,35 @@ function getContainers(
   composition: CompositionDocument
 ): readonly EditorContainer[] {
   return composition.mode === 'STATIC' ? composition.pages : composition.scenes;
+}
+
+export function canAddContainer(composition: CompositionDocument): boolean {
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const totalDurationMs = composition.scenes.reduce(
+    (total, scene) => total + scene.durationMs,
+    0
+  );
+
+  return Number.isSafeInteger(totalDurationMs + DEFAULT_SCENE_DURATION_MS);
+}
+
+function getNextContainerName(composition: CompositionDocument): string {
+  const containers = getContainers(composition);
+
+  const prefix = composition.mode === 'STATIC' ? 'Página' : 'Escena';
+
+  const names = new Set(containers.map((container) => container.name));
+
+  let index = containers.length + 1;
+
+  while (names.has(`${prefix} ${index}`)) {
+    index += 1;
+  }
+
+  return `${prefix} ${index}`;
 }
 
 function ensureCompatibleComposition(
@@ -178,6 +213,51 @@ export function editorReducer(
   action: EditorAction
 ): EditorState {
   switch (action.type) {
+    case 'add-container': {
+      if (!canAddContainer(state.composition)) {
+        return state;
+      }
+
+      const current = state.composition;
+
+      const container = {
+        id: action.containerId,
+        name: getNextContainerName(current),
+        layers: []
+      };
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: [...current.pages, container]
+            }
+          : {
+              ...current,
+              scenes: [
+                ...current.scenes,
+                {
+                  ...container,
+                  durationMs: DEFAULT_SCENE_DURATION_MS
+                }
+              ]
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          activeContainerId: action.containerId,
+          selectedElementId: null
+        },
+        result.data
+      );
+    }
+
     case 'replace-composition': {
       const composition = compositionDocumentSchema.parse(action.composition);
 

@@ -1,29 +1,22 @@
-import { Image, Square, Type, Video } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
-import {
-  getActiveContainer,
-  type EditorState
-} from '@/features/productions/editor-state';
+import type { EditorState } from '@/features/productions/editor-state';
 
 interface EditorStructurePanelProps {
   state: EditorState;
+  canAddContainer: boolean;
+  onAddContainer: () => void;
   onSelectContainer: (id: string) => void;
-  onSelectElement: (id: string) => void;
 }
-
-const elementIcons = {
-  TEXT: Type,
-  IMAGE: Image,
-  VIDEO: Video,
-  SHAPE: Square
-};
 
 export function EditorStructurePanel({
   state,
-  onSelectContainer,
-  onSelectElement
+  canAddContainer,
+  onAddContainer,
+  onSelectContainer
 }: EditorStructurePanelProps) {
   const { composition } = state;
 
@@ -31,7 +24,24 @@ export function EditorStructurePanel({
 
   const containers = isStatic ? composition.pages : composition.scenes;
 
-  const activeContainer = getActiveContainer(state);
+  const containerListRef = useRef<HTMLDivElement>(null);
+
+  const previousContainerCount = useRef(containers.length);
+
+  const thumbnailScale = Math.min(
+    76 / composition.canvas.width,
+    42 / composition.canvas.height
+  );
+
+  useEffect(() => {
+    const list = containerListRef.current;
+
+    if (list && containers.length > previousContainerCount.current) {
+      list.scrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
+    }
+
+    previousContainerCount.current = containers.length;
+  }, [containers.length]);
 
   const containerLabel = isStatic
     ? containers.length === 1
@@ -46,23 +56,24 @@ export function EditorStructurePanel({
       aria-label={isStatic ? 'Páginas' : 'Escenas'}
       className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent"
     >
-      <div className="flex min-w-0 flex-col gap-3 p-3 desktop:grid desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] desktop:gap-0 desktop:p-0">
-        <div className="flex min-w-0 flex-col gap-2 desktop:min-h-0 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
-          <header className="flex shrink-0 items-center gap-2">
-            <h2 className="text-[0.8125rem] font-semibold">
-              {isStatic ? 'Páginas' : 'Escenas'}
-            </h2>
+      <div className="flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
+        <header className="flex shrink-0 items-center gap-2">
+          <h2 className="text-[0.8125rem] font-semibold">
+            {isStatic ? 'Páginas' : 'Escenas'}
+          </h2>
 
-            <span className="text-xs text-muted-foreground">
-              {containers.length} {containerLabel}
-            </span>
-          </header>
+          <span className="text-xs text-muted-foreground">
+            {containers.length} {containerLabel}
+          </span>
+        </header>
 
-          <div
-            role="group"
-            aria-label={isStatic ? 'Lista de páginas' : 'Lista de escenas'}
-            className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 desktop:min-h-0 desktop:flex-1 desktop:items-start"
-          >
+        <div
+          ref={containerListRef}
+          role="group"
+          aria-label={isStatic ? 'Lista de páginas' : 'Lista de escenas'}
+          className="kinetik-editor-horizontal-scroll min-w-0 shrink-0 overflow-x-auto overflow-y-hidden"
+        >
+          <div className="flex w-max min-w-full items-center gap-2 px-0.5 pt-0.5 pb-2">
             {containers.map((container) => {
               const selected = container.id === state.activeContainerId;
 
@@ -74,25 +85,26 @@ export function EditorStructurePanel({
                   aria-pressed={selected}
                   title={container.name}
                   onClick={() => onSelectContainer(container.id)}
-                  className={`grid w-28 min-h-11 shrink-0 grid-cols-[1.5rem_minmax(0,1fr)] grid-rows-2 items-center gap-x-1.5 gap-y-0.5 rounded-md border bg-field-surface p-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  className={`grid h-[5.5rem] w-28 shrink-0 grid-rows-[auto_minmax(0,1fr)_auto] items-center gap-0.5 rounded-md border bg-field-surface p-1.5 text-center text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
                     selected ? 'workspace-selected' : 'hover:bg-muted'
                   }`}
                 >
+                  <span className="min-w-0 truncate font-medium">
+                    {container.name}
+                  </span>
+
                   <span
                     aria-hidden="true"
-                    className="row-span-2 flex h-8 w-6 items-center justify-center"
+                    className="flex min-h-0 items-center justify-center"
                   >
                     <span
-                      className="block h-7 max-w-full rounded-sm border"
+                      className="block shrink-0 rounded-sm border"
                       style={{
-                        aspectRatio: `${composition.canvas.width} / ${composition.canvas.height}`,
+                        width: composition.canvas.width * thumbnailScale,
+                        height: composition.canvas.height * thumbnailScale,
                         backgroundColor: composition.canvas.backgroundColor
                       }}
                     />
-                  </span>
-
-                  <span className="min-w-0 truncate font-medium">
-                    {container.name}
                   </span>
 
                   <span className="truncate text-[0.625rem] text-muted-foreground">
@@ -103,57 +115,20 @@ export function EditorStructurePanel({
                 </button>
               );
             })}
-          </div>
-        </div>
 
-        <div className="flex min-w-0 flex-col gap-2 border-t pt-3 desktop:min-h-0 desktop:gap-1 desktop:border-t-0 desktop:border-l desktop:px-2.5 desktop:py-1.5">
-          <h3
-            title={`Elementos de ${activeContainer.name}`}
-            className="shrink-0 truncate text-[0.8125rem] font-semibold"
-          >
-            Elementos de {activeContainer.name}
-          </h3>
-
-          {activeContainer.layers.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No hay elementos en esta composición.
-            </p>
-          ) : (
-            <div
-              role="group"
-              aria-label={`Elementos de ${activeContainer.name}`}
-              className="flex min-w-0 items-start gap-1.5 overflow-x-auto pb-1 desktop:min-h-0 desktop:flex-1"
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-9 shrink-0"
+              aria-label={isStatic ? 'Agregar página' : 'Agregar escena'}
+              title={isStatic ? 'Agregar página' : 'Agregar escena'}
+              disabled={!canAddContainer}
+              onClick={onAddContainer}
             >
-              {[...activeContainer.layers].reverse().map(({ element }) => {
-                const Icon = elementIcons[element.type];
-
-                const name =
-                  element.name + (element.visible ? '' : ' (oculto)');
-
-                return (
-                  <Button
-                    key={element.id}
-                    type="button"
-                    size="sm"
-                    variant={
-                      state.selectedElementId === element.id
-                        ? 'default'
-                        : 'outline'
-                    }
-                    aria-label={name}
-                    aria-pressed={state.selectedElementId === element.id}
-                    title={name}
-                    className="max-w-44 shrink-0 justify-start gap-1.5"
-                    onClick={() => onSelectElement(element.id)}
-                  >
-                    <Icon aria-hidden="true" className="size-3.5" />
-
-                    <span className="min-w-0 truncate">{name}</span>
-                  </Button>
-                );
-              })}
-            </div>
-          )}
+              <Plus aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
         </div>
       </div>
     </section>

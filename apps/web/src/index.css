@@ -360,6 +360,11 @@
   box-shadow: var(--preview-shadow);
 }
 
+.kinetik-editor-horizontal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted-foreground) transparent;
+}
+
 /* ==================================================
    PRIMARY ACTIONS
    ================================================== */

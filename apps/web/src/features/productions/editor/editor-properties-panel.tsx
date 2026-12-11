@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
 
 import {
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { ColorPicker } from '@/components/ui/color-picker';
 
 interface EditorPropertiesPanelProps {
+  children?: ReactNode;
   composition: CompositionDocument;
   selectedElement: CompositionTemporalElement | null;
   canEdit: boolean;
@@ -354,6 +355,7 @@ function CanvasDimensionsForm({
 }
 
 export function EditorPropertiesPanel({
+  children,
   composition,
   selectedElement,
   canEdit,
@@ -483,6 +485,8 @@ export function EditorPropertiesPanel({
             </dl>
           </>
         )}
+
+        {children}
       </div>
     </section>
   );
