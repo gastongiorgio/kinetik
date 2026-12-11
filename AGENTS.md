@@ -121,8 +121,15 @@ No solicitar nuevamente información que pueda obtenerse del repositorio o de lo
 ## Control de versiones
 
 - Utilizar GitHub Flow.
-- Trabajar mediante ramas por funcionalidad.
-- Realizar commits atómicos.
+- Trabajar mediante una rama por issue, funcionalidad o unidad de desarrollo relevante.
+- Agrupar en la misma rama todos los cambios técnicos y documentales relacionados con su objetivo.
+- Reservar los Pull Requests para el cierre de issues, hitos o cambios independientes que justifiquen una integración propia.
+- No crear un Pull Request por cada commit, unidad técnica intermedia, corrección menor o actualización documental.
+- Los Pull Requests cumplen una función de integración, trazabilidad y presentación profesional del proyecto; no deben introducir burocracia innecesaria.
+- Incorporar las actualizaciones documentales posteriores a un merge en la siguiente rama de trabajo, salvo que exista una necesidad justificada de publicarlas independientemente.
+- Realizar commits atómicos por cada unidad técnica coherente y validada.
+- Publicar los avances de una rama sin necesidad de crear un Pull Request.
+- Mantener independientes la granularidad de los commits y la de los Pull Requests.
 - Utilizar Conventional Commits en inglés.
 - Escribir títulos de Pull Requests en inglés.
 - Escribir descripciones de Pull Requests en español.
@@ -131,6 +138,9 @@ No solicitar nuevamente información que pueda obtenerse del repositorio o de lo
 - No ejecutar automáticamente `git add`, `git commit`, `git push` ni `git pull`.
 - Revisar los cambios antes de confirmar y publicar.
 - No cerrar una issue sin comprobar sus criterios de aceptación.
+- Ejecutar las validaciones integrales correspondientes antes de integrar una rama.
+- Verificar CI antes del merge y comprobar la integración antes de eliminar las ramas.
+- Evitar ramas y Pull Requests adicionales cuando los cambios puedan incorporarse razonablemente en una rama funcional existente.
 
 El usuario ejecuta manualmente las operaciones de incorporación, confirmación y sincronización de cambios.
 
@@ -179,6 +189,8 @@ No replicar indiscriminadamente otras aplicaciones de edición. Incorporar las c
 ## Actualización obligatoria del contexto
 
 Mantener `docs/development-status.md` actualizado después de las unidades relevantes y antes de cambiar de rama, cerrar una sesión extensa o iniciar una nueva etapa.
+
+Las actualizaciones del contexto deben formar parte del flujo normal de desarrollo. No requieren ramas ni Pull Requests independientes, salvo que exista una necesidad concreta y justificada.
 
 Registrar:
 
