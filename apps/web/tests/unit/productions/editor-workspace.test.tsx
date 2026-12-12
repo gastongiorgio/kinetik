@@ -2252,6 +2252,225 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  async function openPosition(
+    user: ReturnType<typeof userEvent.setup>,
+    elementName = 'Rectángulo'
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: `Seleccionar en lienzo: ${elementName}`
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Posición'
+      })
+    );
+  }
+
+  async function enterPositionValue(
+    user: ReturnType<typeof userEvent.setup>,
+    label: string,
+    value: string
+  ) {
+    const input = screen.getByRole('textbox', {
+      name: label
+    });
+
+    await user.clear(input);
+    await user.type(input, value);
+    await user.keyboard('{Enter}');
+  }
+
+  it('opens and closes the position panel while preserving layers and zoom', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    const originalWidth = canvas.style.width;
+
+    await openPosition(user);
+
+    expect(screen.getByRole('heading', { name: 'Posición' })).toBeVisible();
+
+    expect(
+      screen.getByRole('textbox', { name: 'Horizontal (px)' })
+    ).toHaveValue('108');
+
+    expect(screen.getByRole('region', { name: 'Capas' })).toBeVisible();
+
+    expect(canvas.style.width).toBe(originalWidth);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cerrar panel de posición'
+      })
+    );
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Horizontal (px)' })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates coordinates dimensions and rotation from numeric fields', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Horizontal (px)', '200,5');
+    await enterPositionValue(user, 'Vertical (px)', '300.25');
+    await enterPositionValue(user, 'Ancho (px)', '320');
+    await enterPositionValue(user, 'Alto (px)', '180');
+    await enterPositionValue(user, 'Rotación (°)', '45');
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((200.5 / 1080) * 100);
+
+    expect(parseFloat(element.style.top)).toBeCloseTo((300.25 / 1350) * 100);
+
+    expect(parseFloat(element.style.width)).toBeCloseTo((320 / 1080) * 100);
+
+    expect(parseFloat(element.style.height)).toBeCloseTo((180 / 1350) * 100);
+
+    expect(element.style.transform).toBe('rotate(45deg)');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves media aspect ratio while resizing unless unlocked', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user, 'Imagen de producto');
+
+    const lock = screen.getByRole('button', {
+      name: 'Conservar proporciones'
+    });
+
+    expect(lock).toHaveAttribute('aria-pressed', 'true');
+
+    await enterPositionValue(user, 'Ancho (px)', '800');
+
+    expect(screen.getByRole('textbox', { name: 'Alto (px)' })).toHaveValue(
+      '600'
+    );
+
+    await user.click(lock);
+
+    expect(lock).toHaveAttribute('aria-pressed', 'false');
+
+    await enterPositionValue(user, 'Alto (px)', '350');
+
+    expect(screen.getByRole('textbox', { name: 'Ancho (px)' })).toHaveValue(
+      '800'
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Alto (px)' })).toHaveValue(
+      '350'
+    );
+  });
+
+  it('rejects invalid dimensions and cancels numeric edits with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Ancho (px)', '-20');
+
+    expect(screen.getByRole('textbox', { name: 'Ancho (px)' })).toHaveValue(
+      '216'
+    );
+
+    expect(screen.getByText('Valor no válido.')).toBeVisible();
+
+    const position = screen.getByRole('textbox', {
+      name: 'Horizontal (px)'
+    });
+
+    await user.clear(position);
+    await user.type(position, '500');
+    await user.keyboard('{Escape}');
+    await user.tab();
+
+    expect(position).toHaveValue('108');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('aligns the rotated element bounding box with the canvas', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user);
+
+    await user.click(screen.getByRole('button', { name: 'Izquierda' }));
+
+    await user.click(screen.getByRole('button', { name: 'Arriba' }));
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const radians = (15 * Math.PI) / 180;
+
+    const rotatedWidth = 216 * Math.cos(radians) + 270 * Math.sin(radians);
+
+    const rotatedHeight = 216 * Math.sin(radians) + 270 * Math.cos(radians);
+
+    expect(parseFloat(element.style.left)).toBeCloseTo(
+      ((rotatedWidth - 216) / 2 / 1080) * 100
+    );
+
+    expect(parseFloat(element.style.top)).toBeCloseTo(
+      ((rotatedHeight - 270) / 2 / 1350) * 100
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Centrar' }));
+
+    expect(parseFloat(element.style.left)).toBeCloseTo(40);
+    expect(parseFloat(element.style.top)).toBeCloseTo(40);
+  });
+
+  it('allows position inspection but prevents edits in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await openPosition(user);
+
+    expect(
+      screen.getByRole('textbox', { name: 'Horizontal (px)' })
+    ).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Izquierda' })).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', { name: 'Conservar proporciones' })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 

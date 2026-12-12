@@ -2,6 +2,7 @@ import type { CompositionTemporalElement } from '@kinetik/contracts';
 
 import {
   Circle,
+  Move,
   Ellipsis,
   Image,
   SlidersHorizontal,
@@ -18,6 +19,8 @@ import { Button } from '@/components/ui/button';
 interface EditorContextToolbarProps {
   element: CompositionTemporalElement;
   propertiesOpen: boolean;
+  positionOpen: boolean;
+  onTogglePosition: () => void;
   onToggleProperties: () => void;
   onClearSelection: () => void;
 }
@@ -25,6 +28,8 @@ interface EditorContextToolbarProps {
 export function EditorContextToolbar({
   element,
   propertiesOpen,
+  positionOpen,
+  onTogglePosition,
   onToggleProperties,
   onClearSelection
 }: EditorContextToolbarProps) {
@@ -53,6 +58,20 @@ export function EditorContextToolbar({
 
           {appearance.label}
         </span>
+
+        <span aria-hidden="true" className="h-5 w-px bg-border" />
+
+        <Button
+          type="button"
+          variant={positionOpen ? 'secondary' : 'ghost'}
+          size="sm"
+          aria-controls="editor-position-panel"
+          aria-pressed={positionOpen}
+          onClick={onTogglePosition}
+        >
+          <Move aria-hidden="true" />
+          Posición
+        </Button>
 
         <span aria-hidden="true" className="h-5 w-px bg-border" />
 

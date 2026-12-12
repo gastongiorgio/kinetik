@@ -9,11 +9,17 @@ import {
 
 import { ColorPicker } from '@/components/ui/color-picker';
 
+import { EditorPositionPanel } from './editor-position-panel';
+
+import type { ElementUpdate } from '../editor-element-update';
+
 interface EditorPropertiesPanelProps {
   children?: ReactNode;
   composition: CompositionDocument;
   selectedElement: CompositionTemporalElement | null;
   propertiesOpen: boolean;
+  positionOpen: boolean;
+  onUpdateElement: (changes: ElementUpdate) => boolean;
   onCloseProperties: () => void;
   canEdit: boolean;
   onResizeCanvas: (width: number, height: number) => void;
@@ -361,6 +367,8 @@ export function EditorPropertiesPanel({
   composition,
   selectedElement,
   propertiesOpen,
+  positionOpen,
+  onUpdateElement,
   onCloseProperties,
   canEdit,
   onResizeCanvas,
@@ -383,18 +391,24 @@ export function EditorPropertiesPanel({
     >
       <header
         className={
-          selectedElement && !propertiesOpen
+          selectedElement && !propertiesOpen && !positionOpen
             ? 'sr-only'
             : 'flex shrink-0 items-center justify-between gap-2 px-3 py-2'
         }
       >
-        <h2 className="text-[0.8125rem] font-semibold">{panelTitle}</h2>
+        <h2 className="text-[0.8125rem] font-semibold">
+          {positionOpen ? 'Posición' : panelTitle}
+        </h2>
 
-        {selectedElement && propertiesOpen && (
+        {selectedElement && (propertiesOpen || positionOpen) && (
           <button
             type="button"
-            aria-label="Cerrar propiedades del elemento"
-            title="Cerrar propiedades"
+            aria-label={
+              positionOpen
+                ? 'Cerrar panel de posición'
+                : 'Cerrar propiedades del elemento'
+            }
+            title="Cerrar panel contextual"
             className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             onClick={onCloseProperties}
           >
@@ -496,6 +510,22 @@ export function EditorPropertiesPanel({
                 )}
               </dl>
             </>
+          )}
+        </div>
+
+        <div
+          id="editor-position-panel"
+          hidden={!positionOpen}
+          className="min-w-0 shrink-0 desktop:max-h-[65%] desktop:overflow-y-auto desktop:overscroll-contain"
+        >
+          {selectedElement && positionOpen && (
+            <EditorPositionPanel
+              key={selectedElement.id}
+              canvas={composition.canvas}
+              element={selectedElement}
+              canEdit={canEdit}
+              onUpdate={onUpdateElement}
+            />
           )}
         </div>
 

@@ -40,6 +40,11 @@ import {
   type MediaInsertionPoint
 } from '@/features/productions/create-media-insertion';
 
+import {
+  applyElementUpdate,
+  type ElementUpdate
+} from '../editor-element-update';
+
 import { EditorCanvas } from './editor-canvas';
 import { EditorLayersPanel } from './editor-layers-panel';
 import { EditorPropertiesPanel } from './editor-properties-panel';
@@ -120,9 +125,10 @@ export function EditorWorkspace({
     containerId: string;
   } | null>(null);
 
-  const [propertiesElementId, setPropertiesElementId] = useState<string | null>(
-    null
-  );
+  const [contextPanel, setContextPanel] = useState<{
+    elementId: string;
+    kind: 'properties' | 'position';
+  } | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -206,8 +212,12 @@ export function EditorWorkspace({
 
   const selectedElement = getSelectedElement(state);
 
-  const propertiesOpen =
-    selectedElement !== null && propertiesElementId === selectedElement.id;
+  const activeContextPanel =
+    contextPanel?.elementId === selectedElement?.id ? contextPanel : null;
+
+  const propertiesOpen = activeContextPanel?.kind === 'properties';
+
+  const positionOpen = activeContextPanel?.kind === 'position';
 
   const elements = activeContainer.layers.map((layer) => layer.element);
 
@@ -466,7 +476,7 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
-    setPropertiesElementId(null);
+    setContextPanel(null);
     endMediaDrag();
     dispatch({
       type: 'select-container',
@@ -474,9 +484,43 @@ export function EditorWorkspace({
     });
   }
 
+  function toggleContextPanel(kind: 'properties' | 'position') {
+    if (!selectedElement) {
+      return;
+    }
+
+    setContextPanel(
+      activeContextPanel?.kind === kind
+        ? null
+        : {
+            elementId: selectedElement.id,
+            kind
+          }
+    );
+  }
+
+  function updateSelectedElement(changes: ElementUpdate): boolean {
+    if (
+      !canModifyComposition ||
+      !selectedElement ||
+      !applyElementUpdate(selectedElement, changes)
+    ) {
+      return false;
+    }
+
+    dispatch({
+      type: 'update-element',
+      containerId: activeContainer.id,
+      elementId: selectedElement.id,
+      changes
+    });
+
+    return true;
+  }
+
   function selectElement(id: string | null) {
     if (id !== state.selectedElementId) {
-      setPropertiesElementId(null);
+      setContextPanel(null);
     }
     dispatch({
       type: 'select-element',
@@ -620,11 +664,9 @@ export function EditorWorkspace({
             elements={elements}
             selectedElementId={state.selectedElementId}
             propertiesOpen={propertiesOpen}
-            onToggleProperties={() => {
-              setPropertiesElementId(
-                propertiesOpen ? null : state.selectedElementId
-              );
-            }}
+            onToggleProperties={() => toggleContextPanel('properties')}
+            positionOpen={positionOpen}
+            onTogglePosition={() => toggleContextPanel('position')}
             assets={assets}
             onSelectElement={selectElement}
             canEdit={canModifyComposition}
@@ -639,7 +681,9 @@ export function EditorWorkspace({
             composition={composition}
             selectedElement={selectedElement}
             propertiesOpen={propertiesOpen}
-            onCloseProperties={() => setPropertiesElementId(null)}
+            positionOpen={positionOpen}
+            onUpdateElement={updateSelectedElement}
+            onCloseProperties={() => setContextPanel(null)}
             canEdit={canModifyComposition}
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}

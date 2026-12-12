@@ -34,6 +34,8 @@ interface EditorCanvasProps {
   elements: readonly CompositionTemporalElement[];
   selectedElementId: string | null;
   propertiesOpen: boolean;
+  positionOpen: boolean;
+  onTogglePosition: () => void;
   onToggleProperties: () => void;
   assets: readonly MediaAsset[];
   onSelectElement: (id: string | null) => void;
@@ -237,6 +239,8 @@ export function EditorCanvas({
   elements,
   selectedElementId,
   propertiesOpen,
+  positionOpen,
+  onTogglePosition,
   onToggleProperties,
   assets,
   onSelectElement,
@@ -292,6 +296,8 @@ export function EditorCanvas({
             <EditorContextToolbar
               element={selectedElement}
               propertiesOpen={propertiesOpen}
+              positionOpen={positionOpen}
+              onTogglePosition={onTogglePosition}
               onToggleProperties={onToggleProperties}
               onClearSelection={() => onSelectElement(null)}
             />
