@@ -16,6 +16,11 @@ import {
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
 import {
+  applyElementUpdate,
+  type ElementUpdate
+} from './editor-element-update';
+
+import {
   canInsertMediaAsset,
   createMediaInsertion,
   type MediaInsertionPoint
@@ -38,6 +43,12 @@ export interface EditorState {
 export type EditorContainer = CompositionPage | CompositionScene;
 
 export type EditorAction =
+  | {
+      type: 'update-element';
+      containerId: string;
+      elementId: string;
+      changes: ElementUpdate;
+    }
   | {
       type: 'add-media-element';
       asset: MediaAsset;
@@ -455,6 +466,75 @@ export function editorReducer(
   action: EditorAction
 ): EditorState {
   switch (action.type) {
+    case 'update-element': {
+      const current = state.composition;
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const element = activeContainer.layers.find((layer) =>
+        sameId(layer.element.id, action.elementId)
+      )?.element;
+
+      if (!element) {
+        return state;
+      }
+
+      const updatedElement = applyElementUpdate(element, action.changes);
+
+      if (!updatedElement) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: page.layers.map((layer) =>
+                        sameId(layer.element.id, element.id)
+                          ? {
+                              ...layer,
+                              element: updatedElement
+                            }
+                          : layer
+                      )
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: scene.layers.map((layer) =>
+                        sameId(layer.element.id, element.id)
+                          ? {
+                              ...layer,
+                              element: updatedElement
+                            }
+                          : layer
+                      )
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success || sameComposition(current, result.data)) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
     case 'add-element': {
       const activeContainer = getActiveContainer(state);
 
