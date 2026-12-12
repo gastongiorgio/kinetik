@@ -499,11 +499,13 @@ export function EditorWorkspace({
     );
   }
 
-  function updateSelectedElement(changes: ElementUpdate): boolean {
+  function updateElement(elementId: string, changes: ElementUpdate): boolean {
+    const element = elements.find((candidate) => candidate.id === elementId);
+
     if (
       !canModifyComposition ||
-      !selectedElement ||
-      !applyElementUpdate(selectedElement, changes)
+      !element ||
+      !applyElementUpdate(element, changes)
     ) {
       return false;
     }
@@ -511,11 +513,17 @@ export function EditorWorkspace({
     dispatch({
       type: 'update-element',
       containerId: activeContainer.id,
-      elementId: selectedElement.id,
+      elementId,
       changes
     });
 
     return true;
+  }
+
+  function updateSelectedElement(changes: ElementUpdate): boolean {
+    return (
+      selectedElement !== null && updateElement(selectedElement.id, changes)
+    );
   }
 
   function selectElement(id: string | null) {
@@ -663,6 +671,7 @@ export function EditorWorkspace({
             composition={previewComposition}
             elements={elements}
             selectedElementId={state.selectedElementId}
+            onUpdateElement={updateSelectedElement}
             propertiesOpen={propertiesOpen}
             onToggleProperties={() => toggleContextPanel('properties')}
             positionOpen={positionOpen}
@@ -689,7 +698,12 @@ export function EditorWorkspace({
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
           >
-            <EditorLayersPanel state={state} onSelectElement={selectElement} />
+            <EditorLayersPanel
+              state={state}
+              canEdit={canModifyComposition}
+              onSelectElement={selectElement}
+              onUpdateElement={updateElement}
+            />
           </EditorPropertiesPanel>
         </div>
 

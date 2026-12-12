@@ -9,6 +9,8 @@ import { EditorInsertionTools } from './editor-insertion-tools';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
 
+import type { ElementUpdate } from '../editor-element-update';
+
 import type { MediaInsertionPoint } from '../create-media-insertion';
 
 import {
@@ -34,6 +36,7 @@ interface EditorCanvasProps {
   elements: readonly CompositionTemporalElement[];
   selectedElementId: string | null;
   propertiesOpen: boolean;
+  onUpdateElement: (changes: ElementUpdate) => boolean;
   positionOpen: boolean;
   onTogglePosition: () => void;
   onToggleProperties: () => void;
@@ -239,6 +242,7 @@ export function EditorCanvas({
   elements,
   selectedElementId,
   propertiesOpen,
+  onUpdateElement,
   positionOpen,
   onTogglePosition,
   onToggleProperties,
@@ -295,6 +299,8 @@ export function EditorCanvas({
           {selectedElement && (
             <EditorContextToolbar
               element={selectedElement}
+              canEdit={canEdit}
+              onUpdateElement={onUpdateElement}
               propertiesOpen={propertiesOpen}
               positionOpen={positionOpen}
               onTogglePosition={onTogglePosition}

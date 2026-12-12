@@ -511,6 +511,7 @@ describe('EditorWorkspace', () => {
       expect(
         layers
           .getAllByRole('button')
+          .filter((button) => button.hasAttribute('aria-pressed'))
           .map((button) => button.getAttribute('aria-label'))
       ).toEqual(['Elipse 1', 'Rectángulo 1', 'Texto 1']);
 
@@ -2471,6 +2472,316 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('preserves a single opacity control across repeated element selections', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    const toolbar = within(
+      screen.getByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    );
+
+    const opacityButton = toolbar.getByRole('button', {
+      name: 'Opacidad'
+    });
+
+    await user.click(opacityButton);
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Opacidad (%)'
+      })
+    ).toHaveValue('75');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Imagen de producto'
+      })
+    );
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Opacidad (%)'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(opacityButton);
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Opacidad (%)'
+      })
+    ).toHaveValue('100');
+
+    for (const name of [
+      'Rectángulo',
+      'Imagen de producto',
+      'Título',
+      'Rectángulo',
+      'Título',
+      'Imagen de producto'
+    ]) {
+      await user.click(screen.getByRole('button', { name }));
+
+      expect(
+        toolbar.getAllByRole('button', {
+          name: 'Opacidad'
+        })
+      ).toHaveLength(1);
+
+      expect(
+        toolbar.getByRole('button', {
+          name: 'Opacidad'
+        })
+      ).toBe(opacityButton);
+    }
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates element opacity through the slider and percentage field', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Opacidad' }));
+
+    const slider = await screen.findByRole('slider', {
+      name: 'Nivel de opacidad'
+    });
+
+    const input = screen.getByRole('textbox', {
+      name: 'Opacidad (%)'
+    });
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(input).toHaveValue('75');
+
+    fireEvent.change(slider, {
+      target: { value: '40' }
+    });
+
+    expect(input).toHaveValue('40');
+    expect(element.firstElementChild).toHaveStyle({
+      opacity: '0.4'
+    });
+
+    await user.clear(input);
+    await user.type(input, '25');
+    await user.keyboard('{Enter}');
+
+    expect(element.firstElementChild).toHaveStyle({
+      opacity: '0.25'
+    });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects invalid opacity and preserves the previous value', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Opacidad' }));
+
+    const input = await screen.findByRole('textbox', {
+      name: 'Opacidad (%)'
+    });
+
+    await user.clear(input);
+    await user.type(input, '120');
+    await user.keyboard('{Enter}');
+
+    expect(input).toHaveValue('75');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+
+    expect(screen.getByText('Ingresá un valor entre 0 y 100.')).toBeVisible();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('hides and restores an unselected layer without changing its opacity', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ocultar capa: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Rectángulo (oculto)'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByRole('button', { name: 'Título' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar capa: Rectángulo'
+      })
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(element.firstElementChild).toHaveStyle({
+      opacity: '0.75'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('renames a layer inline and updates its canvas label', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Renombrar capa: Rectángulo'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Nombre de la capa'
+    });
+
+    expect(input).toHaveFocus();
+
+    await user.clear(input);
+    await user.type(input, 'Fondo principal');
+    await user.keyboard('{Enter}');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Fondo principal'
+      })
+    ).toBeVisible();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Fondo principal'
+      })
+    ).toBeVisible();
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Nombre de la capa'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects blank layer names and cancels edits with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Renombrar capa: Rectángulo'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Nombre de la capa'
+    });
+
+    await user.clear(input);
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByText('Ingresá entre 1 y 120 caracteres.')).toBeVisible();
+
+    await user.type(input, 'Nombre temporal');
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('button', { name: 'Rectángulo' })).toBeVisible();
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Nombre de la capa'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents opacity visibility and name changes in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Renombrar capa: Rectángulo'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Ocultar capa: Rectángulo'
+      })
+    ).toBeDisabled();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Opacidad' }));
+
+    expect(
+      await screen.findByRole('slider', {
+        name: 'Nivel de opacidad'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Opacidad (%)'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 
@@ -3378,7 +3689,9 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    const buttons = layers.getAllByRole('button');
+    const buttons = layers
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'));
 
     expect(buttons[0]).toHaveAccessibleName(`${imageAsset.name} 2`);
 

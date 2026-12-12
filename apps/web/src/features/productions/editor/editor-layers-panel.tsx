@@ -1,15 +1,9 @@
 import { useId, useState } from 'react';
-import {
-  ChevronDown,
-  Circle,
-  Image,
-  Layers,
-  Square,
-  Type,
-  Video
-} from 'lucide-react';
+import { ChevronDown, Layers } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { EditorLayerRow } from './editor-layer-row';
+
+import type { ElementUpdate } from '../editor-element-update';
 
 import {
   getActiveContainer,
@@ -19,18 +13,15 @@ import {
 
 interface EditorLayersPanelProps {
   state: EditorState;
+  canEdit: boolean;
+  onUpdateElement: (elementId: string, changes: ElementUpdate) => boolean;
   onSelectElement: (id: string) => void;
 }
 
-const elementIcons = {
-  TEXT: Type,
-  IMAGE: Image,
-  VIDEO: Video,
-  SHAPE: Square
-};
-
 export function EditorLayersPanel({
   state,
+  canEdit,
+  onUpdateElement,
   onSelectElement
 }: EditorLayersPanelProps) {
   const [expanded, setExpanded] = useState(true);
@@ -106,38 +97,16 @@ export function EditorLayersPanel({
                 aria-label={`Elementos de ${positionLabel}`}
                 className="flex min-w-0 flex-col gap-1 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain"
               >
-                {[...activeContainer.layers].reverse().map(({ element }) => {
-                  const Icon =
-                    element.type === 'SHAPE' &&
-                    element.properties.shape === 'ELLIPSE'
-                      ? Circle
-                      : elementIcons[element.type];
-
-                  const name =
-                    element.name + (element.visible ? '' : ' (oculto)');
-
-                  return (
-                    <Button
-                      key={element.id}
-                      type="button"
-                      size="xs"
-                      variant={
-                        state.selectedElementId === element.id
-                          ? 'default'
-                          : 'outline'
-                      }
-                      aria-label={name}
-                      aria-pressed={state.selectedElementId === element.id}
-                      title={name}
-                      className="h-7 w-full min-w-0 justify-start gap-2"
-                      onClick={() => onSelectElement(element.id)}
-                    >
-                      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-
-                      <span className="min-w-0 truncate">{name}</span>
-                    </Button>
-                  );
-                })}
+                {[...activeContainer.layers].reverse().map(({ element }) => (
+                  <EditorLayerRow
+                    key={element.id}
+                    element={element}
+                    selected={state.selectedElementId === element.id}
+                    canEdit={canEdit}
+                    onSelect={() => onSelectElement(element.id)}
+                    onUpdate={(changes) => onUpdateElement(element.id, changes)}
+                  />
+                ))}
               </div>
             )}
           </div>
