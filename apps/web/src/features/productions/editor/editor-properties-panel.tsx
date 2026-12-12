@@ -7,26 +7,28 @@ import {
   type CompositionTemporalElement
 } from '@kinetik/contracts';
 
-import { Button } from '@/components/ui/button';
 import { ColorPicker } from '@/components/ui/color-picker';
 
 interface EditorPropertiesPanelProps {
   children?: ReactNode;
   composition: CompositionDocument;
   selectedElement: CompositionTemporalElement | null;
+  propertiesOpen: boolean;
+  onCloseProperties: () => void;
   canEdit: boolean;
   onResizeCanvas: (width: number, height: number) => void;
   onPreviewBackground: (color: string | null) => void;
   onChangeBackground: (color: string) => void;
-  onClearSelection: () => void;
 }
 
-const elementLabels = {
-  TEXT: 'Texto',
-  IMAGE: 'Imagen',
-  VIDEO: 'Video',
-  SHAPE: 'Forma'
-};
+const propertyNumberFormatter = new Intl.NumberFormat('es-AR', {
+  maximumFractionDigits: 2,
+  useGrouping: false
+});
+
+function formatPropertyNumber(value: number): string {
+  return propertyNumberFormatter.format(Math.abs(value) < 0.005 ? 0 : value);
+}
 
 const canvasPresets = [
   {
@@ -201,7 +203,7 @@ function CanvasDimensionsForm({
     <div
       role="group"
       aria-label="Dimensiones de la composición"
-      className="space-y-3"
+      className="space-y-2"
     >
       <h3 className="text-sm font-semibold">Dimensiones del lienzo</h3>
 
@@ -358,11 +360,12 @@ export function EditorPropertiesPanel({
   children,
   composition,
   selectedElement,
+  propertiesOpen,
+  onCloseProperties,
   canEdit,
   onResizeCanvas,
   onPreviewBackground,
-  onChangeBackground,
-  onClearSelection
+  onChangeBackground
 }: EditorPropertiesPanelProps) {
   const panelTitle = selectedElement
     ? {
@@ -378,113 +381,123 @@ export function EditorPropertiesPanel({
       aria-label="Propiedades de selección"
       className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-l desktop:bg-transparent"
     >
-      <header className="shrink-0 px-3 py-2">
+      <header
+        className={
+          selectedElement && !propertiesOpen
+            ? 'sr-only'
+            : 'flex shrink-0 items-center justify-between gap-2 px-3 py-2'
+        }
+      >
         <h2 className="text-[0.8125rem] font-semibold">{panelTitle}</h2>
+
+        {selectedElement && propertiesOpen && (
+          <button
+            type="button"
+            aria-label="Cerrar propiedades del elemento"
+            title="Cerrar propiedades"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={onCloseProperties}
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        )}
       </header>
 
-      <div className="space-y-4 p-4 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
-        {selectedElement ? (
-          <>
-            <dl className="space-y-3 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">Nombre</dt>
+      <div className="space-y-2 p-3 desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col desktop:gap-2 desktop:space-y-0 desktop:overflow-hidden desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
+        <div
+          id="editor-selection-details"
+          hidden={Boolean(selectedElement && !propertiesOpen)}
+          className="min-w-0 shrink-0 desktop:max-h-[45%] desktop:overflow-y-auto desktop:overscroll-contain"
+        >
+          {selectedElement ? (
+            <dl className="space-y-1.5 text-xs leading-relaxed">
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2">
+                <dt className="text-muted-foreground">Nombre</dt>
 
-                <dd className="font-medium wrap-break-word">
+                <dd className="min-w-0 font-medium wrap-break-word">
                   {selectedElement.name}
                 </dd>
               </div>
 
-              <div>
-                <dt className="text-xs text-muted-foreground">Tipo</dt>
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2">
+                <dt className="text-muted-foreground">Posición</dt>
 
-                <dd>{elementLabels[selectedElement.type]}</dd>
-              </div>
-
-              <div>
-                <dt className="text-xs text-muted-foreground">Posición</dt>
-
-                <dd>
-                  X: {selectedElement.transform.x}, Y:{' '}
-                  {selectedElement.transform.y}
+                <dd className="min-w-0 wrap-break-word tabular-nums">
+                  X: {formatPropertyNumber(selectedElement.transform.x)}, Y:{' '}
+                  {formatPropertyNumber(selectedElement.transform.y)}
                 </dd>
               </div>
 
-              <div>
-                <dt className="text-xs text-muted-foreground">Tamaño</dt>
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2">
+                <dt className="text-muted-foreground">Tamaño</dt>
 
-                <dd>
-                  {selectedElement.transform.width} ×{' '}
-                  {selectedElement.transform.height}
+                <dd className="min-w-0 wrap-break-word tabular-nums">
+                  {formatPropertyNumber(selectedElement.transform.width)} ×{' '}
+                  {formatPropertyNumber(selectedElement.transform.height)}
                 </dd>
               </div>
 
-              <div>
-                <dt className="text-xs text-muted-foreground">Rotación</dt>
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2">
+                <dt className="text-muted-foreground">Rotación</dt>
 
-                <dd>{selectedElement.transform.rotation}°</dd>
+                <dd className="tabular-nums">
+                  {formatPropertyNumber(selectedElement.transform.rotation)}°
+                </dd>
               </div>
 
-              <div>
-                <dt className="text-xs text-muted-foreground">Opacidad</dt>
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2">
+                <dt className="text-muted-foreground">Opacidad</dt>
 
-                <dd>{selectedElement.opacity * 100}%</dd>
+                <dd className="tabular-nums">
+                  {formatPropertyNumber(selectedElement.opacity * 100)}%
+                </dd>
               </div>
 
-              <div>
-                <dt className="text-xs text-muted-foreground">Visibilidad</dt>
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2">
+                <dt className="text-muted-foreground">Visibilidad</dt>
 
                 <dd>{selectedElement.visible ? 'Visible' : 'Oculto'}</dd>
               </div>
             </dl>
+          ) : (
+            <>
+              <CanvasDimensionsForm
+                canvas={composition.canvas}
+                canEdit={canEdit}
+                onResize={onResizeCanvas}
+              />
 
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full whitespace-normal"
-              onClick={onClearSelection}
-            >
-              Quitar selección de elemento
-            </Button>
-          </>
-        ) : (
-          <>
-            <CanvasDimensionsForm
-              canvas={composition.canvas}
-              canEdit={canEdit}
-              onResize={onResizeCanvas}
-            />
-
-            <dl className="space-y-3 border-t pt-3 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Color de fondo
-                </dt>
-
-                <dd>
-                  <ColorPicker
-                    key={canEdit ? 'editable' : 'readonly'}
-                    label="Color de fondo"
-                    value={composition.canvas.backgroundColor}
-                    disabled={!canEdit}
-                    onPreview={onPreviewBackground}
-                    onCommit={onChangeBackground}
-                  />
-                </dd>
-              </div>
-
-              {composition.mode === 'TEMPORAL' && (
+              <dl className="mt-2 space-y-2 border-t pt-2 text-xs">
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    Fotogramas por segundo
+                    Color de fondo
                   </dt>
 
-                  <dd>{composition.timing.fps} FPS</dd>
+                  <dd>
+                    <ColorPicker
+                      key={canEdit ? 'editable' : 'readonly'}
+                      label="Color de fondo"
+                      value={composition.canvas.backgroundColor}
+                      disabled={!canEdit}
+                      onPreview={onPreviewBackground}
+                      onCommit={onChangeBackground}
+                    />
+                  </dd>
                 </div>
-              )}
-            </dl>
-          </>
-        )}
+
+                {composition.mode === 'TEMPORAL' && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      Fotogramas por segundo
+                    </dt>
+
+                    <dd>{composition.timing.fps} FPS</dd>
+                  </div>
+                )}
+              </dl>
+            </>
+          )}
+        </div>
 
         {children}
       </div>

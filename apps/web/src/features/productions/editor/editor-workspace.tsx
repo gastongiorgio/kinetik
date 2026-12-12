@@ -120,6 +120,10 @@ export function EditorWorkspace({
     containerId: string;
   } | null>(null);
 
+  const [propertiesElementId, setPropertiesElementId] = useState<string | null>(
+    null
+  );
+
   const workspaceRef = useRef<HTMLDivElement>(null);
 
   const [preferredHeight, setPreferredHeight] = useState<number | null>(
@@ -201,6 +205,9 @@ export function EditorWorkspace({
   const activeContainer = getActiveContainer(state);
 
   const selectedElement = getSelectedElement(state);
+
+  const propertiesOpen =
+    selectedElement !== null && propertiesElementId === selectedElement.id;
 
   const elements = activeContainer.layers.map((layer) => layer.element);
 
@@ -459,6 +466,7 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
+    setPropertiesElementId(null);
     endMediaDrag();
     dispatch({
       type: 'select-container',
@@ -467,6 +475,9 @@ export function EditorWorkspace({
   }
 
   function selectElement(id: string | null) {
+    if (id !== state.selectedElementId) {
+      setPropertiesElementId(null);
+    }
     dispatch({
       type: 'select-element',
       elementId: id
@@ -608,6 +619,12 @@ export function EditorWorkspace({
             composition={previewComposition}
             elements={elements}
             selectedElementId={state.selectedElementId}
+            propertiesOpen={propertiesOpen}
+            onToggleProperties={() => {
+              setPropertiesElementId(
+                propertiesOpen ? null : state.selectedElementId
+              );
+            }}
             assets={assets}
             onSelectElement={selectElement}
             canEdit={canModifyComposition}
@@ -621,11 +638,12 @@ export function EditorWorkspace({
           <EditorPropertiesPanel
             composition={composition}
             selectedElement={selectedElement}
+            propertiesOpen={propertiesOpen}
+            onCloseProperties={() => setPropertiesElementId(null)}
             canEdit={canModifyComposition}
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
-            onClearSelection={() => selectElement(null)}
           >
             <EditorLayersPanel state={state} onSelectElement={selectElement} />
           </EditorPropertiesPanel>

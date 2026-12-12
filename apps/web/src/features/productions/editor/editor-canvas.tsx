@@ -7,6 +7,8 @@ import type { InitialElementKind } from '@/features/productions/create-initial-e
 
 import { EditorInsertionTools } from './editor-insertion-tools';
 
+import { EditorContextToolbar } from './editor-context-toolbar';
+
 import type { MediaInsertionPoint } from '../create-media-insertion';
 
 import {
@@ -31,6 +33,8 @@ interface EditorCanvasProps {
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
   selectedElementId: string | null;
+  propertiesOpen: boolean;
+  onToggleProperties: () => void;
   assets: readonly MediaAsset[];
   onSelectElement: (id: string | null) => void;
   canEdit: boolean;
@@ -232,6 +236,8 @@ export function EditorCanvas({
   composition,
   elements,
   selectedElementId,
+  propertiesOpen,
+  onToggleProperties,
   assets,
   onSelectElement,
   canEdit,
@@ -242,6 +248,10 @@ export function EditorCanvas({
   const { width, height, backgroundColor } = composition.canvas;
 
   const [zoom, setZoom] = useState(FIT_ZOOM);
+
+  const selectedElement = elements.find(
+    (element) => element.id === selectedElementId
+  );
 
   const previewMaxHeight = 520;
 
@@ -277,7 +287,15 @@ export function EditorCanvas({
           onAddElement={onAddElement}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col desktop:min-h-0">
+        <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
+          {selectedElement && (
+            <EditorContextToolbar
+              element={selectedElement}
+              propertiesOpen={propertiesOpen}
+              onToggleProperties={onToggleProperties}
+              onClearSelection={() => onSelectElement(null)}
+            />
+          )}
           <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
             <div
               data-testid="composition-canvas"

@@ -1,5 +1,13 @@
 import { useId, useState } from 'react';
-import { ChevronDown, Image, Layers, Square, Type, Video } from 'lucide-react';
+import {
+  ChevronDown,
+  Circle,
+  Image,
+  Layers,
+  Square,
+  Type,
+  Video
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -42,14 +50,17 @@ export function EditorLayersPanel({
   );
 
   return (
-    <section aria-label="Capas" className="min-w-0 space-y-2 border-t pt-3">
+    <section
+      aria-label="Capas"
+      className="min-w-0 space-y-1.5 border-t pt-2 desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col desktop:gap-1.5 desktop:space-y-0"
+    >
       <button
         type="button"
         aria-label="Capas"
         aria-expanded={expanded}
         aria-controls={contentId}
         onClick={() => setExpanded((current) => !current)}
-        className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex w-full shrink-0 items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Layers aria-hidden="true" className="size-4 shrink-0" />
 
@@ -67,12 +78,20 @@ export function EditorLayersPanel({
         />
       </button>
 
-      <div id={contentId} hidden={!expanded}>
+      <div
+        id={contentId}
+        hidden={!expanded}
+        className={
+          expanded
+            ? 'desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col'
+            : undefined
+        }
+      >
         {expanded && (
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-1.5 desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col desktop:gap-1.5 desktop:space-y-0">
             <h3
               title={`Elementos de ${positionLabel}`}
-              className="truncate text-xs text-muted-foreground"
+              className="shrink-0 truncate text-xs text-muted-foreground"
             >
               Elementos de {positionLabel}
             </h3>
@@ -85,10 +104,14 @@ export function EditorLayersPanel({
               <div
                 role="group"
                 aria-label={`Elementos de ${positionLabel}`}
-                className="flex min-w-0 flex-col gap-1"
+                className="flex min-w-0 flex-col gap-1 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain"
               >
                 {[...activeContainer.layers].reverse().map(({ element }) => {
-                  const Icon = elementIcons[element.type];
+                  const Icon =
+                    element.type === 'SHAPE' &&
+                    element.properties.shape === 'ELLIPSE'
+                      ? Circle
+                      : elementIcons[element.type];
 
                   const name =
                     element.name + (element.visible ? '' : ' (oculto)');
@@ -97,7 +120,7 @@ export function EditorLayersPanel({
                     <Button
                       key={element.id}
                       type="button"
-                      size="sm"
+                      size="xs"
                       variant={
                         state.selectedElementId === element.id
                           ? 'default'
@@ -106,7 +129,7 @@ export function EditorLayersPanel({
                       aria-label={name}
                       aria-pressed={state.selectedElementId === element.id}
                       title={name}
-                      className="w-full min-w-0 justify-start gap-2"
+                      className="h-7 w-full min-w-0 justify-start gap-2"
                       onClick={() => onSelectElement(element.id)}
                     >
                       <Icon aria-hidden="true" className="size-3.5 shrink-0" />

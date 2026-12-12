@@ -2204,6 +2204,201 @@ describe('EditorWorkspace', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows contextual tools only while an element is selected', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const toolbar = within(
+      screen.getByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    );
+
+    expect(toolbar.getByText('Rectángulo')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Título'
+      })
+    );
+
+    expect(toolbar.getByText('Texto')).toBeInTheDocument();
+
+    await user.click(
+      toolbar.getByRole('button', {
+        name: 'Quitar selección de elemento'
+      })
+    );
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('opens element details on demand without hiding layers', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    const size = inspector.getByText('216 × 270');
+
+    const layer = within(
+      screen.getByRole('region', { name: 'Capas' })
+    ).getByRole('button', { name: 'Rectángulo' });
+
+    expect(size).not.toBeVisible();
+    expect(layer).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Propiedades del elemento'
+      })
+    );
+
+    expect(size).toBeVisible();
+    expect(layer).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cerrar propiedades del elemento'
+      })
+    );
+
+    expect(size).not.toBeVisible();
+    expect(layer).toBeVisible();
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('closes element details when the selection changes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Propiedades del elemento'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Cerrar propiedades del elemento'
+      })
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Cerrar propiedades del elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Título' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('formats element geometry without exposing floating-point artifacts', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.type === 'SHAPE'
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  transform: {
+                    ...layer.element.transform,
+                    x: 108.00000000001,
+                    y: 135.126789,
+                    width: 216.00000000001,
+                    height: 270.456789
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const inspector = within(
+      screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      })
+    );
+
+    expect(inspector.getByText('X: 108, Y: 135,13')).toBeInTheDocument();
+
+    expect(inspector.getByText('216 × 270,46')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('synchronizes canvas, layer and inspector selection', async () => {
     const user = userEvent.setup();
 
