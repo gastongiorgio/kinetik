@@ -18,12 +18,15 @@ import { Button } from '@/components/ui/button';
 
 import { EditorOpacityControl } from './editor-opacity-control';
 import { EditorShapeTools } from './editor-shape-tools';
+import { EditorTextTools } from './editor-text-tools';
 
 import type { ElementUpdate } from '../editor-element-update';
 
 interface EditorContextToolbarProps {
   element: CompositionTemporalElement;
   canEdit: boolean;
+  editingText: boolean;
+  onEditText: () => void;
   onUpdateElement: (changes: ElementUpdate) => boolean;
   onPreviewElement: (changes: ElementUpdate | null) => void;
   propertiesOpen: boolean;
@@ -36,6 +39,8 @@ interface EditorContextToolbarProps {
 export function EditorContextToolbar({
   element,
   canEdit,
+  editingText,
+  onEditText,
   onUpdateElement,
   onPreviewElement,
   propertiesOpen,
@@ -77,6 +82,22 @@ export function EditorContextToolbar({
             <EditorShapeTools
               element={element}
               canEdit={canEdit}
+              onUpdate={onUpdateElement}
+              onPreview={onPreviewElement}
+            />
+
+            <span aria-hidden="true" className="h-5 w-px bg-border" />
+          </>
+        )}
+
+        {element.type === 'TEXT' && (
+          <>
+            <EditorTextTools
+              element={element}
+              canEdit={canEdit}
+              editing={editingText}
+              onEdit={onEditText}
+
               onUpdate={onUpdateElement}
               onPreview={onPreviewElement}
             />

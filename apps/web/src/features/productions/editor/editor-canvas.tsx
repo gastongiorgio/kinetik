@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Minus, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import {
 import type {
   CompositionDocument,
   CompositionTemporalElement,
+  CompositionTextElement,
   MediaAsset
 } from '@kinetik/contracts';
 
@@ -189,7 +190,14 @@ function ElementContent({
             letterSpacing: canvasUnit(properties.letterSpacing, canvasWidth)
           }}
         >
-          <span className="w-full whitespace-pre-wrap wrap-break-word">
+          <span
+            className="w-full shrink-0 whitespace-pre-wrap wrap-break-word after:content-[attr(data-text-end)]"
+            data-text-end={
+              properties.text === '' || properties.text.endsWith('\n')
+                ? '\u200B'
+                : undefined
+            }
+          >
             {properties.text}
           </span>
         </div>
@@ -260,6 +268,26 @@ export function EditorCanvas({
 
   const [zoom, setZoom] = useState(FIT_ZOOM);
 
+  const [textEdit, setTextEdit] = useState<{
+    elementId: string;
+  } | null>(null);
+
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
+
+  if (
+    textEdit &&
+    (!canEdit ||
+      textEdit.elementId !== selectedElementId ||
+      !elements.some(
+        (element) =>
+          element.id === textEdit.elementId &&
+          element.type === 'TEXT' &&
+          element.visible
+      ))
+  ) {
+    setTextEdit(null);
+  }
+
   const [elementPreview, setElementPreview] = useState<{
     elementId: string;
     changes: ElementUpdate;
@@ -288,6 +316,28 @@ export function EditorCanvas({
     backgroundColor
   };
 
+  function startTextEdit(element: CompositionTextElement) {
+    if (!canEdit || !element.visible) {
+      return;
+    }
+
+    setElementPreview(null);
+
+    if (textEdit?.elementId === element.id) {
+      textInputRef.current?.focus();
+      return;
+    }
+
+    onSelectElement(element.id);
+
+    setTextEdit({
+      elementId: element.id
+    });
+  }
+
+  function finishTextEdit() {
+    setTextEdit(null);
+  }
   function zoomOut() {
     setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP));
   }
@@ -314,6 +364,13 @@ export function EditorCanvas({
           {selectedElement && (
             <EditorContextToolbar
               element={selectedElement}
+              editingText={textEdit?.elementId === selectedElement.id}
+              onEditText={() => {
+                if (selectedElement.type === 'TEXT') {
+                  startTextEdit(selectedElement);
+                }
+              }}
+
               canEdit={canEdit}
               onUpdateElement={onUpdateElement}
               onPreviewElement={(changes) => {
@@ -409,6 +466,77 @@ export function EditorCanvas({
                     transform: `rotate(${transform.rotation}deg)`
                   };
 
+                  if (
+                    canEdit &&
+                    element.type === 'TEXT' &&
+                    selected &&
+                    textEdit?.elementId === element.id
+                  ) {
+                    const properties =
+                      previewElement.type === 'TEXT'
+                        ? previewElement.properties
+                        : element.properties;
+
+                    return (
+                      <div
+                        key={element.id}
+                        className="absolute after:pointer-events-none after:absolute after:inset-0 after:-bottom-0.5 after:outline after:outline-selected-border"
+                        style={position}
+                      >
+                        <textarea
+                          ref={textInputRef}
+                          autoFocus
+                          aria-label="Editar contenido del texto"
+                          title="Escribí libremente. Enter agrega una línea. Hacé clic fuera para finalizar."
+                          value={properties.text}
+                          placeholder="Escribí tu texto"
+                          className="block size-full min-h-0 resize-none appearance-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre-wrap wrap-break-word outline-none"
+                          style={{
+                            color: properties.color,
+                            fontFamily: properties.fontFamily,
+                            fontSize: canvasUnit(properties.fontSize, width),
+                            fontWeight: properties.fontWeight,
+                            fontStyle:
+                              properties.fontStyle === 'ITALIC'
+                                ? 'italic'
+                                : 'normal',
+                            textAlign:
+                              properties.alignment === 'LEFT'
+                                ? 'left'
+                                : properties.alignment === 'RIGHT'
+                                  ? 'right'
+                                  : 'center',
+                            lineHeight: properties.lineHeight,
+                            letterSpacing: canvasUnit(
+                              properties.letterSpacing,
+                              width
+                            )
+                          }}
+                          onChange={(event) => {
+                            onUpdateElement({
+                              type: 'TEXT',
+                              properties: {
+                                text: event.target.value
+                              }
+                            });
+                          }}
+                          onBlur={finishTextEdit}
+                          onKeyDown={(event) => {
+                            if (event.nativeEvent.isComposing) {
+                              return;
+                            }
+
+                            if (event.key === 'Escape') {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              finishTextEdit();
+                            }
+                          }}
+                        />
+                      </div>
+                    );
+                  }
+
                   return (
                     <button
                       key={element.id}
@@ -418,6 +546,16 @@ export function EditorCanvas({
                       className="absolute cursor-pointer border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
                       style={position}
                       onClick={() => onSelectElement(element.id)}
+                      title={
+                        element.type === 'TEXT' && canEdit
+                          ? 'Doble clic para editar el texto'
+                          : undefined
+                      }
+                      onDoubleClick={
+                        element.type === 'TEXT' && canEdit
+                          ? () => startTextEdit(element)
+                          : undefined
+                      }
                     >
                       <div
                         className="pointer-events-none size-full overflow-hidden"
@@ -435,7 +573,11 @@ export function EditorCanvas({
                       {selected && (
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 border-2 border-selected-border"
+                          className={
+                            element.type === 'TEXT'
+                              ? 'pointer-events-none absolute inset-0 -bottom-0.5 outline outline-selected-border'
+                              : 'pointer-events-none absolute inset-0 border-2 border-selected-border'
+                          }
                         />
                       )}
                     </button>

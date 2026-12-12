@@ -3211,6 +3211,640 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function getTextSurface() {
+    return screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    }).firstElementChild?.firstElementChild as HTMLElement;
+  }
+
+  it('updates text immediately and inserts new lines with Enter', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.dblClick(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    expect(input).toHaveFocus();
+
+    await user.clear(input);
+    await user.keyboard('Ahorrá hoy');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.keyboard('{Enter}');
+    await user.keyboard('Invertí mañana');
+
+    expect(input).toHaveValue('Ahorrá hoy\nInvertí mañana');
+    expect(input).toHaveFocus();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Guardar texto'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getTextSurface().textContent).toBe('Ahorrá hoy\nInvertí mañana');
+  });
+
+  it('preserves text and formatting controls when leaving the text field', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await user.click(screen.getByRole('button', { name: 'Editar texto' }));
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    await user.clear(input);
+    await user.keyboard('Nuevo contenido');
+
+    expect(screen.getByRole('button', { name: 'Negrita' })).toBeEnabled();
+
+    expect(screen.getByRole('combobox', { name: 'Tipografía' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Negrita' }));
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getTextSurface().textContent).toBe('Nuevo contenido');
+    expect(getTextSurface().style.fontWeight).toBe('700');
+
+    await user.click(screen.getByRole('button', { name: 'Cursiva' }));
+
+    expect(getTextSurface().style.fontStyle).toBe('italic');
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Tipografía' }),
+      'Georgia'
+    );
+
+    expect(getTextSurface().style.fontFamily).toBe('Georgia');
+
+    expect(
+      screen.getByRole('button', { name: 'Color del texto' })
+    ).toBeEnabled();
+
+    expect(getTextSurface().textContent).toBe('Nuevo contenido');
+  });
+
+  it('fits new text boxes to their natural dimensions and grows them while typing', async () => {
+    const user = userEvent.setup();
+
+    const originalBounds = Element.prototype.getBoundingClientRect;
+
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        if (!(this instanceof HTMLDivElement)) {
+          return originalBounds.call(this);
+        }
+
+        const lines = (this.textContent ?? '').split('\n');
+
+        const fontSize = Number.parseFloat(this.style.fontSize);
+
+        const lineHeight = Number(this.style.lineHeight);
+
+        if (this.dataset.editorTextNaturalWidth === 'true') {
+          return new DOMRect(
+            0,
+            0,
+            Math.max(...lines.map((line) => line.length)) * 10,
+            lines.length * fontSize * lineHeight
+          );
+        }
+
+        if (this.dataset.editorTextMeasure === 'true') {
+          return new DOMRect(
+            0,
+            0,
+            Number.parseFloat(this.style.width),
+            lines.length * fontSize * lineHeight
+          );
+        }
+
+        return originalBounds.call(this);
+      }
+    );
+
+    renderWorkspace();
+
+    const tools = within(
+      screen.getByRole('group', {
+        name: 'Herramientas de inserción'
+      })
+    );
+
+    await user.click(
+      tools.getByRole('button', {
+        name: 'Textos'
+      })
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Insertar textos'
+    });
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Agregar texto'
+      })
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Texto 1'
+    });
+
+    const initialWidth = 'Escribí tu texto'.length * 10;
+
+    expect(parseFloat(element.style.width)).toBeCloseTo(
+      (initialWidth / 1080) * 100
+    );
+
+    await user.dblClick(element);
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    const frame = input.parentElement!;
+
+    fireEvent.change(input, {
+      target: {
+        value: 'Un texto considerablemente más largo'
+      }
+    });
+
+    expect(parseFloat(frame.style.width)).toBeGreaterThan(
+      (initialWidth / 1080) * 100
+    );
+
+    fireEvent.change(input, {
+      target: {
+        value: 'Hola'
+      }
+    });
+
+    expect(parseFloat(frame.style.width)).toBeCloseTo((40 / 1080) * 100);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    const updated = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Texto 1'
+    });
+
+    expect(updated).toHaveTextContent('Hola');
+
+    expect(parseFloat(updated.style.width)).toBeCloseTo((40 / 1080) * 100);
+
+    expect(document.querySelector('[data-editor-text-measure]')).toBeNull();
+
+    expect(
+      document.querySelector('[data-editor-text-natural-width]')
+    ).toBeNull();
+  });
+
+  it('automatically fits text height while preserving its width and position', async () => {
+    const user = userEvent.setup();
+
+    // JSDOM no calcula dimensiones reales.
+    // Simulamos la medicion del navegador.
+
+    const originalBounds = Element.prototype.getBoundingClientRect;
+
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        if (
+          !(this instanceof HTMLDivElement) ||
+          this.dataset.editorTextMeasure !== 'true'
+        ) {
+          return originalBounds.call(this);
+        }
+
+        const lines = (this.textContent ?? '').split('\n').length;
+
+        const fontSize = Number.parseFloat(this.style.fontSize);
+
+        const lineHeight = Number(this.style.lineHeight);
+
+        return new DOMRect(
+          0,
+          0,
+          Number.parseFloat(this.style.width),
+          lines * fontSize * lineHeight
+        );
+      }
+    );
+
+    renderWorkspace();
+
+    await user.dblClick(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    const frame = input.parentElement!;
+
+    const originalWidth = frame.style.width;
+    const originalLeft = frame.style.left;
+    const originalTop = frame.style.top;
+
+    fireEvent.change(input, {
+      target: {
+        value: 'Primera\nSegunda\nTercera\nCuarta\n'
+      }
+    });
+
+    const expandedHeight = parseFloat(frame.style.height);
+
+    expect(expandedHeight).toBeCloseTo((Math.ceil(5 * 48 * 1.2) / 1350) * 100);
+
+    expect(frame.style.width).toBe(originalWidth);
+    expect(frame.style.left).toBe(originalLeft);
+    expect(frame.style.top).toBe(originalTop);
+
+    expect(input).toHaveClass('overflow-hidden');
+
+    fireEvent.change(input, {
+      target: { value: 'Una sola línea' }
+    });
+
+    const reducedHeight = parseFloat(frame.style.height);
+
+    expect(reducedHeight).toBeLessThan(expandedHeight);
+
+    expect(reducedHeight).toBeCloseTo((Math.ceil(48 * 1.2) / 1350) * 100);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    expect(parseFloat(element.style.height)).toBeCloseTo(reducedHeight);
+
+    expect(element.style.width).toBe(originalWidth);
+
+    expect(element).toHaveTextContent('Una sola línea');
+
+    // Cambiar el tamaño de letra tambien adapta la altura.
+
+    await user.click(element);
+
+    const size = screen.getByRole('textbox', {
+      name: 'Tamaño de letra (px)'
+    });
+
+    await user.clear(size);
+    await user.type(size, '96');
+    await user.keyboard('{Enter}');
+
+    expect(parseFloat(element.style.height)).toBeGreaterThan(reducedHeight);
+
+    expect(parseFloat(element.style.height)).toBeCloseTo(
+      (Math.ceil(96 * 1.2) / 1350) * 100
+    );
+
+    expect(element.style.width).toBe(originalWidth);
+
+    expect(document.querySelector('[data-editor-text-measure]')).toBeNull();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves an empty text when leaving the text field', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.dblClick(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    await user.clear(input);
+
+    expect(input).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getTextSurface().textContent).toBe('');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+  it('preserves automatic text changes when leaving with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.dblClick(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    await user.clear(input);
+    await user.keyboard('Texto actualizado');
+    await user.keyboard('{Escape}');
+
+    expect(getTextSurface().textContent).toBe('Texto actualizado');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+  it('changes text typography size weight and style', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Tipografía' }),
+      'Georgia'
+    );
+
+    expect(getTextSurface().style.fontFamily).toBe('Georgia');
+
+    const size = screen.getByRole('textbox', {
+      name: 'Tamaño de letra (px)'
+    });
+
+    await user.clear(size);
+    await user.type(size, '72');
+    await user.keyboard('{Enter}');
+
+    expect(size).toHaveValue('72');
+
+    const bold = screen.getByRole('button', { name: 'Negrita' });
+
+    await user.click(bold);
+
+    expect(bold).toHaveAttribute('aria-pressed', 'true');
+    expect(getTextSurface().style.fontWeight).toBe('700');
+
+    await user.click(bold);
+
+    expect(getTextSurface().style.fontWeight).toBe('400');
+
+    await user.click(screen.getByRole('button', { name: 'Cursiva' }));
+
+    expect(getTextSurface().style.fontStyle).toBe('italic');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('previews and confirms text colors', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    const originalColor = getTextSurface().style.color;
+
+    await user.click(screen.getByRole('button', { name: 'Color del texto' }));
+
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Color del texto'
+    });
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      { target: { value: '#FF0000' } }
+    );
+
+    expect(getTextSurface().style.color).toBe('rgb(255, 0, 0)');
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    expect(getTextSurface().style.color).toBe(originalColor);
+
+    await user.click(screen.getByRole('button', { name: 'Color del texto' }));
+
+    dialog = await screen.findByRole('dialog', {
+      name: 'Color del texto'
+    });
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      { target: { value: '#00FF00' } }
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+
+    expect(getTextSurface().style.color).toBe('rgb(0, 255, 0)');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('aligns text horizontally and vertically without moving its frame', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    const originalLeft = element.style.left;
+    const originalTop = element.style.top;
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación del texto'
+      })
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Alineación del texto'
+    });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Izquierda' }));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Abajo' }));
+
+    expect(getTextSurface().style.textAlign).toBe('left');
+
+    expect(getTextSurface().style.justifyContent).toBe('flex-end');
+
+    expect(element.style.left).toBe(originalLeft);
+    expect(element.style.top).toBe(originalTop);
+  });
+
+  it('updates text spacing and rejects invalid line heights', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Espaciado del texto'
+      })
+    );
+
+    const input = await screen.findByRole('textbox', {
+      name: 'Interlineado'
+    });
+
+    await user.clear(input);
+    await user.type(input, '1,5');
+    await user.keyboard('{Enter}');
+
+    expect(input).toHaveValue('1,5');
+    expect(getTextSurface().style.lineHeight).toBe('1.5');
+
+    await user.clear(input);
+    await user.type(input, '0');
+    await user.keyboard('{Enter}');
+
+    expect(input).toHaveValue('1,5');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+
+    const spacing = screen.getByRole('textbox', {
+      name: 'Espacio entre letras (px)'
+    });
+
+    await user.clear(spacing);
+    await user.type(spacing, '3');
+    await user.keyboard('{Enter}');
+
+    expect(spacing).toHaveValue('3');
+  });
+
+  it('keeps text tools contextual and prevents duplicate controls', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    for (let index = 0; index < 3; index += 1) {
+      await user.click(screen.getByRole('button', { name: 'Título' }));
+
+      expect(
+        screen.getAllByRole('combobox', {
+          name: 'Tipografía'
+        })
+      ).toHaveLength(1);
+
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Negrita'
+        })
+      ).toHaveLength(1);
+
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Opacidad'
+        })
+      ).toHaveLength(1);
+
+      await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+      expect(
+        screen.queryByRole('combobox', {
+          name: 'Tipografía'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Color de relleno'
+        })
+      ).toHaveLength(1);
+    }
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents text editing and formatting in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.dblClick(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Editar texto' })).toBeDisabled();
+
+    expect(screen.getByRole('combobox', { name: 'Tipografía' })).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Negrita' })).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 

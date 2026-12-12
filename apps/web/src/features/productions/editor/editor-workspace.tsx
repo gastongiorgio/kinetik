@@ -33,7 +33,10 @@ import {
   type EditorState
 } from '@/features/productions/editor-state';
 
-import type { InitialElementKind } from '@/features/productions/create-initial-element';
+import {
+  createInitialElement,
+  type InitialElementKind
+} from '@/features/productions/create-initial-element';
 
 import {
   canInsertMediaAsset,
@@ -46,6 +49,14 @@ import {
 } from '../editor-element-update';
 
 import { EditorCanvas } from './editor-canvas';
+
+import {
+  hasTextLayoutChanged,
+  measureInitialTextSize,
+  measureNaturalTextWidth,
+  measureTextHeight,
+  usesNaturalTextWidth
+} from './editor-text-layout';
 import { EditorLayersPanel } from './editor-layers-panel';
 import { EditorPropertiesPanel } from './editor-properties-panel';
 import { EditorResourcePanel } from './editor-resource-panel';
@@ -320,10 +331,25 @@ export function EditorWorkspace({
       return;
     }
 
+    const elementId = crypto.randomUUID();
+
+    const element = createInitialElement(
+      composition.canvas,
+      kind,
+      elementId,
+      elements.map((item) => item.name)
+    );
+
+    const textSize =
+      element.type === 'TEXT'
+        ? measureInitialTextSize(element, composition.canvas.width)
+        : null;
+
     dispatch({
       type: 'add-element',
-      elementId: crypto.randomUUID(),
-      kind
+      elementId,
+      kind,
+      ...(textSize ? { textSize } : {})
     });
   }
 
@@ -502,19 +528,60 @@ export function EditorWorkspace({
   function updateElement(elementId: string, changes: ElementUpdate): boolean {
     const element = elements.find((candidate) => candidate.id === elementId);
 
-    if (
-      !canModifyComposition ||
-      !element ||
-      !applyElementUpdate(element, changes)
-    ) {
+    if (!canModifyComposition || !element) {
       return false;
+    }
+
+    const updated = applyElementUpdate(element, changes);
+
+    if (!updated) {
+      return false;
+    }
+
+    let finalChanges: ElementUpdate = changes;
+
+    if (
+      element.type === 'TEXT' &&
+      updated.type === 'TEXT' &&
+      changes.type === 'TEXT' &&
+      changes.transform?.height === undefined &&
+      hasTextLayoutChanged(element, updated)
+    ) {
+      let width = updated.transform.width;
+
+      if (
+        changes.transform?.width === undefined &&
+        usesNaturalTextWidth(element, composition.canvas.width)
+      ) {
+        width =
+          measureNaturalTextWidth(updated, composition.canvas.width) ?? width;
+      }
+
+      const height = measureTextHeight({
+        ...updated,
+        transform: {
+          ...updated.transform,
+          width
+        }
+      });
+
+      if (height !== null) {
+        finalChanges = {
+          ...changes,
+          transform: {
+            ...changes.transform,
+            width,
+            height
+          }
+        };
+      }
     }
 
     dispatch({
       type: 'update-element',
       containerId: activeContainer.id,
       elementId,
-      changes
+      changes: finalChanges
     });
 
     return true;

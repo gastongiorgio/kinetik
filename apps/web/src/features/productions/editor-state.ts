@@ -61,6 +61,10 @@ export type EditorAction =
       type: 'add-element';
       elementId: string;
       kind: InitialElementKind;
+      textSize?: {
+        width: number;
+        height: number;
+      };
     }
   | {
       type: 'add-container';
@@ -544,6 +548,21 @@ export function editorReducer(
         action.elementId,
         activeContainer.layers.map((layer) => layer.element.name)
       );
+
+      if (element.type === 'TEXT' && action.textSize) {
+        const { width, height } = action.textSize;
+
+        return appendElement(state, {
+          ...element,
+          transform: {
+            ...element.transform,
+            width,
+            height,
+            x: (state.composition.canvas.width - width) / 2,
+            y: (state.composition.canvas.height - height) / 2
+          }
+        });
+      }
 
       return appendElement(state, element);
     }
