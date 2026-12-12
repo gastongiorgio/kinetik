@@ -13,6 +13,8 @@ import {
 
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
+import { EDITOR_MEDIA_DRAG_TYPE } from './editor-media-drag';
+
 interface EditorResourcePanelProps {
   assets: readonly MediaAsset[];
   loading: boolean;
@@ -20,6 +22,8 @@ interface EditorResourcePanelProps {
   onRetry: () => void;
   getInsertionBlockReason: (asset: MediaAsset) => string | null;
   onInsertAsset: (assetId: string) => void;
+  onStartMediaDrag: (assetId: string) => void;
+  onEndMediaDrag: () => void;
 }
 
 type ResourceFilter = 'ALL' | MediaType;
@@ -61,11 +65,15 @@ const scopeLabels = {
 function ResourceItem({
   asset,
   blockReason,
-  onInsert
+  onInsert,
+  onStartDrag,
+  onEndDrag
 }: {
   asset: MediaAsset;
   blockReason: string | null;
   onInsert: () => void;
+  onStartDrag: () => void;
+  onEndDrag: () => void;
 }) {
   const [previewFailed, setPreviewFailed] = useState(false);
 
@@ -79,10 +87,23 @@ function ResourceItem({
       <button
         type="button"
         disabled={!canInsert}
+        draggable={canInsert}
+        onDragStart={(event) => {
+          if (!canInsert) {
+            event.preventDefault();
+            return;
+          }
+
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData(EDITOR_MEDIA_DRAG_TYPE, asset.id);
+
+          onStartDrag();
+        }}
+        onDragEnd={onEndDrag}
         aria-label={`Agregar al lienzo: ${asset.name}`}
-        title={blockReason ?? `Agregar al lienzo: ${asset.name}`}
+        title={blockReason ?? `Hacé clic o arrastrá al lienzo: ${asset.name}`}
         onClick={onInsert}
-        className="group block h-full w-full min-w-0 rounded-lg text-left transition-colors enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+        className="group block h-full w-full min-w-0 rounded-lg text-left transition-colors enabled:cursor-grab enabled:active:cursor-grabbing enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
       >
         <span className="relative flex aspect-4/3 items-center justify-center overflow-hidden bg-canvas">
           {available && mediaType === 'IMAGE' && !previewFailed ? (
@@ -143,7 +164,9 @@ export function EditorResourcePanel({
   failed,
   onRetry,
   getInsertionBlockReason,
-  onInsertAsset
+  onInsertAsset,
+  onStartMediaDrag,
+  onEndMediaDrag
 }: EditorResourcePanelProps) {
   const [filter, setFilter] = useState<ResourceFilter>('ALL');
 
@@ -239,6 +262,8 @@ export function EditorResourcePanel({
                 asset={asset}
                 blockReason={getInsertionBlockReason(asset)}
                 onInsert={() => onInsertAsset(asset.id)}
+                onStartDrag={() => onStartMediaDrag(asset.id)}
+                onEndDrag={onEndMediaDrag}
               />
             ))}
           </ul>

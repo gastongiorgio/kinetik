@@ -6,6 +6,11 @@ import type {
   MediaAsset
 } from '@kinetik/contracts';
 
+export interface MediaInsertionPoint {
+  x: number;
+  y: number;
+}
+
 interface MediaInsertion {
   element: CompositionImageElement | CompositionVideoElement;
   resources: CompositionResourceReference[];
@@ -75,11 +80,24 @@ export function createMediaInsertion(
   asset: MediaAsset,
   elementId: string,
   resourceId: string,
-  existingNames: readonly string[]
+  existingNames: readonly string[],
+  point?: MediaInsertionPoint
 ): MediaInsertion | null {
   const metadata = asset.file.metadata;
 
   if (metadata.mediaType === 'AUDIO') {
+    return null;
+  }
+
+  if (
+    point &&
+    (!Number.isFinite(point.x) ||
+      !Number.isFinite(point.y) ||
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x > composition.canvas.width ||
+      point.y > composition.canvas.height)
+  ) {
     return null;
   }
 
@@ -127,8 +145,20 @@ export function createMediaInsertion(
     id: elementId,
     name: getElementName(asset.name, existingNames),
     transform: {
-      x: (composition.canvas.width - width) / 2,
-      y: (composition.canvas.height - height) / 2,
+      x: Math.max(
+        0,
+        Math.min(
+          composition.canvas.width - width,
+          (point?.x ?? composition.canvas.width / 2) - width / 2
+        )
+      ),
+      y: Math.max(
+        0,
+        Math.min(
+          composition.canvas.height - height,
+          (point?.y ?? composition.canvas.height / 2) - height / 2
+        )
+      ),
       width,
       height,
       rotation: 0

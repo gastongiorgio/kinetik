@@ -17,7 +17,8 @@ import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
 import {
   canInsertMediaAsset,
-  createMediaInsertion
+  createMediaInsertion,
+  type MediaInsertionPoint
 } from './create-media-insertion';
 
 import {
@@ -43,6 +44,7 @@ export type EditorAction =
       projectId: string;
       elementId: string;
       resourceId: string;
+      point?: MediaInsertionPoint;
     }
   | {
       type: 'add-element';
@@ -488,7 +490,8 @@ export function editorReducer(
         asset.data,
         action.elementId,
         action.resourceId,
-        activeContainer.layers.map((layer) => layer.element.name)
+        activeContainer.layers.map((layer) => layer.element.name),
+        action.point
       );
 
       if (!insertion) {

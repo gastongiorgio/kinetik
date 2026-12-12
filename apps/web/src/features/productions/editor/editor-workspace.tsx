@@ -35,7 +35,10 @@ import {
 
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
-import { canInsertMediaAsset } from '@/features/productions/create-media-insertion';
+import {
+  canInsertMediaAsset,
+  type MediaInsertionPoint
+} from '@/features/productions/create-media-insertion';
 
 import { EditorCanvas } from './editor-canvas';
 import { EditorLayersPanel } from './editor-layers-panel';
@@ -111,6 +114,11 @@ export function EditorWorkspace({
   const [previewBackground, setPreviewBackground] = useState<string | null>(
     null
   );
+
+  const [mediaDrag, setMediaDrag] = useState<{
+    assetId: string;
+    containerId: string;
+  } | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -339,7 +347,45 @@ export function EditorWorkspace({
     return null;
   }
 
-  function addMediaAsset(assetId: string) {
+  const draggedAsset = mediaDrag
+    ? assets.find((item) => item.id === mediaDrag.assetId)
+    : undefined;
+
+  const draggedAssetId =
+    mediaDrag &&
+    mediaDrag.containerId === activeContainer.id &&
+    draggedAsset &&
+    getInsertionBlockReason(draggedAsset) === null
+      ? draggedAsset.id
+      : null;
+
+  function startMediaDrag(assetId: string) {
+    const asset = assets.find((item) => item.id === assetId);
+
+    if (!asset || getInsertionBlockReason(asset) !== null) {
+      return;
+    }
+
+    setMediaDrag({
+      assetId,
+      containerId: activeContainer.id
+    });
+  }
+
+  function endMediaDrag() {
+    setMediaDrag(null);
+  }
+
+  function dropMediaAsset(assetId: string, point: MediaInsertionPoint) {
+    if (assetId !== draggedAssetId) {
+      return;
+    }
+
+    endMediaDrag();
+    addMediaAsset(assetId, point);
+  }
+
+  function addMediaAsset(assetId: string, point?: MediaInsertionPoint) {
     const asset = assets.find((item) => item.id === assetId);
 
     if (!asset || getInsertionBlockReason(asset) !== null) {
@@ -351,7 +397,8 @@ export function EditorWorkspace({
       asset,
       projectId,
       elementId: crypto.randomUUID(),
-      resourceId: crypto.randomUUID()
+      resourceId: crypto.randomUUID(),
+      ...(point ? { point } : {})
     });
   }
 
@@ -412,6 +459,7 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
+    endMediaDrag();
     dispatch({
       type: 'select-container',
       containerId: id
@@ -550,6 +598,8 @@ export function EditorWorkspace({
             onRetry={() => void resources.refetch()}
             getInsertionBlockReason={getInsertionBlockReason}
             onInsertAsset={addMediaAsset}
+            onStartMediaDrag={startMediaDrag}
+            onEndMediaDrag={endMediaDrag}
           />
         </div>
 
@@ -562,6 +612,8 @@ export function EditorWorkspace({
             onSelectElement={selectElement}
             canEdit={canModifyComposition}
             onAddElement={addElement}
+            draggedAssetId={draggedAssetId}
+            onDropAsset={dropMediaAsset}
           />
         </div>
 

@@ -94,6 +94,94 @@ const audio: MediaAsset = {
 };
 
 describe('editor media insertion', () => {
+  it('places the element around the requested insertion point', () => {
+    const state = createState('STATIC');
+
+    const next = editorReducer(state, {
+      type: 'add-media-element',
+      asset,
+      projectId,
+      elementId,
+      resourceId,
+      point: { x: 540, y: 700 }
+    });
+
+    const element = getSelectedElement(next);
+
+    if (!element) {
+      throw new Error('Expected an inserted element');
+    }
+
+    expect(element.transform.x + element.transform.width / 2).toBeCloseTo(540);
+
+    expect(element.transform.y + element.transform.height / 2).toBeCloseTo(700);
+  });
+
+  it.each(['top-left', 'bottom-right'] as const)(
+    'keeps the inserted element within the %s canvas corner',
+    (corner) => {
+      const state = createState('STATIC');
+      const canvas = state.composition.canvas;
+
+      const point =
+        corner === 'top-left'
+          ? { x: 0, y: 0 }
+          : { x: canvas.width, y: canvas.height };
+
+      const next = editorReducer(state, {
+        type: 'add-media-element',
+        asset,
+        projectId,
+        elementId,
+        resourceId,
+        point
+      });
+
+      const element = getSelectedElement(next);
+
+      if (!element) {
+        throw new Error('Expected an inserted element');
+      }
+
+      const { x, y, width, height } = element.transform;
+
+      if (corner === 'top-left') {
+        expect(x).toBe(0);
+        expect(y).toBe(0);
+      } else {
+        expect(x + width).toBeCloseTo(canvas.width);
+        expect(y + height).toBeCloseTo(canvas.height);
+      }
+
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+    }
+  );
+
+  it('rejects invalid insertion points without changing state', () => {
+    const state = createState('STATIC');
+
+    for (const point of [
+      { x: Number.NaN, y: 0 },
+      { x: 0, y: Number.POSITIVE_INFINITY },
+      { x: -1, y: 0 },
+      { x: 0, y: -1 },
+      { x: state.composition.canvas.width + 1, y: 0 },
+      { x: 0, y: state.composition.canvas.height + 1 }
+    ]) {
+      expect(
+        editorReducer(state, {
+          type: 'add-media-element',
+          asset,
+          projectId,
+          elementId,
+          resourceId,
+          point
+        })
+      ).toBe(state);
+    }
+  });
+
   it.each(['STATIC', 'TEMPORAL'] as const)(
     'inserts an image preserving its aspect ratio in %s mode',
     (mode) => {

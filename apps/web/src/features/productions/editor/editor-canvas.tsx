@@ -7,6 +7,13 @@ import type { InitialElementKind } from '@/features/productions/create-initial-e
 
 import { EditorInsertionTools } from './editor-insertion-tools';
 
+import type { MediaInsertionPoint } from '../create-media-insertion';
+
+import {
+  EDITOR_MEDIA_DRAG_TYPE,
+  getCanvasDropPoint
+} from './editor-media-drag';
+
 import type {
   CompositionDocument,
   CompositionTemporalElement,
@@ -28,6 +35,8 @@ interface EditorCanvasProps {
   onSelectElement: (id: string | null) => void;
   canEdit: boolean;
   onAddElement: (kind: InitialElementKind) => void;
+  draggedAssetId: string | null;
+  onDropAsset: (assetId: string, point: MediaInsertionPoint) => void;
 }
 
 function canvasUnit(value: number, canvasWidth: number): string {
@@ -226,7 +235,9 @@ export function EditorCanvas({
   assets,
   onSelectElement,
   canEdit,
-  onAddElement
+  onAddElement,
+  draggedAssetId,
+  onDropAsset
 }: EditorCanvasProps) {
   const { width, height, backgroundColor } = composition.canvas;
 
@@ -272,6 +283,46 @@ export function EditorCanvas({
               data-testid="composition-canvas"
               className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
               style={canvasStyle}
+              onDragOver={(event) => {
+                if (
+                  !canEdit ||
+                  !draggedAssetId ||
+                  !event.dataTransfer.types.includes(EDITOR_MEDIA_DRAG_TYPE)
+                ) {
+                  return;
+                }
+
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'copy';
+              }}
+              onDrop={(event) => {
+                if (
+                  !event.dataTransfer.types.includes(EDITOR_MEDIA_DRAG_TYPE)
+                ) {
+                  return;
+                }
+
+                event.preventDefault();
+
+                const assetId = event.dataTransfer.getData(
+                  EDITOR_MEDIA_DRAG_TYPE
+                );
+
+                if (!canEdit || !draggedAssetId || assetId !== draggedAssetId) {
+                  return;
+                }
+
+                const point = getCanvasDropPoint(
+                  event.currentTarget.getBoundingClientRect(),
+                  composition.canvas,
+                  event.clientX,
+                  event.clientY
+                );
+
+                if (point) {
+                  onDropAsset(assetId, point);
+                }
+              }}
             >
               <button
                 type="button"
@@ -327,6 +378,17 @@ export function EditorCanvas({
                     </button>
                   );
                 })}
+
+              {canEdit && draggedAssetId && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 border-2 border-dashed border-primary bg-primary/5"
+                >
+                  <span className="absolute top-2 left-1/2 max-w-[90%] -translate-x-1/2 rounded-md bg-card px-2 py-1 text-center text-xs text-foreground shadow-sm">
+                    Soltá el recurso en el lienzo
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 

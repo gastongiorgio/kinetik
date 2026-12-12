@@ -31,6 +31,8 @@ import {
 
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 
+import { EDITOR_MEDIA_DRAG_TYPE } from '@/features/productions/editor/editor-media-drag';
+
 import { apiClient } from '@/lib/api/client';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
@@ -2665,6 +2667,230 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText(videoAsset.name)).toBeInTheDocument();
   });
 
+  function createMediaTransfer(assetId: string) {
+    return {
+      types: [EDITOR_MEDIA_DRAG_TYPE],
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn(),
+      getData: vi.fn(() => assetId)
+    };
+  }
+
+  function dropAt(
+    target: HTMLElement,
+    dataTransfer: ReturnType<typeof createMediaTransfer>,
+    clientX: number,
+    clientY: number
+  ) {
+    const event = new MouseEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      clientX,
+      clientY
+    });
+
+    Object.defineProperty(event, 'dataTransfer', {
+      value: dataTransfer
+    });
+
+    fireEvent(target, event);
+  }
+
+  it.each([50, 100])(
+    'inserts a dragged image at the same canvas position at %i percent zoom',
+    async (zoom) => {
+      renderWorkspace();
+
+      const source = await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      });
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      fireEvent.change(
+        screen.getByRole('slider', { name: 'Zoom del lienzo' }),
+        { target: { value: String(zoom) } }
+      );
+
+      const scale = zoom / 50;
+
+      const bounds = new DOMRect(100, 50, 200 * scale, 250 * scale);
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(bounds);
+
+      const transfer = createMediaTransfer(imageAsset.id);
+
+      expect(source).toHaveAttribute('draggable', 'true');
+
+      fireEvent.dragStart(source, {
+        dataTransfer: transfer
+      });
+
+      expect(transfer.setData).toHaveBeenCalledWith(
+        EDITOR_MEDIA_DRAG_TYPE,
+        imageAsset.id
+      );
+
+      expect(transfer.effectAllowed).toBe('copy');
+
+      expect(
+        screen.getByText('Soltá el recurso en el lienzo')
+      ).toBeInTheDocument();
+
+      fireEvent.dragOver(canvas, {
+        dataTransfer: transfer
+      });
+
+      expect(transfer.dropEffect).toBe('copy');
+
+      dropAt(
+        canvas,
+        transfer,
+        bounds.left + bounds.width * 0.4,
+        bounds.top + bounds.height * 0.6
+      );
+
+      fireEvent.dragEnd(source, {
+        dataTransfer: transfer
+      });
+
+      const inserted = within(canvas).getByRole('button', {
+        name: `Seleccionar en lienzo: ${imageAsset.name}`
+      });
+
+      expect(inserted).toHaveAttribute('aria-pressed', 'true');
+
+      expect(parseFloat(inserted.style.left)).toBeCloseTo((112 / 1080) * 100);
+
+      expect(parseFloat(inserted.style.top)).toBeCloseTo((570 / 1350) * 100);
+
+      expect(
+        within(screen.getByRole('region', { name: 'Capas' })).getByRole(
+          'button',
+          { name: imageAsset.name }
+        )
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      expect(
+        screen.queryByText('Soltá el recurso en el lienzo')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('inserts a dragged video into a temporal composition', async () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const source = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${videoAsset.name}`
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 480)
+    );
+
+    const transfer = createMediaTransfer(videoAsset.id);
+
+    fireEvent.dragStart(source, {
+      dataTransfer: transfer
+    });
+
+    dropAt(canvas, transfer, 101, 51);
+
+    fireEvent.dragEnd(source, {
+      dataTransfer: transfer
+    });
+
+    const inserted = within(canvas).getByRole('button', {
+      name: `Seleccionar en lienzo: ${videoAsset.name}`
+    });
+
+    expect(inserted.style.left).toBe('0%');
+    expect(inserted.style.top).toBe('0%');
+
+    expect(inserted.querySelector('video')).toHaveAttribute(
+      'src',
+      getMediaAssetContentUrl(videoAsset.id)
+    );
+  });
+
+  it('cancels media dragging without inserting an element', async () => {
+    renderWorkspace();
+
+    const source = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    const transfer = createMediaTransfer(imageAsset.id);
+
+    fireEvent.dragStart(source, {
+      dataTransfer: transfer
+    });
+
+    fireEvent.dragEnd(source, {
+      dataTransfer: transfer
+    });
+
+    expect(
+      screen.queryByText('Soltá el recurso en el lienzo')
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${imageAsset.name}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('rejects drops outside the canvas and without an active drag', async () => {
+    renderWorkspace();
+
+    const source = await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 200, 250)
+    );
+
+    const transfer = createMediaTransfer(imageAsset.id);
+
+    dropAt(canvas, transfer, 200, 150);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    fireEvent.dragStart(source, {
+      dataTransfer: transfer
+    });
+
+    dropAt(canvas, transfer, 99, 150);
+
+    fireEvent.dragEnd(source, {
+      dataTransfer: transfer
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${imageAsset.name}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('inserts an image into the active page and selects its layer', async () => {
     const user = userEvent.setup();
 
@@ -2813,6 +3039,9 @@ describe('EditorWorkspace', () => {
 
     expect(audio).toBeDisabled();
     expect(video).toBeDisabled();
+
+    expect(audio).toHaveAttribute('draggable', 'false');
+    expect(video).toHaveAttribute('draggable', 'false');
 
     expect(screen.getByText('Audio: próxima etapa')).toBeInTheDocument();
 
