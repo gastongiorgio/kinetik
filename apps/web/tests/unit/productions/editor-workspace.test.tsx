@@ -1604,6 +1604,151 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.recentColors.v1');
   });
 
+  it('allows selecting another color from pure black using the color wheel', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Editar color de fondo'
+      })
+    );
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de fondo'
+    });
+
+    const hex = within(picker).getByRole('textbox', {
+      name: 'Hexadecimal'
+    });
+
+    const brightness = within(picker).getByRole('slider', {
+      name: 'Brillo'
+    });
+
+    fireEvent.change(hex, {
+      target: { value: '#000000' }
+    });
+
+    expect(hex).toHaveValue('#000000');
+    expect(brightness).toHaveValue('0');
+
+    fireEvent.keyDown(
+      within(picker).getByRole('button', {
+        name: 'Rueda cromática'
+      }),
+      {
+        key: 'ArrowUp',
+        shiftKey: true
+      }
+    );
+
+    expect(hex).not.toHaveValue('#000000');
+    expect(brightness).toHaveValue('100');
+
+    await user.click(
+      within(picker).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps only six recent colors and moves reused colors to the front', async () => {
+    const user = userEvent.setup();
+    const storageKey = 'kinetik.recentColors.v1';
+
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify([
+        '#111111',
+        '#222222',
+        '#333333',
+        '#444444',
+        '#555555',
+        '#666666',
+        '#777777'
+      ])
+    );
+
+    try {
+      renderWorkspace();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Editar color de fondo'
+        })
+      );
+
+      let picker = await screen.findByRole('dialog', {
+        name: 'Editar color de fondo'
+      });
+
+      expect(
+        within(picker).getAllByRole('button', {
+          name: /^Usar color /
+        })
+      ).toHaveLength(6);
+
+      fireEvent.change(
+        within(picker).getByRole('textbox', {
+          name: 'Hexadecimal'
+        }),
+        { target: { value: '#ABCDEF' } }
+      );
+
+      await user.click(
+        within(picker).getByRole('button', {
+          name: 'Confirmar'
+        })
+      );
+
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual([
+        '#ABCDEF',
+        '#111111',
+        '#222222',
+        '#333333',
+        '#444444',
+        '#555555'
+      ]);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Editar color de fondo'
+        })
+      );
+
+      picker = await screen.findByRole('dialog', {
+        name: 'Editar color de fondo'
+      });
+
+      await user.click(
+        within(picker).getByRole('button', {
+          name: 'Usar color #333333'
+        })
+      );
+
+      await user.click(
+        within(picker).getByRole('button', {
+          name: 'Confirmar'
+        })
+      );
+
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual([
+        '#333333',
+        '#ABCDEF',
+        '#111111',
+        '#222222',
+        '#444444',
+        '#555555'
+      ]);
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+
   it('supports brightness and keyboard color-wheel adjustments', async () => {
     const user = userEvent.setup();
 
@@ -2778,6 +2923,290 @@ describe('EditorWorkspace', () => {
         name: 'Opacidad (%)'
       })
     ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  function getShapeSurface(name = 'Rectángulo') {
+    return screen.getByRole('button', {
+      name: `Seleccionar en lienzo: ${name}`
+    }).firstElementChild?.firstElementChild as HTMLElement;
+  }
+
+  it('previews cancels and confirms shape fill colors', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    const originalColor = getShapeSurface().style.backgroundColor;
+
+    await user.click(screen.getByRole('button', { name: 'Color de relleno' }));
+
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Color de relleno'
+    });
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      { target: { value: '#FF0000' } }
+    );
+
+    expect(getShapeSurface().style.backgroundColor).toBe('rgb(255, 0, 0)');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    expect(getShapeSurface().style.backgroundColor).toBe(originalColor);
+
+    await user.click(screen.getByRole('button', { name: 'Color de relleno' }));
+
+    dialog = await screen.findByRole('dialog', {
+      name: 'Color de relleno'
+    });
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      { target: { value: '#00FF00' } }
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+
+    expect(getShapeSurface().style.backgroundColor).toBe('rgb(0, 255, 0)');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('removes shape fill without deleting the element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    await user.click(screen.getByRole('button', { name: 'Color de relleno' }));
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Sin relleno' })
+    );
+
+    expect(getShapeSurface().style.backgroundColor).toBe('transparent');
+
+    expect(screen.getByRole('button', { name: 'Rectángulo' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('adds edits and removes a shape stroke', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    await user.click(screen.getByRole('button', { name: 'Trazo' }));
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Agregar trazo' })
+    );
+
+    expect(getShapeSurface().style.borderStyle).toBe('solid');
+
+    const width = screen.getByRole('textbox', {
+      name: 'Grosor del trazo'
+    });
+
+    expect(width).toHaveValue('4');
+
+    await user.clear(width);
+    await user.type(width, '12');
+    await user.keyboard('{Enter}');
+
+    expect(width).toHaveValue('12');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cambiar color del trazo'
+      })
+    );
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Trazo de la forma'
+    });
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      { target: { value: '#FF0000' } }
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+
+    expect(getShapeSurface().style.borderColor).toBe('rgb(255, 0, 0)');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Grosor del trazo'
+      })
+    ).toHaveValue('12');
+
+    await user.click(screen.getByRole('button', { name: 'Quitar trazo' }));
+
+    expect(getShapeSurface().style.borderStyle).toBe('none');
+  });
+
+  it('supports bounded rectangle corner rounding', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    await user.click(screen.getByRole('button', { name: 'Esquinas' }));
+
+    const input = await screen.findByRole('textbox', {
+      name: 'Redondeo'
+    });
+
+    await user.clear(input);
+    await user.type(input, '24');
+    await user.keyboard('{Enter}');
+
+    expect(input).toHaveValue('24');
+
+    await user.clear(input);
+    await user.type(input, '500');
+    await user.keyboard('{Enter}');
+
+    expect(input).toHaveValue('24');
+
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+
+    expect(screen.getByText('Valor fuera del rango permitido.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Listo' }));
+
+    await user.click(screen.getByRole('button', { name: 'Esquinas' }));
+
+    expect(
+      await screen.findByRole('textbox', { name: 'Redondeo' })
+    ).toHaveValue('24');
+  });
+
+  it('discards shape previews and keeps contextual tools unique across selections', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const originalColor = getShapeSurface().style.backgroundColor;
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    await user.click(screen.getByRole('button', { name: 'Color de relleno' }));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Color de relleno'
+    });
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Hexadecimal'
+      }),
+      { target: { value: '#FF0000' } }
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    expect(getShapeSurface().style.backgroundColor).toBe(originalColor);
+
+    expect(
+      screen.queryByRole('button', { name: 'Color de relleno' })
+    ).not.toBeInTheDocument();
+
+    for (let index = 0; index < 3; index += 1) {
+      await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Color de relleno'
+        })
+      ).toHaveLength(1);
+
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Trazo'
+        })
+      ).toHaveLength(1);
+
+      expect(screen.getAllByRole('button', { name: 'Esquinas' })).toHaveLength(
+        1
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Título' }));
+    }
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('offers fill and stroke but not corner rounding for ellipses', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                element: {
+                  ...shape,
+                  properties: {
+                    shape: 'ELLIPSE',
+                    fillColor: '#336699',
+                    stroke: null
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Color de relleno' })
+    ).toBeEnabled();
+
+    expect(screen.getByRole('button', { name: 'Trazo' })).toBeEnabled();
+
+    expect(
+      screen.queryByRole('button', { name: 'Esquinas' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('prevents shape appearance changes in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    for (const name of ['Color de relleno', 'Trazo', 'Esquinas']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });

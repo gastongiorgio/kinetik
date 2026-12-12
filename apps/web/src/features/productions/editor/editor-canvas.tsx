@@ -9,7 +9,10 @@ import { EditorInsertionTools } from './editor-insertion-tools';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
 
-import type { ElementUpdate } from '../editor-element-update';
+import {
+  applyElementUpdate,
+  type ElementUpdate
+} from '../editor-element-update';
 
 import type { MediaInsertionPoint } from '../create-media-insertion';
 
@@ -257,6 +260,18 @@ export function EditorCanvas({
 
   const [zoom, setZoom] = useState(FIT_ZOOM);
 
+  const [elementPreview, setElementPreview] = useState<{
+    elementId: string;
+    changes: ElementUpdate;
+  } | null>(null);
+
+  if (
+    elementPreview &&
+    (!canEdit || elementPreview.elementId !== selectedElementId)
+  ) {
+    setElementPreview(null);
+  }
+
   const selectedElement = elements.find(
     (element) => element.id === selectedElementId
   );
@@ -301,6 +316,16 @@ export function EditorCanvas({
               element={selectedElement}
               canEdit={canEdit}
               onUpdateElement={onUpdateElement}
+              onPreviewElement={(changes) => {
+                setElementPreview(
+                  changes && canEdit
+                    ? {
+                        elementId: selectedElement.id,
+                        changes
+                      }
+                    : null
+                );
+              }}
               propertiesOpen={propertiesOpen}
               positionOpen={positionOpen}
               onTogglePosition={onTogglePosition}
@@ -364,6 +389,14 @@ export function EditorCanvas({
               {elements
                 .filter((element) => element.visible)
                 .map((element) => {
+                  const previewElement =
+                    canEdit &&
+                    elementPreview?.elementId === element.id &&
+                    selectedElementId === element.id
+                      ? (applyElementUpdate(element, elementPreview.changes) ??
+                        element)
+                      : element;
+
                   const transform = element.transform;
 
                   const selected = selectedElementId === element.id;
@@ -393,7 +426,7 @@ export function EditorCanvas({
                         }}
                       >
                         <ElementContent
-                          element={element}
+                          element={previewElement}
                           composition={composition}
                           assets={assets}
                         />

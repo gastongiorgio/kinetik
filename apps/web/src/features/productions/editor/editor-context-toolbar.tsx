@@ -17,6 +17,7 @@ import { Popover } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 
 import { EditorOpacityControl } from './editor-opacity-control';
+import { EditorShapeTools } from './editor-shape-tools';
 
 import type { ElementUpdate } from '../editor-element-update';
 
@@ -24,6 +25,7 @@ interface EditorContextToolbarProps {
   element: CompositionTemporalElement;
   canEdit: boolean;
   onUpdateElement: (changes: ElementUpdate) => boolean;
+  onPreviewElement: (changes: ElementUpdate | null) => void;
   propertiesOpen: boolean;
   positionOpen: boolean;
   onTogglePosition: () => void;
@@ -35,6 +37,7 @@ export function EditorContextToolbar({
   element,
   canEdit,
   onUpdateElement,
+  onPreviewElement,
   propertiesOpen,
   positionOpen,
   onTogglePosition,
@@ -68,6 +71,19 @@ export function EditorContextToolbar({
         </span>
 
         <span aria-hidden="true" className="h-5 w-px bg-border" />
+
+        {element.type === 'SHAPE' && (
+          <>
+            <EditorShapeTools
+              element={element}
+              canEdit={canEdit}
+              onUpdate={onUpdateElement}
+              onPreview={onPreviewElement}
+            />
+
+            <span aria-hidden="true" className="h-5 w-px bg-border" />
+          </>
+        )}
 
         <EditorOpacityControl
           elementId={element.id}
