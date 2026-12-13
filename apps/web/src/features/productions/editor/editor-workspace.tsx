@@ -4,9 +4,14 @@ import {
   useState,
   type CSSProperties,
   type Dispatch,
+  type KeyboardEvent,
   type ReactNode
 } from 'react';
-import { compositionCanvasSchema, type MediaAsset } from '@kinetik/contracts';
+import {
+  compositionCanvasSchema,
+  type CompositionTransform,
+  type MediaAsset
+} from '@kinetik/contracts';
 import {
   CheckCircle2,
   CircleAlert,
@@ -56,6 +61,8 @@ import {
 
 import { EditorCanvas } from './editor-canvas';
 
+import { getElementDragPosition } from './editor-element-drag';
+
 import {
   hasTextLayoutChanged,
   measureInitialTextSize,
@@ -73,6 +80,10 @@ const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 const MIN_STRUCTURE_HEIGHT = 144;
 const MAX_STRUCTURE_HEIGHT = 360;
 const STRUCTURE_RESIZE_STEP = 16;
+
+const KEYBOARD_MOVE_STEP = 1;
+const KEYBOARD_FAST_MOVE_STEP = 10;
+const KEYBOARD_POSITION_EPSILON = 0.000001;
 
 function clampStructureHeight(height: number, max: number) {
   return Math.min(max, Math.max(MIN_STRUCTURE_HEIGHT, Math.round(height)));
@@ -132,6 +143,11 @@ export function EditorWorkspace({
   });
 
   const assets = resources.data ?? [];
+
+  const [geometryPreview, setGeometryPreview] = useState<{
+    elementId: string;
+    transform: CompositionTransform;
+  } | null>(null);
 
   const failures = [...queryFailures];
 
@@ -254,6 +270,21 @@ export function EditorWorkspace({
 
   const pendingChanges = hasUnsavedChanges(state);
   const canModifyComposition = canEdit && !save?.pending;
+
+  const activeGeometryPreview =
+    canModifyComposition &&
+    selectedElement &&
+    geometryPreview?.elementId === selectedElement.id
+      ? geometryPreview.transform
+      : null;
+
+  const displayedSelectedElement =
+    selectedElement && activeGeometryPreview
+      ? {
+          ...selectedElement,
+          transform: activeGeometryPreview
+        }
+      : selectedElement;
 
   const saveStatus = save?.pending
     ? {
@@ -545,7 +576,11 @@ export function EditorWorkspace({
     );
   }
 
-  function updateElement(elementId: string, changes: ElementUpdate): boolean {
+  function updateElement(
+    elementId: string,
+    changes: ElementUpdate,
+    constrainGeometry = false
+  ): boolean {
     const element = elements.find((candidate) => candidate.id === elementId);
 
     if (!canModifyComposition || !element) {
@@ -613,6 +648,64 @@ export function EditorWorkspace({
       }
     }
 
+    if (constrainGeometry && finalChanges.transform) {
+      const candidate = applyElementUpdate(element, finalChanges);
+
+      if (!candidate) {
+        return false;
+      }
+
+      const initial = element.transform;
+      const requested = candidate.transform;
+
+      const geometryChanged =
+        initial.x !== requested.x ||
+        initial.y !== requested.y ||
+        initial.width !== requested.width ||
+        initial.height !== requested.height ||
+        initial.rotation !== requested.rotation;
+
+      if (geometryChanged) {
+        const ellipse =
+          candidate.type === 'SHAPE' &&
+          candidate.properties.shape === 'ELLIPSE';
+
+        const position = getElementDragPosition(
+          requested,
+          composition.canvas,
+          { x: 0, y: 0 },
+          ellipse
+        );
+
+        if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+          return false;
+        }
+
+        const x =
+          Math.abs(position.x - requested.x) < KEYBOARD_POSITION_EPSILON
+            ? requested.x
+            : position.x;
+
+        const y =
+          Math.abs(position.y - requested.y) < KEYBOARD_POSITION_EPSILON
+            ? requested.y
+            : position.y;
+
+        finalChanges = {
+          ...finalChanges,
+          transform: {
+            ...finalChanges.transform,
+            x,
+            y
+          }
+        };
+
+        if (!applyElementUpdate(element, finalChanges)) {
+          return false;
+        }
+      }
+    }
+
     dispatch({
       type: 'update-element',
       containerId: activeContainer.id,
@@ -629,6 +722,127 @@ export function EditorWorkspace({
     );
   }
 
+  function updateSelectedElementPosition(changes: ElementUpdate): boolean {
+    if (!selectedElement || activeGeometryPreview) {
+      return false;
+    }
+
+    return updateElement(selectedElement.id, changes, true);
+  }
+
+  function handleElementKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !selectedElement
+    ) {
+      return;
+    }
+
+    const target = event.target;
+
+    // Aceptar teclas solamente desde el boton que representa
+    // el elemento seleccionado, en el lienzo o en las capas.
+
+    if (
+      !(target instanceof HTMLButtonElement) ||
+      target.dataset.editorElementSelection !== selectedElement.id
+    ) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+
+      selectElement(null);
+      return;
+    }
+
+    if (
+      !canModifyComposition ||
+      !selectedElement.visible ||
+      activeGeometryPreview
+    ) {
+      return;
+    }
+
+    const step = event.shiftKey ? KEYBOARD_FAST_MOVE_STEP : KEYBOARD_MOVE_STEP;
+
+    let x = 0;
+    let y = 0;
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        x = -step;
+        break;
+
+      case 'ArrowRight':
+        x = step;
+        break;
+
+      case 'ArrowUp':
+        y = -step;
+        break;
+
+      case 'ArrowDown':
+        y = step;
+        break;
+
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const initial = selectedElement.transform;
+
+    const ellipse =
+      selectedElement.type === 'SHAPE' &&
+      selectedElement.properties.shape === 'ELLIPSE';
+
+    const position = getElementDragPosition(
+      initial,
+      composition.canvas,
+      { x, y },
+      ellipse
+    );
+
+    if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+      return;
+    }
+
+    // Evitar diferencias insignificantes de punto flotante.
+
+    const nextX =
+      Math.abs(position.x - initial.x) < KEYBOARD_POSITION_EPSILON
+        ? initial.x
+        : position.x;
+
+    const nextY =
+      Math.abs(position.y - initial.y) < KEYBOARD_POSITION_EPSILON
+        ? initial.y
+        : position.y;
+
+    // No generar cambios si el elemento ya alcanzo un limite.
+
+    if (nextX === initial.x && nextY === initial.y) {
+      return;
+    }
+
+    updateElement(selectedElement.id, {
+      type: selectedElement.type,
+      transform: {
+        x: nextX,
+        y: nextY
+      }
+    });
+  }
+
   function selectElement(id: string | null) {
     if (id !== state.selectedElementId) {
       setContextPanel(null);
@@ -640,7 +854,10 @@ export function EditorWorkspace({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-0">
+    <div
+      className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-0"
+      onKeyDown={handleElementKeyboard}
+    >
       <EditorQueryNotifications failures={failures} />
 
       <section
@@ -783,6 +1000,7 @@ export function EditorWorkspace({
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
+            onGeometryPreview={setGeometryPreview}
             composition={previewComposition}
             elements={elements}
             selectedElementId={state.selectedElementId}
@@ -804,12 +1022,12 @@ export function EditorWorkspace({
         <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
           <EditorPropertiesPanel
             composition={composition}
-            selectedElement={selectedElement}
+            selectedElement={displayedSelectedElement}
             propertiesOpen={propertiesOpen}
             positionOpen={positionOpen}
-            onUpdateElement={updateSelectedElement}
+            onUpdateElement={updateSelectedElementPosition}
             onCloseProperties={() => setContextPanel(null)}
-            canEdit={canModifyComposition}
+            canEdit={canModifyComposition && !activeGeometryPreview}
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}

@@ -1,4 +1,10 @@
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent
+} from 'react';
 import { Minus, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -86,6 +92,12 @@ interface ElementTransformSession {
 }
 
 interface EditorCanvasProps {
+  onGeometryPreview: (
+    preview: {
+      elementId: string;
+      transform: CompositionTransform;
+    } | null
+  ) => void;
   onUpdateElementById: (elementId: string, changes: ElementUpdate) => boolean;
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
@@ -300,6 +312,7 @@ function ElementContent({
 }
 
 export function EditorCanvas({
+  onGeometryPreview,
   composition,
   elements,
   selectedElementId,
@@ -391,6 +404,56 @@ export function EditorCanvas({
   const selectedElement = elements.find(
     (element) => element.id === selectedElementId
   );
+
+  // Compartir la geometria temporal sin modificar el documento.
+  // El panel recupera los valores definitivos al terminar,
+  // cancelar o invalidar la manipulacion.
+
+  useLayoutEffect(() => {
+    if (!canEdit || (!positionOpen && !propertiesOpen)) {
+      onGeometryPreview(null);
+      return;
+    }
+
+    if (
+      elementTransform &&
+      elementTransform.elementId === selectedElementId &&
+      elementTransform.preview
+    ) {
+      onGeometryPreview({
+        elementId: elementTransform.elementId,
+        transform: elementTransform.preview.element.transform
+      });
+
+      return;
+    }
+
+    if (
+      elementDrag &&
+      elementDrag.elementId === selectedElementId &&
+      elementDrag.position
+    ) {
+      onGeometryPreview({
+        elementId: elementDrag.elementId,
+        transform: {
+          ...elementDrag.initialTransform,
+          ...elementDrag.position
+        }
+      });
+
+      return;
+    }
+
+    onGeometryPreview(null);
+  }, [
+    canEdit,
+    positionOpen,
+    propertiesOpen,
+    selectedElementId,
+    elementTransform,
+    elementDrag,
+    onGeometryPreview
+  ]);
 
   const previewMaxHeight = 520;
 
@@ -1010,6 +1073,7 @@ export function EditorCanvas({
                         type="button"
                         aria-label={`Seleccionar en lienzo: ${element.name}`}
                         aria-pressed={selected}
+                        data-editor-element-selection={element.id}
                         className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
                           canEdit
                             ? dragging
@@ -1035,6 +1099,15 @@ export function EditorCanvas({
                           cancelElementDrag(element.id, event.pointerId)
                         }
                         onKeyDown={(event) => {
+                          if (
+                            (elementDrag || elementTransform) &&
+                            event.key.startsWith('Arrow')
+                          ) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            return;
+                          }
+
                           if (
                             event.key !== 'Escape' ||
                             elementDrag?.elementId !== element.id

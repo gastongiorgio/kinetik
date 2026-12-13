@@ -177,6 +177,7 @@ export function EditorLayerRow({
             variant={selected ? 'default' : 'outline'}
             aria-label={name}
             aria-pressed={selected}
+            data-editor-element-selection={element.id}
             title={name}
             className={`h-7 min-w-0 flex-1 justify-start gap-1.5 ${
               element.visible ? '' : 'opacity-60'

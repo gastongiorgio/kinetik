@@ -184,11 +184,11 @@ function createComposition(): StaticCompositionDocument {
         name: 'Página 1',
         layers: [
           {
-            element: shape
+            element: structuredClone(shape)
           },
           {
             element: {
-              ...shape,
+              ...structuredClone(shape),
               id: hiddenShapeId,
               name: 'Forma oculta',
               visible: false
@@ -2825,6 +2825,12 @@ describe('EditorWorkspace', () => {
         '105°'
       );
 
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Rotación (°)'
+        })
+      ).toHaveValue('105');
+
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
       elementPointer(handle, 'pointerup', centerX - radius, centerY);
@@ -3005,6 +3011,466 @@ describe('EditorWorkspace', () => {
         name: 'Rotar elemento'
       })
     ).not.toBeInTheDocument();
+  });
+
+  it.each([75, 100, 300])(
+    'moves a selected element one pixel with arrow keys at %i percent zoom',
+    async (zoom) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: String(zoom) }
+        }
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      await user.keyboard('{ArrowRight}{ArrowDown}');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo((109 / 1080) * 100);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo((136 / 1350) * 100);
+
+      expect(element.style.transform).toBe('rotate(15deg)');
+
+      expect(element.style.width).toBe('20%');
+      expect(element.style.height).toBe('20%');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      await user.keyboard('{ArrowLeft}{ArrowUp}');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo(10);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('moves elements ten pixels with Shift and arrow keys', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.keyboard('{Shift>}{ArrowRight}{ArrowUp}{/Shift}');
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((118 / 1080) * 100);
+
+    expect(parseFloat(element.style.top)).toBeCloseTo((125 / 1350) * 100);
+
+    expect(element.style.transform).toBe('rotate(15deg)');
+  });
+
+  it('moves elements selected from the layers panel', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const layer = within(
+      screen.getByRole('region', {
+        name: 'Capas'
+      })
+    ).getByRole('button', {
+      name: 'Rectángulo'
+    });
+
+    await user.click(layer);
+
+    await user.keyboard('{ArrowRight}');
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((109 / 1080) * 100);
+
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('clears the element selection with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    expect(element).toHaveAttribute('aria-pressed', 'true');
+
+    await user.keyboard('{Escape}');
+
+    expect(element).toHaveAttribute('aria-pressed', 'false');
+
+    expect(
+      screen.queryByTestId('element-selection-overlay')
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not move elements using arrow keys in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const originalStyle = element.style.cssText;
+
+    await user.keyboard('{ArrowRight}{Shift>}{ArrowDown}{/Shift}');
+
+    expect(element.style.cssText).toBe(originalStyle);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not move hidden elements with the keyboard', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const layer = screen.getByRole('button', {
+      name: 'Forma oculta (oculto)'
+    });
+
+    await user.click(layer);
+
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not intercept arrow keys in numeric fields or zoom controls', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user);
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalStyle = element.style.cssText;
+
+    const input = screen.getByRole('textbox', {
+      name: 'Horizontal (px)'
+    });
+
+    await user.click(input);
+    await user.keyboard('{ArrowLeft}{ArrowRight}');
+
+    const slider = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    });
+
+    fireEvent.keyDown(slider, {
+      key: 'ArrowRight'
+    });
+
+    expect(element.style.cssText).toBe(originalStyle);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not intercept browser keyboard shortcuts', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const originalStyle = element.style.cssText;
+
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) {
+      const allowed = fireEvent.keyDown(element, {
+        key: 'ArrowLeft',
+        [modifier]: true
+      });
+
+      expect(allowed).toBe(true);
+    }
+
+    expect(element.style.cssText).toBe(originalStyle);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('respects the visible canvas boundary without creating redundant changes', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    composition.pages[0]!.layers[0]!.element.transform = {
+      ...shape.transform,
+      x: -152,
+      rotation: 0
+    };
+
+    renderWorkspace(composition);
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const originalStyle = element.style.cssText;
+
+    await user.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+
+    expect(element.style.cssText).toBe(originalStyle);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.keyboard('{ArrowRight}');
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((-151 / 1080) * 100);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('synchronizes position fields during dragging and restores them on Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user);
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    Object.defineProperty(canvas, 'getBoundingClientRect', {
+      configurable: true,
+      writable: true,
+      value: () => new DOMRect(100, 50, 270, 337.5)
+    });
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const horizontal = screen.getByRole('textbox', {
+      name: 'Horizontal (px)'
+    });
+
+    const vertical = screen.getByRole('textbox', {
+      name: 'Vertical (px)'
+    });
+
+    expect(horizontal).toHaveValue('108');
+    expect(vertical).toHaveValue('135');
+
+    elementPointer(element, 'pointerdown', 150, 115);
+    elementPointer(element, 'pointermove', 175, 140);
+
+    expect(horizontal).toHaveValue('208');
+    expect(vertical).toHaveValue('235');
+
+    expect(horizontal).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    fireEvent.keyDown(element, {
+      key: 'Escape'
+    });
+
+    elementPointer(element, 'pointerup', 175, 140);
+
+    expect(horizontal).toHaveValue('108');
+    expect(vertical).toHaveValue('135');
+    expect(horizontal).toBeEnabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    // Repetir y confirmar el movimiento.
+
+    elementPointer(element, 'pointerdown', 150, 115);
+    elementPointer(element, 'pointermove', 175, 140);
+    elementPointer(element, 'pointerup', 175, 140);
+
+    expect(horizontal).toHaveValue('208');
+    expect(vertical).toHaveValue('235');
+    expect(horizontal).toBeEnabled();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('synchronizes dimensions during direct resizing', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    composition.pages[0]!.layers[0]!.element.transform = {
+      ...shape.transform,
+      rotation: 0
+    };
+
+    renderWorkspace(composition);
+
+    await openPosition(user);
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    Object.defineProperty(canvas, 'getBoundingClientRect', {
+      configurable: true,
+      writable: true,
+      value: () => new DOMRect(100, 50, 270, 337.5)
+    });
+
+    const width = screen.getByRole('textbox', {
+      name: 'Ancho (px)'
+    });
+
+    const height = screen.getByRole('textbox', {
+      name: 'Alto (px)'
+    });
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde derecho'
+    });
+
+    expect(width).toHaveValue('216');
+    expect(height).toHaveValue('270');
+
+    elementPointer(handle, 'pointerdown', 181, 117.5);
+    elementPointer(handle, 'pointermove', 206, 117.5);
+
+    expect(width).toHaveValue('316');
+    expect(height).toHaveValue('270');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 206, 117.5);
+
+    expect(width).toHaveValue('316');
+    expect(height).toHaveValue('270');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('constrains numeric position and size changes to the visible canvas boundary', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    composition.pages[0]!.layers[0]!.element.transform = {
+      ...shape.transform,
+      rotation: 0
+    };
+
+    renderWorkspace(composition);
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Horizontal (px)', '-9999');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('-152');
+
+    await enterPositionValue(user, 'Vertical (px)', '-9999');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Vertical (px)'
+      })
+    ).toHaveValue('-206');
+
+    await enterPositionValue(user, 'Ancho (px)', '100');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('-36');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('100');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('constrains numeric rotation using the same visible canvas boundary', async () => {
+    const user = userEvent.setup();
+
+    const composition = createComposition();
+
+    composition.pages[0]!.layers[0]!.element.transform = {
+      x: -180,
+      y: 300,
+      width: 250,
+      height: 100,
+      rotation: 0
+    };
+
+    renderWorkspace(composition);
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Rotación (°)', '90');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Rotación (°)'
+      })
+    ).toHaveValue('90');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('-111');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('250');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Alto (px)'
+      })
+    ).toHaveValue('100');
   });
 
   it('starts with the automatic canvas fit', () => {
