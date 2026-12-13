@@ -78,6 +78,7 @@ export function createInitialElement(
       ...base,
       type: 'TEXT',
       properties: {
+        widthMode: 'AUTO',
         text: 'Escribí tu texto',
         fontFamily: 'Arial',
         fontSize: shortestSide * 0.06,

@@ -8,6 +8,15 @@ import type { InitialElementKind } from '@/features/productions/create-initial-e
 import { EditorInsertionTools } from './editor-insertion-tools';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
+import {
+  EditorSelectionOutline,
+  EditorResizeHandles
+} from './editor-selection-outline';
+
+import {
+  createElementResizeUpdate,
+  type ResizeHandle
+} from './editor-element-resize';
 
 import {
   ELEMENT_DRAG_THRESHOLD,
@@ -53,6 +62,24 @@ interface ElementDrag {
   initialClient: DragPoint;
   initialTransform: CompositionTransform;
   position: DragPoint | null;
+}
+
+interface ElementResizePreview {
+  element: CompositionTemporalElement;
+  changes: ElementUpdate;
+}
+
+interface ElementResize {
+  elementId: string;
+  pointerId: number;
+  handle: ResizeHandle;
+  initialElement: CompositionTemporalElement;
+  initialPointer: DragPoint;
+  initialClient: DragPoint;
+  zoom: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  preview: ElementResizePreview | null;
 }
 
 interface EditorCanvasProps {
@@ -292,6 +319,24 @@ export function EditorCanvas({
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
+  const [elementResize, setElementResize] = useState<ElementResize | null>(
+    null
+  );
+
+  if (
+    elementResize &&
+    (!canEdit ||
+      elementResize.elementId !== selectedElementId ||
+      elementResize.zoom !== zoom ||
+      elementResize.canvasWidth !== width ||
+      elementResize.canvasHeight !== height ||
+      !elements.some(
+        (element) => element.id === elementResize.elementId && element.visible
+      ))
+  ) {
+    setElementResize(null);
+  }
+
   const [elementDrag, setElementDrag] = useState<ElementDrag | null>(null);
 
   if (
@@ -356,6 +401,188 @@ export function EditorCanvas({
     backgroundColor
   };
 
+  function getDisplayedTransform(
+    element: CompositionTemporalElement
+  ): CompositionTransform {
+    if (elementResize?.elementId === element.id && elementResize.preview) {
+      return elementResize.preview.element.transform;
+    }
+
+    if (elementDrag?.elementId === element.id && elementDrag.position) {
+      return {
+        ...element.transform,
+        ...elementDrag.position
+      };
+    }
+
+    return element.transform;
+  }
+
+  function startElementResize(
+    event: PointerEvent<HTMLButtonElement>,
+    element: CompositionTemporalElement,
+    handle: ResizeHandle
+  ) {
+    if (
+      !canEdit ||
+      !element.visible ||
+      textEdit?.elementId === element.id ||
+      event.button !== 0 ||
+      event.isPrimary === false ||
+      elementResize ||
+      elementDrag ||
+      !canvasRef.current
+    ) {
+      return;
+    }
+
+    const pointer = getCanvasPointer(
+      canvasRef.current.getBoundingClientRect(),
+      composition.canvas,
+      event.clientX,
+      event.clientY
+    );
+
+    if (!pointer) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    event.currentTarget.focus();
+
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+
+    setElementPreview(null);
+
+    setElementResize({
+      elementId: element.id,
+      pointerId: event.pointerId,
+      handle,
+      initialElement: element,
+      initialPointer: pointer,
+      initialClient: {
+        x: event.clientX,
+        y: event.clientY
+      },
+      zoom,
+      canvasWidth: width,
+      canvasHeight: height,
+      preview: null
+    });
+  }
+
+  function resolveElementResize(
+    event: PointerEvent<HTMLButtonElement>,
+    resize: ElementResize
+  ): ElementResizePreview | null {
+    if (!canvasRef.current) {
+      return null;
+    }
+
+    const distance = Math.hypot(
+      event.clientX - resize.initialClient.x,
+      event.clientY - resize.initialClient.y
+    );
+
+    if (!resize.preview && distance < ELEMENT_DRAG_THRESHOLD) {
+      return null;
+    }
+
+    const pointer = getCanvasPointer(
+      canvasRef.current.getBoundingClientRect(),
+      composition.canvas,
+      event.clientX,
+      event.clientY
+    );
+
+    if (!pointer) {
+      return null;
+    }
+
+    const changes = createElementResizeUpdate(
+      resize.initialElement,
+      composition.canvas,
+      resize.handle,
+      {
+        x: pointer.x - resize.initialPointer.x,
+        y: pointer.y - resize.initialPointer.y
+      }
+    );
+
+    if (!changes) {
+      return null;
+    }
+
+    const element = applyElementUpdate(resize.initialElement, changes);
+
+    return element ? { element, changes } : null;
+  }
+
+  function moveElementResize(event: PointerEvent<HTMLButtonElement>) {
+    if (
+      !canEdit ||
+      !elementResize ||
+      elementResize.pointerId !== event.pointerId
+    ) {
+      return;
+    }
+
+    event.stopPropagation();
+
+    const preview = resolveElementResize(event, elementResize);
+
+    if (!preview) {
+      return;
+    }
+
+    setElementResize({
+      ...elementResize,
+      preview
+    });
+  }
+
+  function finishElementResize(event: PointerEvent<HTMLButtonElement>) {
+    if (!elementResize || elementResize.pointerId !== event.pointerId) {
+      return;
+    }
+
+    event.stopPropagation();
+
+    const preview = resolveElementResize(event, elementResize);
+
+    setElementResize(null);
+
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    if (!canEdit || !preview) {
+      return;
+    }
+
+    const before = elementResize.initialElement.transform;
+
+    const after = preview.element.transform;
+
+    if (
+      before.x === after.x &&
+      before.y === after.y &&
+      before.width === after.width &&
+      before.height === after.height &&
+      before.rotation === after.rotation
+    ) {
+      return;
+    }
+
+    onUpdateElementById(elementResize.elementId, preview.changes);
+  }
+
+  function cancelElementResize() {
+    setElementResize(null);
+  }
+
   function startElementDrag(
     event: PointerEvent<HTMLButtonElement>,
     element: CompositionTemporalElement
@@ -366,6 +593,7 @@ export function EditorCanvas({
       event.button !== 0 ||
       event.isPrimary === false ||
       elementDrag ||
+      elementResize ||
       !canvasRef.current
     ) {
       return;
@@ -560,7 +788,12 @@ export function EditorCanvas({
         <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
           {selectedElement && (
             <EditorContextToolbar
-              element={selectedElement}
+              element={
+                elementResize?.elementId === selectedElement.id &&
+                elementResize.preview
+                  ? elementResize.preview.element
+                  : selectedElement
+              }
               editingText={textEdit?.elementId === selectedElement.id}
               onEditText={() => {
                 if (selectedElement.type === 'TEXT') {
@@ -587,11 +820,19 @@ export function EditorCanvas({
               onClearSelection={() => onSelectElement(null)}
             />
           )}
-          <div className="kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
+          <div
+            data-testid="composition-stage"
+            className="kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                onSelectElement(null);
+              }
+            }}
+          >
             <div
               ref={canvasRef}
               data-testid="composition-canvas"
-              className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
+              className="workspace-preview relative isolate m-auto shrink-0 overflow-visible"
               style={canvasStyle}
               onDragOver={(event) => {
                 if (
@@ -634,214 +875,235 @@ export function EditorCanvas({
                 }
               }}
             >
-              <button
-                type="button"
-                aria-label="Quitar selección desde el lienzo"
-                className="absolute inset-0 cursor-default"
-                onClick={() => onSelectElement(null)}
-              />
+              <div
+                data-testid="composition-content-clip"
+                className="absolute inset-0 overflow-hidden"
+              >
+                <button
+                  type="button"
+                  aria-label="Quitar selección desde el lienzo"
+                  className="absolute inset-0 cursor-default"
+                  onClick={() => onSelectElement(null)}
+                />
 
-              {elements
-                .filter((element) => element.visible)
-                .map((element) => {
-                  const previewElement =
-                    canEdit &&
-                    elementPreview?.elementId === element.id &&
-                    selectedElementId === element.id
-                      ? (applyElementUpdate(element, elementPreview.changes) ??
-                        element)
-                      : element;
+                {elements
+                  .filter((element) => element.visible)
+                  .map((element) => {
+                    const previewElement =
+                      elementResize?.elementId === element.id &&
+                      elementResize.preview
+                        ? elementResize.preview.element
+                        : canEdit &&
+                            elementPreview?.elementId === element.id &&
+                            selectedElementId === element.id
+                          ? (applyElementUpdate(
+                              element,
+                              elementPreview.changes
+                            ) ?? element)
+                          : element;
 
-                  const dragging =
-                    elementDrag?.elementId === element.id &&
-                    elementDrag.position !== null;
+                    const dragging =
+                      elementDrag?.elementId === element.id &&
+                      elementDrag.position !== null;
 
-                  const transform =
-                    dragging && elementDrag?.position
-                      ? {
-                          ...element.transform,
-                          ...elementDrag.position
-                        }
-                      : element.transform;
+                    const transform = getDisplayedTransform(element);
 
-                  const selected = selectedElementId === element.id;
+                    const selected = selectedElementId === element.id;
 
-                  const position: CSSProperties = {
-                    left: `${(transform.x / width) * 100}%`,
-                    top: `${(transform.y / height) * 100}%`,
-                    width: `${(transform.width / width) * 100}%`,
-                    height: `${(transform.height / height) * 100}%`,
-                    transform: `rotate(${transform.rotation}deg)`
-                  };
+                    const position: CSSProperties = {
+                      left: `${(transform.x / width) * 100}%`,
+                      top: `${(transform.y / height) * 100}%`,
+                      width: `${(transform.width / width) * 100}%`,
+                      height: `${(transform.height / height) * 100}%`,
+                      transform: `rotate(${transform.rotation}deg)`
+                    };
 
-                  if (
-                    canEdit &&
-                    element.type === 'TEXT' &&
-                    selected &&
-                    textEdit?.elementId === element.id
-                  ) {
-                    const properties =
-                      previewElement.type === 'TEXT'
-                        ? previewElement.properties
-                        : element.properties;
+                    if (
+                      canEdit &&
+                      element.type === 'TEXT' &&
+                      selected &&
+                      textEdit?.elementId === element.id
+                    ) {
+                      const properties =
+                        previewElement.type === 'TEXT'
+                          ? previewElement.properties
+                          : element.properties;
+
+                      return (
+                        <div
+                          key={element.id}
+                          className="absolute"
+                          style={position}
+                        >
+                          <textarea
+                            ref={textInputRef}
+                            autoFocus
+                            aria-label="Editar contenido del texto"
+                            title="Escribí libremente. Enter agrega una línea. Hacé clic fuera para finalizar."
+                            value={properties.text}
+                            placeholder="Escribí tu texto"
+                            className="block size-full min-h-0 resize-none appearance-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre-wrap wrap-break-word outline-none"
+                            style={{
+                              color: properties.color,
+                              fontFamily: properties.fontFamily,
+                              fontSize: canvasUnit(properties.fontSize, width),
+                              fontWeight: properties.fontWeight,
+                              fontStyle:
+                                properties.fontStyle === 'ITALIC'
+                                  ? 'italic'
+                                  : 'normal',
+                              textAlign:
+                                properties.alignment === 'LEFT'
+                                  ? 'left'
+                                  : properties.alignment === 'RIGHT'
+                                    ? 'right'
+                                    : 'center',
+                              lineHeight: properties.lineHeight,
+                              letterSpacing: canvasUnit(
+                                properties.letterSpacing,
+                                width
+                              )
+                            }}
+                            onChange={(event) => {
+                              onUpdateElement({
+                                type: 'TEXT',
+                                properties: {
+                                  text: event.target.value
+                                }
+                              });
+                            }}
+                            onBlur={finishTextEdit}
+                            onKeyDown={(event) => {
+                              if (event.nativeEvent.isComposing) {
+                                return;
+                              }
+
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                finishTextEdit();
+                              }
+                            }}
+                          />
+                        </div>
+                      );
+                    }
 
                     return (
-                      <div
+                      <button
                         key={element.id}
-                        className="absolute after:pointer-events-none after:absolute after:inset-0 after:-bottom-0.5 after:outline after:outline-selected-border"
+                        type="button"
+                        aria-label={`Seleccionar en lienzo: ${element.name}`}
+                        aria-pressed={selected}
+                        className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
+                          canEdit
+                            ? dragging
+                              ? 'touch-none cursor-grabbing select-none'
+                              : 'touch-none cursor-grab select-none'
+                            : 'cursor-pointer'
+                        }`}
                         style={position}
-                      >
-                        <textarea
-                          ref={textInputRef}
-                          autoFocus
-                          aria-label="Editar contenido del texto"
-                          title="Escribí libremente. Enter agrega una línea. Hacé clic fuera para finalizar."
-                          value={properties.text}
-                          placeholder="Escribí tu texto"
-                          className="block size-full min-h-0 resize-none appearance-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre-wrap wrap-break-word outline-none"
-                          style={{
-                            color: properties.color,
-                            fontFamily: properties.fontFamily,
-                            fontSize: canvasUnit(properties.fontSize, width),
-                            fontWeight: properties.fontWeight,
-                            fontStyle:
-                              properties.fontStyle === 'ITALIC'
-                                ? 'italic'
-                                : 'normal',
-                            textAlign:
-                              properties.alignment === 'LEFT'
-                                ? 'left'
-                                : properties.alignment === 'RIGHT'
-                                  ? 'right'
-                                  : 'center',
-                            lineHeight: properties.lineHeight,
-                            letterSpacing: canvasUnit(
-                              properties.letterSpacing,
-                              width
-                            )
-                          }}
-                          onChange={(event) => {
-                            onUpdateElement({
-                              type: 'TEXT',
-                              properties: {
-                                text: event.target.value
-                              }
-                            });
-                          }}
-                          onBlur={finishTextEdit}
-                          onKeyDown={(event) => {
-                            if (event.nativeEvent.isComposing) {
-                              return;
-                            }
-
-                            if (event.key === 'Escape') {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              finishTextEdit();
-                            }
-                          }}
-                        />
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <button
-                      key={element.id}
-                      type="button"
-                      aria-label={`Seleccionar en lienzo: ${element.name}`}
-                      aria-pressed={selected}
-                      className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
-                        canEdit
-                          ? dragging
-                            ? 'touch-none cursor-grabbing select-none'
-                            : 'touch-none cursor-grab select-none'
-                          : 'cursor-pointer'
-                      }`}
-                      style={position}
-                      onClick={() => onSelectElement(element.id)}
-                      onPointerDown={(event) =>
-                        startElementDrag(event, element)
-                      }
-                      onPointerMove={(event) =>
-                        moveElementDrag(event, element.id)
-                      }
-                      onPointerUp={(event) => finishElementDrag(event, element)}
-                      onPointerCancel={(event) =>
-                        cancelElementDrag(element.id, event.pointerId)
-                      }
-                      onLostPointerCapture={(event) =>
-                        cancelElementDrag(element.id, event.pointerId)
-                      }
-                      onKeyDown={(event) => {
-                        if (
-                          event.key !== 'Escape' ||
-                          elementDrag?.elementId !== element.id
-                        ) {
-                          return;
+                        onClick={() => onSelectElement(element.id)}
+                        onPointerDown={(event) =>
+                          startElementDrag(event, element)
                         }
-
-                        event.preventDefault();
-                        event.stopPropagation();
-
-                        const pointerId = elementDrag.pointerId;
-
-                        setElementDrag(null);
-
-                        if (
-                          event.currentTarget.hasPointerCapture?.(pointerId)
-                        ) {
-                          event.currentTarget.releasePointerCapture(pointerId);
+                        onPointerMove={(event) =>
+                          moveElementDrag(event, element.id)
                         }
-                      }}
-                      title={
-                        element.type === 'TEXT' && canEdit
-                          ? 'Doble clic para editar el texto'
-                          : undefined
-                      }
-                      onDoubleClick={
-                        element.type === 'TEXT' && canEdit
-                          ? () => startTextEdit(element)
-                          : undefined
-                      }
-                    >
-                      <div
-                        className="pointer-events-none size-full overflow-hidden"
-                        style={{
-                          opacity: element.opacity
-                        }}
-                      >
-                        <ElementContent
-                          element={previewElement}
-                          composition={composition}
-                          assets={assets}
-                        />
-                      </div>
-
-                      {selected && (
-                        <span
-                          aria-hidden="true"
-                          className={
-                            element.type === 'TEXT'
-                              ? 'pointer-events-none absolute inset-0 -bottom-0.5 outline outline-selected-border'
-                              : 'pointer-events-none absolute inset-0 border-2 border-selected-border'
+                        onPointerUp={(event) =>
+                          finishElementDrag(event, element)
+                        }
+                        onPointerCancel={(event) =>
+                          cancelElementDrag(element.id, event.pointerId)
+                        }
+                        onLostPointerCapture={(event) =>
+                          cancelElementDrag(element.id, event.pointerId)
+                        }
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== 'Escape' ||
+                            elementDrag?.elementId !== element.id
+                          ) {
+                            return;
                           }
-                        />
-                      )}
-                    </button>
-                  );
-                })}
 
-              {canEdit && draggedAssetId && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-10 border-2 border-dashed border-primary bg-primary/5"
-                >
-                  <span className="absolute top-2 left-1/2 max-w-[90%] -translate-x-1/2 rounded-md bg-card px-2 py-1 text-center text-xs text-foreground shadow-sm">
-                    Soltá el recurso en el lienzo
-                  </span>
-                </div>
+                          event.preventDefault();
+                          event.stopPropagation();
+
+                          const pointerId = elementDrag.pointerId;
+
+                          setElementDrag(null);
+
+                          if (
+                            event.currentTarget.hasPointerCapture?.(pointerId)
+                          ) {
+                            event.currentTarget.releasePointerCapture(
+                              pointerId
+                            );
+                          }
+                        }}
+                        title={
+                          element.type === 'TEXT' && canEdit
+                            ? 'Doble clic para editar el texto'
+                            : undefined
+                        }
+                        onDoubleClick={
+                          element.type === 'TEXT' && canEdit
+                            ? () => startTextEdit(element)
+                            : undefined
+                        }
+                      >
+                        <div
+                          className="pointer-events-none size-full overflow-hidden"
+                          style={{
+                            opacity: element.opacity
+                          }}
+                        >
+                          <ElementContent
+                            element={previewElement}
+                            composition={composition}
+                            assets={assets}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                {canEdit && draggedAssetId && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-10 border-2 border-dashed border-primary bg-primary/5"
+                  >
+                    <span className="absolute top-2 left-1/2 max-w-[90%] -translate-x-1/2 rounded-md bg-card px-2 py-1 text-center text-xs text-foreground shadow-sm">
+                      Soltá el recurso en el lienzo
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {selectedElement?.visible && (
+                <EditorSelectionOutline
+                  transform={getDisplayedTransform(selectedElement)}
+                  canvas={composition.canvas}
+                  isText={selectedElement.type === 'TEXT'}
+                />
               )}
+
+              {canEdit &&
+                selectedElement?.visible &&
+                textEdit?.elementId !== selectedElement.id && (
+                  <EditorResizeHandles
+                    isText={selectedElement.type === 'TEXT'}
+                    transform={getDisplayedTransform(selectedElement)}
+                    canvas={composition.canvas}
+                    onStart={(event, handle) =>
+                      startElementResize(event, selectedElement, handle)
+                    }
+                    onMove={moveElementResize}
+                    onFinish={finishElementResize}
+                    onCancel={cancelElementResize}
+                  />
+                )}
             </div>
           </div>
 

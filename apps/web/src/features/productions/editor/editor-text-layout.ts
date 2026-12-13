@@ -160,6 +160,10 @@ export function usesNaturalTextWidth(
   element: CompositionTextElement,
   canvasWidth: number
 ): boolean {
+  if (element.properties.widthMode !== undefined) {
+    return element.properties.widthMode === 'AUTO';
+  }
+
   const naturalWidth = measureNaturalTextWidth(element, canvasWidth);
 
   const initialWidth = canvasWidth * 0.7;

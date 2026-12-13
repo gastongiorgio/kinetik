@@ -1659,6 +1659,1108 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('separates the selection overlay from clipped composition content', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    const content = screen.getByTestId('composition-content-clip');
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    expect(canvas).toHaveClass('overflow-visible');
+    expect(content).toHaveClass('overflow-hidden');
+    expect(content).toContainElement(element);
+
+    expect(
+      screen.queryByTestId('element-selection-overlay')
+    ).not.toBeInTheDocument();
+
+    await user.click(element);
+
+    const overlay = screen.getByTestId('element-selection-overlay');
+
+    const solid = screen.getByTestId('element-selection-solid');
+
+    expect(canvas).toContainElement(overlay);
+
+    expect(content).not.toContainElement(overlay);
+
+    expect(overlay).toHaveAttribute('aria-hidden', 'true');
+
+    expect(overlay).toHaveClass('pointer-events-none');
+
+    expect(solid.style.cssText).toBe(element.style.cssText);
+
+    expect(
+      screen.queryByTestId('element-selection-overflow')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('tracks the selected element overflow during direct dragging', () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 105, 180);
+
+    const dashed = screen.getByTestId('element-selection-overflow');
+
+    const solid = screen.getByTestId('element-selection-solid');
+
+    expect(dashed.style.cssText).toBe(image.style.cssText);
+
+    expect(solid.style.cssText).toBe(image.style.cssText);
+
+    expect(dashed.firstElementChild).toHaveClass('border-dashed');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(image, 'pointerup', 105, 180);
+
+    expect(dashed.style.cssText).toBe(image.style.cssText);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    // Recuperar el elemento dentro del lienzo.
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 180, 180);
+    elementPointer(image, 'pointerup', 180, 180);
+
+    expect(
+      screen.queryByTestId('element-selection-overflow')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByTestId('element-selection-solid')).toBeInTheDocument();
+  });
+
+  it('only displays overflow outlines for the visible selected element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 105, 180);
+    elementPointer(image, 'pointerup', 105, 180);
+
+    expect(
+      screen.getByTestId('element-selection-overflow')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.queryByTestId('element-selection-overlay')
+    ).not.toBeInTheDocument();
+
+    await user.click(image);
+
+    expect(
+      screen.getByTestId('element-selection-overflow')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.queryByTestId('element-selection-overflow')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getAllByTestId('element-selection-overlay')).toHaveLength(1);
+
+    await user.click(image);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ocultar capa: Imagen de producto'
+      })
+    );
+
+    expect(
+      screen.queryByTestId('element-selection-overlay')
+    ).not.toBeInTheDocument();
+  });
+
+  it('clears the selection when clicking the empty workspace', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(screen.getByTestId('element-selection-overlay')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('composition-stage'));
+
+    expect(
+      screen.queryByTestId('element-selection-overlay')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves the selection outline while editing text', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const text = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    await user.dblClick(text);
+
+    const input = screen.getByRole('textbox', {
+      name: 'Editar contenido del texto'
+    });
+
+    const solid = screen.getByTestId('element-selection-solid');
+
+    expect(solid.style.cssText).toBe(input.parentElement!.style.cssText);
+
+    expect(solid.firstElementChild).toHaveClass('outline-selected-border');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.queryByTestId('element-selection-overlay')
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows eight resize handles for each selected editable element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Controles de redimensionamiento'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Imagen de producto'
+      })
+    );
+
+    let handles = screen.getByRole('group', {
+      name: 'Controles de redimensionamiento'
+    });
+
+    expect(within(handles).getAllByRole('button')).toHaveLength(8);
+
+    expect(screen.getByTestId('composition-content-clip')).not.toContainElement(
+      handles
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Controles de redimensionamiento'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Título'
+      })
+    );
+
+    handles = screen.getByRole('group', {
+      name: 'Controles de redimensionamiento'
+    });
+
+    expect(within(handles).getAllByRole('button')).toHaveLength(8);
+
+    expect(
+      within(handles).getByRole('button', {
+        name: 'Redimensionar: borde superior'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      within(handles).getByRole('button', {
+        name: 'Redimensionar: borde inferior'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it.each([75, 100, 300])(
+    'proportionally resizes an image from a corner at %i percent zoom',
+    async (zoom) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: String(zoom) }
+        }
+      );
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      const scale = zoom / 100;
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270 * scale, 337.5 * scale)
+      );
+
+      const image = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      await user.click(image);
+
+      const handle = screen.getByRole('button', {
+        name: 'Redimensionar: esquina inferior derecha'
+      });
+
+      elementPointer(handle, 'pointerdown', 200, 225);
+
+      elementPointer(
+        handle,
+        'pointermove',
+        200 + 25 * scale,
+        225 + 18.75 * scale
+      );
+
+      expect(parseFloat(image.style.width)).toBeCloseTo((500 / 1080) * 100);
+
+      expect(parseFloat(image.style.height)).toBeCloseTo((375 / 1350) * 100);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(0);
+
+      expect(parseFloat(image.style.top)).toBeCloseTo((400 / 1350) * 100);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      expect(screen.getByTestId('element-selection-solid').style.cssText).toBe(
+        image.style.cssText
+      );
+
+      elementPointer(
+        handle,
+        'pointerup',
+        200 + 25 * scale,
+        225 + 18.75 * scale
+      );
+
+      expect(parseFloat(image.style.width)).toBeCloseTo((500 / 1080) * 100);
+
+      expect(parseFloat(image.style.height)).toBeCloseTo((375 / 1350) * 100);
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('resizes the left edge while keeping the opposite edge fixed', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    await user.click(image);
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde izquierdo'
+    });
+
+    elementPointer(handle, 'pointerdown', 100, 180);
+    elementPointer(handle, 'pointermove', 125, 180);
+    elementPointer(handle, 'pointerup', 125, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((100 / 1080) * 100);
+
+    expect(parseFloat(image.style.width)).toBeCloseTo((300 / 1080) * 100);
+
+    expect(parseFloat(image.style.height)).toBeCloseTo((300 / 1350) * 100);
+
+    expect(parseFloat(image.style.top)).toBeCloseTo((400 / 1350) * 100);
+  });
+
+  it('resizes a rotated shape along its local axes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const shape = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(shape);
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde derecho'
+    });
+
+    const radians = (15 * Math.PI) / 180;
+
+    const dx = 27 * Math.cos(radians);
+    const dy = 27 * Math.sin(radians);
+
+    elementPointer(handle, 'pointerdown', 180, 120);
+
+    elementPointer(handle, 'pointermove', 180 + dx, 120 + dy);
+
+    elementPointer(handle, 'pointerup', 180 + dx, 120 + dy);
+
+    expect(parseFloat(shape.style.width)).toBeCloseTo((324 / 1080) * 100);
+
+    expect(parseFloat(shape.style.height)).toBeCloseTo(20);
+
+    expect(parseFloat(shape.style.left)).toBeCloseTo(
+      ((108 + 54 * Math.cos(radians) - 54) / 1080) * 100
+    );
+
+    expect(parseFloat(shape.style.top)).toBeCloseTo(
+      ((135 + 54 * Math.sin(radians)) / 1350) * 100
+    );
+
+    expect(shape.style.transform).toBe('rotate(15deg)');
+  });
+
+  it('cancels temporary resizing with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    await user.click(image);
+
+    const originalGeometry = image.style.cssText;
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde derecho'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 180);
+    elementPointer(handle, 'pointermove', 250, 180);
+
+    expect(image.style.cssText).not.toBe(originalGeometry);
+
+    fireEvent.keyDown(handle, {
+      key: 'Escape'
+    });
+
+    expect(image.style.cssText).toBe(originalGeometry);
+
+    elementPointer(handle, 'pointerup', 250, 180);
+
+    expect(image.style.cssText).toBe(originalGeometry);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents resize handles from inverting an element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    await user.click(image);
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde derecho'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 180);
+    elementPointer(handle, 'pointermove', -500, 180);
+    elementPointer(handle, 'pointerup', -500, 180);
+
+    expect(parseFloat(image.style.width)).toBeCloseTo((16 / 1080) * 100);
+
+    expect(parseFloat(image.style.height)).toBeCloseTo((300 / 1350) * 100);
+  });
+
+  it('does not expose resize handles in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Imagen de producto'
+      })
+    );
+
+    expect(screen.getByTestId('element-selection-solid')).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Controles de redimensionamiento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      mode: 'Encajar',
+      initialFit: 'contain',
+      expectedFit: 'fill',
+      expectedMode: 'Estirar'
+    },
+    {
+      mode: 'Rellenar',
+      initialFit: 'cover',
+      expectedFit: 'cover',
+      expectedMode: 'Rellenar'
+    },
+    {
+      mode: 'Estirar',
+      initialFit: 'fill',
+      expectedFit: 'fill',
+      expectedMode: 'Estirar'
+    }
+  ])(
+    'keeps media content fitted during resizing in $mode mode',
+    async ({ mode, initialFit, expectedFit, expectedMode }) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const frame = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      await user.click(frame);
+
+      await chooseMediaFit(user, mode);
+
+      const image = frame.querySelector('img')!;
+
+      const originalSource = image.getAttribute('src');
+
+      expect(image.style.objectFit).toBe(initialFit);
+
+      const handle = screen.getByRole('button', {
+        name: 'Redimensionar: borde derecho'
+      });
+
+      elementPointer(handle, 'pointerdown', 200, 180);
+
+      elementPointer(handle, 'pointermove', 250, 180);
+
+      expect(image.style.objectFit).toBe(expectedFit);
+
+      expectMediaFit(expectedMode);
+
+      elementPointer(handle, 'pointerup', 250, 180);
+
+      expect(image.style.objectFit).toBe(expectedFit);
+
+      expect(frame.querySelector('img')).toBe(image);
+
+      expect(image.getAttribute('src')).toBe(originalSource);
+
+      expect(parseFloat(frame.style.width)).toBeCloseTo((600 / 1080) * 100);
+
+      expect(parseFloat(frame.style.height)).toBeCloseTo((300 / 1350) * 100);
+    }
+  );
+
+  it('restores the original media fit when resizing is cancelled', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const frame = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    await user.click(frame);
+
+    const image = frame.querySelector('img')!;
+
+    const originalGeometry = frame.style.cssText;
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde derecho'
+    });
+
+    expect(image.style.objectFit).toBe('contain');
+
+    elementPointer(handle, 'pointerdown', 200, 180);
+    elementPointer(handle, 'pointermove', 250, 180);
+
+    expect(image.style.objectFit).toBe('fill');
+
+    fireEvent.keyDown(handle, {
+      key: 'Escape'
+    });
+
+    elementPointer(handle, 'pointerup', 250, 180);
+
+    expect(image.style.objectFit).toBe('contain');
+
+    expect(frame.style.cssText).toBe(originalGeometry);
+
+    expectMediaFit('Encajar');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps the complete video fitted while directly resizing its frame', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${videoAsset.name}`
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 480)
+    );
+
+    const frame = screen.getByRole('button', {
+      name: `Seleccionar en lienzo: ${videoAsset.name}`
+    });
+
+    const video = frame.querySelector('video')!;
+
+    const originalSource = video.getAttribute('src');
+
+    expect(video.style.objectFit).toBe('contain');
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: borde derecho'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 180);
+    elementPointer(handle, 'pointermove', 250, 180);
+    elementPointer(handle, 'pointerup', 250, 180);
+
+    expect(video.style.objectFit).toBe('fill');
+
+    expect(frame.querySelector('video')).toBe(video);
+
+    expect(video.getAttribute('src')).toBe(originalSource);
+
+    expectMediaFit('Estirar');
+  });
+
+  it.each([75, 100, 300])(
+    'scales text geometry and typography proportionally at %i percent zoom',
+    async (zoom) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: String(zoom) }
+        }
+      );
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      const scale = zoom / 100;
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270 * scale, 337.5 * scale)
+      );
+
+      const text = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      });
+
+      await user.click(text);
+
+      const handle = screen.getByRole('button', {
+        name: 'Redimensionar: esquina inferior derecha'
+      });
+
+      elementPointer(handle, 'pointerdown', 200, 75);
+
+      elementPointer(
+        handle,
+        'pointermove',
+        200 + 25 * scale,
+        75 + 6.25 * scale
+      );
+
+      expect(parseFloat(text.style.width)).toBeCloseTo((500 / 1080) * 100);
+
+      expect(parseFloat(text.style.height)).toBeCloseTo((125 / 1350) * 100);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('60');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(handle, 'pointerup', 200 + 25 * scale, 75 + 6.25 * scale);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('60');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    {
+      direction: 'derecho',
+      delta: -50,
+      expectedX: 0
+    },
+    {
+      direction: 'izquierdo',
+      delta: 50,
+      expectedX: 200
+    }
+  ])(
+    'reflows text without scaling the font when resizing the $direction edge',
+    async ({ direction, delta, expectedX }) => {
+      const user = userEvent.setup();
+
+      const originalBounds = Element.prototype.getBoundingClientRect;
+
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          if (
+            this instanceof HTMLDivElement &&
+            this.dataset.editorTextMeasure === 'true'
+          ) {
+            const width = parseFloat(this.style.width);
+
+            const fontSize = parseFloat(this.style.fontSize);
+
+            const lineHeight = Number(this.style.lineHeight);
+
+            const lines = Math.max(
+              1,
+              Math.ceil(((this.textContent ?? '').length * 10) / width)
+            );
+
+            return new DOMRect(0, 0, width, lines * fontSize * lineHeight);
+          }
+
+          if (
+            this instanceof HTMLDivElement &&
+            this.dataset.editorTextNaturalWidth === 'true'
+          ) {
+            return new DOMRect(0, 0, (this.textContent ?? '').length * 10, 58);
+          }
+
+          return originalBounds.call(this);
+        }
+      );
+
+      renderWorkspace();
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      Object.defineProperty(canvas, 'getBoundingClientRect', {
+        configurable: true,
+        writable: true,
+        value: () => new DOMRect(100, 50, 270, 337.5)
+      });
+
+      const text = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      });
+
+      await user.click(text);
+
+      const handle = screen.getByRole('button', {
+        name: `Redimensionar: borde ${direction}`
+      });
+
+      elementPointer(handle, 'pointerdown', 200, 60);
+
+      elementPointer(handle, 'pointermove', 200 + delta, 60);
+
+      elementPointer(handle, 'pointerup', 200 + delta, 60);
+
+      expect(parseFloat(text.style.width)).toBeCloseTo((200 / 1080) * 100);
+
+      expect(parseFloat(text.style.left)).toBeCloseTo((expectedX / 1080) * 100);
+
+      expect(parseFloat(text.style.height)).toBeCloseTo((116 / 1350) * 100);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('48');
+
+      // Continuar escribiendo debe conservar el ancho manual.
+
+      await user.dblClick(text);
+
+      const input = screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      });
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Controles de redimensionamiento'
+        })
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(input, {
+        target: {
+          value: 'x'.repeat(20)
+        }
+      });
+
+      fireEvent.change(input, {
+        target: {
+          value: 'x'.repeat(60)
+        }
+      });
+
+      const frame = input.parentElement!;
+
+      expect(parseFloat(frame.style.width)).toBeCloseTo((200 / 1080) * 100);
+
+      expect(parseFloat(frame.style.height)).toBeCloseTo((173 / 1350) * 100);
+
+      fireEvent.keyDown(input, {
+        key: 'Escape'
+      });
+
+      expect(
+        within(
+          screen.getByRole('group', {
+            name: 'Controles de redimensionamiento'
+          })
+        ).getAllByRole('button')
+      ).toHaveLength(8);
+
+      expect(document.querySelector('[data-editor-text-measure]')).toBeNull();
+    }
+  );
+
+  it('restores text typography and geometry when cancelling a corner resize', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const text = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    await user.click(text);
+
+    const originalGeometry = text.style.cssText;
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: esquina inferior derecha'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 75);
+
+    elementPointer(handle, 'pointermove', 250, 100);
+
+    expect(text.style.cssText).not.toBe(originalGeometry);
+
+    fireEvent.keyDown(handle, {
+      key: 'Escape'
+    });
+
+    elementPointer(handle, 'pointerup', 250, 100);
+
+    expect(text.style.cssText).toBe(originalGeometry);
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Tamaño de letra (px)'
+      })
+    ).toHaveValue('48');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('restores the original text size when returning the pointer to its starting position', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const text = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    await user.click(text);
+
+    const originalGeometry = text.style.cssText;
+
+    const handle = screen.getByRole('button', {
+      name: 'Redimensionar: esquina inferior derecha'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 75);
+    elementPointer(handle, 'pointermove', 250, 100);
+
+    expect(text.style.cssText).not.toBe(originalGeometry);
+
+    elementPointer(handle, 'pointermove', 200, 75);
+
+    expect(text.style.cssText).toBe(originalGeometry);
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Tamaño de letra (px)'
+      })
+    ).toHaveValue('48');
+
+    elementPointer(handle, 'pointerup', 200, 75);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      direction: 'superior',
+      delta: -10,
+      expectedY: -40,
+      expectedHeight: 140,
+      expectedFont: 58.33
+    },
+    {
+      direction: 'inferior',
+      delta: 10,
+      expectedY: 0,
+      expectedHeight: 140,
+      expectedFont: 58.33
+    },
+    {
+      direction: 'superior',
+      delta: 10,
+      expectedY: 40,
+      expectedHeight: 60,
+      expectedFont: 28.8
+    },
+    {
+      direction: 'inferior',
+      delta: -10,
+      expectedY: 4,
+      expectedHeight: 60,
+      expectedFont: 28.8
+    }
+  ])(
+    'adapts text vertically without changing its width using the $direction edge and delta $delta',
+    async ({ direction, delta, expectedY, expectedHeight, expectedFont }) => {
+      const user = userEvent.setup();
+
+      const originalBounds = Element.prototype.getBoundingClientRect;
+
+      // Simular la redistribucion del texto.
+      // Las fuentes mayores requieren dos lineas.
+
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          if (
+            this instanceof HTMLDivElement &&
+            this.dataset.editorTextMeasure === 'true'
+          ) {
+            const width = parseFloat(this.style.width);
+            const fontSize = parseFloat(this.style.fontSize);
+            const lineHeight = Number(this.style.lineHeight);
+
+            const lines = fontSize > 50 ? 2 : 1;
+
+            return new DOMRect(0, 0, width, lines * fontSize * lineHeight);
+          }
+
+          return originalBounds.call(this);
+        }
+      );
+
+      renderWorkspace();
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      Object.defineProperty(canvas, 'getBoundingClientRect', {
+        configurable: true,
+        writable: true,
+        value: () => new DOMRect(100, 50, 270, 337.5)
+      });
+
+      const text = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      });
+
+      await user.click(text);
+
+      const handle = screen.getByRole('button', {
+        name: `Redimensionar: borde ${direction}`
+      });
+
+      const initialClientY = direction === 'superior' ? 50 : 75;
+
+      function expectGeometry() {
+        expect(parseFloat(text.style.width)).toBeCloseTo((400 / 1080) * 100);
+
+        expect(parseFloat(text.style.height)).toBeCloseTo(
+          (expectedHeight / 1350) * 100
+        );
+
+        expect(parseFloat(text.style.left)).toBeCloseTo(0);
+
+        expect(parseFloat(text.style.top)).toBeCloseTo(
+          (expectedY / 1350) * 100
+        );
+      }
+
+      function expectFont() {
+        const input = screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        }) as HTMLInputElement;
+
+        const fontSize = Number(input.value.replace(',', '.'));
+
+        expect(fontSize).toBeCloseTo(expectedFont, 1);
+      }
+
+      elementPointer(handle, 'pointerdown', 150, initialClientY);
+
+      elementPointer(handle, 'pointermove', 150, initialClientY + delta);
+
+      expectGeometry();
+      expectFont();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(handle, 'pointerup', 150, initialClientY + delta);
+
+      expectGeometry();
+      expectFont();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      expect(document.querySelector('[data-editor-text-measure]')).toBeNull();
+    }
+  );
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
@@ -4232,6 +5334,44 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function getMediaFitTrigger() {
+    return screen.getByRole('button', {
+      name: 'Ajuste'
+    });
+  }
+
+  function expectMediaFit(mode: string) {
+    expect(getMediaFitTrigger()).toHaveAttribute(
+      'title',
+      `Ajuste actual: ${mode}`
+    );
+  }
+
+  async function chooseMediaFit(
+    user: ReturnType<typeof userEvent.setup>,
+    mode: string
+  ) {
+    await user.click(getMediaFitTrigger());
+
+    const menu = await screen.findByRole('dialog', {
+      name: 'Opciones de ajuste multimedia'
+    });
+
+    await user.click(
+      within(menu).getByRole('button', {
+        name: mode
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Opciones de ajuste multimedia'
+        })
+      ).not.toBeInTheDocument();
+    });
+  }
+
   it('changes image fit without altering its source or geometry', async () => {
     const user = userEvent.setup();
 
@@ -4248,52 +5388,42 @@ describe('EditorWorkspace', () => {
     const originalSource = image.getAttribute('src');
     const originalGeometry = frame.style.cssText;
 
-    const tools = within(
-      screen.getByRole('group', {
-        name: 'Ajuste del recurso multimedia'
-      })
-    );
-
-    expect(tools.getByRole('button', { name: 'Encajar' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-
+    expectMediaFit('Encajar');
     expect(image.style.objectFit).toBe('contain');
 
-    await user.click(tools.getByRole('button', { name: 'Rellenar' }));
+    expect(
+      screen.queryByRole('button', {
+        name: 'Encajar'
+      })
+    ).not.toBeInTheDocument();
+
+    await chooseMediaFit(user, 'Rellenar');
 
     expect(image.style.objectFit).toBe('cover');
+    expectMediaFit('Rellenar');
 
-    expect(tools.getByRole('button', { name: 'Rellenar' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-
-    await user.click(tools.getByRole('button', { name: 'Estirar' }));
+    await chooseMediaFit(user, 'Estirar');
 
     expect(image.style.objectFit).toBe('fill');
-
-    expect(tools.getByRole('button', { name: 'Estirar' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expectMediaFit('Estirar');
 
     expect(image.getAttribute('src')).toBe(originalSource);
+
     expect(frame.style.cssText).toBe(originalGeometry);
 
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Rectángulo'
+      })
+    );
 
     await user.click(frame);
 
-    expect(screen.getByRole('button', { name: 'Estirar' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expectMediaFit('Estirar');
 
-    await user.click(screen.getByRole('button', { name: 'Encajar' }));
+    await chooseMediaFit(user, 'Encajar');
 
     expect(image.style.objectFit).toBe('contain');
 
@@ -4327,29 +5457,19 @@ describe('EditorWorkspace', () => {
 
     expect(video.style.objectFit).toBe('contain');
 
-    const tools = within(
-      screen.getByRole('group', {
-        name: 'Ajuste del recurso multimedia'
-      })
-    );
-
-    await user.click(tools.getByRole('button', { name: 'Rellenar' }));
+    await chooseMediaFit(user, 'Rellenar');
 
     expect(video.style.objectFit).toBe('cover');
     expect(frame.querySelector('video')).toBe(video);
 
-    await user.click(tools.getByRole('button', { name: 'Estirar' }));
+    await chooseMediaFit(user, 'Estirar');
 
     expect(video.style.objectFit).toBe('fill');
-
     expect(frame.querySelector('video')).toBe(video);
     expect(video.getAttribute('src')).toBe(originalSource);
     expect(frame.style.cssText).toBe(originalGeometry);
 
-    expect(tools.getByRole('button', { name: 'Estirar' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expectMediaFit('Estirar');
   });
 
   it('keeps media fit controls contextual and unique across selections', async () => {
@@ -4370,9 +5490,33 @@ describe('EditorWorkspace', () => {
         })
       ).toHaveLength(1);
 
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Ajuste'
+        })
+      ).toHaveLength(1);
+
+      await user.click(getMediaFitTrigger());
+
+      const menu = await screen.findByRole('dialog', {
+        name: 'Opciones de ajuste multimedia'
+      });
+
       for (const name of ['Encajar', 'Rellenar', 'Estirar']) {
-        expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+        expect(
+          within(menu).getAllByRole('button', {
+            name
+          })
+        ).toHaveLength(1);
       }
+
+      expect(
+        within(menu).getByRole('button', {
+          name: 'Encajar'
+        })
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      await user.keyboard('{Escape}');
 
       await user.click(
         screen.getByRole('button', {
@@ -4413,20 +5557,69 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    const tools = within(
-      screen.getByRole('group', {
-        name: 'Ajuste del recurso multimedia'
+    expect(getMediaFitTrigger()).toBeDisabled();
+
+    expectMediaFit('Encajar');
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Opciones de ajuste multimedia'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('dismisses the media fit menu without modifying the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Imagen de producto'
       })
     );
 
-    for (const name of ['Encajar', 'Rellenar', 'Estirar']) {
-      expect(tools.getByRole('button', { name })).toBeDisabled();
-    }
+    await user.click(getMediaFitTrigger());
 
-    expect(tools.getByRole('button', { name: 'Encajar' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Opciones de ajuste multimedia'
+      })
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Opciones de ajuste multimedia'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    expect(getMediaFitTrigger()).toHaveFocus();
+
+    await user.click(getMediaFitTrigger());
+
+    await screen.findByRole('dialog', {
+      name: 'Opciones de ajuste multimedia'
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
     );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Opciones de ajuste multimedia'
+        })
+      ).not.toBeInTheDocument();
+    });
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });

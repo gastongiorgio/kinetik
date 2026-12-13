@@ -542,6 +542,22 @@ export function EditorWorkspace({
 
     if (
       element.type === 'TEXT' &&
+      changes.type === 'TEXT' &&
+      changes.transform?.width !== undefined &&
+      changes.transform.width !== element.transform.width &&
+      changes.properties?.widthMode === undefined
+    ) {
+      finalChanges = {
+        ...changes,
+        properties: {
+          ...changes.properties,
+          widthMode: 'FIXED'
+        }
+      };
+    }
+
+    if (
+      element.type === 'TEXT' &&
       updated.type === 'TEXT' &&
       changes.type === 'TEXT' &&
       changes.transform?.height === undefined &&
@@ -567,7 +583,7 @@ export function EditorWorkspace({
 
       if (height !== null) {
         finalChanges = {
-          ...changes,
+          ...finalChanges,
           transform: {
             ...changes.transform,
             width,

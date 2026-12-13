@@ -44,7 +44,10 @@ export const compositionVerticalAlignmentSchema = z.enum([
   'BOTTOM'
 ]);
 
+export const compositionTextWidthModeSchema = z.enum(['AUTO', 'FIXED']);
+
 export const compositionTextPropertiesSchema = z.strictObject({
+  widthMode: compositionTextWidthModeSchema.optional(),
   text: z.string(),
   fontFamily: z
     .string()
