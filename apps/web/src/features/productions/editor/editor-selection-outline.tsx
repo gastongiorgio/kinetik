@@ -1,5 +1,7 @@
 import type { CSSProperties, PointerEvent } from 'react';
 
+import { RotateCw } from 'lucide-react';
+
 import {
   RESIZE_HANDLES,
   getResizeCursor,
@@ -192,6 +194,89 @@ export function EditorResizeHandles({
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+interface EditorRotationHandleProps {
+  transform: CompositionTransform;
+  canvas: Pick<CompositionCanvas, 'width' | 'height'>;
+  rotating: boolean;
+  onStart: (event: PointerEvent<HTMLButtonElement>) => void;
+  onMove: (event: PointerEvent<HTMLButtonElement>) => void;
+  onFinish: (event: PointerEvent<HTMLButtonElement>) => void;
+  onCancel: () => void;
+}
+
+export function EditorRotationHandle({
+  transform,
+  canvas,
+  rotating,
+  onStart,
+  onMove,
+  onFinish,
+  onCancel
+}: EditorRotationHandleProps) {
+  const position: CSSProperties = {
+    left: `${(transform.x / canvas.width) * 100}%`,
+    top: `${(transform.y / canvas.height) * 100}%`,
+    width: `${(transform.width / canvas.width) * 100}%`,
+    height: `${(transform.height / canvas.height) * 100}%`,
+    transform: `rotate(${transform.rotation}deg)`
+  };
+
+  const displayedAngle = new Intl.NumberFormat('es-AR', {
+    maximumFractionDigits: 2
+  }).format(transform.rotation);
+
+  return (
+    <div
+      data-testid="element-rotation-overlay"
+      className="pointer-events-none absolute inset-0 z-10"
+    >
+      <div className="absolute" style={position}>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Rotar elemento"
+          title="Arrastrá para rotar. Shift: incrementos de 15°. Escape: cancelar."
+          className="pointer-events-auto absolute top-[calc(100%+28px)] left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-full border border-selected-border bg-card text-card-foreground shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          onPointerDown={onStart}
+          onPointerMove={onMove}
+          onPointerUp={onFinish}
+          onPointerCancel={onCancel}
+          onLostPointerCapture={onCancel}
+          onClick={(event) => {
+            event.stopPropagation();
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') {
+              return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            onCancel();
+          }}
+        >
+          <RotateCw aria-hidden="true" className="pointer-events-none size-4" />
+        </button>
+
+        {rotating && (
+          <div className="absolute top-[calc(100%+56px)] left-1/2 -translate-x-1/2">
+            <span
+              data-testid="element-rotation-angle"
+              className="block whitespace-nowrap rounded-md border bg-card px-2 py-1 text-xs font-medium tabular-nums text-card-foreground shadow-sm"
+              style={{
+                transform: `rotate(${-transform.rotation}deg)`
+              }}
+            >
+              {displayedAngle}°
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

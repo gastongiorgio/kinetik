@@ -10,13 +10,16 @@ import { EditorInsertionTools } from './editor-insertion-tools';
 import { EditorContextToolbar } from './editor-context-toolbar';
 import {
   EditorSelectionOutline,
-  EditorResizeHandles
+  EditorResizeHandles,
+  EditorRotationHandle
 } from './editor-selection-outline';
 
 import {
   createElementResizeUpdate,
   type ResizeHandle
 } from './editor-element-resize';
+
+import { createElementRotationUpdate } from './editor-element-rotation';
 
 import {
   ELEMENT_DRAG_THRESHOLD,
@@ -64,22 +67,22 @@ interface ElementDrag {
   position: DragPoint | null;
 }
 
-interface ElementResizePreview {
+interface ElementTransformPreview {
   element: CompositionTemporalElement;
   changes: ElementUpdate;
 }
 
-interface ElementResize {
+interface ElementTransformSession {
   elementId: string;
   pointerId: number;
-  handle: ResizeHandle;
+  handle: ResizeHandle | 'rotate';
   initialElement: CompositionTemporalElement;
   initialPointer: DragPoint;
   initialClient: DragPoint;
   zoom: number;
   canvasWidth: number;
   canvasHeight: number;
-  preview: ElementResizePreview | null;
+  preview: ElementTransformPreview | null;
 }
 
 interface EditorCanvasProps {
@@ -319,22 +322,22 @@ export function EditorCanvas({
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  const [elementResize, setElementResize] = useState<ElementResize | null>(
-    null
-  );
+  const [elementTransform, setElementTransform] =
+    useState<ElementTransformSession | null>(null);
 
   if (
-    elementResize &&
+    elementTransform &&
     (!canEdit ||
-      elementResize.elementId !== selectedElementId ||
-      elementResize.zoom !== zoom ||
-      elementResize.canvasWidth !== width ||
-      elementResize.canvasHeight !== height ||
+      elementTransform.elementId !== selectedElementId ||
+      elementTransform.zoom !== zoom ||
+      elementTransform.canvasWidth !== width ||
+      elementTransform.canvasHeight !== height ||
       !elements.some(
-        (element) => element.id === elementResize.elementId && element.visible
+        (element) =>
+          element.id === elementTransform.elementId && element.visible
       ))
   ) {
-    setElementResize(null);
+    setElementTransform(null);
   }
 
   const [elementDrag, setElementDrag] = useState<ElementDrag | null>(null);
@@ -404,8 +407,11 @@ export function EditorCanvas({
   function getDisplayedTransform(
     element: CompositionTemporalElement
   ): CompositionTransform {
-    if (elementResize?.elementId === element.id && elementResize.preview) {
-      return elementResize.preview.element.transform;
+    if (
+      elementTransform?.elementId === element.id &&
+      elementTransform.preview
+    ) {
+      return elementTransform.preview.element.transform;
     }
 
     if (elementDrag?.elementId === element.id && elementDrag.position) {
@@ -418,10 +424,10 @@ export function EditorCanvas({
     return element.transform;
   }
 
-  function startElementResize(
+  function startElementTransform(
     event: PointerEvent<HTMLButtonElement>,
     element: CompositionTemporalElement,
-    handle: ResizeHandle
+    handle: ResizeHandle | 'rotate'
   ) {
     if (
       !canEdit ||
@@ -429,7 +435,7 @@ export function EditorCanvas({
       textEdit?.elementId === element.id ||
       event.button !== 0 ||
       event.isPrimary === false ||
-      elementResize ||
+      elementTransform ||
       elementDrag ||
       !canvasRef.current
     ) {
@@ -456,7 +462,7 @@ export function EditorCanvas({
 
     setElementPreview(null);
 
-    setElementResize({
+    setElementTransform({
       elementId: element.id,
       pointerId: event.pointerId,
       handle,
@@ -473,10 +479,10 @@ export function EditorCanvas({
     });
   }
 
-  function resolveElementResize(
+  function resolveElementTransform(
     event: PointerEvent<HTMLButtonElement>,
-    resize: ElementResize
-  ): ElementResizePreview | null {
+    resize: ElementTransformSession
+  ): ElementTransformPreview | null {
     if (!canvasRef.current) {
       return null;
     }
@@ -501,15 +507,24 @@ export function EditorCanvas({
       return null;
     }
 
-    const changes = createElementResizeUpdate(
-      resize.initialElement,
-      composition.canvas,
-      resize.handle,
-      {
-        x: pointer.x - resize.initialPointer.x,
-        y: pointer.y - resize.initialPointer.y
-      }
-    );
+    const changes =
+      resize.handle === 'rotate'
+        ? createElementRotationUpdate(
+            resize.initialElement,
+            composition.canvas,
+            resize.initialPointer,
+            pointer,
+            event.shiftKey
+          )
+        : createElementResizeUpdate(
+            resize.initialElement,
+            composition.canvas,
+            resize.handle,
+            {
+              x: pointer.x - resize.initialPointer.x,
+              y: pointer.y - resize.initialPointer.y
+            }
+          );
 
     if (!changes) {
       return null;
@@ -520,39 +535,39 @@ export function EditorCanvas({
     return element ? { element, changes } : null;
   }
 
-  function moveElementResize(event: PointerEvent<HTMLButtonElement>) {
+  function moveElementTransform(event: PointerEvent<HTMLButtonElement>) {
     if (
       !canEdit ||
-      !elementResize ||
-      elementResize.pointerId !== event.pointerId
+      !elementTransform ||
+      elementTransform.pointerId !== event.pointerId
     ) {
       return;
     }
 
     event.stopPropagation();
 
-    const preview = resolveElementResize(event, elementResize);
+    const preview = resolveElementTransform(event, elementTransform);
 
     if (!preview) {
       return;
     }
 
-    setElementResize({
-      ...elementResize,
+    setElementTransform({
+      ...elementTransform,
       preview
     });
   }
 
-  function finishElementResize(event: PointerEvent<HTMLButtonElement>) {
-    if (!elementResize || elementResize.pointerId !== event.pointerId) {
+  function finishElementTransform(event: PointerEvent<HTMLButtonElement>) {
+    if (!elementTransform || elementTransform.pointerId !== event.pointerId) {
       return;
     }
 
     event.stopPropagation();
 
-    const preview = resolveElementResize(event, elementResize);
+    const preview = resolveElementTransform(event, elementTransform);
 
-    setElementResize(null);
+    setElementTransform(null);
 
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -562,7 +577,7 @@ export function EditorCanvas({
       return;
     }
 
-    const before = elementResize.initialElement.transform;
+    const before = elementTransform.initialElement.transform;
 
     const after = preview.element.transform;
 
@@ -576,11 +591,11 @@ export function EditorCanvas({
       return;
     }
 
-    onUpdateElementById(elementResize.elementId, preview.changes);
+    onUpdateElementById(elementTransform.elementId, preview.changes);
   }
 
-  function cancelElementResize() {
-    setElementResize(null);
+  function cancelElementTransform() {
+    setElementTransform(null);
   }
 
   function startElementDrag(
@@ -593,7 +608,7 @@ export function EditorCanvas({
       event.button !== 0 ||
       event.isPrimary === false ||
       elementDrag ||
-      elementResize ||
+      elementTransform ||
       !canvasRef.current
     ) {
       return;
@@ -789,9 +804,9 @@ export function EditorCanvas({
           {selectedElement && (
             <EditorContextToolbar
               element={
-                elementResize?.elementId === selectedElement.id &&
-                elementResize.preview
-                  ? elementResize.preview.element
+                elementTransform?.elementId === selectedElement.id &&
+                elementTransform.preview
+                  ? elementTransform.preview.element
                   : selectedElement
               }
               editingText={textEdit?.elementId === selectedElement.id}
@@ -890,9 +905,9 @@ export function EditorCanvas({
                   .filter((element) => element.visible)
                   .map((element) => {
                     const previewElement =
-                      elementResize?.elementId === element.id &&
-                      elementResize.preview
-                        ? elementResize.preview.element
+                      elementTransform?.elementId === element.id &&
+                      elementTransform.preview
+                        ? elementTransform.preview.element
                         : canEdit &&
                             elementPreview?.elementId === element.id &&
                             selectedElementId === element.id
@@ -1097,11 +1112,30 @@ export function EditorCanvas({
                     transform={getDisplayedTransform(selectedElement)}
                     canvas={composition.canvas}
                     onStart={(event, handle) =>
-                      startElementResize(event, selectedElement, handle)
+                      startElementTransform(event, selectedElement, handle)
                     }
-                    onMove={moveElementResize}
-                    onFinish={finishElementResize}
-                    onCancel={cancelElementResize}
+                    onMove={moveElementTransform}
+                    onFinish={finishElementTransform}
+                    onCancel={cancelElementTransform}
+                  />
+                )}
+
+              {canEdit &&
+                selectedElement?.visible &&
+                textEdit?.elementId !== selectedElement.id && (
+                  <EditorRotationHandle
+                    transform={getDisplayedTransform(selectedElement)}
+                    canvas={composition.canvas}
+                    rotating={
+                      elementTransform?.handle === 'rotate' &&
+                      elementTransform.preview !== null
+                    }
+                    onStart={(event) =>
+                      startElementTransform(event, selectedElement, 'rotate')
+                    }
+                    onMove={moveElementTransform}
+                    onFinish={finishElementTransform}
+                    onCancel={cancelElementTransform}
                   />
                 )}
             </div>

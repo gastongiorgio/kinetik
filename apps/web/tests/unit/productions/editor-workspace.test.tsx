@@ -1281,13 +1281,15 @@ describe('EditorWorkspace', () => {
     type: string,
     clientX: number,
     clientY: number,
-    pointerId = 1
+    pointerId = 1,
+    shiftKey = false
   ) {
     const event = new MouseEvent(type, {
       bubbles: true,
       cancelable: true,
       clientX,
       clientY,
+      shiftKey,
       button: 0
     });
 
@@ -2764,6 +2766,246 @@ describe('EditorWorkspace', () => {
       expect(document.querySelector('[data-editor-text-measure]')).toBeNull();
     }
   );
+
+  it.each([75, 100, 300])(
+    'rotates an element around its center at %i percent zoom',
+    async (zoom) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: {
+            value: String(zoom)
+          }
+        }
+      );
+
+      const scale = zoom / 100;
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270 * scale, 337.5 * scale)
+      );
+
+      await openPosition(user);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      const handle = screen.getByRole('button', {
+        name: 'Rotar elemento'
+      });
+
+      const centerX = 100 + 54 * scale;
+      const centerY = 50 + 67.5 * scale;
+      const radius = 50 * scale;
+
+      expect(element.style.transform).toBe('rotate(15deg)');
+
+      elementPointer(handle, 'pointerdown', centerX, centerY + radius);
+
+      elementPointer(handle, 'pointermove', centerX - radius, centerY);
+
+      expect(element).toHaveStyle({
+        left: '10%',
+        top: '10%',
+        width: '20%',
+        height: '20%',
+        transform: 'rotate(105deg)'
+      });
+
+      expect(screen.getByTestId('element-rotation-angle')).toHaveTextContent(
+        '105°'
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(handle, 'pointerup', centerX - radius, centerY);
+
+      expect(element.style.transform).toBe('rotate(105deg)');
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Rotación (°)'
+        })
+      ).toHaveValue('105');
+
+      expect(
+        screen.queryByTestId('element-rotation-angle')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('snaps rotation to fifteen degree increments with Shift', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const handle = screen.getByRole('button', {
+      name: 'Rotar elemento'
+    });
+
+    const centerX = 154;
+    const centerY = 117.5;
+    const radius = 50;
+
+    const radians = (108 * Math.PI) / 180;
+
+    const targetX = centerX + radius * Math.cos(radians);
+
+    const targetY = centerY + radius * Math.sin(radians);
+
+    elementPointer(handle, 'pointerdown', centerX, centerY + radius);
+
+    elementPointer(handle, 'pointermove', targetX, targetY, 1, true);
+
+    expect(element.style.transform).toBe('rotate(30deg)');
+
+    elementPointer(handle, 'pointerup', targetX, targetY, 1, true);
+
+    expect(element.style.transform).toBe('rotate(30deg)');
+  });
+
+  it('cancels a direct rotation with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const handle = screen.getByRole('button', {
+      name: 'Rotar elemento'
+    });
+
+    const originalStyle = element.style.cssText;
+
+    elementPointer(handle, 'pointerdown', 154, 167.5);
+
+    elementPointer(handle, 'pointermove', 104, 117.5);
+
+    expect(element.style.transform).toBe('rotate(105deg)');
+
+    fireEvent.keyDown(handle, {
+      key: 'Escape'
+    });
+
+    elementPointer(handle, 'pointerup', 104, 117.5);
+
+    expect(element.style.cssText).toBe(originalStyle);
+
+    expect(
+      screen.queryByTestId('element-rotation-angle')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('shows the rotation handle only for editable selected elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Imagen de producto'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Rotar elemento'
+    });
+
+    expect(handle).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-content-clip')).not.toContainElement(
+      handle
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    const text = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    await user.dblClick(text);
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not expose direct rotation in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).not.toBeInTheDocument();
+  });
 
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
