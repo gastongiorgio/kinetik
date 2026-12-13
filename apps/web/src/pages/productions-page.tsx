@@ -1,7 +1,8 @@
+import { NotificationToast } from '@/components/ui/notification-toast';
+
 import { useState } from 'react';
 import { productionSchema, type Production } from '@kinetik/contracts';
 
-import { Button } from '@/components/ui/button';
 import { useWorkspaceBreadcrumb } from '@/components/layout/workspace-breadcrumb-context';
 import { ProductionForm } from '@/features/productions/components/production-form';
 import { ProductionList } from '@/features/productions/components/production-list';
@@ -169,29 +170,17 @@ export function ProductionsPage({
       </div>
 
       {projects.isError ? (
-        <section
-          aria-label="Disponibilidad de proyectos"
-          className="workspace-panel space-y-2 rounded-lg border bg-card p-3"
-        >
-          <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar los proyectos.
-          </p>
-
-          <p className="text-xs text-muted-foreground">
-            Podés consultar contenidos existentes, pero necesitás recuperar la
-            información de los proyectos para hacer cambios.
-          </p>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={projects.isFetching}
-            onClick={() => void projects.refetch()}
-          >
-            Reintentar proyectos
-          </Button>
-        </section>
+        <NotificationToast
+          tone="error"
+          title="Edición limitada"
+          message="No se pudieron cargar los proyectos."
+          description="Necesitás recuperar la información de los proyectos para hacer cambios."
+          action={{
+            label: 'Reintentar proyectos',
+            disabled: projects.isFetching,
+            onClick: () => void projects.refetch()
+          }}
+        />
       ) : projects.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
           Cargando proyectos...

@@ -1,10 +1,11 @@
+import { NotificationToast } from '@/components/ui/notification-toast';
+
 import { useState } from 'react';
 
 import type { MediaAsset, MediaType, Project } from '@kinetik/contracts';
 
 import { Film, Images, Music, Search } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { SelectableCard } from '@/components/ui/selectable-card';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 import { cn } from '@/lib/utils';
@@ -302,20 +303,16 @@ export function ResourceCatalog({
       </div>
 
       {resources.isError ? (
-        <div className="workspace-panel space-y-3 rounded-xl border bg-card p-5">
-          <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar los recursos.
-          </p>
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={resources.isFetching}
-            onClick={() => void resources.refetch()}
-          >
-            Reintentar listado
-          </Button>
-        </div>
+        <NotificationToast
+          tone="error"
+          title="Recursos no disponibles"
+          message="No se pudieron cargar los recursos."
+          action={{
+            label: 'Reintentar listado',
+            disabled: resources.isFetching,
+            onClick: () => void resources.refetch()
+          }}
+        />
       ) : resources.isPending ? (
         <p
           role="status"

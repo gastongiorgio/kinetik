@@ -1,3 +1,5 @@
+import { NotificationProvider } from '@/components/ui/notification-toast';
+
 import { useReducer, type ComponentProps } from 'react';
 
 import type {
@@ -269,13 +271,15 @@ function WorkspaceHarness({
   );
 
   return (
-    <EditorWorkspace
-      state={state}
-      projectId={projectId}
-      canEdit={canEdit}
-      dispatch={dispatch}
-      {...(save ? { save } : {})}
-    />
+    <NotificationProvider>
+      <EditorWorkspace
+        state={state}
+        projectId={projectId}
+        canEdit={canEdit}
+        dispatch={dispatch}
+        {...(save ? { save } : {})}
+      />
+    </NotificationProvider>
   );
 }
 
@@ -6145,7 +6149,25 @@ describe('EditorWorkspace', () => {
 
     expect(screen.getByText('Error de guardado')).toBeInTheDocument();
 
-    expect(screen.getByRole('alert')).toHaveTextContent(error);
+    const notifications = screen.getByRole('region', {
+      name: 'Notificaciones'
+    });
+
+    const alert = within(notifications).getByRole('alert');
+
+    expect(alert).toHaveTextContent(error);
+
+    expect(
+      screen.getByRole('region', {
+        name: 'Estado del borrador'
+      })
+    ).not.toContainElement(alert);
+
+    expect(
+      within(notifications).getByRole('button', {
+        name: 'Reintentar guardado'
+      })
+    ).toBeEnabled();
 
     expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
       '1080 / 1080'
@@ -6153,7 +6175,11 @@ describe('EditorWorkspace', () => {
 
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
 
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await user.click(
+      within(notifications).getByRole('button', {
+        name: 'Reintentar guardado'
+      })
+    );
 
     expect(onSave).toHaveBeenCalledTimes(2);
   });

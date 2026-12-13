@@ -1,4 +1,4 @@
-import { useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ArrowLeft } from 'lucide-react';
@@ -11,6 +11,9 @@ import {
 } from '@kinetik/contracts';
 
 import { Button } from '@/components/ui/button';
+import { NotificationToast } from '@/components/ui/notification-toast';
+
+import type { EditorQueryFailure } from '@/features/productions/editor/editor-query-notifications';
 
 import {
   createInitialComposition,
@@ -54,6 +57,7 @@ type EditorSource =
     };
 
 interface EditorSessionProps {
+  queryFailures: readonly EditorQueryFailure[];
   source: EditorSource;
   production: Production;
   projectName: string;
@@ -130,12 +134,28 @@ function EditorIdentity({
 function QueryError({
   message,
   onRetry,
-  retrying
+  retrying,
+  floating = false
 }: {
   message: string;
   onRetry: () => void;
   retrying: boolean;
+  floating?: boolean;
 }) {
+  if (floating) {
+    return (
+      <NotificationToast
+        tone="error"
+        message={message}
+        action={{
+          label: 'Reintentar',
+          disabled: retrying,
+          onClick: onRetry
+        }}
+      />
+    );
+  }
+
   return (
     <section className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
       <p role="alert" className="text-sm text-destructive">
@@ -155,6 +175,7 @@ function QueryError({
 }
 
 function EditorSession({
+  queryFailures,
   source,
   production,
   projectName,
@@ -172,6 +193,22 @@ function EditorSession({
   const savingRef = useRef(false);
 
   const [saving, setSaving] = useState(false);
+
+  const [savedNoticeRevision, setSavedNoticeRevision] = useState<number | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (savedNoticeRevision === null) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      setSavedNoticeRevision(null);
+    }, 3000);
+
+    return () => window.clearTimeout(timeout);
+  }, [savedNoticeRevision]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveBlock, setSaveBlock] = useState<'revision' | 'terminal' | null>(
     null
@@ -216,6 +253,19 @@ function EditorSession({
     !remoteDraftChanged &&
     !draft.isFetching &&
     !draftHasError;
+
+  const sessionFailures = [...queryFailures];
+
+  if (draftHasError && !draftMismatch && !saving && !recoverableConflict) {
+    sessionFailures.push({
+      id: 'draft',
+      label: 'borrador',
+      message:
+        'No se pudo actualizar el borrador. Se conserva la información previamente recuperada.',
+      retrying: draft.isFetching,
+      onRetry: () => void draft.refetch()
+    });
+  }
 
   async function refreshRevision() {
     setRecoveryError(null);
@@ -271,6 +321,7 @@ function EditorSession({
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
+    setSavedNoticeRevision(null);
 
     const submittedComposition = state.composition;
     const expectedRevision = state.revision;
@@ -312,6 +363,8 @@ function EditorSession({
         expectedRevision,
         submittedComposition
       });
+
+      setSavedNoticeRevision(confirmed.revision);
     } catch (error) {
       if (
         isAxiosError<{ code?: string }>(error) &&
@@ -359,19 +412,14 @@ function EditorSession({
 
   return (
     <>
-      {draftMismatch ? (
+      {draftMismatch && (
         <QueryError
+          floating
           message="El borrador no coincide con el tipo de contenido de la producción."
           retrying={draft.isFetching}
           onRetry={() => void draft.refetch()}
         />
-      ) : draftHasError && !saving && !recoverableConflict ? (
-        <QueryError
-          message="No se pudo actualizar el borrador. Se conserva la información previamente recuperada."
-          retrying={draft.isFetching}
-          onRetry={() => void draft.refetch()}
-        />
-      ) : null}
+      )}
 
       {recoverableConflict && !saving && !draftMismatch && (
         <EditorRevisionConflict
@@ -385,14 +433,33 @@ function EditorSession({
       )}
 
       {recoverableConflict && recoveryError && !recoveryReady && (
-        <p role="alert" className="text-xs text-destructive">
-          {recoveryError}
-        </p>
+        <NotificationToast
+          tone="error"
+          title="Error de recuperación"
+          message={recoveryError}
+          action={{
+            label: 'Reintentar recuperación',
+            disabled: draft.isFetching,
+            onClick: () => void refreshRevision()
+          }}
+        />
       )}
+
+      {savedNoticeRevision !== null &&
+        state.revision === savedNoticeRevision &&
+        !saving && (
+          <NotificationToast
+            tone="success"
+            title="Cambios guardados"
+            message="El borrador se guardó correctamente."
+            onDismiss={() => setSavedNoticeRevision(null)}
+          />
+        )}
 
       <EditorNavigationGuard dirty={hasUnsavedChanges(state)} saving={saving} />
 
       <EditorWorkspace
+        queryFailures={sessionFailures}
         identity={
           <EditorIdentity
             production={production}
@@ -472,10 +539,12 @@ function StoryModeSelection({
 
 function ProductionEditorEntry({
   production,
-  productionConfirmed
+  productionConfirmed,
+  productionFailure
 }: {
   production: Production;
   productionConfirmed: boolean;
+  productionFailure: EditorQueryFailure | null;
 }) {
   const project = useProject(production.projectId);
 
@@ -537,6 +606,23 @@ function ProductionEditorEntry({
 
   const activeSource = source ?? initialSource;
 
+  const queryFailures: EditorQueryFailure[] = [];
+
+  if (productionFailure) {
+    queryFailures.push(productionFailure);
+  }
+
+  if (project.isError || (!project.isPending && !projectMatches)) {
+    queryFailures.push({
+      id: 'project',
+      label: 'proyecto',
+      message:
+        'No se pudo confirmar el proyecto asociado. La edición está deshabilitada.',
+      retrying: project.isFetching,
+      onRetry: () => void project.refetch()
+    });
+  }
+
   const projectName = projectMatches
     ? (project.data?.name ?? 'Proyecto no disponible')
     : 'Proyecto no disponible';
@@ -553,16 +639,27 @@ function ProductionEditorEntry({
         </header>
       )}
 
+      {!activeSource && productionFailure && (
+        <QueryError
+          floating
+          message={productionFailure.message}
+          retrying={productionFailure.retrying}
+          onRetry={productionFailure.onRetry}
+        />
+      )}
+
       {project.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
           Consultando proyecto...
         </p>
       ) : project.isError || !projectMatches ? (
-        <QueryError
-          message="No se pudo confirmar el proyecto asociado. La edición está deshabilitada."
-          retrying={project.isFetching}
-          onRetry={() => void project.refetch()}
-        />
+        !activeSource && (
+          <QueryError
+            message="No se pudo confirmar el proyecto asociado. La edición está deshabilitada."
+            retrying={project.isFetching}
+            onRetry={() => void project.refetch()}
+          />
+        )
       ) : project.data?.status === 'ARCHIVED' ? (
         <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
           El proyecto está archivado. Esta producción solo está disponible para
@@ -572,6 +669,7 @@ function ProductionEditorEntry({
 
       {activeSource ? (
         <EditorSession
+          queryFailures={queryFailures}
           source={activeSource}
           production={production}
           projectName={projectName}
@@ -645,15 +743,19 @@ function ProductionEditorContent({ productionId }: ProductionEditorPageProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
-      {production.isError && (
-        <QueryError
-          message="No se pudo actualizar la información de la producción. Se conserva la sesión actual."
-          retrying={production.isFetching}
-          onRetry={() => void production.refetch()}
-        />
-      )}
-
       <ProductionEditorEntry
+        productionFailure={
+          production.isError
+            ? {
+                id: 'production',
+                label: 'contenido',
+                message:
+                  'No se pudo actualizar la información de la producción. Se conserva la sesión actual.',
+                retrying: production.isFetching,
+                onRetry: () => void production.refetch()
+              }
+            : null
+        }
         key={currentProduction.id}
         production={currentProduction}
         productionConfirmed={production.isSuccess && !production.isFetching}

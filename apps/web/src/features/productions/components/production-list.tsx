@@ -1,3 +1,5 @@
+import { NotificationToast } from '@/components/ui/notification-toast';
+
 import type { Project } from '@kinetik/contracts';
 import { useEffect, type ReactNode } from 'react';
 import { ArrowDownWideNarrow, Clapperboard, Search, X } from 'lucide-react';
@@ -279,25 +281,16 @@ export function ProductionList({
       )}
 
       {productions.isError ? (
-        <div className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
-          <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar los contenidos.
-          </p>
-
-          <p className="text-sm text-muted-foreground">
-            Revisá el estado de la conexión e intentá de nuevo.
-          </p>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={productions.isFetching}
-            onClick={() => void productions.refetch()}
-          >
-            Reintentar listado
-          </Button>
-        </div>
+        <NotificationToast
+          tone="error"
+          title="Contenido no disponible"
+          message="No se pudieron cargar los contenidos."
+          action={{
+            label: 'Reintentar listado',
+            disabled: productions.isFetching,
+            onClick: () => void productions.refetch()
+          }}
+        />
       ) : productions.isPending ? (
         <div className="workspace-panel rounded-xl border bg-card p-4">
           <p role="status" className="text-sm text-muted-foreground">

@@ -206,7 +206,9 @@ describe('Production editor navigation', () => {
 
     const controls = {
       draftStatus: null as number | null,
-      failProject: false
+      failProject: false,
+      failProduction: false,
+      failResources: false
     };
 
     const get = vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
@@ -242,6 +244,10 @@ describe('Production editor navigation', () => {
       }
 
       if (url === `/productions/${currentProduction.id}`) {
+        if (controls.failProduction) {
+          throw createHttpError(500);
+        }
+
         if (options.missingProduction) {
           throw createHttpError(404);
         }
@@ -252,6 +258,10 @@ describe('Production editor navigation', () => {
       }
 
       if (url === '/assets') {
+        if (controls.failResources) {
+          throw createHttpError(500);
+        }
+
         return {
           data: []
         };
@@ -894,6 +904,26 @@ describe('Production editor navigation', () => {
     ).not.toBeInTheDocument();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    const notifications = screen.getByRole('region', {
+      name: 'Notificaciones'
+    });
+
+    expect(
+      await within(notifications).findByText(
+        'El borrador se guardó correctamente.'
+      )
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(notifications).getByRole('button', {
+        name: 'Cerrar notificación'
+      })
+    );
+
+    expect(
+      within(notifications).queryByText('El borrador se guardó correctamente.')
+    ).not.toBeInTheDocument();
   });
 
   it('blocks repeated saves after a server conflict', async () => {
@@ -1622,6 +1652,127 @@ describe('Production editor navigation', () => {
     ).toHaveAttribute('aria-pressed', 'true');
 
     expect(screen.getByText('Revisión 4')).toBeInTheDocument();
+  });
+
+  it('groups editor query failures and retries only unresolved requests', async () => {
+    const { controls } = mockApi({
+      draft: createPersistedDraft()
+    });
+
+    const user = userEvent.setup();
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    const preset = screen.getByLabelText('Formato del lienzo');
+
+    await waitFor(() => {
+      expect(preset).toBeEnabled();
+    });
+
+    await user.selectOptions(preset, 'square');
+
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    controls.failProduction = true;
+    controls.failProject = true;
+    controls.draftStatus = 500;
+    controls.failResources = true;
+
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+
+    const notifications = screen.getByRole('region', {
+      name: 'Notificaciones'
+    });
+
+    expect(
+      await within(notifications).findByText('Datos sin actualizar')
+    ).toBeInTheDocument();
+
+    expect(
+      within(notifications).getAllByTestId('notification-toast')
+    ).toHaveLength(1);
+
+    expect(within(notifications).getByRole('alert')).toHaveTextContent(
+      'No se pudieron actualizar: contenido, proyecto, borrador, recursos.'
+    );
+
+    expect(screen.getByText('Modo de solo lectura.')).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
+
+    // Una actualizacion repetida no debe duplicar avisos.
+
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+
+    expect(
+      within(notifications).getAllByTestId('notification-toast')
+    ).toHaveLength(1);
+
+    // Recuperar solamente tres de las cuatro consultas.
+
+    controls.failProduction = false;
+    controls.failProject = false;
+    controls.draftStatus = null;
+
+    await user.click(
+      within(notifications).getByRole('button', {
+        name: 'Reintentar todo'
+      })
+    );
+
+    expect(
+      await within(notifications).findByText(
+        'No se pudieron actualizar los recursos.'
+      )
+    ).toBeInTheDocument();
+
+    expect(
+      within(notifications).getAllByTestId('notification-toast')
+    ).toHaveLength(1);
+
+    expect(
+      within(notifications).queryByText('Datos sin actualizar')
+    ).not.toBeInTheDocument();
+
+    // Recuperar el ultimo recurso pendiente.
+
+    controls.failResources = false;
+
+    await user.click(
+      within(notifications).getByRole('button', {
+        name: 'Reintentar recursos'
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        within(notifications).queryByTestId('notification-toast')
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Guardar'
+        })
+      ).toBeEnabled();
+    });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-canvas').style.aspectRatio).toBe(
+      '1080 / 1080'
+    );
   });
 
   it('preserves the selected initial story mode after a draft refresh', async () => {

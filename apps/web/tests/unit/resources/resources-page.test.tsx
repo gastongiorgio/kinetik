@@ -1,3 +1,5 @@
+import { NotificationProvider } from '@/components/ui/notification-toast';
+
 import {
   mediaAssetQuerySchema,
   mediaAssetUploadMetadataSchema,
@@ -137,7 +139,9 @@ describe('ResourcesPage', () => {
   function renderPage() {
     return render(
       <QueryClientProvider client={queryClient}>
-        <ResourcesPage />
+        <NotificationProvider>
+          <ResourcesPage />
+        </NotificationProvider>
       </QueryClientProvider>
     );
   }
@@ -1501,6 +1505,18 @@ describe('ResourcesPage', () => {
     expect(
       await screen.findByText('No se pudieron cargar los recursos.')
     ).toBeInTheDocument();
+
+    const notificationViewport = screen.getByRole('region', {
+      name: 'Notificaciones'
+    });
+
+    const errorNotification = within(notificationViewport).getByText(
+      'No se pudieron cargar los recursos.'
+    );
+
+    expect(errorNotification).toBeInTheDocument();
+
+    expect(screen.getByRole('main')).not.toContainElement(errorNotification);
 
     api.controls.failList = false;
 

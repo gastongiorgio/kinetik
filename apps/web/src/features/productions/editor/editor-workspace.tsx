@@ -18,6 +18,12 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { NotificationToast } from '@/components/ui/notification-toast';
+
+import {
+  EditorQueryNotifications,
+  type EditorQueryFailure
+} from './editor-query-notifications';
 
 import { useMediaAssets } from '@/features/resources/hooks/use-resources';
 
@@ -97,6 +103,7 @@ function readStructureHeight(): number | null {
 }
 
 interface EditorWorkspaceProps {
+  queryFailures?: readonly EditorQueryFailure[];
   identity?: ReactNode;
   state: EditorState;
   projectId: string;
@@ -111,6 +118,7 @@ interface EditorWorkspaceProps {
 }
 
 export function EditorWorkspace({
+  queryFailures = [],
   identity,
   state,
   projectId,
@@ -124,6 +132,18 @@ export function EditorWorkspace({
   });
 
   const assets = resources.data ?? [];
+
+  const failures = [...queryFailures];
+
+  if (resources.isError) {
+    failures.push({
+      id: 'resources',
+      label: 'recursos',
+      message: 'No se pudieron actualizar los recursos.',
+      retrying: resources.isFetching,
+      onRetry: () => void resources.refetch()
+    });
+  }
 
   const { composition, revision } = state;
 
@@ -621,6 +641,8 @@ export function EditorWorkspace({
 
   return (
     <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-0">
+      <EditorQueryNotifications failures={failures} />
+
       <section
         aria-label="Estado del borrador"
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-1 pb-2 text-xs"
@@ -721,9 +743,20 @@ export function EditorWorkspace({
         </details>
 
         {save?.error && (
-          <p role="alert" className="basis-full text-xs text-destructive">
-            {save.error}
-          </p>
+          <NotificationToast
+            tone="error"
+            title={save.blocked ? 'Guardado bloqueado' : 'Error al guardar'}
+            message={save.error}
+            {...(!save.blocked
+              ? {
+                  action: {
+                    label: 'Reintentar guardado',
+                    disabled: !canEdit || !pendingChanges || save.pending,
+                    onClick: save.onSave
+                  }
+                }
+              : {})}
+          />
         )}
       </section>
 
@@ -741,7 +774,6 @@ export function EditorWorkspace({
             assets={assets}
             loading={resources.isPending || resources.isFetching}
             failed={resources.isError}
-            onRetry={() => void resources.refetch()}
             getInsertionBlockReason={getInsertionBlockReason}
             onInsertAsset={addMediaAsset}
             onStartMediaDrag={startMediaDrag}

@@ -19,7 +19,6 @@ interface EditorResourcePanelProps {
   assets: readonly MediaAsset[];
   loading: boolean;
   failed: boolean;
-  onRetry: () => void;
   getInsertionBlockReason: (asset: MediaAsset) => string | null;
   onInsertAsset: (assetId: string) => void;
   onStartMediaDrag: (assetId: string) => void;
@@ -162,7 +161,6 @@ export function EditorResourcePanel({
   assets,
   loading,
   failed,
-  onRetry,
   getInsertionBlockReason,
   onInsertAsset,
   onStartMediaDrag,
@@ -222,24 +220,6 @@ export function EditorResourcePanel({
             </Button>
           ))}
         </div>
-
-        {failed ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-xs text-destructive">
-              No se pudieron actualizar los recursos.
-            </p>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={loading}
-              onClick={onRetry}
-            >
-              Reintentar recursos
-            </Button>
-          </div>
-        ) : null}
 
         {loading && assets.length === 0 ? (
           <p role="status" className="text-xs text-muted-foreground">
