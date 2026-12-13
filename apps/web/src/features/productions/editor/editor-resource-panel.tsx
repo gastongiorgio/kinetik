@@ -194,7 +194,7 @@ export function EditorResourcePanel({
         <h2 className="text-[0.8125rem] font-semibold">Recursos</h2>
       </header>
 
-      <div className="space-y-3 p-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
+      <div className="kinetik-editor-scroll space-y-3 p-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
         <label className="block space-y-1">
           <span className="text-xs text-muted-foreground">Buscar recursos</span>
 
@@ -254,7 +254,7 @@ export function EditorResourcePanel({
         ) : (
           <ul
             aria-label="Recursos disponibles"
-            className="grid max-h-112 grid-cols-2 gap-2 overflow-y-auto desktop:max-h-none desktop:overflow-visible"
+            className="kinetik-editor-scroll grid max-h-112 grid-cols-2 gap-2 overflow-y-auto desktop:max-h-none desktop:overflow-visible"
           >
             {filteredAssets.map((asset) => (
               <ResourceItem

@@ -360,9 +360,10 @@
   box-shadow: var(--preview-shadow);
 }
 
+.kinetik-editor-scroll,
 .kinetik-editor-horizontal-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--muted-foreground) transparent;
+  scrollbar-color: var(--input) transparent;
 }
 
 /* ==================================================

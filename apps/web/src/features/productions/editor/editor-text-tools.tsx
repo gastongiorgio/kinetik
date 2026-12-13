@@ -229,8 +229,8 @@ export function EditorTextTools({
     <div className="flex min-w-0 flex-wrap items-center gap-1">
       <Button
         type="button"
-        variant="ghost"
-        size="sm"
+        variant={editing ? 'secondary' : 'ghost'}
+        size="icon-sm"
         disabled={!canEdit || !element.visible}
         aria-label="Editar texto"
         aria-pressed={editing}
@@ -241,7 +241,6 @@ export function EditorTextTools({
         }}
       >
         <Pencil aria-hidden="true" />
-        Editar
       </Button>
 
       <span aria-hidden="true" className="h-5 w-px bg-border" />
@@ -367,14 +366,13 @@ export function EditorTextTools({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon-sm"
             disabled={!canEdit}
             aria-label="Alineación del texto"
             title="Alinear el texto dentro de su cuadro"
             className="data-[state=open]:bg-muted"
           >
             <AlignCenter aria-hidden="true" />
-            Alinear
           </Button>
         </Popover.Trigger>
 
@@ -463,14 +461,13 @@ export function EditorTextTools({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon-sm"
             disabled={!canEdit}
             aria-label="Espaciado del texto"
             title="Cambiar la separación entre líneas y letras"
             className="data-[state=open]:bg-muted"
           >
             <Pilcrow aria-hidden="true" />
-            Espaciado
           </Button>
         </Popover.Trigger>
 

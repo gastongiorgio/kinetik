@@ -1357,22 +1357,22 @@ describe('EditorWorkspace', () => {
 
     const canvas = screen.getByTestId('composition-canvas');
 
-    expect(slider).toHaveAttribute('min', '1');
-    expect(slider).toHaveAttribute('max', '200');
+    expect(slider).toHaveAttribute('min', '75');
+    expect(slider).toHaveAttribute('max', '300');
     expect(slider).toHaveAttribute('step', '1');
 
     fireEvent.change(slider, {
-      target: { value: '37' }
+      target: { value: '87' }
     });
 
-    expect(slider).toHaveValue('37');
+    expect(slider).toHaveValue('87');
 
     expect(slider).toHaveAttribute(
       'aria-valuetext',
-      '37% del ajuste automático'
+      '87% del ajuste automático'
     );
 
-    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.37');
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.87');
 
     await user.click(
       screen.getByRole('button', {
@@ -1380,9 +1380,9 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    expect(slider).toHaveValue('38');
+    expect(slider).toHaveValue('88');
 
-    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.38');
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('0.88');
 
     await user.click(
       screen.getByRole('button', {
@@ -1390,7 +1390,7 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    expect(slider).toHaveValue('37');
+    expect(slider).toHaveValue('87');
 
     await user.click(
       screen.getByRole('button', {
@@ -1423,22 +1423,22 @@ describe('EditorWorkspace', () => {
     });
 
     fireEvent.change(slider, {
-      target: { value: '2' }
+      target: { value: '76' }
     });
 
     await user.click(zoomOut);
 
-    expect(slider).toHaveValue('1');
+    expect(slider).toHaveValue('75');
     expect(zoomOut).toBeDisabled();
     expect(zoomIn).toBeEnabled();
 
     fireEvent.change(slider, {
-      target: { value: '199' }
+      target: { value: '299' }
     });
 
     await user.click(zoomIn);
 
-    expect(slider).toHaveValue('200');
+    expect(slider).toHaveValue('300');
     expect(zoomIn).toBeDisabled();
     expect(zoomOut).toBeEnabled();
 
@@ -1455,7 +1455,7 @@ describe('EditorWorkspace', () => {
     });
 
     fireEvent.change(slider, {
-      target: { value: '73' }
+      target: { value: '85' }
     });
 
     await user.click(
@@ -1464,13 +1464,13 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    expect(slider).toHaveValue('73');
+    expect(slider).toHaveValue('85');
 
     expect(
       screen
         .getByTestId('composition-canvas')
         .style.getPropertyValue('--editor-zoom')
-    ).toBe('0.73');
+    ).toBe('0.85');
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -4684,7 +4684,7 @@ describe('EditorWorkspace', () => {
     fireEvent(target, event);
   }
 
-  it.each([50, 100])(
+  it.each([75, 90, 100, 300])(
     'inserts a dragged image at the same canvas position at %i percent zoom',
     async (zoom) => {
       renderWorkspace();

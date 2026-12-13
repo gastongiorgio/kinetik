@@ -30,8 +30,8 @@ import type {
 
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 200;
+const MIN_ZOOM = 75;
+const MAX_ZOOM = 300;
 const ZOOM_STEP = 1;
 const FIT_ZOOM = 100;
 
@@ -390,7 +390,7 @@ export function EditorCanvas({
               onClearSelection={() => onSelectElement(null)}
             />
           )}
-          <div className="flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
+          <div className="kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
             <div
               data-testid="composition-canvas"
               className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
@@ -599,7 +599,7 @@ export function EditorCanvas({
 
           <footer
             aria-label="Controles de visualización"
-            className="m-1.5 ml-auto flex w-fit max-w-[calc(100%-0.75rem)] shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-lg border bg-card px-2 py-1 shadow-sm"
+            className="m-1.5 ml-auto flex w-fit max-w-[calc(100%-0.75rem)] shrink-0 flex-wrap items-center justify-end gap-1 rounded-lg border bg-card px-1.5 py-1 shadow-sm"
           >
             <Button
               type="button"
@@ -622,7 +622,7 @@ export function EditorCanvas({
               step={ZOOM_STEP}
               value={zoom}
               onChange={(event) => setZoom(Number(event.target.value))}
-              className="h-4 w-28 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-44 desktop:w-60"
+              className="h-4 w-24 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-28 desktop:w-32"
             />
 
             <Button

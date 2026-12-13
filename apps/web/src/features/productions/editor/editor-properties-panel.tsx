@@ -421,7 +421,7 @@ export function EditorPropertiesPanel({
         <div
           id="editor-selection-details"
           hidden={Boolean(selectedElement && !propertiesOpen)}
-          className="min-w-0 shrink-0 desktop:max-h-[45%] desktop:overflow-y-auto desktop:overscroll-contain"
+          className="kinetik-editor-scroll min-w-0 shrink-0 desktop:max-h-[45%] desktop:overflow-y-auto desktop:overscroll-contain"
         >
           {selectedElement ? (
             <dl className="space-y-1.5 text-xs leading-relaxed">
@@ -516,7 +516,7 @@ export function EditorPropertiesPanel({
         <div
           id="editor-position-panel"
           hidden={!positionOpen}
-          className="min-w-0 shrink-0 desktop:max-h-[65%] desktop:overflow-y-auto desktop:overscroll-contain"
+          className="kinetik-editor-scroll min-w-0 shrink-0 desktop:max-h-[65%] desktop:overflow-y-auto desktop:overscroll-contain"
         >
           {selectedElement && positionOpen && (
             <EditorPositionPanel

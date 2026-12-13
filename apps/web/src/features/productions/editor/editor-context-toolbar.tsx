@@ -68,9 +68,9 @@ export function EditorContextToolbar({
       <div
         role="group"
         aria-label="Herramientas del elemento seleccionado"
-        className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border bg-card p-1 shadow-md"
+        className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-lg border bg-card p-1 shadow-md"
       >
-        <span className="inline-flex items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
+        <span className="inline-flex items-center gap-1 px-1.5 text-xs font-medium text-muted-foreground">
           <Icon aria-hidden="true" className="size-4" />
 
           {appearance.label}
@@ -137,6 +137,7 @@ export function EditorContextToolbar({
           type="button"
           variant={positionOpen ? 'secondary' : 'ghost'}
           size="sm"
+          title="Modificar la posición, el tamaño y la rotación del elemento"
           aria-controls="editor-position-panel"
           aria-pressed={positionOpen}
           onClick={onTogglePosition}

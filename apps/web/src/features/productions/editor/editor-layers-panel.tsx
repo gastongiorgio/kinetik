@@ -95,7 +95,7 @@ export function EditorLayersPanel({
               <div
                 role="group"
                 aria-label={`Elementos de ${positionLabel}`}
-                className="flex min-w-0 flex-col gap-1 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain"
+                className="kinetik-editor-scroll flex min-w-0 flex-col gap-1 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain"
               >
                 {[...activeContainer.layers].reverse().map(({ element }) => (
                   <EditorLayerRow
