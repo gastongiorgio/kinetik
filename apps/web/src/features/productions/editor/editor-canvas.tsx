@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Minus, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,13 @@ import type { InitialElementKind } from '@/features/productions/create-initial-e
 import { EditorInsertionTools } from './editor-insertion-tools';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
+
+import {
+  ELEMENT_DRAG_THRESHOLD,
+  getCanvasPointer,
+  getElementDragPosition,
+  type DragPoint
+} from './editor-element-drag';
 
 import {
   applyElementUpdate,
@@ -25,6 +32,7 @@ import type {
   CompositionDocument,
   CompositionTemporalElement,
   CompositionTextElement,
+  CompositionTransform,
   MediaAsset
 } from '@kinetik/contracts';
 
@@ -35,7 +43,20 @@ const MAX_ZOOM = 300;
 const ZOOM_STEP = 1;
 const FIT_ZOOM = 100;
 
+interface ElementDrag {
+  elementId: string;
+  pointerId: number;
+  zoom: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  initialPointer: DragPoint;
+  initialClient: DragPoint;
+  initialTransform: CompositionTransform;
+  position: DragPoint | null;
+}
+
 interface EditorCanvasProps {
+  onUpdateElementById: (elementId: string, changes: ElementUpdate) => boolean;
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
   selectedElementId: string | null;
@@ -254,6 +275,7 @@ export function EditorCanvas({
   selectedElementId,
   propertiesOpen,
   onUpdateElement,
+  onUpdateElementById,
   positionOpen,
   onTogglePosition,
   onToggleProperties,
@@ -267,6 +289,24 @@ export function EditorCanvas({
   const { width, height, backgroundColor } = composition.canvas;
 
   const [zoom, setZoom] = useState(FIT_ZOOM);
+
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  const [elementDrag, setElementDrag] = useState<ElementDrag | null>(null);
+
+  if (
+    elementDrag &&
+    (!canEdit ||
+      elementDrag.elementId !== selectedElementId ||
+      elementDrag.zoom !== zoom ||
+      elementDrag.canvasWidth !== width ||
+      elementDrag.canvasHeight !== height ||
+      !elements.some(
+        (element) => element.id === elementDrag.elementId && element.visible
+      ))
+  ) {
+    setElementDrag(null);
+  }
 
   const [textEdit, setTextEdit] = useState<{
     elementId: string;
@@ -315,6 +355,163 @@ export function EditorCanvas({
     containerType: 'inline-size',
     backgroundColor
   };
+
+  function startElementDrag(
+    event: PointerEvent<HTMLButtonElement>,
+    element: CompositionTemporalElement
+  ) {
+    if (
+      !canEdit ||
+      !element.visible ||
+      event.button !== 0 ||
+      event.isPrimary === false ||
+      elementDrag ||
+      !canvasRef.current
+    ) {
+      return;
+    }
+
+    const pointer = getCanvasPointer(
+      canvasRef.current.getBoundingClientRect(),
+      composition.canvas,
+      event.clientX,
+      event.clientY
+    );
+
+    if (!pointer) {
+      return;
+    }
+
+    onSelectElement(element.id);
+    setElementPreview(null);
+
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+
+    setElementDrag({
+      elementId: element.id,
+      pointerId: event.pointerId,
+      zoom,
+      canvasWidth: width,
+      canvasHeight: height,
+      initialPointer: pointer,
+      initialClient: {
+        x: event.clientX,
+        y: event.clientY
+      },
+      initialTransform: { ...element.transform },
+      position: null
+    });
+  }
+
+  function resolveDragPosition(
+    event: PointerEvent<HTMLButtonElement>,
+    drag: ElementDrag
+  ): DragPoint | null {
+    if (!canvasRef.current) {
+      return null;
+    }
+
+    const distance = Math.hypot(
+      event.clientX - drag.initialClient.x,
+      event.clientY - drag.initialClient.y
+    );
+
+    if (drag.position === null && distance < ELEMENT_DRAG_THRESHOLD) {
+      return null;
+    }
+
+    const pointer = getCanvasPointer(
+      canvasRef.current.getBoundingClientRect(),
+      composition.canvas,
+      event.clientX,
+      event.clientY
+    );
+
+    if (!pointer) {
+      return null;
+    }
+
+    const element = elements.find(
+      (candidate) => candidate.id === drag.elementId
+    );
+
+    return getElementDragPosition(
+      drag.initialTransform,
+      composition.canvas,
+      {
+        x: pointer.x - drag.initialPointer.x,
+        y: pointer.y - drag.initialPointer.y
+      },
+      element?.type === 'SHAPE' && element.properties.shape === 'ELLIPSE'
+    );
+  }
+
+  function moveElementDrag(
+    event: PointerEvent<HTMLButtonElement>,
+    elementId: string
+  ) {
+    if (
+      !canEdit ||
+      !elementDrag ||
+      elementDrag.elementId !== elementId ||
+      elementDrag.pointerId !== event.pointerId
+    ) {
+      return;
+    }
+
+    const position = resolveDragPosition(event, elementDrag);
+
+    if (!position) {
+      return;
+    }
+
+    setElementDrag({
+      ...elementDrag,
+      position
+    });
+  }
+
+  function finishElementDrag(
+    event: PointerEvent<HTMLButtonElement>,
+    element: CompositionTemporalElement
+  ) {
+    if (
+      !elementDrag ||
+      elementDrag.elementId !== element.id ||
+      elementDrag.pointerId !== event.pointerId
+    ) {
+      return;
+    }
+
+    const position = resolveDragPosition(event, elementDrag);
+
+    setElementDrag(null);
+
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    if (
+      !canEdit ||
+      !position ||
+      (position.x === element.transform.x && position.y === element.transform.y)
+    ) {
+      return;
+    }
+
+    onUpdateElementById(element.id, {
+      type: element.type,
+      transform: position
+    });
+  }
+
+  function cancelElementDrag(elementId: string, pointerId: number) {
+    setElementDrag((current) =>
+      current?.elementId === elementId && current.pointerId === pointerId
+        ? null
+        : current
+    );
+  }
 
   function startTextEdit(element: CompositionTextElement) {
     if (!canEdit || !element.visible) {
@@ -392,6 +589,7 @@ export function EditorCanvas({
           )}
           <div className="kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]">
             <div
+              ref={canvasRef}
               data-testid="composition-canvas"
               className="workspace-preview relative isolate m-auto shrink-0 overflow-hidden"
               style={canvasStyle}
@@ -454,7 +652,17 @@ export function EditorCanvas({
                         element)
                       : element;
 
-                  const transform = element.transform;
+                  const dragging =
+                    elementDrag?.elementId === element.id &&
+                    elementDrag.position !== null;
+
+                  const transform =
+                    dragging && elementDrag?.position
+                      ? {
+                          ...element.transform,
+                          ...elementDrag.position
+                        }
+                      : element.transform;
 
                   const selected = selectedElementId === element.id;
 
@@ -543,9 +751,49 @@ export function EditorCanvas({
                       type="button"
                       aria-label={`Seleccionar en lienzo: ${element.name}`}
                       aria-pressed={selected}
-                      className="absolute cursor-pointer border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                      className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
+                        canEdit
+                          ? dragging
+                            ? 'touch-none cursor-grabbing select-none'
+                            : 'touch-none cursor-grab select-none'
+                          : 'cursor-pointer'
+                      }`}
                       style={position}
                       onClick={() => onSelectElement(element.id)}
+                      onPointerDown={(event) =>
+                        startElementDrag(event, element)
+                      }
+                      onPointerMove={(event) =>
+                        moveElementDrag(event, element.id)
+                      }
+                      onPointerUp={(event) => finishElementDrag(event, element)}
+                      onPointerCancel={(event) =>
+                        cancelElementDrag(element.id, event.pointerId)
+                      }
+                      onLostPointerCapture={(event) =>
+                        cancelElementDrag(element.id, event.pointerId)
+                      }
+                      onKeyDown={(event) => {
+                        if (
+                          event.key !== 'Escape' ||
+                          elementDrag?.elementId !== element.id
+                        ) {
+                          return;
+                        }
+
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        const pointerId = elementDrag.pointerId;
+
+                        setElementDrag(null);
+
+                        if (
+                          event.currentTarget.hasPointerCapture?.(pointerId)
+                        ) {
+                          event.currentTarget.releasePointerCapture(pointerId);
+                        }
+                      }}
                       title={
                         element.type === 'TEXT' && canEdit
                           ? 'Doble clic para editar el texto'

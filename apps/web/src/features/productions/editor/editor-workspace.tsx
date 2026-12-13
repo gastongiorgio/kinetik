@@ -739,6 +739,7 @@ export function EditorWorkspace({
             elements={elements}
             selectedElementId={state.selectedElementId}
             onUpdateElement={updateSelectedElement}
+            onUpdateElementById={updateElement}
             propertiesOpen={propertiesOpen}
             onToggleProperties={() => toggleContextPanel('properties')}
             positionOpen={positionOpen}

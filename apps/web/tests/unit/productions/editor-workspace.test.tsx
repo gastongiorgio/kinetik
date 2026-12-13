@@ -1272,6 +1272,393 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function elementPointer(
+    target: HTMLElement,
+    type: string,
+    clientX: number,
+    clientY: number,
+    pointerId = 1
+  ) {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX,
+      clientY,
+      button: 0
+    });
+
+    Object.defineProperties(event, {
+      pointerId: { value: pointerId },
+      isPrimary: { value: true }
+    });
+
+    fireEvent(target, event);
+  }
+
+  it.each([75, 100, 300])(
+    'moves an element precisely at %i percent zoom',
+    (zoom) => {
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: String(zoom) }
+        }
+      );
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      const scale = zoom / 100;
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270 * scale, 337.5 * scale)
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      elementPointer(element, 'pointerdown', 130, 90);
+
+      elementPointer(
+        element,
+        'pointermove',
+        130 + 27 * scale,
+        90 + 33.75 * scale
+      );
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(20);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo(20);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(
+        element,
+        'pointerup',
+        130 + 27 * scale,
+        90 + 33.75 * scale
+      );
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(20);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo(20);
+
+      expect(element).toHaveStyle({
+        width: '20%',
+        height: '20%',
+        transform: 'rotate(15deg)'
+      });
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    {
+      direction: 'left',
+      x: -100,
+      y: 400,
+      expectedX: -100,
+      expectedY: 400
+    },
+    {
+      direction: 'right',
+      x: 780,
+      y: 400,
+      expectedX: 780,
+      expectedY: 400
+    },
+    {
+      direction: 'top',
+      x: 0,
+      y: -100,
+      expectedX: 0,
+      expectedY: -100
+    },
+    {
+      direction: 'bottom',
+      x: 0,
+      y: 1150,
+      expectedX: 0,
+      expectedY: 1150
+    },
+    {
+      direction: 'far left',
+      x: -5000,
+      y: 400,
+      expectedX: -336,
+      expectedY: 400
+    },
+    {
+      direction: 'far right',
+      x: 5000,
+      y: 400,
+      expectedX: 1016,
+      expectedY: 400
+    },
+    {
+      direction: 'far top',
+      x: 0,
+      y: -5000,
+      expectedX: 0,
+      expectedY: -236
+    },
+    {
+      direction: 'far bottom',
+      x: 0,
+      y: 5000,
+      expectedX: 0,
+      expectedY: 1286
+    }
+  ])(
+    'allows bounded image overflow toward $direction',
+    ({ x, y, expectedX, expectedY }) => {
+      renderWorkspace();
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const image = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      const initialClientX = 130;
+      const initialClientY = 180;
+
+      const finalClientX = initialClientX + x / 4;
+
+      const finalClientY = initialClientY + (y - 400) / 4;
+
+      elementPointer(image, 'pointerdown', initialClientX, initialClientY);
+
+      elementPointer(image, 'pointermove', finalClientX, finalClientY);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(parseFloat(image.style.top)).toBeCloseTo((expectedY / 1350) * 100);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointerup', finalClientX, finalClientY);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(parseFloat(image.style.top)).toBeCloseTo((expectedY / 1350) * 100);
+
+      expect(parseFloat(image.style.width)).toBeCloseTo((400 / 1080) * 100);
+
+      expect(parseFloat(image.style.height)).toBeCloseTo((300 / 1350) * 100);
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    {
+      direction: 'top left',
+      horizontal: -1,
+      vertical: -1
+    },
+    {
+      direction: 'top right',
+      horizontal: 1,
+      vertical: -1
+    },
+    {
+      direction: 'bottom left',
+      horizontal: -1,
+      vertical: 1
+    },
+    {
+      direction: 'bottom right',
+      horizontal: 1,
+      vertical: 1
+    }
+  ])(
+    'keeps rotated elements reachable near the $direction corner',
+    ({ horizontal, vertical }) => {
+      renderWorkspace();
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      elementPointer(element, 'pointerdown', 130, 90);
+
+      elementPointer(
+        element,
+        'pointermove',
+        130 + horizontal * 2000,
+        90 + vertical * 2000
+      );
+
+      elementPointer(
+        element,
+        'pointerup',
+        130 + horizontal * 2000,
+        90 + vertical * 2000
+      );
+
+      const x = (parseFloat(element.style.left) / 100) * 1080;
+
+      const y = (parseFloat(element.style.top) / 100) * 1350;
+
+      const centerX = x + 108;
+      const centerY = y + 135;
+
+      const cornerX = horizontal < 0 ? 64 : 1080 - 64;
+
+      const cornerY = vertical < 0 ? 64 : 1350 - 64;
+
+      const dx = cornerX - centerX;
+      const dy = cornerY - centerY;
+
+      const radians = (15 * Math.PI) / 180;
+
+      const localX = dx * Math.cos(radians) + dy * Math.sin(radians);
+
+      const localY = -dx * Math.sin(radians) + dy * Math.cos(radians);
+
+      expect(Math.abs(localX)).toBeLessThanOrEqual(108.01);
+
+      expect(Math.abs(localY)).toBeLessThanOrEqual(135.01);
+
+      expect(element).toHaveStyle({
+        width: '20%',
+        height: '20%',
+        transform: 'rotate(15deg)'
+      });
+
+      expect(element).toHaveAttribute('aria-pressed', 'true');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('cancels a temporary element movement with Escape', () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalPosition = element.style.cssText;
+
+    elementPointer(element, 'pointerdown', 130, 90);
+    elementPointer(element, 'pointermove', 180, 140);
+
+    expect(element.style.cssText).not.toBe(originalPosition);
+
+    fireEvent.keyDown(element, {
+      key: 'Escape'
+    });
+
+    expect(element.style.cssText).toBe(originalPosition);
+
+    elementPointer(element, 'pointerup', 180, 140);
+
+    expect(element.style.cssText).toBe(originalPosition);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('discards movement when a pointer is cancelled', () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalPosition = element.style.cssText;
+
+    elementPointer(element, 'pointerdown', 130, 90);
+    elementPointer(element, 'pointermove', 180, 140);
+    elementPointer(element, 'pointercancel', 180, 140);
+
+    expect(element.style.cssText).toBe(originalPosition);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not move elements after a simple pointer click', () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalPosition = element.style.cssText;
+
+    elementPointer(element, 'pointerdown', 130, 90);
+    elementPointer(element, 'pointermove', 131, 91);
+    elementPointer(element, 'pointerup', 131, 91);
+
+    expect(element).toHaveAttribute('aria-pressed', 'true');
+
+    expect(element.style.cssText).toBe(originalPosition);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents direct element movement in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalPosition = element.style.cssText;
+
+    elementPointer(element, 'pointerdown', 130, 90);
+    elementPointer(element, 'pointermove', 180, 140);
+    elementPointer(element, 'pointerup', 180, 140);
+
+    expect(element.style.cssText).toBe(originalPosition);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
