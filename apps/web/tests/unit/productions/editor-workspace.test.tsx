@@ -3845,6 +3845,205 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it('changes image fit without altering its source or geometry', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const frame = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    await user.click(frame);
+
+    const image = frame.querySelector('img')!;
+
+    const originalSource = image.getAttribute('src');
+    const originalGeometry = frame.style.cssText;
+
+    const tools = within(
+      screen.getByRole('group', {
+        name: 'Ajuste del recurso multimedia'
+      })
+    );
+
+    expect(tools.getByRole('button', { name: 'Encajar' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(image.style.objectFit).toBe('contain');
+
+    await user.click(tools.getByRole('button', { name: 'Rellenar' }));
+
+    expect(image.style.objectFit).toBe('cover');
+
+    expect(tools.getByRole('button', { name: 'Rellenar' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await user.click(tools.getByRole('button', { name: 'Estirar' }));
+
+    expect(image.style.objectFit).toBe('fill');
+
+    expect(tools.getByRole('button', { name: 'Estirar' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(image.getAttribute('src')).toBe(originalSource);
+    expect(frame.style.cssText).toBe(originalGeometry);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
+
+    await user.click(frame);
+
+    expect(screen.getByRole('button', { name: 'Estirar' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Encajar' }));
+
+    expect(image.style.objectFit).toBe('contain');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('changes video fit without replacing the video element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${videoAsset.name}`
+      })
+    );
+
+    const frame = screen.getByRole('button', {
+      name: `Seleccionar en lienzo: ${videoAsset.name}`
+    });
+
+    const video = frame.querySelector('video')!;
+
+    const originalSource = video.getAttribute('src');
+    const originalGeometry = frame.style.cssText;
+
+    expect(video.style.objectFit).toBe('contain');
+
+    const tools = within(
+      screen.getByRole('group', {
+        name: 'Ajuste del recurso multimedia'
+      })
+    );
+
+    await user.click(tools.getByRole('button', { name: 'Rellenar' }));
+
+    expect(video.style.objectFit).toBe('cover');
+    expect(frame.querySelector('video')).toBe(video);
+
+    await user.click(tools.getByRole('button', { name: 'Estirar' }));
+
+    expect(video.style.objectFit).toBe('fill');
+
+    expect(frame.querySelector('video')).toBe(video);
+    expect(video.getAttribute('src')).toBe(originalSource);
+    expect(frame.style.cssText).toBe(originalGeometry);
+
+    expect(tools.getByRole('button', { name: 'Estirar' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('keeps media fit controls contextual and unique across selections', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    for (let index = 0; index < 5; index += 1) {
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Imagen de producto'
+        })
+      );
+
+      expect(
+        screen.getAllByRole('group', {
+          name: 'Ajuste del recurso multimedia'
+        })
+      ).toHaveLength(1);
+
+      for (const name of ['Encajar', 'Rellenar', 'Estirar']) {
+        expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+      }
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Título'
+        })
+      );
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Ajuste del recurso multimedia'
+        })
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Rectángulo'
+        })
+      );
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Ajuste del recurso multimedia'
+        })
+      ).not.toBeInTheDocument();
+    }
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents media fit changes in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Imagen de producto'
+      })
+    );
+
+    const tools = within(
+      screen.getByRole('group', {
+        name: 'Ajuste del recurso multimedia'
+      })
+    );
+
+    for (const name of ['Encajar', 'Rellenar', 'Estirar']) {
+      expect(tools.getByRole('button', { name })).toBeDisabled();
+    }
+
+    expect(tools.getByRole('button', { name: 'Encajar' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 

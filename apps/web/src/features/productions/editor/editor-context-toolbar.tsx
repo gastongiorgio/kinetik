@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { EditorOpacityControl } from './editor-opacity-control';
 import { EditorShapeTools } from './editor-shape-tools';
 import { EditorTextTools } from './editor-text-tools';
+import { EditorMediaTools } from './editor-media-tools';
 
 import type { ElementUpdate } from '../editor-element-update';
 
@@ -100,6 +101,18 @@ export function EditorContextToolbar({
 
               onUpdate={onUpdateElement}
               onPreview={onPreviewElement}
+            />
+
+            <span aria-hidden="true" className="h-5 w-px bg-border" />
+          </>
+        )}
+
+        {(element.type === 'IMAGE' || element.type === 'VIDEO') && (
+          <>
+            <EditorMediaTools
+              element={element}
+              canEdit={canEdit}
+              onUpdate={onUpdateElement}
             />
 
             <span aria-hidden="true" className="h-5 w-px bg-border" />
