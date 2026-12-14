@@ -241,7 +241,7 @@ export function EditorRotationHandle({
           tabIndex={-1}
           aria-label="Rotar elemento"
           title="Arrastrá para rotar. Shift: incrementos de 15°. Escape: cancelar."
-          className="pointer-events-auto absolute top-[calc(100%+28px)] left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-full border border-selected-border bg-card text-card-foreground shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          className="pointer-events-auto absolute top-[calc(100%+28px)] left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-full border border-selected-border bg-selected-border text-primary-foreground shadow-sm outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           onPointerDown={onStart}
           onPointerMove={onMove}
           onPointerUp={onFinish}
