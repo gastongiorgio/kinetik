@@ -498,7 +498,7 @@ export function ColorPicker({
           align="start"
           sideOffset={12}
           collisionPadding={12}
-          className="z-50 w-72 max-w-[calc(100vw-24px)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain rounded-xl border bg-card p-3 text-card-foreground shadow-xl outline-none"
+          className="z-50 w-72 max-w-[calc(100vw-24px)] max-h-(--radix-popover-content-available-height) overflow-y-auto overscroll-contain rounded-xl border bg-card p-3 text-card-foreground shadow-xl outline-none"
         >
           <ColorPickerContent
             value={value}
