@@ -35,7 +35,7 @@ export function ContextualDeleteConfirmation({
       <p className="text-xs font-semibold text-foreground">{title}</p>
 
       {description && (
-        <p className="text-xs break-words text-muted-foreground">
+        <p className="text-xs wrap-break-word text-muted-foreground">
           {description}
         </p>
       )}
