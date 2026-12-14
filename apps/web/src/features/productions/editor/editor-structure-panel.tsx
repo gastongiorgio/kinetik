@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Ellipsis, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { AlertDialog, Popover } from 'radix-ui';
+import { Copy, Ellipsis, Plus, Trash2 } from 'lucide-react';
+import { Popover } from 'radix-ui';
 
 import { Button } from '@/components/ui/button';
+
+import { ContextualDeleteConfirmation } from '@/components/ui/contextual-delete-confirmation';
 
 import {
   getContainerPositionLabel,
@@ -69,18 +71,6 @@ export function EditorStructurePanel({
   const [pendingDeletionId, setPendingDeletionId] = useState<string | null>(
     null
   );
-
-  const pendingDeletionIndex = containers.findIndex(
-    (container) => container.id === pendingDeletionId
-  );
-
-  const pendingDeletion = containers[pendingDeletionIndex];
-
-  const deletionLabel = pendingDeletion
-    ? getContainerPositionLabel(composition.mode, pendingDeletionIndex)
-    : isStatic
-      ? 'página'
-      : 'escena';
 
   const thumbnailScale = Math.min(
     152 / composition.canvas.width,
@@ -332,7 +322,16 @@ export function EditorStructurePanel({
                     />
                   )}
 
-                  <Popover.Root modal={false}>
+                  <Popover.Root
+                    modal={false}
+                    onOpenChange={(open) => {
+                      if (!open) {
+                        setPendingDeletionId((current) =>
+                          current === container.id ? null : current
+                        );
+                      }
+                    }}
+                  >
                     <Popover.Trigger asChild>
                       <Button
                         type="button"
@@ -349,22 +348,27 @@ export function EditorStructurePanel({
 
                     <Popover.Portal>
                       <Popover.Content
-                        aria-label={`Acciones de ${positionLabel}`}
+                        aria-label={
+                          pendingDeletionId === container.id
+                            ? `¿Eliminar ${positionLabel}?`
+                            : `Acciones de ${positionLabel}`
+                        }
                         side="top"
                         align="start"
                         sideOffset={6}
                         collisionPadding={8}
-                        className="z-50 w-52 rounded-lg border bg-card p-1 text-card-foreground shadow-xl outline-none"
+                        className={`z-50 max-w-[calc(100vw-24px)] rounded-lg border bg-card p-1 text-card-foreground shadow-lg outline-none ${
+                          pendingDeletionId === container.id ? 'w-60' : 'w-52'
+                        }`}
                         onCloseAutoFocus={(event) => {
-                          if (deletionSourceRef.current === container.id) {
-                            event.preventDefault();
+                          if (
+                            deletionSourceRef.current !== container.id &&
+                            duplicateSourceRef.current !== container.id
+                          ) {
                             return;
                           }
 
-                          if (duplicateSourceRef.current !== container.id) {
-                            return;
-                          }
-
+                          deletionSourceRef.current = null;
                           duplicateSourceRef.current = null;
 
                           event.preventDefault();
@@ -373,67 +377,92 @@ export function EditorStructurePanel({
                             ?.querySelector<HTMLButtonElement>(
                               'button[aria-pressed="true"]'
                             )
-                            ?.focus({ preventScroll: true });
+                            ?.focus({
+                              preventScroll: true
+                            });
                         }}
                       >
-                        <p
-                          title={positionLabel}
-                          className="truncate px-2 py-1.5 text-xs text-muted-foreground"
-                        >
-                          {positionLabel}
-                        </p>
+                        {pendingDeletionId === container.id ? (
+                          <ContextualDeleteConfirmation
+                            title={`¿Eliminar ${positionLabel}?`}
+                            description="También se quitarán sus elementos."
+                            confirmLabel={
+                              isStatic ? 'Eliminar página' : 'Eliminar escena'
+                            }
+                            canConfirm={canDelete}
+                            onConfirm={() => {
+                              if (!canDeleteContainer(container.id)) {
+                                return;
+                              }
 
-                        <Popover.Close asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="w-full justify-start gap-2"
-                            disabled={!canDuplicate}
-                            onClick={() => {
-                              duplicateSourceRef.current = container.id;
-                              onDuplicateContainer(container.id);
-                            }}
-                          >
-                            <Copy aria-hidden="true" className="size-4" />
-
-                            {isStatic ? 'Duplicar página' : 'Duplicar escena'}
-                          </Button>
-                        </Popover.Close>
-
-                        {!canDuplicate && (
-                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                            Duplicación no disponible en el estado actual.
-                          </p>
-                        )}
-
-                        <div className="my-1 border-t" />
-
-                        <Popover.Close asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            disabled={!canDelete}
-                            onClick={() => {
                               deletionSourceRef.current = container.id;
-                              setPendingDeletionId(container.id);
-                            }}
-                          >
-                            <Trash2 aria-hidden="true" className="size-4" />
-                            {isStatic ? 'Eliminar página' : 'Eliminar escena'}
-                          </Button>
-                        </Popover.Close>
 
-                        {!canDelete && (
-                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                            {containers.length === 1
-                              ? isStatic
-                                ? 'Debe quedar al menos una página.'
-                                : 'Debe quedar al menos una escena.'
-                              : 'Eliminación no disponible en el estado actual.'}
-                          </p>
+                              onDeleteContainer(container.id);
+                            }}
+                          />
+                        ) : (
+                          <>
+                            <p
+                              title={positionLabel}
+                              className="truncate px-2 py-1.5 text-xs text-muted-foreground"
+                            >
+                              {positionLabel}
+                            </p>
+
+                            <Popover.Close asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="w-full justify-start gap-2"
+                                disabled={!canDuplicate}
+                                onClick={() => {
+                                  duplicateSourceRef.current = container.id;
+
+                                  onDuplicateContainer(container.id);
+                                }}
+                              >
+                                <Copy aria-hidden="true" className="size-4" />
+
+                                {isStatic
+                                  ? 'Duplicar página'
+                                  : 'Duplicar escena'}
+                              </Button>
+                            </Popover.Close>
+
+                            {!canDuplicate && (
+                              <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                                Duplicación no disponible en el estado actual.
+                              </p>
+                            )}
+
+                            <div className="my-1 border-t" />
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              disabled={!canDelete}
+                              onClick={() => {
+                                setPendingDeletionId(container.id);
+                              }}
+                            >
+                              <Trash2 aria-hidden="true" className="size-4" />
+
+                              {isStatic ? 'Eliminar página' : 'Eliminar escena'}
+                            </Button>
+
+                            {!canDelete && (
+                              <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                                {containers.length === 1
+                                  ? isStatic
+                                    ? 'Debe quedar al menos una página.'
+                                    : 'Debe quedar al menos una escena.'
+                                  : 'Eliminación no disponible en el estado actual.'}
+                              </p>
+                            )}
+                          </>
                         )}
                       </Popover.Content>
                     </Popover.Portal>
@@ -457,94 +486,6 @@ export function EditorStructurePanel({
           </div>
         </div>
       </div>
-
-      <AlertDialog.Root
-        open={pendingDeletionId !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setPendingDeletionId(null);
-          }
-        }}
-      >
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
-
-          <AlertDialog.Content
-            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl outline-none"
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-
-              const sourceId = deletionSourceRef.current;
-
-              deletionSourceRef.current = null;
-
-              const sourceMenu = sourceId
-                ? containerListRef.current?.querySelector<HTMLButtonElement>(
-                    `button[data-container-menu="${sourceId}"]`
-                  )
-                : null;
-
-              const selected =
-                containerListRef.current?.querySelector<HTMLButtonElement>(
-                  'button[aria-pressed="true"]'
-                );
-
-              (sourceMenu ?? selected)?.focus({
-                preventScroll: true
-              });
-            }}
-          >
-            <div className="flex items-center gap-2">
-              <TriangleAlert
-                aria-hidden="true"
-                className="size-5 shrink-0 text-warning"
-              />
-
-              <AlertDialog.Title className="font-semibold">
-                ¿Eliminar {deletionLabel}?
-              </AlertDialog.Title>
-            </div>
-
-            <AlertDialog.Description className="text-sm text-muted-foreground">
-              {isStatic
-                ? 'Se eliminará la página junto con sus elementos.'
-                : 'Se eliminará la escena junto con sus elementos.'}
-              {
-                ' Los archivos de la biblioteca se conservarán. El cambio se aplicará al borrador cuando lo guardes.'
-              }
-            </AlertDialog.Description>
-
-            <div className="flex flex-wrap justify-end gap-2">
-              <AlertDialog.Cancel asChild>
-                <Button type="button" variant="outline" size="sm">
-                  Cancelar
-                </Button>
-              </AlertDialog.Cancel>
-
-              <AlertDialog.Action asChild>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={
-                    !pendingDeletion || !canDeleteContainer(pendingDeletion.id)
-                  }
-                  onClick={() => {
-                    if (
-                      pendingDeletion &&
-                      canDeleteContainer(pendingDeletion.id)
-                    ) {
-                      onDeleteContainer(pendingDeletion.id);
-                    }
-                  }}
-                >
-                  {isStatic ? 'Eliminar página' : 'Eliminar escena'}
-                </Button>
-              </AlertDialog.Action>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
     </section>
   );
 }

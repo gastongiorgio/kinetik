@@ -19,6 +19,7 @@ interface HsvColor {
 interface ColorPickerProps {
   label: string;
   value: string;
+  compact?: boolean;
   disabled?: boolean;
   onPreview: (color: string | null) => void;
   onCommit: (color: string) => void;
@@ -422,6 +423,7 @@ export function ColorPickerContent({
 export function ColorPicker({
   label,
   value,
+  compact = false,
   disabled = false,
   onPreview,
   onCommit
@@ -459,20 +461,26 @@ export function ColorPicker({
       open={open && !disabled}
       onOpenChange={changeOpen}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={`flex min-w-0 items-center ${compact ? 'gap-1' : 'gap-2'}`}
+      >
         <span
           aria-hidden="true"
-          className="size-5 shrink-0 rounded border"
+          className={`shrink-0 rounded border ${compact ? 'size-4' : 'size-5'}`}
           style={{ backgroundColor: value }}
         />
 
-        <span className="font-mono text-sm uppercase">{value}</span>
+        <span
+          className={`font-mono uppercase ${compact ? 'text-xs' : 'text-sm'}`}
+        >
+          {value}
+        </span>
 
         <Popover.Trigger asChild>
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size={compact ? 'icon-xs' : 'icon-sm'}
             disabled={disabled}
             aria-label={`Editar ${label.toLowerCase()}`}
             title={`Editar ${label.toLowerCase()}`}

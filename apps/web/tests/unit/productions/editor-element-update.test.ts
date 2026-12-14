@@ -113,6 +113,147 @@ function createVideoAsset(): MediaAsset {
 
 describe('editor element updates', () => {
   it.each(['STATIC', 'TEMPORAL'] as const)(
+    'protects locked elements from modifications in %s mode',
+    (mode) => {
+      const state = persisted(addElement(createState(mode), 'RECTANGLE'));
+
+      const locked = update(state, {
+        type: 'SHAPE',
+        locked: true
+      });
+
+      expect(getElement(locked).locked).toBe(true);
+      expect(getElement(locked).visible).toBe(true);
+      expect(hasUnsavedChanges(locked)).toBe(true);
+
+      const forbiddenChanges: ElementUpdate[] = [
+        {
+          type: 'SHAPE',
+          transform: { x: 999 }
+        },
+        {
+          type: 'SHAPE',
+          transform: { width: 500 }
+        },
+        {
+          type: 'SHAPE',
+          transform: { rotation: 90 }
+        },
+        {
+          type: 'SHAPE',
+          name: 'Cambio no permitido'
+        },
+        {
+          type: 'SHAPE',
+          opacity: 0.5
+        },
+        {
+          type: 'SHAPE',
+          properties: { fillColor: '#FF0000' }
+        },
+        {
+          type: 'SHAPE',
+          locked: false,
+          transform: { x: 999 }
+        }
+      ];
+
+      for (const changes of forbiddenChanges) {
+        expect(update(locked, changes)).toBe(locked);
+      }
+
+      const hidden = update(locked, {
+        type: 'SHAPE',
+        visible: false
+      });
+
+      expect(getElement(hidden).locked).toBe(true);
+      expect(getElement(hidden).visible).toBe(false);
+
+      const restoredVisibility = update(hidden, {
+        type: 'SHAPE',
+        visible: true
+      });
+
+      const unlocked = update(restoredVisibility, {
+        type: 'SHAPE',
+        locked: false
+      });
+
+      expect(getElement(unlocked).locked).toBeUndefined();
+
+      expect(unlocked.composition).toEqual(state.composition);
+      expect(hasUnsavedChanges(unlocked)).toBe(false);
+
+      const moved = update(unlocked, {
+        type: 'SHAPE',
+        transform: { x: 999 }
+      });
+
+      expect(getElement(moved).transform.x).toBe(999);
+    }
+  );
+
+  it('preserves locked layers when restoring a saved composition', () => {
+    const state = persisted(addElement(createState('STATIC'), 'RECTANGLE'));
+
+    const locked = update(state, {
+      type: 'SHAPE',
+      locked: true
+    });
+
+    const restored = persisted(locked);
+
+    expect(getElement(restored).locked).toBe(true);
+    expect(hasUnsavedChanges(restored)).toBe(false);
+
+    expect(
+      update(restored, {
+        type: 'SHAPE',
+        transform: { x: 999 }
+      })
+    ).toBe(restored);
+  });
+
+  it('prevents moving a locked layer through the reducer', () => {
+    const state = addElement(
+      addElement(createState('STATIC'), 'RECTANGLE'),
+      'ELLIPSE',
+      secondElementId
+    );
+
+    const locked = update(state, {
+      type: 'SHAPE',
+      locked: true
+    });
+
+    expect(
+      editorReducer(locked, {
+        type: 'move-layer',
+        containerId,
+        elementId: firstElementId,
+        targetElementId: secondElementId
+      })
+    ).toBe(locked);
+
+    const unlocked = update(locked, {
+      type: 'SHAPE',
+      locked: false
+    });
+
+    const reordered = editorReducer(unlocked, {
+      type: 'move-layer',
+      containerId,
+      elementId: firstElementId,
+      targetElementId: secondElementId
+    });
+
+    expect(
+      getActiveContainer(reordered).layers.map((layer) => layer.element.id)
+    ).toEqual([secondElementId, firstElementId]);
+  });
+
+  it.each(['STATIC', 'TEMPORAL'] as const)(
     'updates common properties without changing layer order in %s mode',
     (mode) => {
       const initial = addElement(
@@ -510,6 +651,346 @@ describe('editor element updates', () => {
       expect(update(next, invalidUpdate)).toBe(next);
     }
   );
+
+  it.each(['STATIC', 'TEMPORAL'] as const)(
+    'deletes layers while preserving remaining elements and container contents in %s mode',
+    (mode) => {
+      const state = selectElement(
+        persisted(
+          addElement(
+            addElement(createState(mode), 'RECTANGLE'),
+            'ELLIPSE',
+            secondElementId
+          )
+        ),
+        firstElementId
+      );
+
+      const originalContainer = getActiveContainer(state);
+
+      const removed = editorReducer(state, {
+        type: 'delete-layer',
+        containerId,
+        elementId: secondElementId
+      });
+
+      expect(getActiveContainer(removed)).toEqual({
+        ...originalContainer,
+        layers: [originalContainer.layers[0]]
+      });
+
+      expect(removed.selectedElementId).toBe(firstElementId);
+      expect(removed.activeContainerId).toBe(containerId);
+      expect(removed.revision).toBe(1);
+      expect(hasUnsavedChanges(removed)).toBe(true);
+      expect(hasUnsavedChanges(state)).toBe(false);
+
+      const empty = editorReducer(removed, {
+        type: 'delete-layer',
+        containerId,
+        elementId: firstElementId
+      });
+
+      expect(getActiveContainer(empty)).toEqual({
+        ...originalContainer,
+        layers: []
+      });
+
+      expect(empty.selectedElementId).toBeNull();
+
+      expect(getActiveContainer(state)).toEqual(originalContainer);
+
+      const restored = editorReducer(empty, {
+        type: 'discard-changes'
+      });
+
+      expect(restored.composition).toEqual(state.composition);
+
+      expect(hasUnsavedChanges(restored)).toBe(false);
+    }
+  );
+
+  it('rejects deletion of locked or missing layers and stale containers', () => {
+    const initial = persisted(addElement(createState('STATIC'), 'RECTANGLE'));
+
+    const locked = update(initial, {
+      type: 'SHAPE',
+      locked: true
+    });
+
+    expect(
+      editorReducer(locked, {
+        type: 'delete-layer',
+        containerId,
+        elementId: firstElementId
+      })
+    ).toBe(locked);
+
+    expect(
+      editorReducer(initial, {
+        type: 'delete-layer',
+        containerId,
+        elementId: secondElementId
+      })
+    ).toBe(initial);
+
+    expect(
+      editorReducer(initial, {
+        type: 'delete-layer',
+        containerId: secondContainerId,
+        elementId: firstElementId
+      })
+    ).toBe(initial);
+  });
+
+  it.each(['IMAGE', 'VIDEO'] as const)(
+    'preserves %s resource references after deleting a layer',
+    (mediaType) => {
+      const state = persisted(
+        editorReducer(createState('TEMPORAL'), {
+          type: 'add-media-element',
+          asset: mediaType === 'IMAGE' ? asset : createVideoAsset(),
+          projectId,
+          elementId: firstElementId,
+          resourceId
+        })
+      );
+
+      expect(getActiveContainer(state).layers).toHaveLength(1);
+      expect(state.composition.resources).toHaveLength(1);
+
+      const removed = editorReducer(state, {
+        type: 'delete-layer',
+        containerId,
+        elementId: firstElementId
+      });
+
+      expect(getActiveContainer(removed).layers).toHaveLength(0);
+
+      expect(removed.composition.resources).toEqual(
+        state.composition.resources
+      );
+
+      expect(hasUnsavedChanges(removed)).toBe(true);
+    }
+  );
+
+  it.each(['STATIC', 'TEMPORAL'] as const)(
+    'duplicates layers independently while preserving their contents in %s mode',
+    (mode) => {
+      const state = selectElement(
+        persisted(
+          addElement(
+            addElement(createState(mode), 'RECTANGLE'),
+            'ELLIPSE',
+            secondElementId
+          )
+        ),
+        firstElementId
+      );
+
+      const originalLayers = getActiveContainer(state).layers;
+
+      const original = getElement(state);
+
+      const newElementId = id(85);
+
+      const duplicated = editorReducer(state, {
+        type: 'duplicate-layer',
+        containerId,
+        elementId: firstElementId,
+        newElementId
+      });
+
+      const layers = getActiveContainer(duplicated).layers;
+
+      expect(layers.map((layer) => layer.element.id)).toEqual([
+        firstElementId,
+        newElementId,
+        secondElementId
+      ]);
+
+      expect(layers[0]).toEqual(originalLayers[0]);
+      expect(layers[2]).toEqual(originalLayers[1]);
+
+      const copy = getElement(duplicated);
+
+      expect(copy.id).toBe(newElementId);
+      expect(copy.name).toBe(`${original.name} (copia)`);
+      expect(copy.type).toBe(original.type);
+
+      expect(copy.transform.x).toBeCloseTo(original.transform.x + 20);
+
+      expect(copy.transform.y).toBeCloseTo(original.transform.y + 20);
+
+      expect(copy.transform.width).toBe(original.transform.width);
+
+      expect(copy.transform.height).toBe(original.transform.height);
+
+      expect(copy.transform.rotation).toBe(original.transform.rotation);
+
+      expect(copy.properties).toEqual(original.properties);
+      expect(copy.properties).not.toBe(original.properties);
+
+      expect(copy.opacity).toBe(original.opacity);
+      expect(copy.visible).toBe(original.visible);
+
+      if (mode === 'TEMPORAL') {
+        expect(layers[1]).toMatchObject({
+          startMs: 0,
+          durationMs: 5000
+        });
+      }
+
+      expect(duplicated.selectedElementId).toBe(newElementId);
+      expect(duplicated.activeContainerId).toBe(containerId);
+      expect(duplicated.revision).toBe(1);
+
+      expect(hasUnsavedChanges(duplicated)).toBe(true);
+      expect(hasUnsavedChanges(state)).toBe(false);
+
+      const changed = update(
+        duplicated,
+        {
+          type: 'SHAPE',
+          opacity: 0.25
+        },
+        newElementId
+      );
+
+      expect(getElement(changed).opacity).toBe(0.25);
+
+      expect(getActiveContainer(changed).layers[0].element).toEqual(original);
+
+      expect(state.composition).toEqual(duplicated.savedComposition);
+    }
+  );
+
+  it.each(['IMAGE', 'VIDEO'] as const)(
+    'duplicates %s layers without duplicating media resources',
+    (mediaType) => {
+      const state = persisted(
+        editorReducer(createState('TEMPORAL'), {
+          type: 'add-media-element',
+          asset: mediaType === 'IMAGE' ? asset : createVideoAsset(),
+          projectId,
+          elementId: firstElementId,
+          resourceId
+        })
+      );
+
+      const duplicated = editorReducer(state, {
+        type: 'duplicate-layer',
+        containerId,
+        elementId: firstElementId,
+        newElementId: secondElementId
+      });
+
+      expect(getActiveContainer(duplicated).layers).toHaveLength(2);
+
+      expect(getElement(duplicated).properties).toEqual(
+        getElement(state).properties
+      );
+
+      expect(duplicated.composition.resources).toEqual(
+        state.composition.resources
+      );
+
+      expect(duplicated.composition.resources).toHaveLength(1);
+
+      expect(getActiveContainer(duplicated).layers[1]).toMatchObject({
+        startMs: 0,
+        durationMs: 5000
+      });
+
+      expect(duplicated.selectedElementId).toBe(secondElementId);
+    }
+  );
+
+  it('rejects duplication of locked or missing layers and invalid identifiers', () => {
+    const state = persisted(addElement(createState('STATIC'), 'RECTANGLE'));
+
+    const locked = update(state, {
+      type: 'SHAPE',
+      locked: true
+    });
+
+    const action = {
+      type: 'duplicate-layer',
+      containerId,
+      elementId: firstElementId,
+      newElementId: secondElementId
+    } as const;
+
+    expect(editorReducer(locked, action)).toBe(locked);
+
+    expect(
+      editorReducer(state, {
+        ...action,
+        containerId: secondContainerId
+      })
+    ).toBe(state);
+
+    expect(
+      editorReducer(state, {
+        ...action,
+        elementId: secondElementId
+      })
+    ).toBe(state);
+
+    expect(
+      editorReducer(state, {
+        ...action,
+        newElementId: firstElementId
+      })
+    ).toBe(state);
+
+    expect(
+      editorReducer(state, {
+        ...action,
+        newElementId: 'invalid'
+      })
+    ).toBe(state);
+  });
+
+  it('generates unique duplicate names within the maximum name length', () => {
+    const originalName = 'A'.repeat(120);
+
+    const state = persisted(
+      update(addElement(createState('STATIC'), 'RECTANGLE'), {
+        type: 'SHAPE',
+        name: originalName
+      })
+    );
+
+    const firstCopy = editorReducer(state, {
+      type: 'duplicate-layer',
+      containerId,
+      elementId: firstElementId,
+      newElementId: secondElementId
+    });
+
+    const secondCopy = editorReducer(firstCopy, {
+      type: 'duplicate-layer',
+      containerId,
+      elementId: firstElementId,
+      newElementId: id(85)
+    });
+
+    const names = getActiveContainer(secondCopy).layers.map(
+      (layer) => layer.element.name
+    );
+
+    expect(names).toHaveLength(3);
+
+    expect(new Set(names).size).toBe(3);
+
+    expect(names.every((name) => name.length <= 120)).toBe(true);
+
+    expect(getElement(firstCopy).name.endsWith(' (copia)')).toBe(true);
+
+    expect(getElement(secondCopy).name.endsWith(' (copia 2)')).toBe(true);
+  });
 
   it('supports saving and discarding element updates', () => {
     const state = persisted(addElement(createState('STATIC'), 'RECTANGLE'));

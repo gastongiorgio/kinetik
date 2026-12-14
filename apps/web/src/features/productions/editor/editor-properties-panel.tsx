@@ -64,7 +64,7 @@ const canvasPresets = [
 ] as const;
 
 const dimensionFieldClassName =
-  'h-8 w-full min-w-0 rounded-md border border-input bg-field-surface px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+  'h-7 w-full min-w-0 rounded-md border border-input bg-field-surface px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 
 type CanvasDimension = 'width' | 'height';
 
@@ -82,7 +82,7 @@ const canvasDimensions = [
 ] as const;
 
 const dimensionButtonClassName =
-  'inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 function CanvasDimensionsForm({
   canvas,
@@ -209,11 +209,9 @@ function CanvasDimensionsForm({
     <div
       role="group"
       aria-label="Dimensiones de la composición"
-      className="space-y-2"
+      className="space-y-1.5"
     >
-      <h3 className="text-sm font-semibold">Dimensiones del lienzo</h3>
-
-      <div className="space-y-1">
+      <div className="space-y-0.5">
         <label
           htmlFor="editor-canvas-preset"
           className="text-xs text-muted-foreground"
@@ -240,7 +238,9 @@ function CanvasDimensionsForm({
 
       <div
         className={
-          editing === null ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1 gap-2'
+          editing === null
+            ? 'grid grid-cols-2 gap-1.5'
+            : 'grid grid-cols-1 gap-1.5'
         }
       >
         {canvasDimensions.map((dimension) => {
@@ -248,7 +248,7 @@ function CanvasDimensionsForm({
           const labelId = `editor-canvas-${dimension.id}-label`;
 
           return (
-            <div key={dimension.id} className="min-w-0 space-y-1">
+            <div key={dimension.id} className="min-w-0 space-y-0.5">
               <p id={labelId} className="text-xs text-muted-foreground">
                 {dimension.label}
               </p>
@@ -353,9 +353,8 @@ function CanvasDimensionsForm({
       )}
 
       {canEdit && (
-        <p className="text-xs text-muted-foreground">
-          Los elementos conservarán su posición y tamaño. Algunos podrían quedar
-          fuera del nuevo lienzo.
+        <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+          Los elementos no se ajustan al nuevo tamaño.
         </p>
       )}
     </div>
@@ -393,7 +392,7 @@ export function EditorPropertiesPanel({
         className={
           selectedElement && !propertiesOpen && !positionOpen
             ? 'sr-only'
-            : 'flex shrink-0 items-center justify-between gap-2 px-3 py-2'
+            : 'flex shrink-0 items-center justify-between gap-2 px-3 py-1.5'
         }
       >
         <h2 className="text-[0.8125rem] font-semibold">
@@ -417,11 +416,21 @@ export function EditorPropertiesPanel({
         )}
       </header>
 
-      <div className="space-y-2 p-3 desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col desktop:gap-2 desktop:space-y-0 desktop:overflow-hidden desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
+      <div
+        className={`space-y-1.5 p-3 desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col desktop:gap-1.5 desktop:space-y-0 desktop:px-2.5 desktop:pt-1 desktop:pb-2 ${
+          selectedElement
+            ? 'desktop:overflow-hidden'
+            : 'kinetik-editor-scroll desktop:overflow-y-auto desktop:overscroll-contain'
+        }`}
+      >
         <div
           id="editor-selection-details"
           hidden={Boolean(selectedElement && !propertiesOpen)}
-          className="kinetik-editor-scroll min-w-0 shrink-0 desktop:max-h-[45%] desktop:overflow-y-auto desktop:overscroll-contain"
+          className={
+            selectedElement
+              ? 'kinetik-editor-scroll min-w-0 shrink-0 desktop:max-h-[45%] desktop:overflow-y-auto desktop:overscroll-contain'
+              : 'min-w-0 shrink-0'
+          }
         >
           {selectedElement ? (
             <dl className="space-y-1.5 text-xs leading-relaxed">
@@ -481,16 +490,17 @@ export function EditorPropertiesPanel({
                 onResize={onResizeCanvas}
               />
 
-              <dl className="mt-2 space-y-2 border-t pt-2 text-xs">
-                <div>
+              <dl className="mt-1.5 space-y-1 border-t pt-1.5 text-xs">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
                   <dt className="text-xs text-muted-foreground">
                     Color de fondo
                   </dt>
 
-                  <dd>
+                  <dd className="min-w-0">
                     <ColorPicker
                       key={canEdit ? 'editable' : 'readonly'}
                       label="Color de fondo"
+                      compact
                       value={composition.canvas.backgroundColor}
                       disabled={!canEdit}
                       onPreview={onPreviewBackground}
@@ -500,12 +510,17 @@ export function EditorPropertiesPanel({
                 </div>
 
                 {composition.mode === 'TEMPORAL' && (
-                  <div>
-                    <dt className="text-xs text-muted-foreground">
-                      Fotogramas por segundo
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <dt
+                      title="Fotogramas por segundo"
+                      className="text-xs text-muted-foreground"
+                    >
+                      Fotogramas
                     </dt>
 
-                    <dd>{composition.timing.fps} FPS</dd>
+                    <dd className="shrink-0 text-xs font-medium tabular-nums">
+                      {composition.timing.fps} FPS
+                    </dd>
                   </div>
                 )}
               </dl>

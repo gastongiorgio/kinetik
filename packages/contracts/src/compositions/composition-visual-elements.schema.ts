@@ -27,6 +27,7 @@ export const compositionVisualElementBaseSchema = z.strictObject({
   transform: compositionTransformSchema,
   opacity: z.number().min(0).max(1),
   visible: z.boolean(),
+  locked: z.boolean().optional(),
   safeAreaPolicy: compositionSafeAreaPolicySchema.optional()
 });
 

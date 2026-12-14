@@ -765,6 +765,7 @@ export function EditorWorkspace({
     if (
       !canModifyComposition ||
       !selectedElement.visible ||
+      selectedElement.locked ||
       activeGeometryPreview
     ) {
       return;
@@ -840,6 +841,74 @@ export function EditorWorkspace({
         x: nextX,
         y: nextY
       }
+    });
+  }
+
+  function moveLayer(
+    containerId: string,
+    elementId: string,
+    targetElementId: string
+  ) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    dispatch({
+      type: 'move-layer',
+      containerId,
+      elementId,
+      targetElementId
+    });
+  }
+
+  function deleteLayer(containerId: string, elementId: string) {
+    if (
+      !canModifyComposition ||
+      activeGeometryPreview ||
+      containerId !== activeContainer.id
+    ) {
+      return;
+    }
+
+    const element = elements.find((candidate) => candidate.id === elementId);
+
+    if (!element || element.locked) {
+      return;
+    }
+
+    if (state.selectedElementId === elementId) {
+      setContextPanel(null);
+    }
+
+    dispatch({
+      type: 'delete-layer',
+      containerId,
+      elementId
+    });
+  }
+
+  function duplicateSelectedLayer(containerId: string, elementId: string) {
+    if (
+      !canModifyComposition ||
+      activeGeometryPreview ||
+      containerId !== activeContainer.id
+    ) {
+      return;
+    }
+
+    const source = elements.find((element) => element.id === elementId);
+
+    if (!source || source.locked) {
+      return;
+    }
+
+    setContextPanel(null);
+
+    dispatch({
+      type: 'duplicate-layer',
+      containerId,
+      elementId,
+      newElementId: crypto.randomUUID()
     });
   }
 
@@ -1027,16 +1096,23 @@ export function EditorWorkspace({
             positionOpen={positionOpen}
             onUpdateElement={updateSelectedElementPosition}
             onCloseProperties={() => setContextPanel(null)}
-            canEdit={canModifyComposition && !activeGeometryPreview}
+            canEdit={
+              canModifyComposition &&
+              !activeGeometryPreview &&
+              !selectedElement?.locked
+            }
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
           >
             <EditorLayersPanel
               state={state}
-              canEdit={canModifyComposition}
+              canEdit={canModifyComposition && !activeGeometryPreview}
               onSelectElement={selectElement}
               onUpdateElement={updateElement}
+              onMoveLayer={moveLayer}
+              onDeleteLayer={deleteLayer}
+              onDuplicateLayer={duplicateSelectedLayer}
             />
           </EditorPropertiesPanel>
         </div>

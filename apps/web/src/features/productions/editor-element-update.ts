@@ -15,7 +15,8 @@ const commonUpdateSchema = compositionVisualElementBaseSchema
   .pick({
     name: true,
     opacity: true,
-    visible: true
+    visible: true,
+    locked: true
   })
   .partial()
   .extend({
@@ -65,11 +66,41 @@ export function applyElementUpdate(
     return null;
   }
 
-  const { type, transform, properties, ...commonChanges } = parsed.data;
+  const { type, transform, properties, locked, ...commonChanges } = parsed.data;
+
+  // El bloqueo protege al elemento incluso si una accion
+  // intenta modificarlo sin pasar por la interfaz.
+
+  if (
+    element.locked &&
+    (transform !== undefined ||
+      properties !== undefined ||
+      commonChanges.name !== undefined ||
+      commonChanges.opacity !== undefined)
+  ) {
+    return null;
+  }
+
+  // Bloquear o desbloquear debe ser una operacion independiente.
+
+  if (
+    locked !== undefined &&
+    (transform !== undefined ||
+      properties !== undefined ||
+      Object.keys(commonChanges).length > 0)
+  ) {
+    return null;
+  }
 
   const result = compositionTemporalElementSchema.safeParse({
     ...element,
     ...commonChanges,
+
+    // Omitir el valor cuando se desbloquea para recuperar
+    // la representacion original de los elementos anteriores.
+
+    ...(locked === undefined ? {} : { locked: locked || undefined }),
+
     type,
     transform: {
       ...element.transform,

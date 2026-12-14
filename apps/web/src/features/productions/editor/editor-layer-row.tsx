@@ -3,19 +3,28 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   Check,
   Circle,
+  Copy,
+  Ellipsis,
   Eye,
   EyeOff,
   Image,
+  Lock,
+  LockOpen,
   Pencil,
   Square,
+  Trash2,
   Type,
   Video,
   X
 } from 'lucide-react';
 
+import { Popover } from 'radix-ui';
+
 import type { CompositionTemporalElement } from '@kinetik/contracts';
 
 import { Button } from '@/components/ui/button';
+
+import { ContextualDeleteConfirmation } from '@/components/ui/contextual-delete-confirmation';
 
 import type { ElementUpdate } from '../editor-element-update';
 
@@ -24,6 +33,9 @@ interface EditorLayerRowProps {
   selected: boolean;
   canEdit: boolean;
   onSelect: () => void;
+  onDuplicate: () => void;
+  onRequestDelete: () => void;
+  onRestoreActionFocus: () => void;
   onUpdate: (changes: ElementUpdate) => boolean;
 }
 
@@ -39,6 +51,9 @@ export function EditorLayerRow({
   selected,
   canEdit,
   onSelect,
+  onDuplicate,
+  onRequestDelete,
+  onRestoreActionFocus,
   onUpdate
 }: EditorLayerRowProps) {
   const errorId = useId();
@@ -50,6 +65,10 @@ export function EditorLayerRow({
   const inputRef = useRef<HTMLInputElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+
+  const completedAction = useRef(false);
+
+  const [confirmingDeletion, setConfirmingDeletion] = useState(false);
 
   useEffect(() => {
     if (editing) {
@@ -79,7 +98,7 @@ export function EditorLayerRow({
   }
 
   function saveName() {
-    if (!canEdit) {
+    if (!canEdit || element.locked) {
       return;
     }
 
@@ -194,7 +213,7 @@ export function EditorLayerRow({
             type="button"
             variant="ghost"
             size="icon-xs"
-            disabled={!canEdit}
+            disabled={!canEdit || element.locked}
             aria-label={`Renombrar capa: ${element.name}`}
             title="Cambiar nombre de la capa"
             className="text-muted-foreground hover:text-foreground"
@@ -205,6 +224,36 @@ export function EditorLayerRow({
             }}
           >
             <Pencil aria-hidden="true" />
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={!canEdit}
+            aria-label={
+              element.locked
+                ? `Desbloquear capa: ${element.name}`
+                : `Bloquear capa: ${element.name}`
+            }
+            title={element.locked ? 'Desbloquear capa' : 'Bloquear capa'}
+            className={
+              element.locked
+                ? 'text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }
+            onClick={() => {
+              onUpdate({
+                type: element.type,
+                locked: !element.locked
+              });
+            }}
+          >
+            {element.locked ? (
+              <Lock aria-hidden="true" />
+            ) : (
+              <LockOpen aria-hidden="true" />
+            )}
           </Button>
 
           <Button
@@ -230,6 +279,120 @@ export function EditorLayerRow({
               <EyeOff aria-hidden="true" />
             )}
           </Button>
+
+          <Popover.Root
+            modal={false}
+            onOpenChange={(open) => {
+              if (!open) {
+                setConfirmingDeletion(false);
+              }
+            }}
+          >
+            <Popover.Trigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={!canEdit}
+                aria-label={`Acciones de capa: ${element.name}`}
+                title="Acciones de la capa"
+                data-layer-actions={element.id}
+                className="text-muted-foreground hover:text-foreground data-[state=open]:bg-muted"
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </Popover.Trigger>
+
+            <Popover.Portal>
+              <Popover.Content
+                aria-label={
+                  confirmingDeletion
+                    ? '¿Eliminar capa?'
+                    : `Acciones de capa: ${element.name}`
+                }
+                side="bottom"
+                align="end"
+                sideOffset={6}
+                collisionPadding={8}
+                className={`z-50 max-w-[calc(100vw-24px)] rounded-lg border bg-card p-1 text-card-foreground shadow-lg outline-none ${
+                  confirmingDeletion ? 'w-60' : 'w-48'
+                }`}
+                onCloseAutoFocus={(event) => {
+                  if (completedAction.current) {
+                    completedAction.current = false;
+
+                    event.preventDefault();
+
+                    onRestoreActionFocus();
+                  }
+                }}
+              >
+                {confirmingDeletion ? (
+                  <ContextualDeleteConfirmation
+                    title="¿Eliminar capa?"
+                    description={element.name}
+                    confirmLabel="Eliminar capa"
+                    canConfirm={canEdit && !element.locked}
+                    onConfirm={() => {
+                      if (!canEdit || element.locked) {
+                        return;
+                      }
+
+                      completedAction.current = true;
+
+                      onRequestDelete();
+                    }}
+                  />
+                ) : (
+                  <>
+                    <Popover.Close asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={!canEdit || element.locked}
+                        className="w-full justify-start gap-2"
+                        onClick={() => {
+                          if (!canEdit || element.locked) {
+                            return;
+                          }
+
+                          completedAction.current = true;
+
+                          onDuplicate();
+                        }}
+                      >
+                        <Copy aria-hidden="true" className="size-4" />
+                        Duplicar capa
+                      </Button>
+                    </Popover.Close>
+
+                    <div className="my-1 border-t" />
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!canEdit || element.locked}
+                      className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => {
+                        setConfirmingDeletion(true);
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                      Eliminar capa
+                    </Button>
+
+                    {element.locked && (
+                      <p className="px-2 py-1 text-xs text-muted-foreground">
+                        Desbloqueá la capa para eliminarla.
+                      </p>
+                    )}
+                  </>
+                )}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </div>
       )}
     </div>

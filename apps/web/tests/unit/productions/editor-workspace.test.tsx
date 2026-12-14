@@ -1018,7 +1018,7 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    const dialog = within(screen.getByRole('alertdialog'));
+    const dialog = within(screen.getByRole('dialog', { name: /^¿Eliminar / }));
 
     expect(dialog.getByText('¿Eliminar Página 1?')).toBeInTheDocument();
 
@@ -1062,9 +1062,12 @@ describe('EditorWorkspace', () => {
     );
 
     await user.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', {
-        name: 'Eliminar página'
-      })
+      within(screen.getByRole('dialog', { name: /^¿Eliminar / })).getByRole(
+        'button',
+        {
+          name: 'Eliminar página'
+        }
+      )
     );
 
     expect(screen.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
@@ -1101,12 +1104,17 @@ describe('EditorWorkspace', () => {
     );
 
     await user.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', {
-        name: 'Cancelar'
-      })
+      within(screen.getByRole('dialog', { name: /^¿Eliminar / })).getByRole(
+        'button',
+        {
+          name: 'Cancelar'
+        }
+      )
     );
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: /^¿Eliminar / })
+    ).not.toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
       'aria-pressed',
@@ -7245,6 +7253,974 @@ describe('EditorWorkspace', () => {
         name: `Seleccionar en lienzo: ${imageAsset.name}`
       })
     ).toBeInTheDocument();
+  });
+
+  function getLayerOrder() {
+    return within(
+      screen.getByRole('group', {
+        name: 'Elementos de Página 1'
+      })
+    )
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'))
+      .map((button) => button.getAttribute('aria-label'));
+  }
+
+  it('reorders layers using their drag handles while preserving selection and geometry', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const layer = screen.getByRole('button', {
+      name: 'Rectángulo'
+    });
+
+    await user.click(layer);
+
+    const handle = screen.getByRole('button', {
+      name: 'Reordenar capa: Rectángulo'
+    });
+
+    const target = screen.getByRole('button', {
+      name: 'Título'
+    });
+
+    const rectangle = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const title = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    const originalGeometry = rectangle.style.cssText;
+
+    const originalOrder = getLayerOrder();
+
+    const dataTransfer = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn()
+    };
+
+    expect(handle).toHaveAttribute('draggable', 'true');
+    expect(layer).not.toHaveAttribute('draggable', 'true');
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+
+    expect(screen.getByTestId('layer-drop-indicator')).toBeInTheDocument();
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    fireEvent.drop(target, { dataTransfer });
+    fireEvent.dragEnd(handle, { dataTransfer });
+
+    expect(getLayerOrder()).toEqual([
+      'Rectángulo',
+      'Título',
+      'Imagen de producto',
+      'Forma oculta (oculto)'
+    ]);
+
+    expect(
+      title.compareDocumentPosition(rectangle) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(rectangle.style.cssText).toBe(originalGeometry);
+
+    expect(rectangle).toHaveAttribute('aria-pressed', 'true');
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.queryByTestId('layer-drop-indicator')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('cancels layer dragging without modifying the composition', () => {
+    renderWorkspace();
+
+    const originalOrder = getLayerOrder();
+
+    const handle = screen.getByRole('button', {
+      name: 'Reordenar capa: Rectángulo'
+    });
+
+    const target = screen.getByRole('button', {
+      name: 'Título'
+    });
+
+    const dataTransfer = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn()
+    };
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.dragEnd(handle, { dataTransfer });
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(
+      screen.queryByTestId('layer-drop-indicator')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('supports keyboard layer reordering without moving the element geometry', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const rectangle = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(rectangle);
+
+    const originalGeometry = rectangle.style.cssText;
+
+    const originalOrder = getLayerOrder();
+
+    const handle = screen.getByRole('button', {
+      name: 'Reordenar capa: Rectángulo'
+    });
+
+    await user.click(handle);
+    await user.keyboard('{ArrowUp}');
+
+    expect(getLayerOrder()).toEqual([
+      'Título',
+      'Imagen de producto',
+      'Rectángulo',
+      'Forma oculta (oculto)'
+    ]);
+
+    expect(rectangle.style.cssText).toBe(originalGeometry);
+    expect(rectangle).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(rectangle.style.cssText).toBe(originalGeometry);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('allows reordering hidden layers without changing their visibility', () => {
+    renderWorkspace();
+
+    const handle = screen.getByRole('button', {
+      name: 'Reordenar capa: Forma oculta'
+    });
+
+    const target = screen.getByRole('button', {
+      name: 'Título'
+    });
+
+    const dataTransfer = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn()
+    };
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+    fireEvent.dragEnd(handle, { dataTransfer });
+
+    expect(getLayerOrder()[0]).toBe('Forma oculta (oculto)');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma oculta'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('prevents layer reordering in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    const originalOrder = getLayerOrder();
+
+    const handle = screen.getByRole('button', {
+      name: 'Reordenar capa: Rectángulo'
+    });
+
+    const target = screen.getByRole('button', {
+      name: 'Título'
+    });
+
+    expect(handle).toBeDisabled();
+    expect(handle).toHaveAttribute('draggable', 'false');
+
+    const dataTransfer = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: vi.fn()
+    };
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('locks a layer without hiding it and prevents geometry changes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const originalGeometry = element.style.cssText;
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Bloquear capa: Rectángulo'
+      })
+    );
+
+    expect(element).toBeVisible();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Desbloquear capa: Rectángulo'
+      })
+    ).toBeEnabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Renombrar capa: Rectángulo'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Reordenar capa: Rectángulo'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(element);
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+
+    expect(element.style.cssText).toBe(originalGeometry);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Posición'
+      })
+    );
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toBeDisabled();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Desbloquear capa: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Reordenar capa: Rectángulo'
+      })
+    ).toBeEnabled();
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toBeEnabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Rotar elemento'
+      })
+    ).toBeInTheDocument();
+
+    expect(element.style.cssText).toBe(originalGeometry);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('allows hiding and showing a locked layer', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Bloquear capa: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ocultar capa: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar capa: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeVisible();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Desbloquear capa: Rectángulo'
+      })
+    ).toBeEnabled();
+  });
+
+  it('prevents direct text editing on a locked layer', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Bloquear capa: Título'
+      })
+    );
+
+    const text = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    await user.dblClick(text);
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Desbloquear capa: Título'
+      })
+    );
+
+    await user.dblClick(text);
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('prevents changing layer locks in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Bloquear capa: Rectángulo'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  async function openLayerDeletion(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: `Acciones de capa: ${name}`
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    );
+
+    return screen.getByRole('dialog', {
+      name: '¿Eliminar capa?'
+    });
+  }
+
+  it('deletes the selected layer only after confirmation', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await openPosition(user);
+
+    const dialog = await openLayerDeletion(user, 'Rectángulo');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo',
+        hidden: true
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('cancels layer deletion without modifying the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const originalOrder = getLayerOrder();
+
+    const dialog = await openLayerDeletion(user, 'Rectángulo');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('deletes an unselected hidden layer while preserving the current selection', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const selected = screen.getByRole('button', {
+      name: 'Rectángulo'
+    });
+
+    await user.click(selected);
+
+    const dialog = await openLayerDeletion(user, 'Forma oculta');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Forma oculta (oculto)'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('prevents deleting locked layers', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Bloquear capa: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de capa: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByText('Desbloqueá la capa para eliminarla.')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('dialog', { name: /^¿Eliminar / })
+    ).not.toBeInTheDocument();
+  });
+
+  it('cancels contextual layer deletion with Escape without changing the composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const originalOrder = getLayerOrder();
+
+    const dialog = await openLayerDeletion(user, 'Rectángulo');
+
+    expect(
+      within(dialog).getByTestId('contextual-delete-confirmation')
+    ).toBeInTheDocument();
+
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Cancelar'
+      })
+    ).toHaveFocus();
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: '¿Eliminar capa?'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('cancels contextual page deletion when clicking outside the confirmation', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Eliminar página'
+      })
+    );
+
+    expect(
+      screen.getByRole('dialog', {
+        name: '¿Eliminar Página 1?'
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    );
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: '¿Eliminar Página 1?'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Página 1'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Página 2'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents layer deletion in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Acciones de capa: Rectángulo'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  async function duplicateLayerFromMenu(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: `Acciones de capa: ${name}`
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Duplicar capa'
+      })
+    );
+  }
+
+  it('duplicates a layer directly without opening a confirmation dialog', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const original = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalGeometry = original.style.cssText;
+
+    await duplicateLayerFromMenu(user, 'Rectángulo');
+
+    const copy = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo (copia)'
+    });
+
+    expect(copy).toHaveAttribute('aria-pressed', 'true');
+
+    expect(original).toHaveAttribute('aria-pressed', 'false');
+
+    expect(original.style.cssText).toBe(originalGeometry);
+
+    expect(copy.style.width).toBe(original.style.width);
+
+    expect(copy.style.height).toBe(original.style.height);
+
+    expect(copy.style.transform).toBe(original.style.transform);
+
+    expect(parseFloat(copy.style.left)).toBeCloseTo((128 / 1080) * 100);
+
+    expect(parseFloat(copy.style.top)).toBeCloseTo((155 / 1350) * 100);
+
+    expect(getLayerOrder()).toEqual([
+      'Título',
+      'Imagen de producto',
+      'Forma oculta (oculto)',
+      'Rectángulo (copia)',
+      'Rectángulo'
+    ]);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('contextual-delete-confirmation')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('creates independent copies with unique layer names', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await duplicateLayerFromMenu(user, 'Rectángulo');
+
+    await duplicateLayerFromMenu(user, 'Rectángulo');
+
+    expect(getLayerOrder()).toEqual([
+      'Título',
+      'Imagen de producto',
+      'Forma oculta (oculto)',
+      'Rectángulo (copia)',
+      'Rectángulo (copia 2)',
+      'Rectángulo'
+    ]);
+
+    const secondCopy = screen.getByRole('button', {
+      name: 'Rectángulo (copia 2)'
+    });
+
+    expect(secondCopy).toHaveAttribute('aria-pressed', 'true');
+
+    const original = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalGeometry = original.style.cssText;
+
+    await user.click(secondCopy);
+    await user.keyboard('{ArrowRight}');
+
+    expect(original.style.cssText).toBe(originalGeometry);
+  });
+
+  it('prevents duplicating locked layers', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Bloquear capa: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de capa: Rectángulo'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Duplicar capa'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Rectángulo (copia)'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('integrates layer operations without modifying the original composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const originalOrder = getLayerOrder();
+
+    const original = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalGeometry = original.style.cssText;
+
+    // Duplicar una capa existente.
+
+    await duplicateLayerFromMenu(user, 'Rectángulo');
+
+    const copyName = 'Rectángulo (copia)';
+
+    const copy = screen.getByRole('button', {
+      name: `Seleccionar en lienzo: ${copyName}`
+    });
+
+    expect(copy).toHaveAttribute('aria-pressed', 'true');
+
+    expect(getLayerOrder()).toHaveLength(originalOrder.length + 1);
+
+    const copyGeometry = copy.style.cssText;
+
+    // Cambiar el orden sin modificar la geometria.
+
+    const handle = screen.getByRole('button', {
+      name: `Reordenar capa: ${copyName}`
+    });
+
+    await user.click(handle);
+    await user.keyboard('{ArrowUp}');
+
+    expect(getLayerOrder().indexOf(copyName)).toBe(2);
+
+    expect(copy.style.cssText).toBe(copyGeometry);
+
+    // Bloquear y proteger la copia.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Bloquear capa: ${copyName}`
+      })
+    );
+
+    expect(handle).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: `Renombrar capa: ${copyName}`
+      })
+    ).toBeDisabled();
+
+    await user.click(copy);
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+
+    expect(copy.style.cssText).toBe(copyGeometry);
+
+    // Ocultar una capa bloqueada.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Ocultar capa: ${copyName}`
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).not.toBeInTheDocument();
+
+    // Recuperar su visibilidad sin perder el bloqueo.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Mostrar capa: ${copyName}`
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).toBeVisible();
+
+    expect(handle).toBeDisabled();
+
+    // Desbloquear la copia.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Desbloquear capa: ${copyName}`
+      })
+    );
+
+    expect(handle).toBeEnabled();
+
+    // Cancelar una eliminacion contextual.
+
+    const cancelledDialog = await openLayerDeletion(user, copyName);
+
+    await user.click(
+      within(cancelledDialog).getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).toBeInTheDocument();
+
+    // Seleccionar el original antes de eliminar la copia.
+
+    await user.click(original);
+
+    const confirmedDialog = await openLayerDeletion(user, copyName);
+
+    await user.click(
+      within(confirmedDialog).getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    );
+
+    // Recuperar el estado original de la composicion.
+
+    expect(getLayerOrder()).toEqual(originalOrder);
+
+    expect(original.style.cssText).toBe(originalGeometry);
+
+    expect(original).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('contextual-delete-confirmation')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('supports repeated insertion and places new layers on top', async () => {

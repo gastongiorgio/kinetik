@@ -347,7 +347,9 @@ export function EditorCanvas({
       elementTransform.canvasHeight !== height ||
       !elements.some(
         (element) =>
-          element.id === elementTransform.elementId && element.visible
+          element.id === elementTransform.elementId &&
+          element.visible &&
+          !element.locked
       ))
   ) {
     setElementTransform(null);
@@ -363,7 +365,10 @@ export function EditorCanvas({
       elementDrag.canvasWidth !== width ||
       elementDrag.canvasHeight !== height ||
       !elements.some(
-        (element) => element.id === elementDrag.elementId && element.visible
+        (element) =>
+          element.id === elementDrag.elementId &&
+          element.visible &&
+          !element.locked
       ))
   ) {
     setElementDrag(null);
@@ -383,7 +388,8 @@ export function EditorCanvas({
         (element) =>
           element.id === textEdit.elementId &&
           element.type === 'TEXT' &&
-          element.visible
+          element.visible &&
+          !element.locked
       ))
   ) {
     setTextEdit(null);
@@ -396,7 +402,11 @@ export function EditorCanvas({
 
   if (
     elementPreview &&
-    (!canEdit || elementPreview.elementId !== selectedElementId)
+    (!canEdit ||
+      elementPreview.elementId !== selectedElementId ||
+      !elements.some(
+        (element) => element.id === elementPreview.elementId && !element.locked
+      ))
   ) {
     setElementPreview(null);
   }
@@ -495,6 +505,7 @@ export function EditorCanvas({
     if (
       !canEdit ||
       !element.visible ||
+      element.locked ||
       textEdit?.elementId === element.id ||
       event.button !== 0 ||
       event.isPrimary === false ||
@@ -668,6 +679,7 @@ export function EditorCanvas({
     if (
       !canEdit ||
       !element.visible ||
+      element.locked ||
       event.button !== 0 ||
       event.isPrimary === false ||
       elementDrag ||
@@ -820,7 +832,7 @@ export function EditorCanvas({
   }
 
   function startTextEdit(element: CompositionTextElement) {
-    if (!canEdit || !element.visible) {
+    if (!canEdit || !element.visible || element.locked) {
       return;
     }
 
@@ -879,11 +891,11 @@ export function EditorCanvas({
                 }
               }}
 
-              canEdit={canEdit}
+              canEdit={canEdit && !selectedElement.locked}
               onUpdateElement={onUpdateElement}
               onPreviewElement={(changes) => {
                 setElementPreview(
-                  changes && canEdit
+                  changes && canEdit && !selectedElement.locked
                     ? {
                         elementId: selectedElement.id,
                         changes
@@ -1075,7 +1087,7 @@ export function EditorCanvas({
                         aria-pressed={selected}
                         data-editor-element-selection={element.id}
                         className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
-                          canEdit
+                          canEdit && !element.locked
                             ? dragging
                               ? 'touch-none cursor-grabbing select-none'
                               : 'touch-none cursor-grab select-none'
@@ -1131,12 +1143,12 @@ export function EditorCanvas({
                           }
                         }}
                         title={
-                          element.type === 'TEXT' && canEdit
+                          element.type === 'TEXT' && canEdit && !element.locked
                             ? 'Doble clic para editar el texto'
                             : undefined
                         }
                         onDoubleClick={
-                          element.type === 'TEXT' && canEdit
+                          element.type === 'TEXT' && canEdit && !element.locked
                             ? () => startTextEdit(element)
                             : undefined
                         }
@@ -1179,6 +1191,7 @@ export function EditorCanvas({
 
               {canEdit &&
                 selectedElement?.visible &&
+                !selectedElement.locked &&
                 textEdit?.elementId !== selectedElement.id && (
                   <EditorResizeHandles
                     isText={selectedElement.type === 'TEXT'}
@@ -1195,6 +1208,7 @@ export function EditorCanvas({
 
               {canEdit &&
                 selectedElement?.visible &&
+                !selectedElement.locked &&
                 textEdit?.elementId !== selectedElement.id && (
                   <EditorRotationHandle
                     transform={getDisplayedTransform(selectedElement)}

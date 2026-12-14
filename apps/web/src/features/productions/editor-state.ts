@@ -15,6 +15,8 @@ import {
 
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
+import { getElementDragPosition } from './editor/editor-element-drag';
+
 import {
   applyElementUpdate,
   type ElementUpdate
@@ -43,6 +45,23 @@ export interface EditorState {
 export type EditorContainer = CompositionPage | CompositionScene;
 
 export type EditorAction =
+  | {
+      type: 'duplicate-layer';
+      containerId: string;
+      elementId: string;
+      newElementId: string;
+    }
+  | {
+      type: 'delete-layer';
+      containerId: string;
+      elementId: string;
+    }
+  | {
+      type: 'move-layer';
+      containerId: string;
+      elementId: string;
+      targetElementId: string;
+    }
   | {
       type: 'update-element';
       containerId: string;
@@ -254,7 +273,7 @@ export function canMoveContainer(
   );
 }
 
-function moveContainer<T>(
+function moveItem<T>(
   containers: readonly T[],
   fromIndex: number,
   toIndex: number
@@ -301,6 +320,57 @@ function ensureCompatibleComposition(
   if (current.contentType !== next.contentType || current.mode !== next.mode) {
     throw new Error('The composition must preserve its content type and mode');
   }
+}
+
+const DUPLICATE_ELEMENT_OFFSET = 20;
+
+function getDuplicateElementName(
+  originalName: string,
+  existingNames: readonly string[]
+): string {
+  const names = new Set(existingNames);
+
+  let index = 1;
+
+  while (true) {
+    const suffix = index === 1 ? ' (copia)' : ` (copia ${index})`;
+
+    const prefix = originalName.slice(0, 120 - suffix.length).trimEnd();
+
+    const candidate = `${prefix}${suffix}`;
+
+    if (!names.has(candidate)) {
+      return candidate;
+    }
+
+    index += 1;
+  }
+}
+
+function duplicateLayer<T extends { element: CompositionTemporalElement }>(
+  layers: readonly T[],
+  index: number,
+  newElementId: string,
+  name: string,
+  position: { x: number; y: number }
+): T[] {
+  // Crear una copia profunda para evitar compartir propiedades
+  // mutables entre el elemento original y el duplicado.
+
+  const copy = structuredClone(layers[index]);
+
+  copy.element.id = newElementId;
+  copy.element.name = name;
+
+  copy.element.transform = {
+    ...copy.element.transform,
+    ...position
+  };
+
+  // Las capas se almacenan de atras hacia adelante.
+  // Insertar la copia inmediatamente delante de la original.
+
+  return [...layers.slice(0, index + 1), copy, ...layers.slice(index + 1)];
 }
 
 function reconcileSelection(
@@ -470,6 +540,212 @@ export function editorReducer(
   action: EditorAction
 ): EditorState {
   switch (action.type) {
+    case 'duplicate-layer': {
+      const current = state.composition;
+
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const sourceIndex = activeContainer.layers.findIndex((layer) =>
+        sameId(layer.element.id, action.elementId)
+      );
+
+      const source = activeContainer.layers[sourceIndex];
+
+      if (!source || source.element.locked) {
+        return state;
+      }
+
+      const element = source.element;
+
+      const name = getDuplicateElementName(
+        element.name,
+        activeContainer.layers.map((layer) => layer.element.name)
+      );
+
+      const ellipse =
+        element.type === 'SHAPE' && element.properties.shape === 'ELLIPSE';
+
+      const position = getElementDragPosition(
+        element.transform,
+        current.canvas,
+        {
+          x: DUPLICATE_ELEMENT_OFFSET,
+          y: DUPLICATE_ELEMENT_OFFSET
+        },
+        ellipse
+      );
+
+      if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: duplicateLayer(
+                        page.layers,
+                        sourceIndex,
+                        action.newElementId,
+                        name,
+                        position
+                      )
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: duplicateLayer(
+                        scene.layers,
+                        sourceIndex,
+                        action.newElementId,
+                        name,
+                        position
+                      )
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          selectedElementId: action.newElementId
+        },
+        result.data
+      );
+    }
+
+    case 'delete-layer': {
+      const current = state.composition;
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const element = activeContainer.layers.find((layer) =>
+        sameId(layer.element.id, action.elementId)
+      )?.element;
+
+      if (!element || element.locked) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: page.layers.filter(
+                        (layer) => !sameId(layer.element.id, element.id)
+                      )
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: scene.layers.filter(
+                        (layer) => !sameId(layer.element.id, element.id)
+                      )
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
+    case 'move-layer': {
+      const current = state.composition;
+
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const fromIndex = activeContainer.layers.findIndex((layer) =>
+        sameId(layer.element.id, action.elementId)
+      );
+
+      const toIndex = activeContainer.layers.findIndex((layer) =>
+        sameId(layer.element.id, action.targetElementId)
+      );
+
+      if (
+        fromIndex === -1 ||
+        toIndex === -1 ||
+        fromIndex === toIndex ||
+        activeContainer.layers[fromIndex].element.locked
+      ) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: moveItem(page.layers, fromIndex, toIndex)
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: moveItem(scene.layers, fromIndex, toIndex)
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
     case 'update-element': {
       const current = state.composition;
       const activeContainer = getActiveContainer(state);
@@ -803,11 +1079,11 @@ export function editorReducer(
         current.mode === 'STATIC'
           ? {
               ...current,
-              pages: moveContainer(current.pages, fromIndex, toIndex)
+              pages: moveItem(current.pages, fromIndex, toIndex)
             }
           : {
               ...current,
-              scenes: moveContainer(current.scenes, fromIndex, toIndex)
+              scenes: moveItem(current.scenes, fromIndex, toIndex)
             }
       );
 

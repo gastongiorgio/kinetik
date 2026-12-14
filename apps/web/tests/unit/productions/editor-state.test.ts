@@ -1061,6 +1061,138 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('moving layers', () => {
+    it.each(['STATIC', 'TEMPORAL'] as const)(
+      'reorders layers without losing their contents in %s compositions',
+      (mode) => {
+        const extraElement = {
+          ...structuredClone(secondElement),
+          id: '550e8400-e29b-41d4-a716-446655440099',
+          visible: false
+        };
+
+        const composition =
+          mode === 'STATIC'
+            ? createStaticComposition()
+            : createTemporalComposition();
+
+        if (composition.mode === 'STATIC') {
+          composition.pages[0].layers.push({
+            element: extraElement
+          });
+        } else {
+          composition.scenes[0].layers.push({
+            element: extraElement,
+            startMs: 500,
+            durationMs: 1000
+          });
+        }
+
+        const original = structuredClone(composition);
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const originalLayers = getActiveContainer(state).layers;
+
+        const changed = editorReducer(state, {
+          type: 'move-layer',
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: extraElement.id
+        });
+
+        expect(getActiveContainer(changed).layers).toEqual([
+          originalLayers[1],
+          originalLayers[0]
+        ]);
+
+        expect(changed.selectedElementId).toBe(firstElementId);
+        expect(changed.activeContainerId).toBe(firstContainerId);
+        expect(changed.revision).toBe(1);
+
+        expect(getSelectedElement(changed)).toEqual(firstElement);
+
+        expect(changed.composition.resources).toEqual(original.resources);
+
+        expect(state.composition).toEqual(original);
+        expect(changed.savedComposition).toEqual(original);
+
+        const otherContainer =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages[1]
+            : changed.composition.scenes[1];
+
+        const originalOtherContainer =
+          original.mode === 'STATIC' ? original.pages[1] : original.scenes[1];
+
+        expect(otherContainer).toEqual(originalOtherContainer);
+
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        const restored = editorReducer(changed, {
+          type: 'move-layer',
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: extraElement.id
+        });
+
+        expect(restored.composition).toEqual(original);
+        expect(hasUnsavedChanges(restored)).toBe(false);
+      }
+    );
+
+    it('rejects missing elements unchanged destinations and inactive containers', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      for (const action of [
+        {
+          containerId: firstContainerId,
+          elementId: 'unknown',
+          targetElementId: firstElementId
+        },
+        {
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: 'unknown'
+        },
+        {
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: firstElementId
+        },
+        {
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: secondElementId
+        },
+        {
+          containerId: secondContainerId,
+          elementId: firstElementId,
+          targetElementId: secondElementId
+        }
+      ]) {
+        expect(
+          editorReducer(state, {
+            type: 'move-layer',
+            ...action
+          })
+        ).toBe(state);
+      }
+
+      expect(hasUnsavedChanges(state)).toBe(false);
+    });
+  });
+
   describe('moving containers', () => {
     it.each([createStaticComposition, createTemporalComposition])(
       'reorders containers while preserving their contents %#',
