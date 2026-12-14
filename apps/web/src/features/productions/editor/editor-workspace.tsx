@@ -30,7 +30,13 @@ import {
   type EditorQueryFailure
 } from './editor-query-notifications';
 
-import { useMediaAssets } from '@/features/resources/hooks/use-resources';
+import {
+  useMediaAssets,
+  useProductionResources,
+  useRemoveProductionResource
+} from '@/features/resources/hooks/use-resources';
+
+import { getResourceErrorMessage } from '@/features/resources/resource-presentation';
 
 import {
   canAddContainer,
@@ -73,6 +79,9 @@ import {
 import { EditorLayersPanel } from './editor-layers-panel';
 import { EditorPropertiesPanel } from './editor-properties-panel';
 import { EditorResourcePanel } from './editor-resource-panel';
+import { EditorResourceLibrary } from './editor-resource-library';
+import { EditorResourceImport } from './editor-resource-import';
+
 import { EditorStructurePanel } from './editor-structure-panel';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
@@ -144,6 +153,25 @@ export function EditorWorkspace({
 
   const assets = resources.data ?? [];
 
+  const resourceSelection = useProductionResources(state.productionId);
+
+  const removal = useRemoveProductionResource(state.productionId);
+
+  const selectedAssetIds = new Set(
+    (resourceSelection.data?.assetIds ?? []).map((id) => id.toLowerCase())
+  );
+
+  const selectedAssets = assets.filter((asset) =>
+    selectedAssetIds.has(asset.id.toLowerCase())
+  );
+
+  const canRemoveResources =
+    canEdit &&
+    !resources.isError &&
+    !resourceSelection.isError &&
+    !resourceSelection.isPending &&
+    !removal.isPending;
+
   const [geometryPreview, setGeometryPreview] = useState<{
     elementId: string;
     transform: CompositionTransform;
@@ -151,13 +179,23 @@ export function EditorWorkspace({
 
   const failures = [...queryFailures];
 
-  if (resources.isError) {
+  if (resources.isError || resourceSelection.isError) {
     failures.push({
       id: 'resources',
       label: 'recursos',
-      message: 'No se pudieron actualizar los recursos.',
-      retrying: resources.isFetching,
-      onRetry: () => void resources.refetch()
+      message: resources.isError
+        ? 'No se pudieron actualizar los recursos.'
+        : 'No se pudieron recuperar los recursos del contenido.',
+      retrying: resources.isFetching || resourceSelection.isFetching,
+      onRetry: () => {
+        if (resources.isError) {
+          void resources.refetch();
+        }
+
+        if (resourceSelection.isError) {
+          void resourceSelection.refetch();
+        }
+      }
     });
   }
 
@@ -404,6 +442,14 @@ export function EditorWorkspace({
     });
   }
 
+  function removeResource(asset: MediaAsset) {
+    if (!canRemoveResources) {
+      return;
+    }
+
+    removal.mutate(asset.id);
+  }
+
   function getInsertionBlockReason(asset: MediaAsset): string | null {
     if (asset.file.availability !== 'AVAILABLE') {
       return 'No disponible';
@@ -423,7 +469,7 @@ export function EditorWorkspace({
       return 'Edición no disponible';
     }
 
-    if (resources.isError) {
+    if (resources.isError || resourceSelection.isError) {
       return 'Recursos sin actualizar';
     }
 
@@ -442,7 +488,7 @@ export function EditorWorkspace({
   }
 
   const draggedAsset = mediaDrag
-    ? assets.find((item) => item.id === mediaDrag.assetId)
+    ? selectedAssets.find((item) => item.id === mediaDrag.assetId)
     : undefined;
 
   const draggedAssetId =
@@ -454,7 +500,7 @@ export function EditorWorkspace({
       : null;
 
   function startMediaDrag(assetId: string) {
-    const asset = assets.find((item) => item.id === assetId);
+    const asset = selectedAssets.find((item) => item.id === assetId);
 
     if (!asset || getInsertionBlockReason(asset) !== null) {
       return;
@@ -480,7 +526,7 @@ export function EditorWorkspace({
   }
 
   function addMediaAsset(assetId: string, point?: MediaInsertionPoint) {
-    const asset = assets.find((item) => item.id === assetId);
+    const asset = selectedAssets.find((item) => item.id === assetId);
 
     if (!asset || getInsertionBlockReason(asset) !== null) {
       return;
@@ -929,6 +975,18 @@ export function EditorWorkspace({
     >
       <EditorQueryNotifications failures={failures} />
 
+      {removal.isError && (
+        <NotificationToast
+          tone="error"
+          title="No se pudo quitar el recurso"
+          message={getResourceErrorMessage(
+            removal.error,
+            'No se pudo retirar el recurso del panel.'
+          )}
+          onDismiss={() => removal.reset()}
+        />
+      )}
+
       <section
         aria-label="Estado del borrador"
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-1 pb-2 text-xs"
@@ -1057,13 +1115,36 @@ export function EditorWorkspace({
       >
         <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
           <EditorResourcePanel
-            assets={assets}
-            loading={resources.isPending || resources.isFetching}
-            failed={resources.isError}
+            assets={selectedAssets}
+            resourceActions={
+              <>
+                <EditorResourceLibrary
+                  productionId={state.productionId}
+                  assets={assets}
+                  selectedAssetIds={selectedAssetIds}
+                  disabled={!canRemoveResources}
+                />
+
+                <EditorResourceImport
+                  projectId={projectId}
+                  productionId={state.productionId}
+                  disabled={!canRemoveResources}
+                />
+              </>
+            }
+            loading={
+              resources.isPending ||
+              resources.isFetching ||
+              resourceSelection.isPending ||
+              resourceSelection.isFetching
+            }
+            failed={resources.isError || resourceSelection.isError}
             getInsertionBlockReason={getInsertionBlockReason}
             onInsertAsset={addMediaAsset}
             onStartMediaDrag={startMediaDrag}
             onEndMediaDrag={endMediaDrag}
+            canRemoveResources={canRemoveResources}
+            onRemove={removeResource}
           />
         </div>
 

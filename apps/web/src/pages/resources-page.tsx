@@ -14,6 +14,7 @@ import { Plus, Ellipsis, Images } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 import { useProjects } from '@/features/projects/hooks/use-projects';
+import { useProductions } from '@/features/productions/hooks/use-productions';
 import {
   resourceKeys,
   useMediaAssets
@@ -122,6 +123,7 @@ export function ResourcesPage() {
   }
 
   const [projectId, setProjectId] = useState('');
+  const [productionId, setProductionId] = useState('');
   const [mediaType, setMediaType] = useState<MediaType | ''>('');
 
   const [search, setSearch] = useState('');
@@ -141,8 +143,27 @@ export function ResourcesPage() {
       ? ''
       : projectId;
 
+  const productions = useProductions(
+    {
+      projectId: effectiveProjectId || undefined
+    },
+    Boolean(effectiveProjectId)
+  );
+
+  const effectiveProductionId =
+    effectiveProjectId &&
+    productions.isSuccess &&
+    productions.data.some(
+      (production) =>
+        production.id === productionId &&
+        production.projectId === effectiveProjectId
+    )
+      ? productionId
+      : '';
+
   const resources = useMediaAssets({
     projectId: effectiveProjectId || undefined,
+    productionId: effectiveProductionId || undefined,
     mediaType: mediaType || undefined,
     search: search.trim() || undefined
   });
@@ -158,6 +179,9 @@ export function ResourcesPage() {
       return;
     }
     setProjectId(asset.scope.type === 'GLOBAL' ? '' : asset.scope.projectId);
+    setProductionId(
+      asset.scope.type === 'PRODUCTION' ? asset.scope.productionId : ''
+    );
     setMediaType('');
     setSearch('');
     setSelectedId(asset.id);
@@ -320,6 +344,8 @@ export function ResourcesPage() {
             projects={availableProjects}
             projectsAvailable={projectsAvailable}
             projectId={effectiveProjectId}
+            productionId={effectiveProductionId}
+            productions={productions}
             mediaType={mediaType}
             search={search}
             selectedId={selectedId}
@@ -328,6 +354,13 @@ export function ResourcesPage() {
               if (isSelectionLocked()) return;
 
               setProjectId(id);
+              setProductionId('');
+              setSelectedId(null);
+            }}
+            onProductionChange={(id) => {
+              if (isSelectionLocked()) return;
+
+              setProductionId(id);
               setSelectedId(null);
             }}
             onMediaTypeChange={setMediaType}

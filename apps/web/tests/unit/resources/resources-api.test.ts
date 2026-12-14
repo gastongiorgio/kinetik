@@ -9,7 +9,10 @@ import {
   importMediaAsset,
   getMediaAssetContentUrl,
   getMediaAssetDeletionImpact,
-  deleteMediaAsset
+  deleteMediaAsset,
+  getProductionResources,
+  addProductionResources,
+  removeProductionResource
 } from '@/lib/api/resources';
 
 import {
@@ -29,6 +32,80 @@ afterEach(() => {
 });
 
 describe('Resources API', () => {
+  describe('Production workspace resources', () => {
+    const endpoint = `/productions/${productionId}/resources`;
+
+    it('retrieves the persisted workspace selection', async () => {
+      const signal = new AbortController().signal;
+
+      const selection = {
+        assetIds: [asset.id]
+      };
+
+      const request = vi.spyOn(apiClient, 'get').mockResolvedValue({
+        data: selection
+      });
+
+      expect(await getProductionResources(productionId, signal)).toEqual(
+        selection
+      );
+
+      expect(request).toHaveBeenCalledExactlyOnceWith(endpoint, { signal });
+    });
+
+    it('adds multiple assets through a single request', async () => {
+      const selection = {
+        assetIds: [asset.id, projectAsset.id]
+      };
+
+      const request = vi.spyOn(apiClient, 'post').mockResolvedValue({
+        data: selection
+      });
+
+      expect(await addProductionResources(productionId, selection)).toEqual(
+        selection
+      );
+
+      expect(request).toHaveBeenCalledExactlyOnceWith(endpoint, selection);
+    });
+
+    it('removes only the workspace association', async () => {
+      const request = vi.spyOn(apiClient, 'delete').mockResolvedValue({
+        data: { assetIds: [] }
+      });
+
+      expect(await removeProductionResource(productionId, asset.id)).toEqual({
+        assetIds: []
+      });
+
+      expect(request).toHaveBeenCalledExactlyOnceWith(
+        `${endpoint}/${asset.id}`
+      );
+    });
+
+    it('rejects an invalid workspace response', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValue({
+        data: {
+          assetIds: ['invalid']
+        }
+      });
+
+      await expect(getProductionResources(productionId)).rejects.toThrow();
+    });
+
+    it('rejects an empty addition before sending a request', async () => {
+      const request = vi.spyOn(apiClient, 'post');
+
+      await expect(
+        addProductionResources(productionId, {
+          assetIds: []
+        })
+      ).rejects.toThrow();
+
+      expect(request).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getMediaImportCapabilities', () => {
     it('retrieves the configured import limit and forwards cancellation', async () => {
       const signal = new AbortController().signal;

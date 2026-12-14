@@ -257,6 +257,12 @@ describe('Production editor navigation', () => {
         };
       }
 
+      if (url === `/productions/${currentProduction.id}/resources`) {
+        return {
+          data: { assetIds: [] }
+        };
+      }
+
       if (url === '/assets') {
         if (controls.failResources) {
           throw createHttpError(500);

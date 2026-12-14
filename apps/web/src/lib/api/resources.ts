@@ -7,6 +7,11 @@ import {
   mediaAssetUploadMetadataSchema,
   mediaAssetDeletionConfirmationSchema,
   mediaAssetDeletionImpactSchema,
+  productionSchema,
+  addProductionResourcesSchema,
+  productionResourceSelectionSchema,
+  type AddProductionResourcesInput,
+  type ProductionResourceSelection,
   type ImportMediaAssetInput,
   type MediaAsset,
   type MediaAssetList,
@@ -129,4 +134,47 @@ export async function deleteMediaAsset(
   });
 
   return mediaAssetSchema.parse(response.data);
+}
+
+export async function getProductionResources(
+  productionId: string,
+  signal?: AbortSignal
+): Promise<ProductionResourceSelection> {
+  const validId = productionSchema.shape.id.parse(productionId);
+
+  const response = await apiClient.get<unknown>(
+    `/productions/${validId}/resources`,
+    { signal }
+  );
+
+  return productionResourceSelectionSchema.parse(response.data);
+}
+
+export async function addProductionResources(
+  productionId: string,
+  input: AddProductionResourcesInput
+): Promise<ProductionResourceSelection> {
+  const validId = productionSchema.shape.id.parse(productionId);
+  const data = addProductionResourcesSchema.parse(input);
+
+  const response = await apiClient.post<unknown>(
+    `/productions/${validId}/resources`,
+    data
+  );
+
+  return productionResourceSelectionSchema.parse(response.data);
+}
+
+export async function removeProductionResource(
+  productionId: string,
+  assetId: string
+): Promise<ProductionResourceSelection> {
+  const validId = productionSchema.shape.id.parse(productionId);
+  const validAssetId = mediaAssetSchema.shape.id.parse(assetId);
+
+  const response = await apiClient.delete<unknown>(
+    `/productions/${validId}/resources/${validAssetId}`
+  );
+
+  return productionResourceSelectionSchema.parse(response.data);
 }

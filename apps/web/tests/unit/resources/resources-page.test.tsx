@@ -2,8 +2,10 @@ import { NotificationProvider } from '@/components/ui/notification-toast';
 
 import {
   mediaAssetQuerySchema,
+  productionQuerySchema,
   mediaAssetUploadMetadataSchema,
   type MediaAsset,
+  type Production,
   type Project
 } from '@kinetik/contracts';
 
@@ -31,6 +33,7 @@ import {
   projectAsset,
   projectId,
   anotherProjectId,
+  productionId,
   deletionImpact,
   deletedAsset,
   pendingAsset,
@@ -104,6 +107,30 @@ const archivedAsset: MediaAsset = {
   file: {
     ...projectAsset.file,
     id: '550e8400-e29b-41d4-a716-446655440013'
+  }
+};
+
+const production: Production = {
+  id: productionId,
+  projectId,
+  name: 'Reel de prueba',
+  contentType: 'REEL',
+  createdAt: asset.createdAt,
+  updatedAt: asset.updatedAt
+};
+
+const exclusiveAsset: MediaAsset = {
+  ...asset,
+  id: '550e8400-e29b-41d4-a716-446655440020',
+  name: 'Imagen exclusiva',
+  scope: {
+    type: 'PRODUCTION',
+    projectId,
+    productionId
+  },
+  file: {
+    ...asset.file,
+    id: '550e8400-e29b-41d4-a716-446655440021'
   }
 };
 
@@ -191,6 +218,14 @@ describe('ResourcesPage', () => {
           };
         }
 
+        if (url === '/productions') {
+          const query = productionQuerySchema.parse(config?.params ?? {});
+
+          return {
+            data: query.projectId === projectId ? [production] : []
+          };
+        }
+
         if (url === '/assets') {
           if (controls.failList) {
             throw new Error('Resources unavailable');
@@ -207,7 +242,10 @@ describe('ResourcesPage', () => {
               const matchesScope =
                 item.scope.type === 'GLOBAL' ||
                 (item.scope.type === 'PROJECT' &&
-                  item.scope.projectId === query.projectId);
+                  item.scope.projectId === query.projectId) ||
+                (item.scope.type === 'PRODUCTION' &&
+                  item.scope.projectId === query.projectId &&
+                  item.scope.productionId === query.productionId);
 
               const matchesType =
                 !query.mediaType ||
@@ -652,6 +690,76 @@ describe('ResourcesPage', () => {
         name: `Seleccionar ${archivedAsset.name}`
       })
     ).not.toBeInTheDocument();
+  });
+
+  it('allows managing exclusive resources from the main library', async () => {
+    const user = userEvent.setup();
+
+    mockApi([asset, projectAsset, exclusiveAsset]);
+
+    renderPage();
+
+    const library = screen.getByLabelText('Biblioteca', {
+      exact: true
+    });
+
+    await within(library).findByRole('option', {
+      name: project.name
+    });
+
+    await waitFor(() => {
+      expect(library).toBeEnabled();
+    });
+
+    await user.selectOptions(library, projectId);
+
+    const contentFilter = await screen.findByLabelText('Contenido', {
+      exact: true
+    });
+
+    await within(contentFilter).findByRole('option', {
+      name: production.name
+    });
+
+    await waitFor(() => {
+      expect(contentFilter).toBeEnabled();
+    });
+
+    await user.selectOptions(contentFilter, productionId);
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Seleccionar ${exclusiveAsset.name}`
+      })
+    );
+
+    const details = await screen.findByRole('region', {
+      name: 'Detalles del archivo'
+    });
+
+    await waitFor(() => {
+      expect(
+        within(details).getByRole('button', {
+          name: 'Eliminar archivo'
+        })
+      ).toBeEnabled();
+    });
+
+    await user.selectOptions(contentFilter, '');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {
+          name: `Seleccionar ${exclusiveAsset.name}`
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Seleccionar ${projectAsset.name}`
+      })
+    ).toBeInTheDocument();
   });
 
   it('filters the library by media type', async () => {

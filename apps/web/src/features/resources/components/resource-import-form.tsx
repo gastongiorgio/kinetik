@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import {
   mediaAssetUploadMetadataSchema,
   type MediaAsset,
+  type MediaAssetScope,
   type Project
 } from '@kinetik/contracts';
 
@@ -25,12 +26,19 @@ interface ResourceImportFormProps {
   projects: Project[];
   projectsAvailable: boolean;
   onImported: (asset: MediaAsset) => void;
+  editorContext?: {
+    projectId: string;
+    productionId: string;
+  };
+  onImportingChange?: (importing: boolean) => void;
 }
 
 export function ResourceImportForm({
   projects,
   projectsAvailable,
-  onImported
+  onImported,
+  editorContext,
+  onImportingChange
 }: ResourceImportFormProps) {
   const mutation = useImportMediaAsset();
   const capabilities = useMediaImportCapabilities();
@@ -42,6 +50,9 @@ export function ResourceImportForm({
   const [description, setDescription] = useState('');
   const [licenseInfo, setLicenseInfo] = useState('');
   const [projectId, setProjectId] = useState('');
+
+  const [editorScope, setEditorScope] =
+    useState<MediaAssetScope['type']>('PRODUCTION');
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const [progress, setProgress] = useState<number | null>(null);
@@ -51,9 +62,34 @@ export function ResourceImportForm({
   );
 
   const validScope =
+    editorContext !== undefined ||
     projectId === '' ||
     (projectsAvailable &&
       activeProjects.some((project) => project.id === projectId));
+
+  const scope: MediaAssetScope = editorContext
+    ? editorScope === 'PRODUCTION'
+      ? {
+          type: 'PRODUCTION',
+          projectId: editorContext.projectId,
+          productionId: editorContext.productionId
+        }
+      : editorScope === 'PROJECT'
+        ? {
+            type: 'PROJECT',
+            projectId: editorContext.projectId
+          }
+        : {
+            type: 'GLOBAL'
+          }
+    : projectId
+      ? {
+          type: 'PROJECT',
+          projectId
+        }
+      : {
+          type: 'GLOBAL'
+        };
 
   function selectFile(nextFile: File | null) {
     setFile(nextFile);
@@ -112,14 +148,7 @@ export function ResourceImportForm({
       description: description.trim() || null,
       licenseInfo: licenseInfo.trim() || null,
       originalFileName: file.name,
-      scope: projectId
-        ? {
-            type: 'PROJECT',
-            projectId
-          }
-        : {
-            type: 'GLOBAL'
-          }
+      scope
     });
 
     if (!result.success) {
@@ -137,6 +166,7 @@ export function ResourceImportForm({
     }
 
     setProgress(null);
+    onImportingChange?.(true);
 
     try {
       const imported = await mutation.mutateAsync({
@@ -165,11 +195,54 @@ export function ResourceImportForm({
       onImported(imported);
     } catch {
       // La mutación conserva el error y los datos del formulario.
+    } finally {
+      onImportingChange?.(false);
     }
   }
 
+  const optionalMetadata = (
+    <>
+      <div className="space-y-2">
+        <label htmlFor="resource-description" className="font-medium">
+          Descripción (opcional)
+        </label>
+
+        <textarea
+          id="resource-description"
+          value={description}
+          rows={3}
+          maxLength={2000}
+          onChange={(event) => setDescription(event.target.value)}
+          className={`${resourceFieldClassName} resize-y`}
+        />
+      </div>
+
+      {!editorContext && (
+        <div className="space-y-2">
+          <label htmlFor="resource-license" className="font-medium">
+            Licencia y origen (opcional)
+          </label>
+
+          <textarea
+            id="resource-license"
+            value={licenseInfo}
+            rows={3}
+            maxLength={2000}
+            onChange={(event) => setLicenseInfo(event.target.value)}
+            placeholder="Ej. Creación propia o licencia de uso"
+            className={`${resourceFieldClassName} resize-y`}
+          />
+        </div>
+      )}
+    </>
+  );
+
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className={editorContext ? 'space-y-3 text-sm' : 'space-y-4'}
+    >
       {capabilities.isError ? (
         <div className="space-y-2 rounded-lg border border-destructive/30 p-3">
           <p role="alert" className="text-sm text-destructive">
@@ -200,7 +273,9 @@ export function ResourceImportForm({
 
       <fieldset
         disabled={mutation.isPending}
-        className="grid gap-4 md:grid-cols-2"
+        className={
+          editorContext ? 'flex flex-col gap-3' : 'grid gap-4 md:grid-cols-2'
+        }
       >
         <div className="space-y-2 md:col-span-2">
           <label htmlFor="resource-file" className="font-medium">
@@ -247,63 +322,78 @@ export function ResourceImportForm({
             Guardar en
           </label>
 
-          <select
-            id="resource-import-scope"
-            value={projectId}
-            onChange={(event) => setProjectId(event.target.value)}
-            className={resourceFieldClassName}
-          >
-            <option value="">Biblioteca global</option>
+          {editorContext ? (
+            <>
+              <select
+                id="resource-import-scope"
+                value={editorScope}
+                className={resourceFieldClassName}
+                onChange={(event) => {
+                  const value = event.target.value;
 
-            {activeProjects.map((project) => (
-              <option
-                key={project.id}
-                value={project.id}
-                disabled={!projectsAvailable}
+                  if (
+                    value === 'GLOBAL' ||
+                    value === 'PROJECT' ||
+                    value === 'PRODUCTION'
+                  ) {
+                    setEditorScope(value);
+                  }
+                }}
               >
-                {project.name}
-              </option>
-            ))}
-          </select>
+                <option value="PRODUCTION">Solo este contenido</option>
+                <option value="PROJECT">Proyecto actual</option>
+                <option value="GLOBAL">Biblioteca global</option>
+              </select>
 
-          <p className="text-xs text-muted-foreground">
-            {projectId
-              ? 'Este recurso pertenecerá al proyecto seleccionado.'
-              : 'Este recurso estará disponible para todos los proyectos.'}
-          </p>
+              <p className="text-xs text-muted-foreground">
+                {editorScope === 'PRODUCTION'
+                  ? 'Disponible únicamente para este contenido.'
+                  : editorScope === 'PROJECT'
+                    ? 'Disponible para los contenidos de este proyecto.'
+                    : 'Disponible para todos los proyectos de Kinetik.'}
+              </p>
+            </>
+          ) : (
+            <>
+              <select
+                id="resource-import-scope"
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+                className={resourceFieldClassName}
+              >
+                <option value="">Biblioteca global</option>
+
+                {activeProjects.map((project) => (
+                  <option
+                    key={project.id}
+                    value={project.id}
+                    disabled={!projectsAvailable}
+                  >
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+
+              <p className="text-xs text-muted-foreground">
+                {projectId
+                  ? 'Este recurso pertenecerá al proyecto seleccionado.'
+                  : 'Este recurso estará disponible para todos los proyectos.'}
+              </p>
+            </>
+          )}
         </div>
 
-        <div className="space-y-2">
-          <label htmlFor="resource-description" className="font-medium">
-            Descripción (opcional)
-          </label>
+        {editorContext ? (
+          <details className="rounded-lg border bg-field-surface p-2.5">
+            <summary className="cursor-pointer select-none text-xs font-medium">
+              Información adicional
+            </summary>
 
-          <textarea
-            id="resource-description"
-            value={description}
-            rows={3}
-            maxLength={2000}
-            onChange={(event) => setDescription(event.target.value)}
-            className={`${resourceFieldClassName} resize-y`}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="resource-license" className="font-medium">
-            Licencia y origen (opcional)
-          </label>
-
-          <textarea
-            id="resource-license"
-            value={licenseInfo}
-            rows={3}
-            maxLength={2000}
-            onChange={(event) => setLicenseInfo(event.target.value)}
-            placeholder="Ej. Creación propia o licencia de uso"
-            className={`${resourceFieldClassName} resize-y`}
-          />
-        </div>
-
+            <div className="mt-3 space-y-3">{optionalMetadata}</div>
+          </details>
+        ) : (
+          optionalMetadata
+        )}
         <Button
           type="submit"
           disabled={

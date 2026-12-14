@@ -285,6 +285,38 @@ function WorkspaceHarness({
 
 describe('EditorWorkspace', () => {
   let queryClient: QueryClient;
+  let storedAssets: MediaAsset[];
+  let workspaceAssetIds: string[];
+
+  const selectionEndpoint = `/productions/${productionId}/resources`;
+
+  function mockWorkspaceAssets(
+    assets: MediaAsset[],
+    selectedIds = assets.map((asset) => asset.id)
+  ) {
+    storedAssets = [...assets];
+    workspaceAssetIds = [...selectedIds];
+
+    vi.mocked(apiClient.get).mockImplementation(async (url) => {
+      if (url === '/assets') {
+        return { data: storedAssets };
+      }
+
+      if (url === selectionEndpoint) {
+        return {
+          data: { assetIds: workspaceAssetIds }
+        };
+      }
+
+      if (url === '/assets/capabilities') {
+        return {
+          data: { maxImportBytes: 1_048_576 }
+        };
+      }
+
+      throw new Error(`Unexpected request: ${url}`);
+    });
+  }
 
   beforeEach(() => {
     queryClient = new QueryClient({
@@ -296,8 +328,38 @@ describe('EditorWorkspace', () => {
       }
     });
 
-    vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: [imageAsset, audioAsset, videoAsset]
+    vi.spyOn(apiClient, 'get');
+
+    mockWorkspaceAssets([imageAsset, audioAsset, videoAsset]);
+
+    vi.spyOn(apiClient, 'post').mockImplementation(async (url, input) => {
+      if (url !== selectionEndpoint) {
+        throw new Error(`Unexpected request: ${url}`);
+      }
+
+      const data = input as { assetIds: string[] };
+
+      workspaceAssetIds = [
+        ...new Set([...workspaceAssetIds, ...data.assetIds])
+      ];
+
+      return {
+        data: { assetIds: workspaceAssetIds }
+      };
+    });
+
+    vi.spyOn(apiClient, 'delete').mockImplementation(async (url) => {
+      if (!url.startsWith(`${selectionEndpoint}/`)) {
+        throw new Error(`Unexpected request: ${url}`);
+      }
+
+      const assetId = url.slice(selectionEndpoint.length + 1);
+
+      workspaceAssetIds = workspaceAssetIds.filter((id) => id !== assetId);
+
+      return {
+        data: { assetIds: workspaceAssetIds }
+      };
     });
   });
 
@@ -4512,17 +4574,15 @@ describe('EditorWorkspace', () => {
   });
 
   it('shows a fallback when a referenced file has a different checksum', async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({
-      data: [
-        {
-          ...imageAsset,
-          file: {
-            ...imageAsset.file,
-            checksum: 'b'.repeat(64)
-          }
+    mockWorkspaceAssets([
+      {
+        ...imageAsset,
+        file: {
+          ...imageAsset.file,
+          checksum: 'b'.repeat(64)
         }
-      ]
-    });
+      }
+    ]);
 
     renderWorkspace();
 
@@ -6976,6 +7036,469 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText(videoAsset.name)).toBeInTheDocument();
   });
 
+  it('keeps available library assets separate from the workspace selection', async () => {
+    mockWorkspaceAssets([imageAsset, audioAsset, videoAsset], []);
+
+    renderWorkspace();
+
+    expect(
+      await screen.findByText('Todavía no agregaste recursos a este contenido.')
+    ).toBeInTheDocument();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await waitFor(() => {
+      expect(canvas.querySelector('img')).toHaveAttribute(
+        'src',
+        getMediaAssetContentUrl(imageAsset.id)
+      );
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(apiClient.get).toHaveBeenCalledWith(
+      selectionEndpoint,
+      expect.objectContaining({
+        signal: expect.any(AbortSignal)
+      })
+    );
+  });
+
+  it('adds multiple library resources across different filters', async () => {
+    const user = userEvent.setup();
+
+    mockWorkspaceAssets([imageAsset, audioAsset, videoAsset], []);
+
+    renderWorkspace();
+
+    const libraryButton = screen.getByRole('button', {
+      name: 'Biblioteca'
+    });
+
+    await waitFor(() => {
+      expect(libraryButton).toBeEnabled();
+    });
+
+    await user.click(libraryButton);
+
+    const library = within(
+      await screen.findByRole('dialog', {
+        name: 'Biblioteca de recursos'
+      })
+    );
+
+    await user.click(
+      library.getByRole('button', {
+        name: `Seleccionar ${imageAsset.name}`
+      })
+    );
+
+    await user.selectOptions(
+      library.getByLabelText('Tipo de recurso'),
+      'AUDIO'
+    );
+
+    await user.click(
+      library.getByRole('button', {
+        name: `Seleccionar ${audioAsset.name}`
+      })
+    );
+
+    expect(library.getByText('2 recursos seleccionados')).toBeInTheDocument();
+
+    await user.click(
+      library.getByRole('button', {
+        name: 'Agregar al panel'
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Biblioteca de recursos'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    expect(apiClient.post).toHaveBeenCalledExactlyOnceWith(selectionEndpoint, {
+      assetIds: [imageAsset.id, audioAsset.id]
+    });
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      })
+    ).toBeEnabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('identifies resources already included in the workspace', async () => {
+    const user = userEvent.setup();
+
+    mockWorkspaceAssets([imageAsset, audioAsset], [imageAsset.id]);
+
+    renderWorkspace();
+
+    const libraryButton = screen.getByRole('button', {
+      name: 'Biblioteca'
+    });
+
+    await waitFor(() => {
+      expect(libraryButton).toBeEnabled();
+    });
+
+    await user.click(libraryButton);
+
+    const library = within(
+      await screen.findByRole('dialog', {
+        name: 'Biblioteca de recursos'
+      })
+    );
+
+    expect(
+      library.getByRole('button', {
+        name: `${imageAsset.name}: en el panel`
+      })
+    ).toBeDisabled();
+
+    expect(
+      library.getByRole('button', {
+        name: `Seleccionar ${audioAsset.name}`
+      })
+    ).toBeEnabled();
+
+    expect(
+      library.getByRole('button', {
+        name: 'Agregar al panel'
+      })
+    ).toBeDisabled();
+  });
+
+  it('removes a workspace resource without changing the canvas or unsaved edits', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    await user.selectOptions(
+      screen.getByLabelText('Formato del lienzo'),
+      'square'
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Acciones del recurso: ${imageAsset.name}`
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Eliminar del panel'
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {
+          name: `Agregar al lienzo: ${imageAsset.name}`
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    expect(apiClient.delete).toHaveBeenCalledExactlyOnceWith(
+      `${selectionEndpoint}/${imageAsset.id}`
+    );
+
+    expect(canvas.querySelector('img')).toHaveAttribute(
+      'src',
+      getMediaAssetContentUrl(imageAsset.id)
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    expect(canvas.style.aspectRatio).toBe('1080 / 1080');
+  });
+
+  it('preserves the selection when removing a workspace resource fails', async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(apiClient.delete).mockRejectedValueOnce(
+      new Error('Selection removal failed')
+    );
+
+    renderWorkspace();
+
+    await screen.findByRole('button', {
+      name: `Agregar al lienzo: ${imageAsset.name}`
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Acciones del recurso: ${imageAsset.name}`
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Eliminar del panel'
+      })
+    );
+
+    expect(
+      await screen.findByText('No se pudo quitar el recurso')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('disables workspace resource administration in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    expect(screen.getByRole('button', { name: 'Biblioteca' })).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Importar' })).toBeDisabled();
+  });
+
+  it.each([
+    {
+      scope: 'PRODUCTION',
+      expected: {
+        type: 'PRODUCTION',
+        projectId,
+        productionId
+      }
+    },
+    {
+      scope: 'PROJECT',
+      expected: {
+        type: 'PROJECT',
+        projectId
+      }
+    },
+    {
+      scope: 'GLOBAL',
+      expected: {
+        type: 'GLOBAL'
+      }
+    }
+  ] as const)(
+    'imports and attaches resources with $scope scope',
+    async ({ scope, expected }) => {
+      const user = userEvent.setup();
+
+      mockWorkspaceAssets([], []);
+
+      const imported: MediaAsset = {
+        ...imageAsset,
+        name: 'Nueva imagen',
+        scope: expected,
+        file: {
+          ...imageAsset.file,
+          originalFileName: 'Nueva imagen.png'
+        }
+      };
+
+      vi.mocked(apiClient.post).mockImplementationOnce(async (url, body) => {
+        expect(url).toBe('/assets');
+        expect(body).toBeInstanceOf(FormData);
+
+        const metadata = JSON.parse(String((body as FormData).get('metadata')));
+
+        expect(metadata.scope).toEqual(expected);
+        expect(metadata.licenseInfo).toBeNull();
+
+        storedAssets = [imported];
+
+        return { data: imported };
+      });
+
+      renderWorkspace();
+
+      const importButton = screen.getByRole('button', {
+        name: 'Importar'
+      });
+
+      await waitFor(() => {
+        expect(importButton).toBeEnabled();
+      });
+
+      await user.click(importButton);
+
+      const panel = within(
+        await screen.findByRole('dialog', {
+          name: 'Importar recurso'
+        })
+      );
+
+      const scopeField = panel.getByLabelText('Guardar en');
+
+      expect(scopeField).toHaveValue('PRODUCTION');
+
+      await user.selectOptions(scopeField, scope);
+
+      await user.upload(
+        panel.getByLabelText('Archivo multimedia'),
+        new File(['image'], 'Nueva imagen.png', {
+          type: 'image/png'
+        })
+      );
+
+      const submit = panel.getByRole('button', {
+        name: 'Importar archivo'
+      });
+
+      await waitFor(() => {
+        expect(submit).toBeEnabled();
+      });
+
+      await user.click(submit);
+
+      expect(
+        await screen.findByRole('button', {
+          name: `Agregar al lienzo: ${imported.name}`
+        })
+      ).toBeEnabled();
+
+      expect(apiClient.post).toHaveBeenCalledWith(selectionEndpoint, {
+        assetIds: [imported.id]
+      });
+
+      expect(apiClient.post).toHaveBeenCalledTimes(2);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('retries resource attachment without uploading the file again', async () => {
+    const user = userEvent.setup();
+
+    mockWorkspaceAssets([], []);
+
+    const imported: MediaAsset = {
+      ...imageAsset,
+      name: 'Imagen recuperable',
+      scope: {
+        type: 'PRODUCTION',
+        projectId,
+        productionId
+      },
+      file: {
+        ...imageAsset.file,
+        originalFileName: 'recuperable.png'
+      }
+    };
+
+    const post = vi.mocked(apiClient.post);
+
+    post.mockImplementationOnce(async (url) => {
+      expect(url).toBe('/assets');
+
+      storedAssets = [imported];
+
+      return {
+        data: imported
+      };
+    });
+
+    post.mockImplementationOnce(async (url) => {
+      expect(url).toBe(selectionEndpoint);
+
+      throw new Error('Workspace attachment failed');
+    });
+
+    renderWorkspace();
+
+    const importButton = screen.getByRole('button', {
+      name: 'Importar'
+    });
+
+    await waitFor(() => {
+      expect(importButton).toBeEnabled();
+    });
+
+    await user.click(importButton);
+
+    const panel = within(
+      await screen.findByRole('dialog', {
+        name: 'Importar recurso'
+      })
+    );
+
+    await user.upload(
+      panel.getByLabelText('Archivo multimedia'),
+      new File(['image'], 'recuperable.png', {
+        type: 'image/png'
+      })
+    );
+
+    const submit = panel.getByRole('button', {
+      name: 'Importar archivo'
+    });
+
+    await waitFor(() => {
+      expect(submit).toBeEnabled();
+    });
+
+    await user.click(submit);
+
+    const retry = await panel.findByRole('button', {
+      name: 'Reintentar incorporación'
+    });
+
+    expect(panel.getByRole('alert')).toBeInTheDocument();
+
+    expect(storedAssets).toEqual([imported]);
+    expect(workspaceAssetIds).toEqual([]);
+    expect(post).toHaveBeenCalledTimes(2);
+
+    await waitFor(() => {
+      expect(retry).toBeEnabled();
+    });
+
+    await user.click(retry);
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Importar recurso'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${imported.name}`
+      })
+    ).toBeEnabled();
+
+    expect(post).toHaveBeenCalledTimes(3);
+
+    expect(post.mock.calls.filter(([url]) => url === '/assets')).toHaveLength(
+      1
+    );
+
+    expect(
+      post.mock.calls.filter(([url]) => url === selectionEndpoint)
+    ).toHaveLength(2);
+
+    expect(workspaceAssetIds).toEqual([imported.id]);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   function createMediaTransfer(assetId: string) {
     return {
       types: [EDITOR_MEDIA_DRAG_TYPE],
@@ -8352,9 +8875,7 @@ describe('EditorWorkspace', () => {
       }
     };
 
-    vi.mocked(apiClient.get).mockResolvedValue({
-      data: [pending, foreign]
-    });
+    mockWorkspaceAssets([pending, foreign]);
 
     renderWorkspace();
 

@@ -52,10 +52,11 @@ async function synchronizeProductionCache(
   });
 }
 
-export function useProductions(query: ProductionQuery = {}) {
+export function useProductions(query: ProductionQuery = {}, enabled = true) {
   return useQuery({
     queryKey: productionKeys.list(query),
     queryFn: ({ signal }) => getProductions(query, signal),
+    enabled,
     networkMode: 'always',
     retry: false
   });
