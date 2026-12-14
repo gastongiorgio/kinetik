@@ -787,6 +787,224 @@ describe('Production editor navigation', () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 
+  it('saves and restores advanced layer edits after reopening the editor', async () => {
+    const options: MockApiOptions = {
+      draft: createPersistedDraft()
+    };
+
+    const { post, put } = mockApi(options);
+
+    const user = userEvent.setup();
+
+    put.mockImplementationOnce(async (_url, input) => {
+      const { composition } = input as Pick<ProductionDraft, 'composition'>;
+
+      options.draft = {
+        ...options.draft!,
+        composition: structuredClone(composition),
+        revision: 5
+      };
+
+      return {
+        data: options.draft
+      };
+    });
+
+    renderRouter(editorPath);
+
+    await screen.findByText('Revisión 4');
+
+    const originalName = 'Rectángulo de prueba';
+
+    const copyName = `${originalName} (copia)`;
+
+    const actions = await screen.findByRole('button', {
+      name: `Acciones de capa: ${originalName}`
+    });
+
+    await waitFor(() => expect(actions).toBeEnabled());
+
+    // Duplicar la capa original.
+
+    await user.click(actions);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Duplicar capa'
+      })
+    );
+
+    const copy = screen.getByRole('button', {
+      name: copyName
+    });
+
+    expect(copy).toHaveAttribute('aria-pressed', 'true');
+
+    // Reordenar la copia por debajo del original.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Reordenar capa: ${copyName}`
+      })
+    );
+
+    await user.keyboard('{ArrowDown}');
+
+    // Bloquear y ocultar la copia.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Bloquear capa: ${copyName}`
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Ocultar capa: ${copyName}`
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    // Guardar el borrador.
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Guardar'
+      })
+    );
+
+    expect(await screen.findByText('Revisión 5')).toBeInTheDocument();
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
+
+    expect(put).toHaveBeenCalledWith(
+      draftEndpoint,
+      expect.objectContaining({
+        expectedRevision: 4
+      })
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    const savedComposition = options.draft!.composition;
+
+    if (savedComposition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition');
+    }
+
+    const savedLayers = savedComposition.scenes[0].layers;
+
+    expect(savedLayers.map((layer) => layer.element.name)).toEqual([
+      copyName,
+      originalName
+    ]);
+
+    expect(savedLayers[0].element).toMatchObject({
+      name: copyName,
+      locked: true,
+      visible: false,
+      transform: {
+        x: 120,
+        y: 220,
+        width: 300,
+        height: 400,
+        rotation: 0
+      }
+    });
+
+    expect(savedLayers[1].element).toMatchObject({
+      id: elementId,
+      name: originalName,
+      visible: true
+    });
+
+    expect(savedLayers[1].element.locked).toBeUndefined();
+
+    expect(savedLayers[0].element.id).not.toBe(elementId);
+
+    // Cerrar el editor y eliminar su cache.
+    // La siguiente apertura debe recuperar el borrador guardado.
+
+    cleanup();
+
+    queryClient.clear();
+
+    renderRouter(editorPath);
+
+    expect(await screen.findByText('Revisión 5')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    const layers = within(
+      screen.getByRole('group', {
+        name: 'Elementos de Escena 1'
+      })
+    );
+
+    const layerOrder = layers
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'))
+      .map((button) => button.getAttribute('aria-label'));
+
+    // El panel muestra el orden inverso al almacenamiento.
+
+    expect(layerOrder).toEqual([originalName, `${copyName} (oculto)`]);
+
+    expect(
+      screen.getByRole('button', {
+        name: `Reordenar capa: ${copyName}`
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).not.toBeInTheDocument();
+
+    const showButton = screen.getByRole('button', {
+      name: `Mostrar capa: ${copyName}`
+    });
+
+    await waitFor(() => expect(showButton).toBeEnabled());
+
+    // Comprobar que puede volver a mostrarse.
+
+    await user.click(showButton);
+
+    expect(
+      screen.getByRole('button', {
+        name: `Seleccionar en lienzo: ${copyName}`
+      })
+    ).toBeVisible();
+
+    // El bloqueo debe haberse recuperado correctamente.
+
+    expect(
+      screen.getByRole('button', {
+        name: `Desbloquear capa: ${copyName}`
+      })
+    ).toBeEnabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: `Reordenar capa: ${copyName}`
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
   it('updates an existing draft and preserves the active scene and zoom', async () => {
     const persisted = createPersistedDraft();
     const { post, put } = mockApi({ draft: persisted });
