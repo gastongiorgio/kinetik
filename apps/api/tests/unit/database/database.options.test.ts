@@ -4,6 +4,7 @@ import { ProjectEntity } from '../../../src/projects/infrastructure/persistence/
 import { ProductionDraftEntity } from '../../../src/productions/infrastructure/persistence/production-draft.entity.js';
 import { MediaAssetEntity } from '../../../src/resources/infrastructure/persistence/media-asset.entity.js';
 import { AssetFileEntity } from '../../../src/resources/infrastructure/persistence/asset-file.entity.js';
+import { ProductionResourceEntity } from '../../../src/resources/infrastructure/persistence/production-resource.entity.js';
 
 const databaseConfig = {
   DB_HOST: '127.0.0.1',
@@ -42,7 +43,8 @@ describe('createDatabaseOptions', () => {
       ProductionEntity,
       ProductionDraftEntity,
       MediaAssetEntity,
-      AssetFileEntity
+      AssetFileEntity,
+      ProductionResourceEntity
     ]);
   });
 

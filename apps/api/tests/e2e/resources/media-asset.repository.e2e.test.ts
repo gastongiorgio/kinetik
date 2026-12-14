@@ -34,6 +34,8 @@ import { AssetFileEntity } from '../../../src/resources/infrastructure/persisten
 
 import { TypeOrmMediaAssetRepository } from '../../../src/resources/infrastructure/persistence/typeorm-media-asset.repository.js';
 
+import { TypeOrmProductionResourceRepository } from '../../../src/resources/infrastructure/persistence/typeorm-production-resource.repository.js';
+
 describe('TypeOrmMediaAssetRepository (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -248,6 +250,382 @@ describe('TypeOrmMediaAssetRepository (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  describe('Production resource selection', () => {
+    it('initializes workspace selections from compatible existing draft references', async () => {
+      const project = await createProject();
+      const otherProject = await createProject();
+
+      const production = await createProduction(project.id);
+
+      const otherProduction = await createProduction(project.id);
+
+      const global = await insertAsset();
+
+      const projectAsset = await insertAsset({
+        type: 'PROJECT',
+        projectId: project.id
+      });
+
+      const exclusive = await insertAsset({
+        type: 'PRODUCTION',
+        projectId: project.id,
+        productionId: production.id
+      });
+
+      const foreignProject = await insertAsset({
+        type: 'PROJECT',
+        projectId: otherProject.id
+      });
+
+      const foreignProduction = await insertAsset({
+        type: 'PRODUCTION',
+        projectId: project.id,
+        productionId: otherProduction.id
+      });
+
+      const deleted = await insertAsset();
+      const pending = await insertAsset();
+      const invalidChecksum = await insertAsset();
+      const invalidType = await insertAsset();
+      const unused = await insertAsset();
+
+      const pendingDeletion = deleted.markDeletionPending(pendingDate);
+
+      expect(
+        await repository.updateAvailability(pendingDeletion, 'AVAILABLE')
+      ).toBe(true);
+
+      expect(
+        await repository.updateAvailability(
+          pendingDeletion.markDeleted(deletedDate),
+          'DELETION_PENDING'
+        )
+      ).toBe(true);
+
+      expect(
+        await repository.updateAvailability(
+          pending.markDeletionPending(pendingDate),
+          'AVAILABLE'
+        )
+      ).toBe(true);
+
+      function reference(asset: MediaAsset) {
+        const snapshot = asset.toSnapshot();
+
+        return {
+          id: randomUUID(),
+          assetFileId: snapshot.file.id,
+          name: snapshot.name,
+          checksum: snapshot.file.checksum,
+          mediaType: snapshot.file.metadata.mediaType
+        };
+      }
+
+      const composition = {
+        schemaVersion: 1,
+        contentType: 'REEL',
+        mode: 'TEMPORAL',
+        canvas: {
+          width: 1080,
+          height: 1920,
+          backgroundColor: '#FFFFFF'
+        },
+        safeArea: {
+          enabled: false,
+          margins: {
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0
+          }
+        },
+        timing: {
+          fps: 30
+        },
+        resources: [
+          reference(global),
+          reference(global),
+          reference(projectAsset),
+          reference(exclusive),
+          reference(foreignProject),
+          reference(foreignProduction),
+          reference(deleted),
+          reference(pending),
+          {
+            ...reference(invalidChecksum),
+            checksum: 'ff'.repeat(32)
+          },
+          {
+            ...reference(invalidType),
+            mediaType: 'VIDEO',
+            durationMs: null
+          },
+          {
+            ...reference(global),
+            assetFileId: null
+          }
+        ],
+        scenes: [
+          {
+            id: randomUUID(),
+            name: 'Escena inicial',
+            durationMs: 5000,
+            layers: []
+          }
+        ],
+        tracks: [],
+        output: {
+          format: 'MP4'
+        }
+      };
+
+      const migration = dataSource.migrations.find(
+        (item) => item.name === 'CreateProductionResources1797252000000'
+      );
+
+      if (!migration) {
+        throw new Error('Production resources migration not found');
+      }
+
+      const schema = `migration_${randomUUID().replaceAll('-', '')}`;
+
+      const runner = dataSource.createQueryRunner();
+
+      const assets = [
+        global,
+        projectAsset,
+        exclusive,
+        foreignProject,
+        foreignProduction,
+        deleted,
+        pending,
+        invalidChecksum,
+        invalidType,
+        unused
+      ];
+
+      try {
+        await runner.connect();
+        await runner.startTransaction();
+
+        await runner.query(`CREATE SCHEMA "${schema}"`);
+
+        for (const table of [
+          'productions',
+          'production_drafts',
+          'media_assets',
+          'asset_files'
+        ]) {
+          await runner.query(`
+            CREATE TABLE "${schema}"."${table}"
+            (LIKE public."${table}" INCLUDING ALL)
+          `);
+        }
+
+        await runner.query(`SET LOCAL search_path TO "${schema}"`);
+
+        await runner.query(
+          `
+            INSERT INTO productions
+            SELECT *
+            FROM public.productions
+            WHERE id = ANY($1::uuid[])
+          `,
+          [[production.id, otherProduction.id]]
+        );
+
+        await runner.query(
+          `
+            INSERT INTO media_assets
+            SELECT *
+            FROM public.media_assets
+            WHERE id = ANY($1::uuid[])
+          `,
+          [assets.map((asset) => asset.id)]
+        );
+
+        await runner.query(
+          `
+            INSERT INTO asset_files
+            SELECT *
+            FROM public.asset_files
+            WHERE asset_id = ANY($1::uuid[])
+          `,
+          [assets.map((asset) => asset.id)]
+        );
+
+        await runner.query(
+          `
+            INSERT INTO production_drafts (
+              production_id,
+              composition,
+              revision,
+              created_at,
+              updated_at
+            )
+            VALUES ($1, $2::jsonb, 2, $3, $4)
+          `,
+          [production.id, JSON.stringify(composition), initialDate, pendingDate]
+        );
+
+        const originalDraft: unknown = await runner.query(
+          `
+            SELECT *
+            FROM production_drafts
+            WHERE production_id = $1
+          `,
+          [production.id]
+        );
+
+        await migration.up(runner);
+
+        const selections: unknown = await runner.query(
+          `
+            SELECT
+              asset_id AS "assetId",
+              added_at AS "addedAt"
+            FROM production_resources
+            WHERE production_id = $1
+            ORDER BY asset_id ASC
+          `,
+          [production.id]
+        );
+
+        expect(selections).toEqual(
+          [global.id, projectAsset.id, exclusive.id].sort().map((assetId) => ({
+            assetId,
+            addedAt: pendingDate
+          }))
+        );
+
+        expect(
+          await runner.query(
+            `
+              SELECT asset_id
+              FROM production_resources
+              WHERE production_id = $1
+            `,
+            [otherProduction.id]
+          )
+        ).toEqual([]);
+
+        expect(
+          await runner.query(
+            `
+              SELECT *
+              FROM production_drafts
+              WHERE production_id = $1
+            `,
+            [production.id]
+          )
+        ).toEqual(originalDraft);
+      } finally {
+        try {
+          if (runner.isTransactionActive) {
+            await runner.rollbackTransaction();
+          }
+        } finally {
+          await runner.release();
+        }
+      }
+    });
+
+    it('starts with an empty selection for a new production', async () => {
+      const selection = new TypeOrmProductionResourceRepository(dataSource);
+
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      await insertAsset();
+
+      expect(await selection.findAssetIds(production.id)).toEqual([]);
+    });
+
+    it('persists multiple selected assets without duplicate associations', async () => {
+      const selection = new TypeOrmProductionResourceRepository(dataSource);
+
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const first = await insertAsset();
+      const second = await insertAsset();
+
+      await selection.addMany(
+        production.id,
+        [first.id, second.id, first.id],
+        initialDate
+      );
+
+      await selection.addMany(production.id, [first.id], pendingDate);
+
+      const reopened = new TypeOrmProductionResourceRepository(dataSource);
+
+      expect(await reopened.findAssetIds(production.id)).toEqual(
+        [first.id, second.id].sort()
+      );
+    });
+
+    it('keeps resource selections independent between productions', async () => {
+      const selection = new TypeOrmProductionResourceRepository(dataSource);
+
+      const project = await createProject();
+
+      const first = await createProduction(project.id);
+      const second = await createProduction(project.id);
+
+      const asset = await insertAsset();
+
+      await selection.addMany(first.id, [asset.id], initialDate);
+
+      await selection.addMany(second.id, [asset.id], initialDate);
+
+      await selection.remove(first.id, asset.id);
+
+      expect(await selection.findAssetIds(first.id)).toEqual([]);
+
+      expect(await selection.findAssetIds(second.id)).toEqual([asset.id]);
+    });
+
+    it('removes a selection without deleting the underlying media asset', async () => {
+      const selection = new TypeOrmProductionResourceRepository(dataSource);
+
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const asset = await insertAsset();
+
+      await selection.addMany(production.id, [asset.id], initialDate);
+
+      await selection.remove(production.id, asset.id);
+      await selection.remove(production.id, asset.id);
+
+      expect(await selection.findAssetIds(production.id)).toEqual([]);
+
+      expect((await repository.findById(asset.id))?.toSnapshot()).toEqual(
+        asset.toSnapshot()
+      );
+
+      expect(
+        (await repository.findByFileId(asset.fileId))?.toSnapshot()
+      ).toEqual(asset.toSnapshot());
+    });
+
+    it('accepts an empty persistence operation without changing selections', async () => {
+      const selection = new TypeOrmProductionResourceRepository(dataSource);
+
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const asset = await insertAsset();
+
+      await selection.addMany(production.id, [asset.id], initialDate);
+
+      await selection.addMany(production.id, [], pendingDate);
+
+      expect(await selection.findAssetIds(production.id)).toEqual([asset.id]);
+    });
   });
 
   describe('Insertion and retrieval', () => {
