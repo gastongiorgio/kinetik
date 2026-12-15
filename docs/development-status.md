@@ -16,8 +16,8 @@
 | Último commit funcional verificado | 53bb688 |
 | Última unidad funcional implementada | 8.10 — Tipografías locales y selector básico |
 | Última unidad validada | 8.11 — Validación integral |
-| Unidad actual | 8.12.6 — Revisión y consolidación documental |
-| Próxima acción | Revisar y consolidar la documentación, publicar la rama y preparar el PR |
+| Unidad actual | Cierre e integración de la issue #16 |
+| Próxima acción | Publicar la rama, preparar el PR y verificar CI |
 | Siguiente issue funcional | #17 — Controles temporales y pistas multimedia |
 | Pruebas web verificadas | 724/724, en 26 archivos |
 | Inventario acumulado de pruebas de aplicación | 2282 |
@@ -453,7 +453,7 @@ Plan interno ejecutado:
 - [x] 8.12.3 — Product Backlog.
 - [x] 8.12.4 — Bitácora de desarrollo y aprendizajes.
 - [x] 8.12.5 — README principal.
-- [ ] 8.12.6 — Revisión final y consolidación documental.
+- [x] 8.12.6 — Revisión final y consolidación documental.
 - [ ] Pull Request, integración continua, merge y cierre de la issue.
 
 La integración multimedia y el catálogo tipográfico básico fueron incorporaciones justificadas para completar el flujo de edición visual. No implican adelantar las capacidades avanzadas de biblioteca ni la gestión de fuentes personalizadas.
