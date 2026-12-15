@@ -899,6 +899,411 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  it('previews scene duration during dragging and commits it on release', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 320, 100);
+
+    expect(scene).toHaveStyle({ width: '320px' });
+
+    expect(screen.getByText('Total: 8 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 320, 100);
+
+    expect(scene).toHaveStyle({ width: '320px' });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('reduces an empty scene by dragging its trailing edge', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 120, 100);
+    elementPointer(handle, 'pointerup', 120, 100);
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '120px' });
+
+    expect(screen.getByText('Total: 3 s')).toBeInTheDocument();
+  });
+
+  it('cancels temporal resizing using Escape', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 320, 100);
+
+    fireEvent.keyDown(handle, { key: 'Escape' });
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 320, 100);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('cancels a scene resize when the pointer is cancelled', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 320, 100);
+    elementPointer(handle, 'pointercancel', 320, 100);
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('limits scene resizing to the existing layer intervals', () => {
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.scenes[0].layers = [
+      {
+        element: shape,
+        startMs: 1000,
+        durationMs: 3000
+      }
+    ];
+
+    renderWorkspace(composition);
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 80, 100);
+
+    expect(screen.getByText('Límite de duración')).toBeInTheDocument();
+
+    expect(screen.getByText('Total: 4 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 80, 100);
+
+    expect(screen.getByText('Total: 4 s')).toBeInTheDocument();
+  });
+
+  it('adjusts scene duration using keyboard controls', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    fireEvent.keyDown(handle, {
+      key: 'ArrowRight',
+      shiftKey: true
+    });
+
+    expect(screen.getByText('Total: 6 s')).toBeInTheDocument();
+
+    fireEvent.keyDown(handle, {
+      key: 'ArrowLeft'
+    });
+
+    expect(screen.getByText('Total: 5.9 s')).toBeInTheDocument();
+  });
+
+  it('hides scene resize handles in read-only mode', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      }),
+      false
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Ajustar duración de Escena 1'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders major and minor ruler ticks using the timeline scale', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const ruler = screen.getByRole('group', {
+      name: 'Regla temporal'
+    });
+
+    const firstTick = ruler.querySelector('[data-time-ms="0"]');
+
+    const minorTick = ruler.querySelector('[data-time-ms="500"]');
+
+    const majorTick = ruler.querySelector('[data-time-ms="2000"]');
+
+    expect(firstTick).toHaveStyle({ left: '0px' });
+
+    expect(minorTick).toHaveStyle({ left: '20px' });
+
+    expect(minorTick).toHaveAttribute('data-major-tick', 'false');
+
+    expect(majorTick).toHaveStyle({ left: '80px' });
+
+    expect(majorTick).toHaveAttribute('data-major-tick', 'true');
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not render a temporal ruler for static compositions', () => {
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Regla temporal'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows resizing an empty scene down to 100 milliseconds', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', -100, 100);
+
+    expect(screen.getByText('Total: 0.1 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', -100, 100);
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '4px' });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects manually entered scene durations below 100 milliseconds', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(input);
+    await user.type(input, '0.05');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(
+      screen.getByText('La duración mínima es de 0,1 segundos.')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('represents scene durations with proportional timeline widths', () => {
+    const composition = createInitialComposition(
+      {
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      },
+      () => firstPageId
+    );
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    renderWorkspace({
+      ...composition,
+      scenes: [
+        {
+          id: firstPageId,
+          name: 'Escena 1',
+          durationMs: 5000,
+          layers: []
+        },
+        {
+          id: secondPageId,
+          name: 'Escena 2',
+          durationMs: 8000,
+          layers: []
+        },
+        {
+          id: id(100),
+          name: 'Escena 3',
+          durationMs: 3000,
+          layers: []
+        }
+      ]
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '200px' });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 2' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '320px' });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 3' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '120px' });
+
+    expect(screen.getByText('Total: 16 s')).toBeInTheDocument();
+  });
+
+  it('updates timeline width when a scene duration changes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(input);
+    await user.type(input, '8');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(scene).toHaveStyle({ width: '320px' });
+
+    expect(screen.getByText('Total: 8 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves the static page layout without temporal blocks', () => {
+    renderWorkspace();
+
+    const page = screen.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    expect(page.closest('[data-scene-id]')).toBeNull();
+
+    expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
+  });
+
   it('edits a scene duration using its contextual menu', async () => {
     const user = userEvent.setup();
 

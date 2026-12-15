@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react';
 import { Copy, Ellipsis, Plus, Trash2 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 
@@ -15,6 +20,39 @@ import {
   formatSceneDurationSeconds,
   parseSceneDurationSeconds
 } from '../editor-scene-duration';
+
+import { getTotalDurationMs } from '../editor-time';
+
+import {
+  clampSceneDuration,
+  getSceneDurationBounds,
+  type SceneDurationBounds
+} from '../editor-scene-duration';
+
+import { EditorTimelineRuler } from './editor-timeline-ruler';
+
+const DEFAULT_TIMELINE_PIXELS_PER_SECOND = 40;
+const MAX_TIMELINE_WIDTH = 20000;
+
+interface SceneResizeSession {
+  composition: EditorState['composition'];
+  sceneId: string;
+  pointerId: number;
+  startX: number;
+  startScrollLeft: number;
+  originalDurationMs: number;
+  pixelsPerSecond: number;
+  bounds: SceneDurationBounds;
+}
+
+interface SceneResizePreview {
+  composition: EditorState['composition'];
+  sceneId: string;
+  originalDurationMs: number;
+  durationMs: number;
+  pixelsPerSecond: number;
+  limited: boolean;
+}
 
 interface SceneDurationFormProps {
   durationMs: number;
@@ -130,6 +168,18 @@ export function EditorStructurePanel({
 
   const previousContainerCount = useRef(containers.length);
 
+  const sceneResizeSession = useRef<SceneResizeSession | null>(null);
+
+  const [sceneResizePreview, setSceneResizePreview] =
+    useState<SceneResizePreview | null>(null);
+
+  const activeResize =
+    sceneResizePreview &&
+    sceneResizePreview.composition === composition &&
+    canChangeSceneDuration
+      ? sceneResizePreview
+      : null;
+
   const duplicateSourceRef = useRef<string | null>(null);
 
   const deletionSourceRef = useRef<string | null>(null);
@@ -160,6 +210,147 @@ export function EditorStructurePanel({
   );
 
   const cardWidth = Math.max(64, composition.canvas.width * thumbnailScale + 4);
+
+  const totalDurationMs =
+    composition.mode === 'TEMPORAL'
+      ? getTotalDurationMs(composition.scenes)
+      : 0;
+
+  const basePixelsPerSecond =
+    totalDurationMs > 0
+      ? Math.min(
+          DEFAULT_TIMELINE_PIXELS_PER_SECOND,
+          MAX_TIMELINE_WIDTH / (totalDurationMs / 1000)
+        )
+      : DEFAULT_TIMELINE_PIXELS_PER_SECOND;
+
+  const pixelsPerSecond = activeResize?.pixelsPerSecond ?? basePixelsPerSecond;
+
+  const previewTotalDurationMs =
+    totalDurationMs +
+    (activeResize
+      ? activeResize.durationMs - activeResize.originalDurationMs
+      : 0);
+
+  function clearSceneResize(pointerId?: number) {
+    const session = sceneResizeSession.current;
+
+    if (!session) {
+      return;
+    }
+
+    if (pointerId !== undefined && session.pointerId !== pointerId) {
+      return;
+    }
+
+    sceneResizeSession.current = null;
+
+    setSceneResizePreview(null);
+  }
+
+  function startSceneResize(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    sceneId: string,
+    durationMs: number
+  ) {
+    if (
+      event.button !== 0 ||
+      !canChangeSceneDuration ||
+      sceneResizeSession.current
+    ) {
+      return;
+    }
+
+    const bounds = getSceneDurationBounds(composition, sceneId);
+
+    if (!bounds) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    sceneResizeSession.current = {
+      composition,
+      sceneId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScrollLeft: containerListRef.current?.scrollLeft ?? 0,
+      originalDurationMs: durationMs,
+      pixelsPerSecond,
+      bounds
+    };
+
+    setSceneResizePreview({
+      composition,
+      sceneId,
+      originalDurationMs: durationMs,
+      durationMs,
+      pixelsPerSecond,
+      limited: false
+    });
+
+    event.currentTarget.focus({
+      preventScroll: true
+    });
+
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function calculateSceneResize(
+    event: ReactPointerEvent<HTMLButtonElement>
+  ): SceneResizePreview | null {
+    const session = sceneResizeSession.current;
+
+    if (
+      !session ||
+      session.pointerId !== event.pointerId ||
+      session.composition !== composition ||
+      !canChangeSceneDuration
+    ) {
+      return null;
+    }
+
+    const scrollDelta =
+      (containerListRef.current?.scrollLeft ?? 0) - session.startScrollLeft;
+
+    const deltaX = event.clientX - session.startX + scrollDelta;
+
+    const requestedDurationMs = Math.round(
+      session.originalDurationMs + (deltaX / session.pixelsPerSecond) * 1000
+    );
+
+    const durationMs = clampSceneDuration(requestedDurationMs, session.bounds);
+
+    return {
+      composition,
+      sceneId: session.sceneId,
+      originalDurationMs: session.originalDurationMs,
+      durationMs,
+      pixelsPerSecond: session.pixelsPerSecond,
+      limited: durationMs !== requestedDurationMs
+    };
+  }
+
+  function moveSceneResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    const preview = calculateSceneResize(event);
+
+    if (preview) {
+      setSceneResizePreview(preview);
+    }
+  }
+
+  function finishSceneResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    const preview = calculateSceneResize(event);
+
+    clearSceneResize(event.pointerId);
+
+    if (!preview || preview.durationMs === preview.originalDurationMs) {
+      return;
+    }
+
+    onChangeSceneDuration(preview.sceneId, preview.durationMs);
+  }
 
   useEffect(() => {
     const list = containerListRef.current;
@@ -202,16 +393,28 @@ export function EditorStructurePanel({
       aria-label={isStatic ? 'Páginas' : 'Escenas'}
       className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent"
     >
-      <div className="flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
-        <header className="flex shrink-0 items-center gap-2">
-          <h2 className="text-[0.8125rem] font-semibold">
-            {isStatic ? 'Páginas' : 'Escenas'}
-          </h2>
+      <div className="relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
+        {isStatic ? (
+          <header className="flex shrink-0 items-center gap-2">
+            <h2 className="text-[0.8125rem] font-semibold">Páginas</h2>
 
-          <span className="text-xs text-muted-foreground">
-            {containers.length} {containerLabel}
-          </span>
-        </header>
+            <span className="text-xs text-muted-foreground">
+              {containers.length} {containerLabel}
+            </span>
+          </header>
+        ) : (
+          <div className="pointer-events-none absolute top-3 right-3 z-10 flex items-center gap-2 rounded-sm bg-card px-1.5 text-[0.625rem] tabular-nums text-muted-foreground desktop:top-1.5 desktop:right-2.5 desktop:bg-background">
+            {activeResize?.limited && (
+              <span role="status" className="text-warning">
+                Límite de duración
+              </span>
+            )}
+
+            <span>
+              Total: {formatSceneDurationSeconds(previewTotalDurationMs)} s
+            </span>
+          </div>
+        )}
 
         <div
           ref={containerListRef}
@@ -238,13 +441,30 @@ export function EditorStructurePanel({
           aria-label={isStatic ? 'Lista de páginas' : 'Lista de escenas'}
           className="kinetik-editor-horizontal-scroll min-w-0 shrink-0 overflow-x-auto overflow-y-hidden"
         >
-          <div className="flex w-max min-w-full items-center gap-2 px-0.5 pt-0.5 pb-2">
+          {!isStatic && (
+            <EditorTimelineRuler
+              durationMs={previewTotalDurationMs}
+              pixelsPerSecond={pixelsPerSecond}
+            />
+          )}
+          <div
+            className={`flex w-max min-w-full items-center px-0.5 pt-0.5 pb-2 ${
+              isStatic ? 'gap-2' : 'gap-0'
+            }`}
+          >
             {containers.map((container, index) => {
               const positionLabel = getContainerPositionLabel(
                 composition.mode,
                 index
               );
               const selected = container.id === state.activeContainerId;
+
+              const displayDurationMs =
+                'durationMs' in container
+                  ? activeResize?.sceneId === container.id
+                    ? activeResize.durationMs
+                    : container.durationMs
+                  : null;
 
               const canDuplicate = canDuplicateContainer(container.id);
 
@@ -268,9 +488,16 @@ export function EditorStructurePanel({
               return (
                 <div
                   key={container.id}
-                  className="relative shrink-0"
+                  className="group/scene relative shrink-0"
+                  data-scene-id={
+                    'durationMs' in container ? container.id : undefined
+                  }
                   style={{
-                    width: cardWidth,
+                    width:
+                      'durationMs' in container
+                        ? ((displayDurationMs ?? container.durationMs) / 1000) *
+                          pixelsPerSecond
+                        : cardWidth,
                     opacity: draggedId === container.id ? 0.5 : 1
                   }}
                   onDragOver={(event) => {
@@ -369,17 +596,26 @@ export function EditorStructurePanel({
                         onMoveContainer(container.id, next.id);
                       }
                     }}
-                    className={`relative flex h-[5.5rem] w-full items-center justify-center overflow-hidden rounded-md border bg-field-surface p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
+                    className={`relative flex w-full items-center justify-center overflow-hidden rounded-md border bg-field-surface p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
+                      isStatic ? 'h-[5.5rem]' : 'h-12'
+                    } ${
                       selected ? 'workspace-selected' : 'hover:bg-muted'
                     } ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0"
-                      style={{
-                        backgroundColor: composition.canvas.backgroundColor
-                      }}
-                    />
+                    {isStatic ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0"
+                        style={{
+                          backgroundColor: composition.canvas.backgroundColor
+                        }}
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-primary/10"
+                      />
+                    )}
 
                     <span
                       aria-hidden="true"
@@ -389,11 +625,101 @@ export function EditorStructurePanel({
                     </span>
 
                     {'durationMs' in container && (
-                      <span className="absolute right-1 bottom-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white">
-                        {`${container.durationMs / 1000} s`}
+                      <span className="absolute right-3 bottom-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white">
+                        {`${formatSceneDurationSeconds(displayDurationMs ?? container.durationMs)} s`}
                       </span>
                     )}
                   </button>
+
+                  {'durationMs' in container &&
+                    selected &&
+                    canChangeSceneDuration && (
+                      <button
+                        type="button"
+                        aria-label={`Ajustar duración de ${positionLabel}`}
+                        title="Arrastrá para ajustar la duración"
+                        draggable={false}
+                        className="group/resize absolute inset-y-0 right-0 z-20 flex w-3 max-w-full cursor-ew-resize touch-none select-none items-center justify-center rounded-r-md outline-none hover:bg-primary/20 focus-visible:bg-primary/20"
+                        onPointerDown={(event) =>
+                          startSceneResize(
+                            event,
+                            container.id,
+                            container.durationMs
+                          )
+                        }
+                        onPointerMove={moveSceneResize}
+                        onPointerUp={finishSceneResize}
+                        onPointerCancel={(event) =>
+                          clearSceneResize(event.pointerId)
+                        }
+                        onLostPointerCapture={(event) =>
+                          clearSceneResize(event.pointerId)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') {
+                            event.preventDefault();
+                            event.stopPropagation();
+
+                            const session = sceneResizeSession.current;
+
+                            clearSceneResize();
+
+                            if (
+                              session &&
+                              event.currentTarget.hasPointerCapture?.(
+                                session.pointerId
+                              )
+                            ) {
+                              event.currentTarget.releasePointerCapture(
+                                session.pointerId
+                              );
+                            }
+
+                            return;
+                          }
+
+                          if (sceneResizeSession.current) {
+                            return;
+                          }
+
+                          if (
+                            event.key !== 'ArrowLeft' &&
+                            event.key !== 'ArrowRight'
+                          ) {
+                            return;
+                          }
+
+                          event.preventDefault();
+                          event.stopPropagation();
+
+                          const bounds = getSceneDurationBounds(
+                            composition,
+                            container.id
+                          );
+
+                          if (!bounds) {
+                            return;
+                          }
+
+                          const step = event.shiftKey ? 1000 : 100;
+
+                          const nextDurationMs = clampSceneDuration(
+                            container.durationMs +
+                              (event.key === 'ArrowRight' ? step : -step),
+                            bounds
+                          );
+
+                          if (nextDurationMs !== container.durationMs) {
+                            onChangeSceneDuration(container.id, nextDurationMs);
+                          }
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none h-5 w-1 rounded-full bg-primary group-hover/resize:brightness-125"
+                        />
+                      </button>
+                    )}
 
                   {isDropTarget && (
                     <span
@@ -419,9 +745,24 @@ export function EditorStructurePanel({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="absolute top-0.5 right-0.5 size-6 bg-black/75 text-white hover:bg-black/90 hover:text-white"
+                        className={`absolute top-0.5 z-30 size-6 bg-black/75 text-white hover:bg-black/90 hover:text-white ${!isStatic && selected ? 'right-3' : 'right-0.5'} ${
+                          isStatic || selected
+                            ? ''
+                            : 'opacity-0 group-hover/scene:opacity-100 group-focus-within/scene:opacity-100'
+                        }`}
                         aria-label={`Acciones de ${positionLabel}`}
                         title={`Acciones de ${positionLabel}`}
+                        style={
+                          !isStatic &&
+                          displayDurationMs !== null &&
+                          (displayDurationMs / 1000) * pixelsPerSecond < 40
+                            ? {
+                                top: -24,
+                                left: 0,
+                                right: 'auto'
+                              }
+                            : undefined
+                        }
                         data-container-menu={container.id}
                       >
                         <Ellipsis aria-hidden="true" className="size-4" />
@@ -574,7 +915,7 @@ export function EditorStructurePanel({
               type="button"
               variant="outline"
               size="icon"
-              className="size-9 shrink-0"
+              className={`size-9 shrink-0 ${isStatic ? '' : 'ml-2'}`}
               aria-label={isStatic ? 'Agregar página' : 'Agregar escena'}
               title={isStatic ? 'Agregar página' : 'Agregar escena'}
               disabled={!canAddContainer}
