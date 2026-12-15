@@ -15,6 +15,8 @@ import {
 
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
+import { getSceneTimeRanges, getTotalDurationMs } from './editor-time';
+
 import { getElementDragPosition } from './editor/editor-element-drag';
 
 import {
@@ -153,10 +155,7 @@ export function canAddContainer(composition: CompositionDocument): boolean {
     return true;
   }
 
-  const totalDurationMs = composition.scenes.reduce(
-    (total, scene) => total + scene.durationMs,
-    0
-  );
+  const totalDurationMs = getTotalDurationMs(composition.scenes);
 
   return Number.isSafeInteger(totalDurationMs + DEFAULT_SCENE_DURATION_MS);
 }
@@ -181,18 +180,13 @@ export function canDuplicateContainer(
 
   const durationMs = composition.scenes[index].durationMs;
 
-  const totalDurationMs = composition.scenes.reduce(
-    (total, scene) => total + scene.durationMs,
-    0
-  );
+  const totalDurationMs = getTotalDurationMs(composition.scenes);
 
   if (!Number.isSafeInteger(totalDurationMs + durationMs)) {
     return false;
   }
 
-  const insertionTimeMs = composition.scenes
-    .slice(0, index + 1)
-    .reduce((total, scene) => total + scene.durationMs, 0);
+  const insertionTimeMs = getSceneTimeRanges(composition.scenes)[index].endMs;
 
   return !composition.tracks.some((track) =>
     track.items.some((item) => item.startMs + item.durationMs > insertionTimeMs)
@@ -221,9 +215,7 @@ export function canDeleteContainer(
     return true;
   }
 
-  const deletionStartMs = composition.scenes
-    .slice(0, index)
-    .reduce((total, scene) => total + scene.durationMs, 0);
+  const deletionStartMs = getSceneTimeRanges(composition.scenes)[index].startMs;
 
   return !composition.tracks.some((track) =>
     track.items.some((item) => item.startMs + item.durationMs > deletionStartMs)
@@ -256,13 +248,11 @@ export function canMoveContainer(
   const firstIndex = Math.min(fromIndex, toIndex);
   const lastIndex = Math.max(fromIndex, toIndex);
 
-  const affectedStartMs = composition.scenes
-    .slice(0, firstIndex)
-    .reduce((total, scene) => total + scene.durationMs, 0);
+  const ranges = getSceneTimeRanges(composition.scenes);
 
-  const affectedEndMs = composition.scenes
-    .slice(0, lastIndex + 1)
-    .reduce((total, scene) => total + scene.durationMs, 0);
+  const affectedStartMs = ranges[firstIndex].startMs;
+
+  const affectedEndMs = ranges[lastIndex].endMs;
 
   return !composition.tracks.some((track) =>
     track.items.some(
