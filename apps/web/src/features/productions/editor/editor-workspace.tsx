@@ -1158,7 +1158,7 @@ export function EditorWorkspace({
         }
         className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_var(--editor-structure-height)] desktop:items-stretch desktop:gap-0 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]"
       >
-        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:min-h-0">
           <EditorResourcePanel
             assets={selectedAssets}
             resourceActions={
@@ -1215,7 +1215,7 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-start-1 desktop:min-h-0">
           <EditorPropertiesPanel
             composition={composition}
             selectedElement={displayedSelectedElement}
@@ -1246,7 +1246,7 @@ export function EditorWorkspace({
 
         <div
           id="editor-structure-panel"
-          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-2 desktop:row-start-2 desktop:min-h-0"
+          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-3 desktop:col-start-1 desktop:row-start-2 desktop:min-h-0"
         >
           <div
             role="separator"

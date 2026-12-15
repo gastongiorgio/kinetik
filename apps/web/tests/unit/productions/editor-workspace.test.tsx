@@ -7937,6 +7937,73 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it.each(['STATIC', 'TEMPORAL'] as const)(
+    'spans the full workspace width with the bottom panel in %s mode',
+    (mode) => {
+      renderWorkspace(
+        mode === 'STATIC'
+          ? createComposition()
+          : createInitialComposition({
+              contentType: 'REEL',
+              mode: 'TEMPORAL'
+            })
+      );
+
+      const resources = screen.getByRole('region', {
+        name: 'Recursos del editor'
+      });
+
+      const properties = screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      });
+
+      const canvas = screen.getByRole('region', {
+        name: 'Lienzo de composición'
+      });
+
+      const separator = screen.getByRole('separator', {
+        name: 'Ajustar altura del panel inferior'
+      });
+
+      const structure = document.getElementById('editor-structure-panel');
+
+      expect(structure).toHaveClass(
+        'desktop:col-span-3',
+        'desktop:col-start-1',
+        'desktop:row-start-2'
+      );
+
+      expect(resources.parentElement).toHaveClass(
+        'desktop:col-start-1',
+        'desktop:row-start-1'
+      );
+
+      expect(properties.parentElement).toHaveClass(
+        'desktop:col-start-3',
+        'desktop:row-start-1'
+      );
+
+      expect(canvas.parentElement).toHaveClass(
+        'desktop:col-start-2',
+        'desktop:row-start-1'
+      );
+
+      expect(resources.parentElement).not.toHaveClass('desktop:row-span-2');
+
+      expect(properties.parentElement).not.toHaveClass('desktop:row-span-2');
+
+      expect(structure).toContainElement(separator);
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        })
+      ).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
   it('resizes and resets the structure panel without modifying the composition', async () => {
     const storageKey = 'kinetik.editor.structureHeight.v1';
 
