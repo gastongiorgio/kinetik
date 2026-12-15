@@ -10,34 +10,34 @@
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #16 — Implementar la edición de escenas, páginas y capas |
+| Issue activa | #17 — Implementar los controles temporales y las pistas multimedia |
 | Rama base integrada | main |
-| Rama activa | feature/scene-layer-editing |
+| Rama activa | feature/temporal-track-editing |
 | Último commit funcional verificado | 53bb688 |
 | Última unidad funcional implementada | 8.10 — Tipografías locales y selector básico |
 | Última unidad validada | 8.11 — Validación integral |
-| Unidad actual | Cierre e integración de la issue #16 |
-| Próxima acción | Publicar la rama, preparar el PR y verificar CI |
-| Siguiente issue funcional | #17 — Controles temporales y pistas multimedia |
+| Unidad actual | 9.1 — Utilidades y operaciones temporales |
+| Próxima acción | Implementar las utilidades temporales y sus pruebas |
+| Siguiente issue funcional | #18 — Herramientas de zonas seguras |
 | Pruebas web verificadas | 724/724, en 26 archivos |
 | Inventario acumulado de pruebas de aplicación | 2282 |
 | Última validación integral de aplicación | 15/12/2026, aprobada |
 | Último commit funcional validado | 53bb688 |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua de la issue #16 | Pendiente |
-| Última integración verificada en main | 8b2c498 |
-| Última issue integrada y cerrada | #15 |
+| Integración continua de la issue #16 | Aprobada en PR #30 y main |
+| Última integración verificada en main | 327222e |
+| Última issue integrada y cerrada | #16 |
 | Estado del MVP | En desarrollo; editor visual operativo, sin flujo completo de renderizado y exportación |
 
-Issue completada anteriormente: https://github.com/gastongiorgio/kinetik/issues/15
+Issue completada anteriormente: https://github.com/gastongiorgio/kinetik/issues/16
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/16
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/17
 
-La implementación funcional de la issue #16 está completada y validada localmente. La rama permanece abierta hasta completar la documentación, aprobar el Pull Request y verificar su integración en main.
+La issue #16 está cerrada e integrada mediante PR #30, commit 327222e. CI del PR y de main aprobadas. La rama remota anterior fue eliminada.
 
 La issue #15 fue integrada mediante el PR #29 el 11 de diciembre de 2026, commit `8b2c498`. Su validación integral aprobó 2120 pruebas, incluyendo la POC.
 
-No iniciar nuevas funcionalidades antes de completar el cierre de la issue #16.
+Continuar con la issue #17, aprovechando los contratos temporales y la persistencia existentes.
 
 ## 2. Visión del producto
 
@@ -424,7 +424,7 @@ Cierre verificado el 11 de diciembre de 2026:
 
 ### Issue #16 — Edición de escenas, páginas y capas
 
-Implementación completada y validada localmente en la rama feature/scene-layer-editing. Pendiente de documentación, Pull Request e integración.
+Implementación completada, documentada, validada e integrada en main mediante PR #30, commit 327222e.
 
 Criterios de aceptación:
 
@@ -454,7 +454,7 @@ Plan interno ejecutado:
 - [x] 8.12.4 — Bitácora de desarrollo y aprendizajes.
 - [x] 8.12.5 — README principal.
 - [x] 8.12.6 — Revisión final y consolidación documental.
-- [ ] Pull Request, integración continua, merge y cierre de la issue.
+- [x] Pull Request, integración continua, merge y cierre de la issue.
 
 La integración multimedia y el catálogo tipográfico básico fueron incorporaciones justificadas para completar el flujo de edición visual. No implican adelantar las capacidades avanzadas de biblioteca ni la gestión de fuentes personalizadas.
 
@@ -578,7 +578,7 @@ El registro final disponible confirma las 724 pruebas web y la finalización sat
 
 La POC permanece intacta respecto de v0.1.0. Sus 188 pruebas previamente validadas o inventariadas no fueron ejecutadas nuevamente en esta validación de aplicación.
 
-La integración continua de la issue #16 se verificará mediante su Pull Request. No se considera integrada ni cerrada anticipadamente.
+La CI del PR #30 fue aprobada en la ejecución 49533689856. La CI posterior al merge fue aprobada en la ejecución 49534269999. La issue #16 está cerrada.
 
 ### Validación integral histórica de la issue #15
 
@@ -663,22 +663,32 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Completar la unidad 8.12 en la rama feature/scene-layer-editing, issue #16.
+Continuar con la issue #17 en la rama feature/temporal-track-editing.
 
-1. Leer AGENTS.md y este documento.
-2. Verificar la rama, el commit funcional 53bb688 y los cambios locales.
-3. Actualizar la documentación técnica, especificación y diagramas.
-4. Actualizar el Product Backlog sin incorporar nuevas funcionalidades.
-5. Crear la bitácora de desarrollo con dificultades, decisiones, investigación, soluciones, evidencia y aprendizajes.
-6. Actualizar el README principal y los documentos técnicos de los paquetes afectados.
-7. Revisar coherencia, enlaces, formato, privacidad y Git.
-8. Consolidar los cambios documentales mediante commits atómicos.
-9. Publicar la rama existente y preparar el Pull Request.
-10. Verificar CI, integración en main y cierre de la issue #16.
+Commit base: 327222e.
 
-Después del cierre, continuar con la issue #17 — Controles temporales y pistas multimedia.
+Plan interno:
 
-Mantener como prioridad el primer flujo completo de producción multimedia utilizable. No adelantar las funcionalidades avanzadas registradas en el Product Backlog.
+- [ ] 9.1 — Utilidades y operaciones temporales.
+- [ ] 9.2 — Edición de duración de escenas.
+- [ ] 9.3 — Edición de intervalos de elementos.
+- [ ] 9.4 — Línea de tiempo y escala temporal.
+- [ ] 9.5 — Cabezal y posicionamiento temporal.
+- [ ] 9.6 — Gestión de pistas multimedia.
+- [ ] 9.7 — Narración, música y efectos sonoros.
+- [ ] 9.8 — Recorte de audio y video.
+- [ ] 9.9 — Control de volumen.
+- [ ] 9.10 — Pistas de subtítulos y superposiciones.
+- [ ] 9.11 — Manipulación temporal directa.
+- [ ] 9.12 — Persistencia y recuperación.
+- [ ] 9.13 — Validación integral.
+- [ ] 9.14 — Documentación y bitácora.
+
+Reutilizar los contratos de composición existentes. Mantener los tiempos en milisegundos enteros y distinguir los intervalos relativos a escenas de los intervalos globales.
+
+No adelantar reproducción audiovisual sincronizada, generación automática de subtítulos ni renderizado.
+
+Registrar propuestas adicionales en el Product Backlog.
 
 ### Historial de cierre de la issue #15
 
