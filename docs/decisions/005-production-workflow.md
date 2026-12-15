@@ -63,7 +63,13 @@ El contrato común `CompositionDocument` está implementado y validado en `packa
 
 La issue #11 incorpora la persistencia y recuperación de borradores mediante la API, con control optimista de revisión. La issue #15 integra estas operaciones en el frontend mediante un editor inicial compartido, guardado manual, protección de cambios y recuperación de conflictos.
 
-Todavía no existe un flujo de producción audiovisual completo. La edición directa de elementos, los controles temporales, la previsualización sincronizada, la generación, la revisión del resultado, la exportación y la automatización se incorporarán mediante las siguientes unidades funcionales.
+La issue #16 implementa edición directa de elementos, operaciones de escenas y capas, importación contextual y selección multimedia persistente.
+
+Importar no crea automáticamente elementos en la composición. Retirar del panel no elimina archivos.
+
+El catálogo tipográfico local amplía los estilos disponibles para la edición visual.
+
+Todavía no existe un flujo de producción audiovisual completo. Los controles temporales, la previsualización sincronizada, la generación, la revisión del resultado, la exportación y la automatización se incorporarán mediante las siguientes unidades funcionales.
 
 La preparación automatizada y por lotes conservará la posibilidad de edición manual individual. El usuario deberá poder intervenir en la composición sin reconstruir el flujo de producción completo.
 

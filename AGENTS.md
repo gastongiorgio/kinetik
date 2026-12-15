@@ -218,6 +218,34 @@ No registrar como confirmado el hash del commit que todavía no existe. Utilizar
 
 Conservar las decisiones relevantes en sus documentos definitivos cuando corresponda. El seguimiento operativo no sustituye la especificación ni los ADR.
 
+### Control de alcance
+
+Registrar las propuestas, ampliaciones, aplazamientos y descartes en `docs/product-backlog.md`.
+
+Antes de ampliar una unidad funcional, evaluar:
+
+- Pertenencia al alcance aprobado.
+- Valor para el producto.
+- Complejidad y dependencias.
+- Riesgo de retrasar el siguiente hito.
+- Alternativas de implementación o aplazamiento.
+
+Acordar las ampliaciones relevantes antes de implementarlas.
+
+No adelantar funcionalidades por el solo hecho de haberlas registrado en el backlog.
+
+### Bitácora de desarrollo
+
+Mantener `docs/development-journal.md` como registro de desafíos técnicos y aprendizajes.
+
+Documentar problemas reales, alternativas investigadas, decisiones, soluciones, resultados comprobables y limitaciones.
+
+Referenciar commits, pruebas, código y documentación relacionada.
+
+Distinguir conocimientos practicados de conceptos estudiados.
+
+No afirmar dominio profesional, cobertura completa ni mejoras de productividad sin evidencia suficiente.
+
 ## Privacidad
 
 El repositorio contiene documentación técnica del producto.

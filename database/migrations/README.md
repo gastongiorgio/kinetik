@@ -36,8 +36,9 @@ TypeORM registra las migraciones ejecutadas en la tabla `migrations`.
 | `1796735291529-CreateProductions.js` | Creación de la tabla de producciones. |
 | `1796772900000-CreateProductionDrafts.js` | Creación de la tabla de borradores de composición. |
 | `1796820000000-CreateMediaAssets.js` | Creación de las tablas de recursos y archivos multimedia, ámbitos y restricciones relacionales. |
+| `1797252000000-CreateProductionResources.js` | Selección persistente de recursos del espacio de trabajo por producción. |
 
-Las cuatro migraciones se encuentran aplicadas en desarrollo y pruebas, según la validación del 9 de diciembre de 2026.
+Las cinco migraciones se encuentran aplicadas en desarrollo y pruebas según la verificación de la issue #16.
 
 ### Tabla productions
 
@@ -100,6 +101,31 @@ La implementación actual admite un archivo por recurso mediante una restricció
 La eliminación física conserva las filas y actualiza la disponibilidad del archivo. PostgreSQL no contiene los binarios multimedia.
 
 La reversión de esta migración elimina las tablas y sus metadatos, pero no constituye un mecanismo de eliminación coordinada de archivos externos. Revisar y respaldar los datos antes de ejecutar operaciones destructivas.
+
+### Tabla production_resources
+
+| Campo | Tipo | Restricción |
+| --- | --- | --- |
+| `production_id` | UUID | Referencia obligatoria a `productions.id`. |
+| `asset_id` | UUID | Referencia obligatoria a `media_assets.id`. |
+| `added_at` | TIMESTAMPTZ(3) | Obligatorio. |
+
+Restricciones e índices:
+
+- `PK_production_resources`: clave primaria compuesta.
+- `FK_production_resources_production_id`: ON DELETE CASCADE.
+- `FK_production_resources_asset_id`: ON DELETE CASCADE.
+- `IDX_production_resources_asset_id`: índice por recurso.
+
+La migración inicializa asociaciones a partir de las referencias de borradores existentes.
+
+Comprueba identidad de archivo, disponibilidad AVAILABLE, checksum, tipo multimedia y compatibilidad de ámbito. Utiliza la fecha de actualización del borrador y evita asociaciones duplicadas.
+
+Las nuevas producciones comienzan con una selección vacía.
+
+La relación representa exclusivamente la selección del espacio de trabajo. Retirar una fila no elimina los binarios ni modifica las referencias JSONB de la composición.
+
+La reversión elimina la tabla de asociaciones, no las tablas de recursos ni los borradores. Revisar previamente su impacto.
 
 Las tablas de versiones, trabajos, reservas activas y ejecuciones de herramientas se incorporarán incrementalmente.
 

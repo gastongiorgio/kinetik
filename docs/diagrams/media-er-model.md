@@ -29,20 +29,34 @@ erDiagram
 
 ## Submodelo físico implementado en v0.2.0
 
-La issue #14 incorpora las tablas `media_assets` y `asset_files`, relacionadas con los proyectos y producciones existentes.
+La issue #14 incorpora `media_assets` y `asset_files`. La issue #16 agrega `production_resources` como selección persistente del espacio de trabajo.
 
 ```mermaid
 erDiagram
     projects o|--o{ media_assets : delimita
     productions o|--o{ media_assets : delimita
     media_assets ||--|| asset_files : identifica
+    productions ||--o{ production_resources : selecciona
+    media_assets ||--o{ production_resources : integra
+
+    production_resources {
+        uuid production_id PK, FK
+        uuid asset_id PK, FK
+        timestamptz added_at
+    }
 ```
 
 La relación actual entre MediaAsset y AssetFile es uno a uno. El modelo conceptual anterior admite una evolución futura hacia múltiples identidades de archivo por recurso.
 
 Los ámbitos GLOBAL, PROJECT y PRODUCTION se verifican mediante restricciones relacionales. Una referencia compuesta garantiza que la producción pertenezca al proyecto indicado.
 
-Los borradores referencian los archivos mediante identificadores dentro de su composición JSONB. No se ha creado una tabla de usos históricos ni una clave foránea individual para cada referencia del documento.
+Los borradores referencian archivos mediante identificadores en su JSONB.
+
+La relación `production_resources` tiene clave primaria compuesta y dos claves foráneas ON DELETE CASCADE.
+
+No constituye una tabla de usos del documento. Retirar una asociación no modifica borradores ni archivos.
+
+No existe todavía una tabla de usos históricos ni claves foráneas individuales para las referencias JSONB.
 
 La eliminación conserva metadatos y disponibilidad histórica. Las reservas activas, configuraciones de generación, versiones y trabajos permanecen pendientes.
 

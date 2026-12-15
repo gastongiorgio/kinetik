@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceptada. Contrato común de composición y persistencia de borradores implementados y validados; integración con el editor y versiones históricas pendientes.
+Aceptada. Contrato común de composición, persistencia de borradores e integración con el editor visual implementados y validados localmente. Versiones históricas y fidelidad de render pendientes.
 
 ## Fecha
 
@@ -72,7 +72,15 @@ La revisión de concurrencia no representa una versión histórica. Los snapshot
 
 La issue #14 incorpora la biblioteca multimedia. La issue #15 integra los borradores en el frontend, establece la estructura inicial del editor compartido y permite recuperar conflictos de revisión mediante estrategias explícitas.
 
-La siguiente unidad funcional, después del cierre de la issue #15, corresponde a la edición de escenas, páginas y capas prevista en la issue #16. Se conserva la independencia del modelo respecto del renderizador.
+La issue #16 completa las operaciones de edición de escenas, páginas, capas y elementos visuales.
+
+La selección multimedia del espacio de trabajo se persiste por separado y no altera las referencias ni revisiones del documento.
+
+La tipografía utiliza las propiedades existentes del contrato. El editor incorpora un catálogo local y carga las fuentes antes de medir textos.
+
+Se conserva la independencia del modelo respecto del renderizador.
+
+La implementación está validada localmente, pendiente de integración en main. La siguiente unidad funcional corresponde a la issue #17: controles temporales y pistas multimedia.
 
 Consultar [el estado de continuidad](../development-status.md) para conocer la unidad activa y la evidencia de implementación vigente.
 

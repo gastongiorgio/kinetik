@@ -69,6 +69,30 @@ El servicio de aplicación coordina las operaciones sobre dominio, persistencia 
 
 La persistencia conserva la identidad de los archivos, sus características técnicas y el ciclo de disponibilidad. No se han implementado todavía las entidades y servicios de ejecución de herramientas, versiones, trabajos, lotes ni reservas activas.
 
+## Selección multimedia implementada en la issue #16
+
+```mermaid
+classDiagram
+    ProductionResourcesService --> ProductionResourceRepository
+    TypeOrmProductionResourceRepository ..|> ProductionResourceRepository
+    TypeOrmProductionResourceRepository --> ProductionResourceEntity
+
+    Production "1" -- "0..*" ProductionResourceEntity
+    MediaAsset "1" -- "0..*" ProductionResourceEntity
+
+    class ProductionResourceEntity {
+        productionId
+        assetId
+        addedAt
+    }
+```
+
+El servicio valida disponibilidad, ámbitos y restricciones de escritura.
+
+La entidad representa una asociación independiente del agregado MediaAsset y del documento JSONB.
+
+La retirada de asociaciones no elimina archivos ni capas. Las operaciones físicas de biblioteca mantienen su comprobación de impacto.
+
 ## Trazabilidad
 
 [Especificación v1.6](../software-engineering-specification.md) · §§ 07–08, 09 y 10; RN-07–14/19–27/39–44; [ADR-006](../decisions/006-provider-integration.md).

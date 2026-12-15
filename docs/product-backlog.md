@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.0 |
+| Versión del documento | 1.1 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 14/12/2026 |
+| Última actualización | 15/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -214,7 +214,8 @@ automáticamente el roadmap oficial.
 | PB-010 | Selección automática de recursos según el guion | Automatización | Por evaluar | Alta | Por definir | Propuesta |
 | PB-011 | Formas avanzadas y elementos 3D | Editor | Baja | Alta | v1.x+ | Postergada |
 | PB-012 | Comercialización de Kinetik | Producto | Por evaluar | Alta | Posterior al MVP | Propuesta |
-| PB-013 | Gestión multimedia integrada en el editor | Editor y recursos | Alta | Media | v0.2.0 | Planificada |
+| PB-013 | Gestión multimedia integrada en el editor | Editor y recursos | Alta | Media | v0.2.0 | Implementada |
+| PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 
 ## 10. Detalle de propuestas
 
@@ -241,9 +242,14 @@ previsualizaciones configurables.
 Depende del catálogo local y de la resolución consistente
 de fuentes entre editor y renderizado.
 
-Decisión: implementar ahora únicamente el selector básico
-con búsqueda y previsualización. Postergar sus funciones
-avanzadas.
+Decisión: el selector básico con búsqueda y previsualización
+está implementado y validado localmente en la issue #16.
+
+Se incorporaron 30 familias modernas, 112 variantes y
+compatibilidad con nueve familias tradicionales.
+
+Las capacidades avanzadas permanecen postergadas.
+La fidelidad con el renderizador se comprobará posteriormente.
 
 ### PB-003 — Importación de tipografías personalizadas
 
@@ -418,14 +424,44 @@ de ocultación ni gestión de papelera en el editor.
 La implementación debe reutilizar los componentes, contratos
 y servicios existentes cuando resulte adecuado.
 
-El modelo de persistencia y las operaciones concretas se
-determinarán mediante el análisis técnico correspondiente.
+El modelo se implementó mediante `production_resources`,
+con contratos compartidos y endpoints de consulta,
+incorporación y retirada.
+
+La interfaz mantiene las tres responsabilidades independientes
+y permite recuperar incorporaciones fallidas sin repetir
+la transferencia del archivo.
 
 Decisión: ampliación justificada y aprobada para v0.2.0.
 Limitar su implementación a las operaciones necesarias
 para el flujo individual de edición multimedia.
 
 Referencias: RF-15, RF-16, RF-18, RF-30 y ADR-22.
+
+Resultado al 15/12/2026: implementada y validada localmente.
+
+Evidencia: commits `12ffe0d`, `d562ea2` y `078c65c`.
+Integración en main pendiente.
+
+### PB-014 — Miniaturas reales de escenas, páginas y videos
+
+Actualmente las imágenes muestran miniaturas, los videos
+utilizan iconos y las tarjetas de escenas y páginas
+representan principalmente el fondo.
+
+Incorporar miniaturas que permitan distinguir composiciones
+y un fotograma representativo de cada video.
+
+Evaluar generación, actualización, caché, reutilización
+de mecanismos existentes y rendimiento.
+
+Decisión: no ampliar la issue #16. Evaluar posteriormente
+su coordinación con la issue #19, previsualización y fidelidad.
+
+La versión sugerida no constituye un compromiso definitivo.
+
+Las formas de onda de audio son una capacidad diferenciada
+que deberá evaluarse junto con los controles temporales.
 
 ## 11. Plantilla para nuevas propuestas
 
@@ -459,3 +495,4 @@ Referencias: RF-15, RF-16, RF-18, RF-30 y ADR-22.
 | Fecha | Versión | Cambios |
 | --- | --- | --- |
 | 14/12/2026 | 1.0 | Creación del registro inicial, política de actualización inmediata, control de alcance, delimitación de la issue #16 y registro de propuestas PB-001 a PB-013. |
+| 15/12/2026 | 1.1 | PB-013 implementada localmente; selector básico completado sin adelantar PB-002 ni PB-003; PB-014 registrada y postergada. |

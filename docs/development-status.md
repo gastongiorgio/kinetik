@@ -6,34 +6,38 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 11/12/2026 |
+| Última actualización | 15/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #16 — Implementar la edición de escenas, páginas y capas |
 | Rama base integrada | main |
 | Rama activa | feature/scene-layer-editing |
-| Último commit funcional verificado | 1d0243f |
-| Última unidad implementada | 8.2.3 — Reordenamiento de escenas y páginas |
-| Unidad actual | 8.3 — Incorporación de textos y formas |
-| Próxima acción | Implementar la incorporación de textos y formas al contenedor activo |
+| Último commit funcional verificado | 53bb688 |
+| Última unidad funcional implementada | 8.10 — Tipografías locales y selector básico |
+| Última unidad validada | 8.11 — Validación integral |
+| Unidad actual | 8.12.6 — Revisión y consolidación documental |
+| Próxima acción | Revisar y consolidar la documentación, publicar la rama y preparar el PR |
 | Siguiente issue funcional | #17 — Controles temporales y pistas multimedia |
-| Pruebas web verificadas | 473/473, en 22 archivos |
-| Última validación integral | 2120/2120, correspondiente al cierre de la issue #15 |
-| Último commit funcional validado mediante pruebas web | 1d0243f |
+| Pruebas web verificadas | 724/724, en 26 archivos |
+| Inventario acumulado de pruebas de aplicación | 2282 |
+| Última validación integral de aplicación | 15/12/2026, aprobada |
+| Último commit funcional validado | 53bb688 |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua | Aprobada en PR #29 y main |
-| Última integración verificada | 8b2c498 |
-| Issue completada | #15 |
-| Estado del MVP | En desarrollo; todavía no utilizable para producir un reel completo desde la interfaz |
+| Integración continua de la issue #16 | Pendiente |
+| Última integración verificada en main | 8b2c498 |
+| Última issue integrada y cerrada | #15 |
+| Estado del MVP | En desarrollo; editor visual operativo, sin flujo completo de renderizado y exportación |
 
-Issue completada: https://github.com/gastongiorgio/kinetik/issues/15
+Issue completada anteriormente: https://github.com/gastongiorgio/kinetik/issues/15
 
 Issue activa: https://github.com/gastongiorgio/kinetik/issues/16
 
-La unidad 7.8 está completada. La issue #15 fue integrada mediante el PR #29 el 11 de diciembre de 2026, commit `8b2c498`. La validación integral local aprobó 2120 pruebas. GitHub Actions aprobó tanto el Pull Request como la integración en main.
+La implementación funcional de la issue #16 está completada y validada localmente. La rama permanece abierta hasta completar la documentación, aprobar el Pull Request y verificar su integración en main.
 
-La rama feature/visual-editor fue eliminada local y remotamente después de comprobar su integración completa. La siguiente unidad funcional corresponde a la issue #16.
+La issue #15 fue integrada mediante el PR #29 el 11 de diciembre de 2026, commit `8b2c498`. Su validación integral aprobó 2120 pruebas, incluyendo la POC.
+
+No iniciar nuevas funcionalidades antes de completar el cierre de la issue #16.
 
 ## 2. Visión del producto
 
@@ -105,7 +109,19 @@ Pendiente: actualización de nombre, descripción y temática; búsqueda, ordena
 - Acciones de importación y opciones avanzadas alineadas en la parte superior derecha.
 - Catálogo alineado arriba, sin desplazamiento vertical causado por la fila de acciones.
 
-Pendiente: actualización de metadatos, miniaturas reales de video, importación directa desde el editor y otras capacidades previstas.
+- Administración de recursos globales, de proyecto y exclusivos de contenido.
+- Filtro contextual por contenido en la biblioteca principal.
+- Selección persistente e independiente de recursos para cada espacio de trabajo.
+- Importación directa desde el editor con elección de ámbito.
+- Incorporación múltiple desde la biblioteca al panel del editor.
+- Retirada no destructiva de recursos del panel.
+- Recuperación de incorporaciones fallidas sin repetir la transferencia del archivo.
+
+La biblioteca principal, la selección del espacio de trabajo y los recursos utilizados en la composición representan responsabilidades diferentes. Quitar un recurso del panel no elimina el archivo ni las referencias existentes en la composición.
+
+La eliminación física continúa siendo una operación explícita de la biblioteca principal, protegida por la comprobación de impacto.
+
+Pendiente: actualización de metadatos, miniaturas reales de video, papelera, restauración y capacidades avanzadas de organización.
 
 ### 4.4. Contenido
 
@@ -148,36 +164,69 @@ El guardado automático y el historial de versiones siguen pendientes.
 
 ### 4.6. Interfaz actual del Editor
 
-- Barra superior compacta.
-- Regreso al contexto de Contenido.
-- Nombre editable mediante lápiz.
-- Botón Guardar y estados de persistencia.
-- Información técnica bajo demanda.
-- Panel de recursos contextual con búsqueda y filtros.
-- Lienzo con representación proporcional de elementos existentes.
-- Zoom continuo de 1 % a 200 %, con ajuste automático al espacio disponible al 100 %.
-- Panel de propiedades contextual según la selección.
-- Formatos predefinidos y dimensiones personalizadas.
-- Edición independiente de ancho y alto.
+#### Organización del espacio de trabajo
+
+- Barra superior compacta, nombre editable y regreso al contexto de Contenido.
+- Guardado manual, estados de persistencia e información técnica bajo demanda.
+- Biblioteca contextual y panel persistente de recursos seleccionados.
+- Lienzo central proporcional con dimensiones configurables.
+- Zoom continuo de 75 % a 300 %, con ajuste automático al espacio disponible al 100 %.
+- Herramientas flotantes según el elemento seleccionado.
+- Panel de posición y propiedades disponible bajo demanda.
+- Panel compacto de capas y panel inferior redimensionable.
 - Selector cromático reutilizable con rueda, brillo, entrada hexadecimal y colores recientes.
-- Vista previa del color antes de confirmar, con cancelación sin modificar el borrador.
-- Panel inferior compacto para páginas y escenas.
-- Panel de elementos y capas plegable, ubicado debajo del inspector.
-- Creación de páginas y escenas vacías.
-- Duplicación con nuevos identificadores y conservación de contenido, duración y referencias a recursos.
-- Eliminación contextual con confirmación y protección del último contenedor.
-- Reordenamiento mediante arrastre directo y alternativa de teclado sin controles visibles adicionales.
-- Numeración dinámica según posición, independiente de los nombres internos.
-- Tarjetas compactas con menú individual, fondo del lienzo y duración para escenas temporales.
-- Conservación de la selección según el identificador del contenedor.
-- Protección provisional de pistas globales ante operaciones estructurales incompatibles.
-- Redimensionamiento vertical del panel inferior.
-- Persistencia local de su altura.
-- Restablecimiento de altura mediante doble clic y controles de teclado.
+- Notificaciones y confirmaciones contextuales.
+
+#### Escenas y páginas
+
+- Creación, duplicación, eliminación y reordenamiento.
+- Numeración dinámica según posición.
+- Identificadores independientes al duplicar contenedores.
+- Conservación de contenido, duración y referencias a recursos.
+- Protección contra eliminación del último contenedor.
+- Alternativas de teclado para el reordenamiento.
+- Conservación de la selección según identificador.
+- Persistencia local de la altura del panel inferior.
+
+#### Elementos visuales
+
+- Incorporación de textos y formas bidimensionales.
+- Incorporación de imágenes y videos compatibles mediante clic y arrastre.
+- Edición de textos directamente sobre el lienzo.
+- Modificación de posición, dimensiones, rotación y opacidad.
+- Ajustes de color, relleno, contorno y redondeo según el tipo de forma.
+- Alineación horizontal y vertical, interlineado y espaciado de letras.
+- Ajustes de imagen y video: Encajar, Rellenar y Estirar.
+- Redimensionamiento directo mediante ocho controladores.
+- Rotación directa y desplazamiento preciso mediante teclado.
+- Conservación opcional de proporciones.
+- Separación entre geometría real, escala visual y controles de selección.
+
+#### Capas
+
+- Selección sincronizada con lienzo e inspector.
+- Renombrado en línea.
+- Reordenamiento mediante arrastre y teclado.
+- Duplicación con identificadores independientes.
+- Eliminación mediante confirmación contextual.
+- Visibilidad, bloqueo y opacidad.
+- Protección de elementos bloqueados y composiciones de solo lectura.
+
+#### Tipografías
+
+- 30 familias modernas distribuidas localmente mediante Fontsource.
+- Compatibilidad con las nueve familias tradicionales existentes.
+- 112 variantes tipográficas importadas.
+- Licencias originales preservadas.
+- Selector flotante con búsqueda y vista previa de familias.
+- Normalización de variantes incompatibles.
+- Carga previa de fuentes locales antes de confirmar cambios y medir textos.
+- Protección contra resultados asíncronos obsoletos.
+- Ajuste automático de las dimensiones del texto y conservación del estado persistido al reabrir borradores.
 
 El panel inferior actual representa estructura y selección. No constituye todavía una línea de tiempo audiovisual operativa.
 
-Los recursos del panel lateral todavía no pueden insertarse en el lienzo mediante clic o arrastre.
+Las miniaturas reales de escenas, páginas y videos permanecen pendientes. La fidelidad entre las fuentes del editor y el motor de renderizado deberá comprobarse durante la integración audiovisual.
 
 ### 4.7. Navegación y diseño compartido
 
@@ -235,6 +284,18 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | f7505ce | Duplicación, numeración dinámica y diseño compacto de tarjetas |
 | d1f4542 | Eliminación de escenas y páginas |
 | 1d0243f | Reordenamiento mediante arrastre |
+| 985f3f0 | Herramientas contextuales de inserción de textos y formas |
+| 7074d50 | Actualización validada de propiedades |
+| d5e33d7 | Edición de geometría |
+| e75d783 | Rotación directa |
+| 755eefe | Gestión avanzada de capas |
+| 2da31eb | Validación de persistencia y recuperación de capas |
+| 8869a9e | Política de Product Backlog y control de alcance |
+| 12ffe0d | Persistencia de selección multimedia por contenido |
+| d562ea2 | Operaciones REST del espacio de trabajo multimedia |
+| 078c65c | Biblioteca contextual e integración multimedia persistente |
+| 9ecd1c6 | Visibilidad del controlador de rotación |
+| 53bb688 | Catálogo tipográfico local y medición dependiente de fuentes |
 
 ## 6. Archivos relevantes para continuar
 
@@ -260,7 +321,14 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | `apps/web/src/features/productions/components/production-rename-form.tsx` | Edición reutilizable del nombre |
 | `apps/web/src/components/ui/color-picker.tsx` | Selector cromático reutilizable |
 | `apps/web/tests/unit/productions/` | Pruebas del catálogo, estado, editor y navegación |
+| `apps/web/src/features/productions/editor/editor-text-layout.ts` | Medición y ajuste de cuadros de texto |
+| `apps/web/src/features/productions/editor/fonts/` | Catálogo, selector y carga de tipografías |
+| `apps/web/src/features/productions/editor/editor-resource-library.tsx` | Selección de recursos desde la biblioteca |
+| `apps/web/src/features/productions/editor/editor-resource-import.tsx` | Importación directa e incorporación recuperable |
+| `apps/api/src/resources/` | Dominio, persistencia y operaciones de recursos multimedia |
 | `packages/contracts/` | Contratos y validaciones compartidas |
+| `docs/product-backlog.md` | Registro de propuestas, aplazamientos y control de alcance |
+| `docs/development-journal.md` | Evidencia de desafíos técnicos, decisiones y aprendizajes |
 | `docs/assets/kinetik-editor-reference.webp` | Referencia visual del editor |
 
 Verificar las rutas y el contenido real antes de modificar archivos.
@@ -356,34 +424,45 @@ Cierre verificado el 11 de diciembre de 2026:
 
 ### Issue #16 — Edición de escenas, páginas y capas
 
-Issue activa en la rama feature/scene-layer-editing. La issue #15 ya está cerrada.
+Implementación completada y validada localmente en la rama feature/scene-layer-editing. Pendiente de documentación, Pull Request e integración.
 
-Criterios de aceptación registrados:
+Criterios de aceptación:
 
-- Crear, duplicar, eliminar y reordenar escenas y páginas.
-- Agregar textos, imágenes, formas y videos según el formato.
-- Modificar posición, dimensiones, rotación, opacidad y estilos.
-- Gestionar el orden de superposición de capas.
-- Persistir los cambios y validar las composiciones resultantes.
+- [x] Crear, duplicar, eliminar y reordenar escenas y páginas.
+- [x] Agregar textos, imágenes, formas y videos compatibles.
+- [x] Modificar posición, dimensiones, rotación, opacidad y estilos.
+- [x] Gestionar el orden y las propiedades de las capas.
+- [x] Persistir los cambios y validar las composiciones.
+- [x] Incorporar recursos al lienzo mediante clic y arrastre.
 
-Contemplar incorporación de recursos al lienzo mediante clic y arrastre, con alternativas accesibles.
-
-Plan interno de implementación:
+Plan interno ejecutado:
 
 - [x] 8.1 — Creación de escenas y páginas.
-- [x] 8.2.1 — Duplicación y numeración dinámica.
-- [x] 8.2.2 — Eliminación.
-- [x] 8.2.3 — Reordenamiento; validación visual detallada pendiente cuando existan miniaturas reales.
-- [ ] 8.3 — Incorporación de textos y formas.
-- [ ] 8.4 — Incorporación de imágenes y videos.
-- [ ] 8.5 — Edición de propiedades y estilos.
-- [ ] 8.6 — Manipulación directa en el lienzo.
-- [ ] 8.7 — Gestión de capas.
-- [ ] 8.8 — Persistencia y validación integral.
+- [x] 8.2 — Duplicación, eliminación y reordenamiento.
+- [x] 8.3 — Incorporación de textos y formas.
+- [x] 8.4 — Incorporación de imágenes y videos.
+- [x] 8.5 — Edición de propiedades y estilos.
+- [x] 8.6 — Manipulación directa en el lienzo.
+- [x] 8.7 — Gestión avanzada de capas.
+- [x] 8.8 — Persistencia y recuperación de borradores.
+- [x] 8.9 — Integración multimedia y biblioteca contextual.
+- [x] 8.10 — Catálogo tipográfico local y selector básico.
+- [x] 8.11 — Validación integral de la aplicación.
+- [x] 8.12.1 — Estado y continuidad.
+- [x] 8.12.2 — Especificación, documentación técnica, diagramas y ADR.
+- [x] 8.12.3 — Product Backlog.
+- [x] 8.12.4 — Bitácora de desarrollo y aprendizajes.
+- [x] 8.12.5 — README principal.
+- [ ] 8.12.6 — Revisión final y consolidación documental.
+- [ ] Pull Request, integración continua, merge y cierre de la issue.
 
-El renombrado individual de escenas y páginas queda pospuesto. Se conservan los nombres internos por compatibilidad; la interfaz muestra etiquetas derivadas de la posición.
+La integración multimedia y el catálogo tipográfico básico fueron incorporaciones justificadas para completar el flujo de edición visual. No implican adelantar las capacidades avanzadas de biblioteca ni la gestión de fuentes personalizadas.
 
-No iniciar funcionalidades fuera del alcance de la issue por anticipado.
+El renombrado individual de escenas y páginas queda pospuesto. Se conservan los nombres internos por compatibilidad y la interfaz muestra etiquetas derivadas de la posición.
+
+Las miniaturas reales, los estilos de texto predefinidos y otras ampliaciones se mantienen fuera del alcance de esta rama. Consultar el Product Backlog.
+
+No incorporar nuevas funcionalidades durante el cierre documental.
 
 ### Issue #17 — Controles temporales y pistas multimedia
 
@@ -460,21 +539,48 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ### Última validación web registrada
 
-- 473 pruebas aprobadas de 473.
-- 22 archivos de pruebas aprobados.
-- 67 pruebas del estado del editor.
-- 61 pruebas de EditorWorkspace.
-- Prettier, ESLint, TypeScript y compilación correctos.
+Validación ejecutada el 15 de diciembre de 2026.
+
+- 724 pruebas aprobadas de 724.
+- 26 archivos de pruebas aprobados.
+- 232 pruebas de EditorWorkspace.
+- Seis pruebas nuevas de integración tipográfica.
+- Formato, análisis estático, tipado y compilación aprobados.
 - Comprobaciones Git correctas.
-- Creación, duplicación y eliminación verificadas manualmente.
-- Arrastre, indicador de destino, cambio de opacidad y numeración observados en el navegador.
-- Validación visual detallada del reordenamiento pendiente hasta disponer de miniaturas con contenido real.
 
-Validaciones incrementales: 434 pruebas en 8.1, 449 en 8.2.1, 464 en 8.2.2 y 473 en 8.2.3.
+Se comprobaron manualmente las operaciones de edición visual, la integración multimedia, la búsqueda y selección de tipografías, las variantes disponibles, el ajuste de textos y la recuperación de composiciones guardadas.
 
-La validación integral siguiente se realizará antes del cierre e integración de la issue #16.
+La comprobación visual detallada del reordenamiento con miniaturas reales continúa pendiente.
 
-### Validación integral de cierre
+### Validación integral de la issue #16
+
+Ejecutada el 15 de diciembre de 2026 sobre el commit funcional `53bb688`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 890 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 724 |
+| Total de la aplicación | 2282 |
+
+Resultado del procedimiento:
+
+- `validate:contracts`: aprobado.
+- `validate:api`: aprobado.
+- `validate:web`: aprobado.
+- `git:check:poc`: aprobado.
+- `git:check`: aprobado.
+- Duración total registrada: 00:02:04.
+- Directorio de trabajo limpio al finalizar.
+
+El registro final disponible confirma las 724 pruebas web y la finalización satisfactoria del procedimiento completo. Los recuentos de Contracts y API corresponden al inventario acumulado de las validaciones anteriores; sus resúmenes individuales no están incluidos en el extracto final de terminal.
+
+La POC permanece intacta respecto de v0.1.0. Sus 188 pruebas previamente validadas o inventariadas no fueron ejecutadas nuevamente en esta validación de aplicación.
+
+La integración continua de la issue #16 se verificará mediante su Pull Request. No se considera integrada ni cerrada anticipadamente.
+
+### Validación integral histórica de la issue #15
 
 Ejecutada el 10 de diciembre de 2026 sobre el commit `1239950`.
 
@@ -502,9 +608,11 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 
 ### Limitaciones y deuda técnica
 
-- El bundle JavaScript supera el umbral de advertencia de Vite de 500 kB; última medición de 761,08 kB antes de gzip.
-- La optimización mediante división de código se evaluará en una unidad apropiada.
-- No existe todavía edición completa de elementos mediante manipulación directa.
+- El bundle JavaScript supera el umbral de advertencia de Vite de 500 kB; medición del 15/12/2026: 866,83 kB minificados y 261,15 kB comprimidos con gzip. El CSS alcanza 289,36 kB y 55,28 kB con gzip. La compilación finalizó correctamente.
+- La optimización mediante división de código se evaluará en una unidad apropiada, sin ocultar la advertencia.
+- Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
+- La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
+- La selección y edición temporal de pistas multimedia se implementarán en la issue #17.
 - No existe todavía reproducción sincronizada de composiciones.
 - No existe todavía renderizado ni exportación desde el flujo web.
 - No existe todavía una línea de tiempo audiovisual operativa.
@@ -555,18 +663,22 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Continuar en la rama feature/scene-layer-editing, issue #16, unidad 8.3.
+Completar la unidad 8.12 en la rama feature/scene-layer-editing, issue #16.
 
 1. Leer AGENTS.md y este documento.
-2. Verificar la rama, el último commit y los cambios locales.
-3. Revisar los contratos de elementos TEXT y SHAPE.
-4. Revisar el reducer, el lienzo, el inspector y el panel de capas.
-5. Implementar la incorporación de textos y formas al contenedor activo.
-6. Validar identificadores, propiedades iniciales, intervalos temporales, selección, restricciones de escritura y persistencia.
-7. Incorporar pruebas y realizar comprobaciones manuales.
-8. Confirmar los avances mediante commits atómicos en la rama actual.
+2. Verificar la rama, el commit funcional 53bb688 y los cambios locales.
+3. Actualizar la documentación técnica, especificación y diagramas.
+4. Actualizar el Product Backlog sin incorporar nuevas funcionalidades.
+5. Crear la bitácora de desarrollo con dificultades, decisiones, investigación, soluciones, evidencia y aprendizajes.
+6. Actualizar el README principal y los documentos técnicos de los paquetes afectados.
+7. Revisar coherencia, enlaces, formato, privacidad y Git.
+8. Consolidar los cambios documentales mediante commits atómicos.
+9. Publicar la rama existente y preparar el Pull Request.
+10. Verificar CI, integración en main y cierre de la issue #16.
 
-No abrir otro Pull Request hasta completar los criterios de aceptación de la issue #16.
+Después del cierre, continuar con la issue #17 — Controles temporales y pistas multimedia.
+
+Mantener como prioridad el primer flujo completo de producción multimedia utilizable. No adelantar las funcionalidades avanzadas registradas en el Product Backlog.
 
 ### Historial de cierre de la issue #15
 

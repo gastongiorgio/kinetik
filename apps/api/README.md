@@ -10,7 +10,7 @@ Actualmente proporciona configuración validada del entorno, conexión con Postg
 
 Projects permite crear, listar y consultar proyectos. Productions permite crear, listar, filtrar, consultar y renombrar producciones de reel, historia y carrusel. El contrato común de composición multimedia está implementado en `@kinetik/contracts` e integrado con la persistencia de borradores de Productions. La API permite crear, consultar y actualizar composiciones mediante JSONB y control de revisión.
 
-La biblioteca multimedia básica está implementada mediante el módulo Resources. El procesamiento de edición y generación, las versiones históricas, los lotes y el despliegue cloud permanecen pendientes.
+La biblioteca multimedia y la selección persistente de recursos por producción están implementadas mediante Resources. La edición visual modifica documentos de composición validados. El procesamiento audiovisual definitivo, las versiones históricas, los lotes y el despliegue cloud permanecen pendientes.
 
 ## Stack tecnológico
 
@@ -235,6 +235,9 @@ PostgreSQL debe estar disponible para completar la inicialización del backend.
 | POST | `/productions/:id/draft` | Crear borrador de composición. |
 | GET | `/productions/:id/draft` | Consultar borrador de composición. |
 | PUT | `/productions/:id/draft` | Actualizar el borrador con control de revisión. |
+| GET | `/productions/:id/resources` | Consultar la selección persistente del espacio de trabajo. |
+| POST | `/productions/:id/resources` | Incorporar uno o varios recursos compatibles. |
+| DELETE | `/productions/:id/resources/:assetId` | Retirar una asociación sin eliminar el archivo. |
 | POST | `/assets` | Importar un recurso mediante multipart. |
 | GET | `/assets` | Listar recursos disponibles según ámbito y filtros. |
 | GET | `/assets/capabilities` | Consultar el límite efectivo de importación. |
@@ -430,6 +433,34 @@ No existe papelera ni restauración de bytes eliminados. La coordinación con re
 | 422 | Archivo vacío, inválido o no verificable. |
 | 503 | Herramienta de inspección no disponible. |
 
+### Selección multimedia del espacio de trabajo
+
+La biblioteca, la selección persistente de un contenido y las referencias de la composición son independientes.
+
+Incorporar recursos al espacio de trabajo no crea elementos en el lienzo. Retirarlos no elimina archivos, referencias ni modifica la revisión del borrador.
+
+Las tres operaciones devuelven HTTP 200, `Cache-Control: no-store` y un objeto `{ "assetIds": [...] }` con los identificadores UUID de los recursos disponibles asociados.
+
+GET admite contenidos de proyectos archivados. Las escrituras requieren un proyecto activo.
+
+POST recibe un objeto con una lista no vacía de identificadores UUID. Se validan producción, disponibilidad y compatibilidad de los ámbitos GLOBAL, PROJECT y PRODUCTION antes de persistir las asociaciones.
+
+No se crean asociaciones duplicadas ni incorporaciones parciales ante una selección inválida.
+
+DELETE retira exclusivamente la asociación indicada y es idempotente.
+
+Los errores se expresan mediante HTTP 400, 404 o 409 según la estructura, existencia o conflicto de estado.
+
+La tabla `production_resources` registra `production_id`, `asset_id` y `added_at`, con clave primaria compuesta y claves foráneas ON DELETE CASCADE.
+
+La migración `1797252000000-CreateProductionResources.js` inicializa las selecciones a partir de referencias compatibles de borradores existentes.
+
+La persistencia utiliza un contrato de repositorio y una implementación TypeORM.
+
+La importación y la asociación son operaciones independientes. Si la primera tiene éxito y la segunda falla, el frontend permite reintentar la asociación sin transferir nuevamente el archivo.
+
+La eliminación física permanece en la biblioteca principal y requiere comprobar su impacto.
+
 ## Comunicación con el frontend
 
 Durante el desarrollo, la aplicación web utiliza el proxy de Vite para acceder a la API REST.
@@ -485,7 +516,7 @@ El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desa
 
 ### Inventario de pruebas
 
-Última validación local de la API: 9 de diciembre de 2026, código del commit `e28939d`.
+Línea base histórica de validación de la API: 9 de diciembre de 2026, código del commit `e28939d`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -520,13 +551,27 @@ Las pruebas E2E verifican la configuración de pruebas, la conexión real con Po
 
 El escenario E2E de indisponibilidad de PostgreSQL utiliza un fallo simulado de la consulta para evitar detener el servicio de base de datos.
 
+#### Validación de la issue #16
+
+La validación de aplicación del 15/12/2026 sobre `53bb688` completó correctamente `validate:api`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Total | 668 |
+
+Las ampliaciones comprueban composiciones, integridad relacional, persistencia, ámbitos, incorporación múltiple y retirada de asociaciones.
+
+El extracto final de validación no contiene los resúmenes individuales de API. CI y merge permanecen pendientes.
+
 ## Arquitectura
 
 El backend se desarrolla como un monolito modular, siguiendo las decisiones establecidas en la especificación de ingeniería de Kinetik.
 
 La persistencia utiliza PostgreSQL y TypeORM, con configuraciones independientes para desarrollo y pruebas.
 
-La infraestructura de migraciones está centralizada. Projects, Productions y ProductionDraft cuentan con entidades de persistencia y migraciones versionadas, aplicadas en desarrollo y pruebas.
+La infraestructura de migraciones está centralizada. Projects, Productions, ProductionDraft y Resources cuentan con entidades de persistencia y migraciones versionadas. La relación production_resources fue verificada en desarrollo y pruebas.
 
 El módulo Health separa la responsabilidad HTTP del controlador y la comprobación de disponibilidad realizada por el servicio.
 

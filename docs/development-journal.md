@@ -1,0 +1,403 @@
+# Kinetik — Bitácora de desarrollo y aprendizajes técnicos
+
+Registro de problemas reales, investigación, decisiones, resultados, limitaciones y aprendizajes durante el desarrollo de Kinetik.
+
+Complementa la [especificación de ingeniería](software-engineering-specification.md), el [estado del desarrollo](development-status.md) y el [Product Backlog](product-backlog.md).
+
+Distingue conocimientos practicados de conceptos estudiados. La implementación de una funcionalidad no implica dominio exhaustivo de las tecnologías utilizadas.
+
+## 1. Selección del motor de renderizado
+
+### Problema
+
+Seleccionar un motor visual adecuado para la producción multimedia local sin depender exclusivamente de documentación comercial o expectativas de rendimiento.
+
+### Investigación y solución
+
+Se compararon Remotion y HyperFrames mediante una composición vertical de 10 segundos, resolución 720 × 1280, 30 FPS y 300 fotogramas.
+
+Se realizaron tres ejecuciones por motor y se revisaron fotogramas representativos.
+
+### Resultado
+
+| Motor | Tiempo promedio |
+| --- | ---: |
+| Remotion | 21,93 s |
+| HyperFrames | 17,39 s |
+
+HyperFrames presentó una reducción aproximada del 20,7 % en el tiempo del benchmark.
+
+Se seleccionó como motor principal y Remotion se conservó como alternativa técnica.
+
+Las configuraciones de codificación no eran idénticas. El resultado corresponde a una composición sencilla y no constituye una garantía general de rendimiento.
+
+### Aprendizajes
+
+- Comparación experimental de tecnologías.
+- Repetición de mediciones.
+- Evaluación visual y cuantitativa.
+- Decisiones arquitectónicas respaldadas por evidencia.
+
+Evidencia: [ADR-001](decisions/001-visual-engine-selection.md).
+
+## 2. Síntesis de voz local
+
+### Problema
+
+La pronunciación correcta no garantiza ritmo, pausas, expresividad ni naturalidad adecuados para contenido audiovisual.
+
+### Investigación y solución
+
+Se evaluaron diferentes motores y demostraciones de síntesis de voz.
+
+Kokoro fue funcional, pero presentó una entonación insuficientemente natural. Se continuó la evaluación de alternativas y se seleccionó técnicamente Qwen3-TTS Base.
+
+Se incorporaron perfiles vocales reutilizables, revisión fija del modelo, ejecución offline y normalización mediante FFmpeg.
+
+No todos los candidatos fueron ejecutados localmente.
+
+### Resultado
+
+Dos narraciones de 31,36 y 29,04 segundos requirieron 202,33 y 187,98 segundos de generación mediante CPU.
+
+Las muestras cortas obtuvieron una evaluación subjetiva de 4,89 sobre 5.
+
+El pico observado de memoria residente fue de 6,07 GiB.
+
+Estos resultados corresponden a las condiciones de evaluación registradas. La integración con la aplicación web permanece pendiente.
+
+### Aprendizajes
+
+- Evaluación perceptual de resultados de IA.
+- Diferenciación entre calidad y velocidad.
+- Configuración reproducible de modelos.
+- Procesamiento y normalización de audio.
+- Evaluación de dependencias, licencias y recursos computacionales.
+
+Evidencia: [ADR-002](decisions/002-tts-engine-selection.md).
+
+## 3. Errores en la medición del rendimiento
+
+### Problema
+
+El primer instrumento de medición produjo métricas inconsistentes durante la finalización de procesos.
+
+### Solución
+
+Se corrigió el instrumento y se verificó mediante un proceso de duración limitada antes de repetir la medición.
+
+Se conservaron los resultados originales y se declaró no concluyente una medición anómala de CPU del renderizado.
+
+No se determinó la causa exacta de esa anomalía.
+
+### Resultado
+
+La ejecución de preparación, composición, renderizado y mezcla/exportación acumuló 85,54 segundos, reutilizando voz y transcripción.
+
+El renderizado representó 73,89 segundos.
+
+La medición no incluye generación de voz, transcripción, esfuerzo humano ni validaciones posteriores.
+
+### Aprendizajes
+
+- Validación de instrumentos de medición.
+- Diferenciación entre tiempo interno y externo.
+- Identificación de datos inválidos.
+- Registro transparente de resultados no concluyentes.
+- Separación entre rendimiento técnico y productividad humana.
+
+Evidencia: [producción representativa](integrations/representative-production.md).
+
+## 4. Arquitectura y contratos compartidos
+
+### Problema
+
+Mantener coherencia entre frontend, backend, persistencia y tres formatos de composición sin duplicar modelos incompatibles.
+
+### Solución
+
+Se adoptó un monorepositorio pnpm con contratos TypeScript y Zod compartidos.
+
+El backend se organiza como monolito modular NestJS, con separación de dominio, aplicación, infraestructura y presentación HTTP.
+
+Los casos de uso dependen de contratos de repositorio. Las implementaciones TypeORM se proporcionan mediante inyección de dependencias.
+
+PostgreSQL conserva relaciones y restricciones. Los documentos multimedia utilizan JSONB validado.
+
+Las bases de desarrollo y pruebas son independientes y las migraciones se ejecutan explícitamente.
+
+### Resultado
+
+Se implementaron Projects, Productions, Composition, persistencia de borradores y Resources sobre una infraestructura compartida.
+
+Los contratos protegen estructura y semántica, mientras el dominio y PostgreSQL mantienen sus respectivas reglas e integridad.
+
+### Aprendizajes
+
+- Organización de monorepositorios.
+- Validación en tiempo de ejecución.
+- Inyección de dependencias y proveedores.
+- Separación de responsabilidades.
+- Persistencia relacional y documental.
+- Migraciones y pruebas de integración.
+
+Evidencia: [API](../apps/api/README.md), [contratos](../packages/contracts/README.md) y [migraciones](../database/migrations/README.md).
+
+## 5. Concurrencia y recuperación de borradores
+
+### Problema
+
+Evitar que revisiones obsoletas sobrescriban modificaciones existentes o que la navegación provoque pérdida silenciosa de trabajo.
+
+### Solución
+
+Se implementó control optimista de revisión, actualización condicionada mediante PostgreSQL, guardado manual, protección de navegación y recuperación explícita de conflictos.
+
+La interfaz diferencia cambios pendientes, guardado, éxito, error y restricciones de escritura.
+
+### Resultado
+
+La issue #15 se integró mediante PR #29, commit `8b2c498`.
+
+La validación integral aprobó 2120 pruebas, incluidas las 188 de la POC.
+
+Las revisiones de concurrencia no constituyen un historial de versiones inmutables.
+
+### Aprendizajes
+
+- Concurrencia optimista.
+- Operaciones atómicas.
+- Estado transitorio frente a estado persistido.
+- Recuperación de errores.
+- Protección del trabajo del usuario.
+
+Evidencia: [ADR-004](decisions/004-composition-model.md) y [estado del desarrollo](development-status.md).
+
+## 6. Integridad y eliminación de recursos multimedia
+
+### Problema
+
+Gestionar archivos sin modificar originales externos y conservar información recuperable ante fallos de almacenamiento o eliminación.
+
+### Solución
+
+Se separó la identidad lógica MediaAsset de la identidad física AssetFile.
+
+Los binarios se almacenan fuera de PostgreSQL. Se incorporaron inspección multimedia, SHA-256, streaming HTTP, rangos de bytes y comprobación de impacto antes de eliminar.
+
+Los estados AVAILABLE, DELETION_PENDING y DELETED permiten representar la disponibilidad y recuperar eliminaciones pendientes.
+
+### Resultado
+
+Se comprobaron importación, reproducción, restricciones de formatos, persistencia y recuperación de fallos.
+
+La eliminación conserva metadatos históricos y no modifica los originales externos.
+
+Todavía no existe papelera ni un reconciliador general de interrupciones abruptas.
+
+### Aprendizajes
+
+- Integridad de archivos.
+- Almacenamiento desacoplado.
+- Streaming HTTP.
+- Consistencia entre almacenamiento y base de datos.
+- Operaciones recuperables y pruebas con fallos simulados.
+
+Evidencia: [Resources](../apps/api/README.md#recursos-multimedia) y [modelo entidad-relación](diagrams/media-er-model.md).
+
+## 7. Geometría y manipulación directa del editor
+
+### Problema
+
+Permitir desplazar, redimensionar y rotar elementos sin confundir las dimensiones reales de una composición con su representación visual ampliada o reducida.
+
+### Solución
+
+Se separaron las coordenadas del documento, el zoom y los controles de selección.
+
+Se implementaron transformación directa, controles numéricos, conservación de proporciones, restricciones de movimiento, rotación y gestión de capas.
+
+Se protegieron los elementos bloqueados y las composiciones de solo lectura.
+
+### Resultado
+
+El editor permite modificar textos, imágenes, videos compatibles y formas bidimensionales.
+
+Las operaciones se conservan al guardar y reabrir borradores.
+
+La validación combina pruebas de estado, interacción y comprobaciones manuales.
+
+### Aprendizajes
+
+- Sistemas de coordenadas.
+- Transformaciones geométricas.
+- Escalado y rotación.
+- Estado transitorio de interacciones.
+- Diseño contextual y accesibilidad mediante teclado.
+- Pruebas de componentes interactivos.
+
+Evidencia: commits `d5e33d7`, `e75d783`, `755eefe` y `2da31eb`.
+
+Consultar el [editor](../apps/web/src/features/productions/editor/) y sus [pruebas](../apps/web/tests/unit/productions/editor-workspace.test.tsx).
+
+## 8. Separación de biblioteca, espacio de trabajo y composición
+
+### Problema
+
+Mostrar automáticamente todos los archivos disponibles congestiona el editor. Quitar un recurso del panel no debe destruir el archivo ni romper una composición existente.
+
+### Investigación y solución
+
+Se establecieron tres responsabilidades independientes:
+
+- Biblioteca general de recursos.
+- Selección persistente del espacio de trabajo.
+- Referencias utilizadas por el documento de composición.
+
+Se incorporó `production_resources` con clave primaria compuesta, integridad referencial y migración de referencias compatibles.
+
+La API permite consultar, incorporar múltiples recursos y retirar asociaciones.
+
+El frontend mantiene la selección mediante consultas independientes de TanStack Query.
+
+La importación física y la asociación se gestionan como operaciones separadas. Si falla la segunda, se permite reintentar sin repetir la transferencia.
+
+### Resultado
+
+Se incorporaron 6 pruebas E2E de persistencia, 18 de contratos y 10 E2E de operaciones REST en este bloque, además de pruebas web.
+
+Una prueba específica verifica que la recuperación realiza una sola subida y dos intentos de asociación.
+
+Se preservan archivos, capas y borradores al retirar recursos del panel.
+
+### Aprendizajes
+
+- Modelado de relaciones muchos a muchos.
+- Claves primarias compuestas.
+- Migración de datos existentes.
+- Restricciones de ámbito.
+- Idempotencia.
+- Consistencia de caché.
+- Recuperación de operaciones de múltiples etapas.
+
+Evidencia: commits `12ffe0d`, `d562ea2` y `078c65c`.
+
+Consultar [migración](../database/migrations/1797252000000-CreateProductionResources.js) y [documentación de API](../apps/api/README.md).
+
+## 9. Carga tipográfica y medición de textos
+
+### Problema
+
+El navegador puede calcular dimensiones utilizando una tipografía sustituta si la fuente seleccionada todavía no está disponible.
+
+Además, algunas familias no disponen de todas las variantes de peso y cursiva.
+
+### Investigación y solución
+
+Se reutilizó Fontsource para distribuir fuentes localmente.
+
+Una instalación múltiple quedó incompleta. El procedimiento se corrigió mediante instalación y verificación individual de dependencias.
+
+Se registraron las variantes instaladas, se preservaron licencias y se fijaron versiones reproducibles.
+
+Se incorporó un selector flotante con búsqueda y vista previa.
+
+La API `document.fonts` permite esperar la disponibilidad de las fuentes locales antes de confirmar cambios tipográficos y realizar mediciones.
+
+Se descartan resultados asíncronos obsoletos y se conserva la fuente anterior ante fallos de carga durante un cambio.
+
+### Resultado
+
+| Concepto | Cantidad |
+| --- | ---: |
+| Familias modernas locales | 30 |
+| Familias tradicionales compatibles | 9 |
+| Variantes importadas | 112 |
+| Licencias preservadas | 30 |
+| Nuevas pruebas de integración tipográfica | 6 |
+
+EditorWorkspace aprobó 232 pruebas.
+
+El funcionamiento se verificó adicionalmente en el navegador.
+
+Las pruebas de JSDOM simulan disponibilidad de fuentes y geometría. No acreditan fidelidad con el motor de renderizado definitivo.
+
+### Aprendizajes
+
+- Gestión reproducible de dependencias.
+- Recursos asíncronos.
+- Prevención de condiciones de carrera.
+- Medición dependiente de fuentes.
+- Normalización de variantes.
+- Recuperación y cancelación de operaciones.
+
+Evidencia: commit `53bb688` y [catálogo tipográfico](../apps/web/src/features/productions/editor/fonts/).
+
+## 10. Desarrollo incremental y control de alcance
+
+### Problema
+
+La incorporación continua de mejoras visuales puede retrasar la primera versión realmente utilizable.
+
+### Solución
+
+Se estableció un Product Backlog independiente con registro de propuestas, prioridades, decisiones, dependencias y aplazamientos.
+
+Se incorporaron las mejoras multimedia y tipográficas necesarias para completar la edición visual.
+
+Las miniaturas reales, los estilos predefinidos, las fuentes personalizadas, los favoritos y otras capacidades avanzadas permanecen pendientes.
+
+Se mantuvo la independencia de la POC y la separación entre implementación, validación e integración.
+
+### Resultado al 15/12/2026
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 890 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 724 |
+| Total | 2282 |
+
+La validación integral de aplicación concluyó correctamente sobre `53bb688` en 2 minutos y 4 segundos.
+
+El registro final confirma 724 pruebas web aprobadas en 26 archivos. Los recuentos de Contracts y API corresponden al inventario incremental; el extracto final no incluye sus resúmenes individuales.
+
+Se verificó la integridad de la POC respecto de v0.1.0 sin repetir sus pruebas.
+
+La compilación produjo 866,83 kB de JavaScript minificado y 261,15 kB con gzip. La advertencia de tamaño permanece como deuda técnica.
+
+PR, CI y merge de la issue #16 están pendientes al registrar este cierre local.
+
+### Aprendizajes
+
+- Descomposición incremental del desarrollo.
+- Control de alcance.
+- Trazabilidad de decisiones.
+- Commits revisables.
+- Pruebas automatizadas y validación manual.
+- Diferenciación entre deuda técnica y bloqueos funcionales.
+
+Evidencia: [Product Backlog](product-backlog.md), [estado del desarrollo](development-status.md) y commit `8869a9e`.
+
+## 11. Seguimiento del aprendizaje
+
+El proyecto proporciona experiencias concretas para estudiar y explicar:
+
+- TypeScript y validación mediante Zod.
+- Arquitectura modular y capas.
+- Inyección de dependencias en NestJS.
+- Persistencia PostgreSQL y TypeORM.
+- Concurrencia y recuperación de errores.
+- React y gestión del estado.
+- Geometría de interfaces interactivas.
+- Recursos asíncronos.
+- Pruebas unitarias, de componentes y E2E.
+
+Registrar nuevos desafíos conforme avance el desarrollo, indicando problema, alternativas, solución, evidencia y limitaciones.
+
+No presentar los conocimientos practicados como dominio profesional acreditado.
+
+No convertir el número de pruebas en porcentaje de cobertura ni los tiempos de renderizado en ahorro de tiempo humano.
+
+La productividad del producto deberá comprobarse mediante publicaciones reales y comparaciones equivalentes.
