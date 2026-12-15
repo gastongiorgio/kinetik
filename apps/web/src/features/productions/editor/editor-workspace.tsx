@@ -205,6 +205,10 @@ export function EditorWorkspace({
 
   const { composition, revision } = state;
 
+  const [canvasZoom, setCanvasZoom] = useState(100);
+
+  const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(100);
+
   const [previewBackground, setPreviewBackground] = useState<string | null>(
     null
   );
@@ -1191,6 +1195,7 @@ export function EditorWorkspace({
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
+            zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
             composition={previewComposition}
             elements={elements}
@@ -1339,6 +1344,10 @@ export function EditorWorkspace({
           </div>
 
           <EditorStructurePanel
+            canvasZoom={canvasZoom}
+            onCanvasZoomChange={setCanvasZoom}
+            requestedTimelineZoom={requestedTimelineZoom}
+            onTimelineZoomChange={setRequestedTimelineZoom}
             state={state}
             canChangeSceneDuration={canModifyComposition}
             onChangeSceneDuration={changeSceneDuration}

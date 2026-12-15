@@ -31,6 +31,8 @@ import {
 
 import { EditorTimelineRuler } from './editor-timeline-ruler';
 
+import { EditorZoomControl } from './editor-zoom-control';
+
 const DEFAULT_TIMELINE_PIXELS_PER_SECOND = 40;
 const MAX_TIMELINE_WIDTH = 20000;
 
@@ -133,6 +135,10 @@ function SceneDurationForm({
 }
 
 interface EditorStructurePanelProps {
+  canvasZoom: number;
+  onCanvasZoomChange: (value: number) => void;
+  requestedTimelineZoom: number;
+  onTimelineZoomChange: (value: number) => void;
   state: EditorState;
   canAddContainer: boolean;
   canDeleteContainer: (id: string) => boolean;
@@ -148,6 +154,10 @@ interface EditorStructurePanelProps {
 }
 
 export function EditorStructurePanel({
+  canvasZoom,
+  onCanvasZoomChange,
+  requestedTimelineZoom,
+  onTimelineZoomChange,
   state,
   canAddContainer,
   canDuplicateContainer,
@@ -216,10 +226,6 @@ export function EditorStructurePanel({
 
   const cardWidth = Math.max(64, composition.canvas.width * thumbnailScale + 4);
 
-  const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(
-    DEFAULT_TIMELINE_ZOOM
-  );
-
   const totalDurationMs =
     composition.mode === 'TEMPORAL'
       ? getTotalDurationMs(composition.scenes)
@@ -256,7 +262,7 @@ export function EditorStructurePanel({
       return;
     }
 
-    setRequestedTimelineZoom(
+    onTimelineZoomChange(
       Math.min(
         maxTimelineZoom,
         Math.max(
@@ -437,17 +443,7 @@ export function EditorStructurePanel({
       aria-label={isStatic ? 'Páginas' : 'Escenas'}
       className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent"
     >
-      <div className="relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
-        {isStatic && (
-          <header className="flex shrink-0 items-center gap-2">
-            <h2 className="text-[0.8125rem] font-semibold">Páginas</h2>
-
-            <span className="text-xs text-muted-foreground">
-              {containers.length} {containerLabel}
-            </span>
-          </header>
-        )}
-
+      <div className="relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
         <div
           ref={containerListRef}
           onDragOver={(event) => {
@@ -958,95 +954,57 @@ export function EditorStructurePanel({
           </div>
         </div>
 
-        {!isStatic && (
-          <div
-            role="group"
-            aria-label="Controles temporales"
-            className="flex min-w-0 shrink-0 items-center justify-end gap-2 text-xs tabular-nums text-muted-foreground"
-          >
-            {activeResize?.limited && (
-              <span role="status" className="mr-auto text-warning">
-                Límite de duración
+        <div
+          role="group"
+          aria-label={
+            isStatic ? 'Controles de visualización' : 'Controles temporales'
+          }
+          className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground desktop:mt-auto"
+        >
+          {isStatic && (
+            <header className="mr-auto flex shrink-0 items-center gap-2">
+              <h2 className="text-[0.8125rem] font-semibold">Páginas</h2>
+
+              <span className="text-xs text-muted-foreground">
+                {containers.length} {containerLabel}
               </span>
-            )}
+            </header>
+          )}
 
-            <span className="shrink-0">
-              Total: {formatSceneDurationSeconds(previewTotalDurationMs)} s
-            </span>
+          {!isStatic && (
+            <>
+              {activeResize?.limited && (
+                <span role="status" className="mr-auto text-warning">
+                  Límite de duración
+                </span>
+              )}
 
-            <div className="h-4 w-px shrink-0 bg-border" />
+              <span className="shrink-0 tabular-nums">
+                Total: {formatSceneDurationSeconds(previewTotalDurationMs)} s
+              </span>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-6 shrink-0"
-              aria-label="Reducir zoom temporal"
-              title="Reducir zoom temporal"
-              disabled={
-                activeResize !== null || timelineZoom <= MIN_TIMELINE_ZOOM
-              }
-              onClick={() =>
-                changeTimelineZoom(timelineZoom - TIMELINE_ZOOM_STEP)
-              }
-            >
-              <span aria-hidden="true">−</span>
-            </Button>
+              <div aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
+            </>
+          )}
 
-            <input
-              type="range"
-              aria-label="Zoom temporal"
-              aria-valuetext={`${timelineZoom}%`}
-              title="Zoom temporal"
-              min={MIN_TIMELINE_ZOOM}
-              max={maxTimelineZoom}
-              step={TIMELINE_ZOOM_STEP}
-              value={timelineZoom}
-              disabled={activeResize !== null}
-              onChange={(event) =>
-                changeTimelineZoom(Number(event.target.value))
-              }
-              className="h-4 w-24 min-w-0 cursor-pointer accent-primary disabled:cursor-default disabled:opacity-50"
-            />
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-6 shrink-0"
-              aria-label="Aumentar zoom temporal"
-              title="Aumentar zoom temporal"
-              disabled={
-                activeResize !== null || timelineZoom >= maxTimelineZoom
-              }
-              onClick={() =>
-                changeTimelineZoom(timelineZoom + TIMELINE_ZOOM_STEP)
-              }
-            >
-              <span aria-hidden="true">+</span>
-            </Button>
-
-            <span className="min-w-10 shrink-0 text-center text-xs font-medium tabular-nums">
-              {timelineZoom}%
-            </span>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-6 shrink-0 px-2 text-xs"
-              aria-label="Restablecer zoom temporal"
-              title="Restablecer zoom temporal al 100%"
-              disabled={
-                activeResize !== null ||
-                requestedTimelineZoom === DEFAULT_TIMELINE_ZOOM
-              }
-              onClick={() => changeTimelineZoom(DEFAULT_TIMELINE_ZOOM)}
-            >
-              Ajustar
-            </Button>
-          </div>
-        )}
+          <EditorZoomControl
+            canvasZoom={canvasZoom}
+            onCanvasZoomChange={onCanvasZoomChange}
+            timeline={
+              isStatic
+                ? undefined
+                : {
+                    value: timelineZoom,
+                    min: MIN_TIMELINE_ZOOM,
+                    max: maxTimelineZoom,
+                    step: TIMELINE_ZOOM_STEP,
+                    disabled: activeResize !== null,
+                    canReset: requestedTimelineZoom !== DEFAULT_TIMELINE_ZOOM,
+                    onChange: changeTimelineZoom
+                  }
+            }
+          />
+        </div>
       </div>
     </section>
   );

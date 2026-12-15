@@ -5,9 +5,6 @@ import {
   type CSSProperties,
   type PointerEvent
 } from 'react';
-import { Minus, Plus } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
 
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
@@ -56,9 +53,6 @@ import type {
 
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
-const MIN_ZOOM = 75;
-const MAX_ZOOM = 300;
-const ZOOM_STEP = 1;
 const FIT_ZOOM = 100;
 
 interface ElementDrag {
@@ -92,6 +86,7 @@ interface ElementTransformSession {
 }
 
 interface EditorCanvasProps {
+  zoom: number;
   onGeometryPreview: (
     preview: {
       elementId: string;
@@ -313,6 +308,7 @@ function ElementContent({
 }
 
 export function EditorCanvas({
+  zoom,
   onGeometryPreview,
   composition,
   elements,
@@ -331,8 +327,6 @@ export function EditorCanvas({
   onDropAsset
 }: EditorCanvasProps) {
   const { width, height, backgroundColor } = composition.canvas;
-
-  const [zoom, setZoom] = useState(FIT_ZOOM);
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -854,13 +848,6 @@ export function EditorCanvas({
   function finishTextEdit() {
     setTextEdit(null);
   }
-  function zoomOut() {
-    setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP));
-  }
-
-  function zoomIn() {
-    setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP));
-  }
 
   return (
     <section
@@ -1229,63 +1216,6 @@ export function EditorCanvas({
                 )}
             </div>
           </div>
-
-          <footer
-            aria-label="Controles de visualización"
-            className="m-1.5 ml-auto flex w-fit max-w-[calc(100%-0.75rem)] shrink-0 flex-wrap items-center justify-end gap-1 rounded-lg border bg-card px-1.5 py-1 shadow-sm"
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Alejar lienzo"
-              title="Alejar lienzo"
-              disabled={zoom <= MIN_ZOOM}
-              onClick={zoomOut}
-            >
-              <Minus aria-hidden="true" />
-            </Button>
-
-            <input
-              type="range"
-              aria-label="Zoom del lienzo"
-              aria-valuetext={`${zoom}% del ajuste automático`}
-              min={MIN_ZOOM}
-              max={MAX_ZOOM}
-              step={ZOOM_STEP}
-              value={zoom}
-              onChange={(event) => setZoom(Number(event.target.value))}
-              className="h-4 w-24 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-ring sm:w-28 desktop:w-32"
-            />
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Acercar lienzo"
-              title="Acercar lienzo"
-              disabled={zoom >= MAX_ZOOM}
-              onClick={zoomIn}
-            >
-              <Plus aria-hidden="true" />
-            </Button>
-
-            <span className="w-11 text-center text-xs font-medium tabular-nums">
-              {zoom}%
-            </span>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              aria-label="Ajustar al espacio disponible"
-              title="Restablecer el ajuste automático (100%)"
-              disabled={zoom === FIT_ZOOM}
-              onClick={() => setZoom(FIT_ZOOM)}
-            >
-              Ajustar
-            </Button>
-          </footer>
         </div>
       </div>
     </section>

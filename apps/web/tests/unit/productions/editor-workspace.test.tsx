@@ -1089,24 +1089,75 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    const canvasZoom = screen.getByRole('slider', {
-      name: 'Zoom del lienzo'
-    }) as HTMLInputElement;
-
-    const originalCanvasZoom = canvasZoom.value;
-
-    const timelineZoom = screen.getByRole('slider', {
-      name: 'Zoom temporal'
-    });
-
     const scene = screen
       .getByRole('button', { name: 'Escena 1' })
       .closest('[data-scene-id]');
 
-    expect(timelineZoom).toHaveValue('100');
+    const canvas = screen.getByTestId('composition-canvas');
+
+    function getCanvasZoom() {
+      return screen.getByRole('slider', {
+        name: 'Zoom del lienzo'
+      });
+    }
+
+    function getTimelineZoom() {
+      return screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      });
+    }
+
+    function selectTimelineZoom() {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cambiar zoom a línea de tiempo'
+        })
+      );
+    }
+
+    function selectCanvasZoom() {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cambiar zoom a lienzo'
+        })
+      );
+    }
+
+    expect(getCanvasZoom()).toHaveValue('100');
+
+    expect(
+      screen.queryByRole('slider', {
+        name: 'Zoom temporal'
+      })
+    ).not.toBeInTheDocument();
+
     expect(scene).toHaveStyle({ width: '200px' });
 
-    fireEvent.change(timelineZoom, {
+    fireEvent.change(getCanvasZoom(), {
+      target: { value: '150' }
+    });
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.5');
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    selectTimelineZoom();
+
+    expect(getTimelineZoom()).toHaveValue('100');
+
+    expect(
+      screen.queryByRole('slider', {
+        name: 'Zoom del lienzo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getAllByRole('slider', {
+        name: /^(Zoom del lienzo|Zoom temporal)$/
+      })
+    ).toHaveLength(1);
+
+    fireEvent.change(getTimelineZoom(), {
       target: { value: '200' }
     });
 
@@ -1120,11 +1171,16 @@ describe('EditorWorkspace', () => {
         .querySelector('[data-time-ms="1000"]')
     ).toHaveStyle({ left: '80px' });
 
-    expect(canvasZoom.value).toBe(originalCanvasZoom);
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.5');
 
-    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+    selectCanvasZoom();
 
-    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    expect(getCanvasZoom()).toHaveValue('150');
+    expect(scene).toHaveStyle({ width: '400px' });
+
+    selectTimelineZoom();
+
+    expect(getTimelineZoom()).toHaveValue('200');
 
     fireEvent.click(
       screen.getByRole('button', {
@@ -1132,8 +1188,34 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    expect(timelineZoom).toHaveValue('100');
+    expect(getTimelineZoom()).toHaveValue('100');
     expect(scene).toHaveStyle({ width: '200px' });
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.5');
+
+    fireEvent.change(getTimelineZoom(), {
+      target: { value: '300' }
+    });
+
+    selectCanvasZoom();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    );
+
+    expect(getCanvasZoom()).toHaveValue('100');
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+    expect(scene).toHaveStyle({ width: '600px' });
+
+    selectTimelineZoom();
+
+    expect(getTimelineZoom()).toHaveValue('300');
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('uses the current timeline scale when resizing scenes', () => {
@@ -1141,6 +1223,12 @@ describe('EditorWorkspace', () => {
       createInitialComposition({
         contentType: 'REEL',
         mode: 'TEMPORAL'
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
       })
     );
 
@@ -1184,6 +1272,12 @@ describe('EditorWorkspace', () => {
       false
     );
 
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
     const zoom = screen.getByRole('slider', {
       name: 'Zoom temporal'
     });
@@ -1207,8 +1301,20 @@ describe('EditorWorkspace', () => {
     renderWorkspace();
 
     expect(
+      screen.getByRole('slider', {
+        name: 'Zoom del lienzo'
+      })
+    ).toHaveValue('100');
+
+    expect(
       screen.queryByRole('slider', {
         name: 'Zoom temporal'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
       })
     ).not.toBeInTheDocument();
   });
@@ -1232,6 +1338,12 @@ describe('EditorWorkspace', () => {
       .closest('[data-scene-id]');
 
     expect(scene).toHaveStyle({ width: '4px' });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
 
     fireEvent.change(
       screen.getByRole('slider', {
