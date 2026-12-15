@@ -1,15 +1,17 @@
+import { NotificationToast } from '@/components/ui/notification-toast';
+
 import { useState } from 'react';
 
 import type { MediaAsset, MediaType, Project } from '@kinetik/contracts';
 
 import { Film, Images, Music, Search } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { SelectableCard } from '@/components/ui/selectable-card';
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 import { cn } from '@/lib/utils';
 
 import type { useMediaAssets } from '../hooks/use-resources';
+import type { useProductions } from '@/features/productions/hooks/use-productions';
 
 import {
   formatResourceSize,
@@ -77,11 +79,14 @@ interface ResourceCatalogProps {
   projects: Project[];
   projectsAvailable: boolean;
   projectId: string;
+  productionId: string;
+  productions: ReturnType<typeof useProductions>;
   mediaType: MediaType | '';
   search: string;
   selectedId: string | null;
   selectionLocked: boolean;
   onProjectChange: (id: string) => void;
+  onProductionChange: (id: string) => void;
   onMediaTypeChange: (type: MediaType | '') => void;
   onSearchChange: (search: string) => void;
   onSelect: (id: string | null) => void;
@@ -113,11 +118,14 @@ export function ResourceCatalog({
   projects,
   projectsAvailable,
   projectId,
+  productionId,
+  productions,
   mediaType,
   search,
   selectedId,
   selectionLocked,
   onProjectChange,
+  onProductionChange,
   onMediaTypeChange,
   onSearchChange,
   onSelect
@@ -294,28 +302,82 @@ export function ResourceCatalog({
           </div>
         </div>
 
+        {projectId && (
+          <div className="min-w-0 space-y-1">
+            <label
+              htmlFor="resource-production-filter"
+              className="text-xs font-medium"
+            >
+              Contenido
+            </label>
+
+            <select
+              id="resource-production-filter"
+              value={productionId}
+              disabled={
+                selectionLocked ||
+                !projectsAvailable ||
+                !productions.isSuccess ||
+                productions.isFetching
+              }
+              onChange={(event) => onProductionChange(event.target.value)}
+              className={cn(resourceFieldClassName, 'px-2 py-1.5 text-xs')}
+            >
+              <option value="">Sin contenido seleccionado</option>
+
+              {productions.isSuccess &&
+                productions.data.map((production) => (
+                  <option key={production.id} value={production.id}>
+                    {production.name}
+                  </option>
+                ))}
+            </select>
+
+            {productions.isPending && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Cargando contenidos...
+              </p>
+            )}
+
+            {productions.isError && (
+              <div className="space-y-1">
+                <p role="alert" className="text-xs text-destructive">
+                  No se pudieron cargar los contenidos.
+                </p>
+
+                <button
+                  type="button"
+                  disabled={productions.isFetching || selectionLocked}
+                  onClick={() => void productions.refetch()}
+                  className="text-xs text-primary hover:underline disabled:opacity-50"
+                >
+                  Reintentar contenidos
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <p className="text-xs text-muted-foreground">
-          {projectId
-            ? 'Incluye los recursos globales y los del proyecto.'
-            : 'Recursos reutilizables en cualquier proyecto.'}
+          {productionId
+            ? 'Incluye los recursos globales, del proyecto y exclusivos del contenido.'
+            : projectId
+              ? 'Incluye los recursos globales y los del proyecto.'
+              : 'Recursos reutilizables en cualquier proyecto.'}
         </p>
       </div>
 
       {resources.isError ? (
-        <div className="workspace-panel space-y-3 rounded-xl border bg-card p-5">
-          <p role="alert" className="text-sm text-destructive">
-            No se pudieron cargar los recursos.
-          </p>
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={resources.isFetching}
-            onClick={() => void resources.refetch()}
-          >
-            Reintentar listado
-          </Button>
-        </div>
+        <NotificationToast
+          tone="error"
+          title="Recursos no disponibles"
+          message="No se pudieron cargar los recursos."
+          action={{
+            label: 'Reintentar listado',
+            disabled: resources.isFetching,
+            onClick: () => void resources.refetch()
+          }}
+        />
       ) : resources.isPending ? (
         <p
           role="status"

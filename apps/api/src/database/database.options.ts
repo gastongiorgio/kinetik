@@ -6,6 +6,7 @@ import { ProjectEntity } from '../projects/infrastructure/persistence/project.en
 import { ProductionDraftEntity } from '../productions/infrastructure/persistence/production-draft.entity.js';
 import { MediaAssetEntity } from '../resources/infrastructure/persistence/media-asset.entity.js';
 import { AssetFileEntity } from '../resources/infrastructure/persistence/asset-file.entity.js';
+import { ProductionResourceEntity } from '../resources/infrastructure/persistence/production-resource.entity.js';
 
 type DatabaseEnvironment = Pick<
   EnvironmentVariables,
@@ -35,7 +36,8 @@ export function createDatabaseOptions(config: DatabaseEnvironment) {
       ProductionEntity,
       ProductionDraftEntity,
       MediaAssetEntity,
-      AssetFileEntity
+      AssetFileEntity,
+      ProductionResourceEntity
     ],
     migrations: [`${migrationsPath}*.js`],
     migrationsTableName: 'migrations',

@@ -12,6 +12,26 @@ La visión incluye producción individual y por lotes de publicaciones de un mis
 
 El proyecto utiliza un monorepositorio que contiene una prueba de concepto multimedia independiente, una aplicación web y una API REST.
 
+## Desafíos técnicos y aprendizajes
+
+Kinetik se desarrolla como una aplicación de producción multimedia y como un proyecto de práctica de ingeniería de software.
+
+Las decisiones técnicas se respaldan mediante código, pruebas, mediciones y documentación de sus limitaciones.
+
+| Desafío | Solución y evidencia |
+| --- | --- |
+| Selección del motor visual | HyperFrames obtuvo un tiempo promedio de 17,39 s frente a 21,93 s de Remotion en un benchmark específico. [ADR-001](docs/decisions/001-visual-engine-selection.md). |
+| Arquitectura y contratos | Monorepositorio, NestJS, React, PostgreSQL y contratos Zod compartidos. [API](apps/api/README.md). |
+| Protección de borradores | Control optimista de revisión y recuperación de conflictos. [ADR-004](docs/decisions/004-composition-model.md). |
+| Integridad multimedia | Identidad lógica y física independiente, SHA-256 y operaciones recuperables. [Modelo de recursos](docs/diagrams/media-er-model.md). |
+| Geometría del editor | Coordenadas reales independientes del zoom, transformación y pruebas de interacción. [Editor](apps/web/src/features/productions/editor/). |
+| Selección multimedia | Persistencia independiente de biblioteca, espacio de trabajo y composición. |
+| Tipografías y medición | Carga asíncrona, normalización de variantes y protección contra resultados obsoletos. [Catálogo](apps/web/src/features/productions/editor/fonts/). |
+
+Consultar la [bitácora de desarrollo y aprendizajes técnicos](docs/development-journal.md) para conocer las dificultades encontradas, alternativas evaluadas, soluciones, resultados y limitaciones.
+
+Las mediciones experimentales no representan garantías universales de rendimiento ni acreditan todavía la productividad del MVP.
+
 ## Objetivos
 
 - Reducir el trabajo manual en la producción multimedia.
@@ -109,7 +129,7 @@ La API permite crear, consultar y actualizar un borrador editable por producció
 
 La integración de borradores con el frontend está implementada. El editor permite crear, cargar y guardar borradores manualmente, detectar conflictos de revisión, recuperar cambios y proteger la navegación cuando existen modificaciones pendientes.
 
-El historial de versiones inmutables, el guardado automático, la edición interactiva completa, la resolución operativa de recursos para renderizado y la exportación permanecen pendientes.
+El historial de versiones inmutables, el guardado automático, los controles temporales avanzados, la resolución operativa de recursos para renderizado y la exportación permanecen pendientes.
 
 Consultar la [documentación de la API](apps/api/README.md) para conocer los contratos HTTP y las restricciones de persistencia.
 
@@ -120,17 +140,17 @@ La biblioteca permite importar, organizar, buscar, filtrar, seleccionar, previsu
 - Copias gestionadas independientes de los archivos originales.
 - Almacenamiento físico configurable fuera del repositorio y PostgreSQL.
 - Validación de contenido mediante Sharp y FFprobe, metadatos técnicos y SHA-256.
-- Recursos globales, asociados a proyectos y exclusivos de producciones; este último ámbito está disponible mediante la API.
+- Recursos globales, asociados a proyectos y exclusivos de producciones, accesibles desde la biblioteca y el editor.
 - Importación de hasta 512 MiB por archivo de manera predeterminada, configurable desde el backend.
 - Entrega de contenido mediante streaming HTTP y solicitudes parciales de bytes.
 - Eliminación definitiva con confirmación de impacto, conservación de metadatos históricos y reintento de eliminaciones pendientes.
 - Integración mediante Axios, TanStack Query y contratos Zod compartidos.
 
-La biblioteca no modifica los archivos originales. El editor ya consulta y presenta los recursos disponibles según el contexto del proyecto y del contenido. La importación directa desde el editor, la inserción de recursos en el lienzo, la edición multimedia independiente, la papelera y la restauración de archivos eliminados permanecen pendientes.
+La biblioteca no modifica los archivos originales. El editor mantiene una selección persistente por contenido, permite importar directamente, elegir ámbito, seleccionar varios recursos e insertar imágenes y videos mediante clic y arrastre. Quitar del panel no elimina archivos ni modifica capas. La edición multimedia independiente, la papelera y la restauración permanecen pendientes.
 
 ### Editor visual compartido
 
-La estructura inicial del editor común para reels, historias y carruseles está implementada en el frontend.
+El editor común para reels, historias y carruseles admite operaciones de edición visual estática y temporal. La issue #16 está validada localmente, pendiente de integración en main.
 
 - Creación de composiciones iniciales según el formato.
 - Modalidades estática y temporal.
@@ -140,15 +160,22 @@ La estructura inicial del editor común para reels, historias y carruseles está
 - Edición en línea del nombre y las dimensiones.
 - Selector cromático reutilizable para el fondo del lienzo.
 - Catálogo contextual de recursos con búsqueda y filtros.
-- Selección de páginas, escenas y elementos existentes.
+- Creación, duplicación, eliminación y reordenamiento de páginas y escenas.
+- Inserción y edición de textos, formas 2D, imágenes y videos compatibles.
+- Manipulación directa de posición, dimensiones y rotación.
+- Controles numéricos y desplazamiento mediante teclado.
+- Gestión de capas con orden, nombre, duplicación, visibilidad, bloqueo y opacidad.
+- Catálogo de 30 familias modernas locales y nueve tradicionales compatibles.
+- 112 variantes tipográficas y selector con búsqueda y vista previa.
+- Herramientas flotantes y propiedades bajo demanda.
 - Inspector de propiedades contextual.
 - Panel inferior compacto y redimensionable.
 - Guardado manual y recuperación de conflictos.
 - Protección contra pérdida de cambios durante la navegación.
 
-La estructura inicial no constituye todavía un editor audiovisual completo. La creación y manipulación directa de elementos, las operaciones sobre escenas y páginas, los controles temporales, la reproducción sincronizada, las transiciones y el renderizado se incorporarán conforme al roadmap vigente.
+El editor visual no constituye todavía un flujo audiovisual completo. Los controles temporales, la reproducción sincronizada, las miniaturas reales, las transiciones, la fidelidad de render y la exportación se incorporarán conforme al roadmap vigente.
 
-La última validación web del código funcional del rediseño aprobó 420 pruebas distribuidas en 22 archivos.
+La validación web del 15/12/2026 aprobó 724 pruebas distribuidas en 26 archivos, incluidas 232 de EditorWorkspace.
 
 Consultar [la documentación del frontend](apps/web/README.md) y [el estado de continuidad](docs/development-status.md).
 
@@ -180,9 +207,29 @@ El inventario acumulado de las suites incluidas en la validación integral compr
 
 La migración de borradores se encuentra aplicada en las bases de desarrollo y pruebas.
 
-### Validación técnica
+### Validación actual de la aplicación
 
-Última validación integral local registrada: cierre de código de Composition, 8 de diciembre de 2026, commit `4402a17`.
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contratos compartidos | 890 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 724 |
+| Total | 2282 |
+
+La validación integral de aplicación del 15/12/2026 sobre `53bb688` concluyó correctamente en 2 minutos y 4 segundos.
+
+El registro final confirma las 724 pruebas web y la finalización satisfactoria del procedimiento completo. Los recuentos individuales de Contracts y API se conservan como inventario incremental.
+
+La POC permanece intacta respecto de v0.1.0; sus pruebas no se repitieron en esta validación.
+
+CI y merge de la issue #16 permanecen pendientes.
+
+La advertencia de Vite por tamaño del bundle JavaScript se conserva como deuda técnica.
+
+### Validación técnica histórica
+
+Validación histórica de cierre de código de Composition, 8 de diciembre de 2026, commit `4402a17`.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -196,7 +243,7 @@ La migración de borradores se encuentra aplicada en las bases de desarrollo y p
 
 La validación integral incluye comprobaciones de formato, análisis estático, tipado, compilación y pruebas según la configuración de cada paquete.
 
-Las validaciones integrales anteriores de Projects y Productions comprendieron 337 y 590 pruebas, respectivamente. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 1112 pruebas de la validación integral actual. La cantidad de pruebas no representa un porcentaje de cobertura. Las migraciones de Projects, Productions y ProductionDrafts están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
+Las validaciones integrales anteriores de Projects y Productions comprendieron 337 y 590 pruebas, respectivamente. Las 24 pruebas históricas de navegador de la POC no se incluyen en las 1112 pruebas de esa validación histórica. La cantidad de pruebas no representa un porcentaje de cobertura. Las migraciones de Projects, Productions y ProductionDrafts están aplicadas en desarrollo y pruebas. La POC permanece intacta respecto de v0.1.0.
 
 ### Prueba de concepto
 
@@ -471,7 +518,10 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Modelo común de composición multimedia.
   - [x] Persistencia de borradores y control de revisión.
   - [x] Biblioteca básica, importación, previsualización y gestión de recursos.
-  - [ ] Importación directa desde el editor y editor visual compartido.
+  - [x] Importación directa desde el editor y editor visual compartido inicial.
+  - [x] Edición de escenas, páginas, elementos visuales y capas.
+  - [x] Selección multimedia persistente y tipografías locales.
+  - [ ] Controles temporales y pistas multimedia.
   - [ ] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
   - [ ] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos.
@@ -495,6 +545,8 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. Desde esta ver
 - [Contratos compartidos y modelo de composición](packages/contracts/README.md)
 - [Migraciones de base de datos](database/migrations/README.md)
 - [Especificación de ingeniería de software](docs/software-engineering-specification.md)
+- [Product Backlog y control de alcance](docs/product-backlog.md)
+- [Bitácora de desarrollo y aprendizajes](docs/development-journal.md)
 - [Diagramas de ingeniería](docs/diagrams/README.md)
 - [Referencia visual del editor](docs/assets/kinetik-editor-reference.webp)
 - [Organización del editor](docs/diagrams/editor-layout.md)

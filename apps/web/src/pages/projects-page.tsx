@@ -1,3 +1,5 @@
+import { NotificationToast } from '@/components/ui/notification-toast';
+
 import { useEffect, useState } from 'react';
 import type { Project } from '@kinetik/contracts';
 
@@ -264,23 +266,16 @@ export function ProjectsPage({
         </div>
 
         {projects.isError ? (
-          <div className="workspace-panel space-y-3 rounded-xl border bg-card p-4">
-            <p role="alert" className="text-sm text-destructive">
-              No pudimos cargar tus proyectos.
-            </p>
-
-            <p className="text-sm text-muted-foreground">Volvé a intentarlo.</p>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={projects.isFetching}
-              onClick={() => void projects.refetch()}
-            >
-              Volver a intentar
-            </Button>
-          </div>
+          <NotificationToast
+            tone="error"
+            title="Proyectos no disponibles"
+            message="No pudimos cargar tus proyectos."
+            action={{
+              label: 'Volver a intentar',
+              disabled: projects.isFetching,
+              onClick: () => void projects.refetch()
+            }}
+          />
         ) : projects.isPending ? (
           <div className="workspace-panel rounded-xl border bg-card p-4">
             <p role="status" className="text-sm text-muted-foreground">

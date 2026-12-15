@@ -1,3 +1,5 @@
+import { NotificationProvider } from '@/components/ui/notification-toast';
+
 import {
   createProductionSchema,
   productionQuerySchema,
@@ -93,7 +95,9 @@ describe('ProductionsPage', () => {
   function renderPage() {
     return render(
       <QueryClientProvider client={queryClient}>
-        <ProductionsPage />
+        <NotificationProvider>
+          <ProductionsPage />
+        </NotificationProvider>
       </QueryClientProvider>
     );
   }
@@ -672,7 +676,9 @@ describe('ProductionsPage', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ProductionsPage onOpenEditor={onOpenEditor} />
+        <NotificationProvider>
+          <ProductionsPage onOpenEditor={onOpenEditor} />
+        </NotificationProvider>
       </QueryClientProvider>
     );
 
@@ -785,7 +791,9 @@ describe('ProductionsPage', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ProductionsPage onOpenEditor={onOpenEditor} />
+        <NotificationProvider>
+          <ProductionsPage onOpenEditor={onOpenEditor} />
+        </NotificationProvider>
       </QueryClientProvider>
     );
 
@@ -1541,6 +1549,18 @@ describe('ProductionsPage', () => {
     expect(
       await screen.findByText('No se pudieron cargar los contenidos.')
     ).toBeInTheDocument();
+
+    const notificationViewport = screen.getByRole('region', {
+      name: 'Notificaciones'
+    });
+
+    const errorNotification = within(notificationViewport).getByText(
+      'No se pudieron cargar los contenidos.'
+    );
+
+    expect(errorNotification).toBeInTheDocument();
+
+    expect(screen.getByRole('main')).not.toContainElement(errorNotification);
 
     controls.failList = false;
 

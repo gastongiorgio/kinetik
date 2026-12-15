@@ -1,0 +1,498 @@
+# Kinetik — Product Backlog
+
+| Concepto | Valor |
+| --- | --- |
+| Versión del documento | 1.1 |
+| Fecha de creación | 14/12/2026 |
+| Última actualización | 15/12/2026 |
+| Estado | Documento vivo |
+| Hito funcional activo | v0.2.0 |
+
+## 1. Propósito
+
+Registrar, evaluar y conservar propuestas de evolución de Kinetik
+sin comprometer automáticamente su implementación ni modificar
+el alcance del desarrollo en curso.
+
+El registro permite preservar ideas, decisiones, alternativas,
+dependencias y motivaciones, evitando que la necesidad de conservar
+una propuesta provoque su implementación prematura.
+
+Este documento complementa el roadmap, la especificación de
+ingeniería, las decisiones de arquitectura y las issues funcionales.
+No los sustituye ni modifica por sí mismo.
+
+## 2. Objetivo prioritario del producto
+
+Alcanzar una primera aplicación web que permita producir,
+editar, previsualizar, renderizar y exportar contenido multimedia
+real mediante un flujo de trabajo utilizable.
+
+Priorizar la validación mediante producciones reales antes de
+ampliar indiscriminadamente las capacidades creativas, técnicas
+o de automatización.
+
+La v0.2.0 constituye el primer hito de utilización efectiva.
+No esperar a completar todas las capacidades del MVP para
+comenzar a utilizar la aplicación.
+
+La calidad, mantenibilidad y evolución futura deben equilibrarse
+con el tiempo necesario para entregar valor funcional.
+
+## 3. Fuentes de planificación
+
+| Documento | Responsabilidad |
+| --- | --- |
+| README.md | Visión del producto y roadmap oficial |
+| software-engineering-specification.md | Requisitos, arquitectura y criterios de ingeniería |
+| development-status.md | Estado operativo y continuidad del desarrollo |
+| decisions/ | Decisiones de arquitectura y sus fundamentos |
+| GitHub Issues y Projects | Trabajo comprometido y seguimiento de ejecución |
+| product-backlog.md | Propuestas, evaluaciones y decisiones de evolución |
+
+El Product Backlog no constituye una autorización para iniciar
+el desarrollo de una funcionalidad.
+
+Cuando una propuesta ya esté contemplada en otra fuente,
+registrar únicamente su alcance adicional, refinamiento o
+decisión pendiente, conservando la referencia correspondiente.
+
+## 4. Política de actualización inmediata
+
+Actualizar este documento cuando:
+
+- Surja una nueva propuesta técnicamente plausible.
+- Se amplíe o refine una propuesta existente.
+- Cambie su prioridad, alcance o viabilidad.
+- Aparezcan nuevas dependencias o limitaciones.
+- Se apruebe o postergue su implementación.
+- Se decida sustituir o descartar una propuesta.
+- Se obtenga evidencia que modifique una evaluación anterior.
+
+La actualización se realizará en el momento de la decisión,
+independientemente de la unidad funcional o rama activa.
+
+Esta política constituye una excepción a la consolidación
+documental al cierre de las etapas de implementación.
+
+Registrar una propuesta no requiere abandonar la tarea actual,
+crear una rama funcional adicional ni implementar código.
+
+Las actualizaciones exclusivamente documentales no requieren
+ejecutar suites automatizadas de la aplicación.
+
+## 5. Control de alcance
+
+Antes de incorporar una funcionalidad no prevista, evaluar:
+
+1. Relación con el objetivo de la entrega actual.
+2. Utilidad para el flujo de producción real.
+3. Frecuencia del problema que resuelve.
+4. Consecuencias de implementarla o postergarla.
+5. Complejidad técnica y mantenimiento.
+6. Dependencias y posibles efectos sobre la arquitectura.
+7. Existencia de una alternativa más sencilla.
+8. Riesgo de retrasar funcionalidades prioritarias.
+9. Posibilidad de validarla mediante experiencia de uso.
+
+### 5.1 Clasificación
+
+| Clasificación | Interpretación |
+| --- | --- |
+| Dentro del alcance | Corresponde a la entrega comprometida |
+| Ampliación justificada | Resuelve una necesidad relevante no prevista inicialmente |
+| Riesgo de scope creep | Puede retrasar objetivos más importantes |
+| Fuera del alcance | Debe evaluarse para una entrega posterior |
+
+Las ampliaciones relevantes requieren una evaluación explícita
+de ventajas, desventajas, alternativas y consecuencias.
+
+No comenzar su implementación sin una decisión expresa.
+
+### 5.2 Principios
+
+- Priorizar entregas funcionales utilizables.
+- Evitar sobreingeniería y dependencias innecesarias.
+- No replicar indiscriminadamente otros editores.
+- Preferir mejoras justificadas por necesidades reales.
+- Mantener la posibilidad de evolución incremental.
+- No confundir viabilidad técnica con prioridad de producto.
+- Utilizar evidencia de uso para revisar las prioridades.
+- Preservar las decisiones descartadas y sus fundamentos.
+
+## 6. Estados de las propuestas
+
+| Estado | Descripción |
+| --- | --- |
+| Propuesta | Registrada, pendiente de evaluación |
+| En evaluación | Utilidad, alcance o viabilidad en análisis |
+| Aceptada | Considerada conveniente, sin compromiso de entrega |
+| Planificada | Incorporada expresamente al trabajo comprometido |
+| Postergada | Válida, pero no prioritaria en la etapa actual |
+| En desarrollo | Implementación iniciada |
+| Implementada | Implementación y aceptación verificadas |
+| Descartada | Rechazada con motivo documentado |
+| Sustituida | Reemplazada por una propuesta o decisión posterior |
+
+No reutilizar identificadores ni eliminar el historial de
+propuestas descartadas o sustituidas.
+
+Una versión sugerida no equivale a una versión comprometida.
+
+## 7. Estructura de las propuestas
+
+Cada propuesta tendrá un identificador estable PB-NNN.
+
+Registrar, según su complejidad:
+
+- Título y categoría.
+- Fecha de creación y última actualización.
+- Descripción y problema que resuelve.
+- Beneficios y limitaciones.
+- Viabilidad técnica.
+- Complejidad estimada.
+- Dependencias.
+- Prioridad y estado.
+- Versión sugerida o comprometida.
+- Referencias a requisitos, issues o decisiones existentes.
+- Historial de cambios y fundamentos.
+
+Las propuestas sencillas pueden documentarse mediante una fila
+en el registro consolidado.
+
+Las propuestas complejas tendrán una sección de detalle propia.
+
+Las estimaciones iniciales son cualitativas y podrán cambiar
+cuando exista evidencia técnica suficiente.
+
+## 8. Límite de alcance de la issue #16
+
+Rama: feature/scene-layer-editing.
+
+El alcance de cierre acordado comprende:
+
+- Completar la edición compartida de escenas, páginas y capas.
+- Consolidar las operaciones y controles visuales existentes.
+- Integrar la gestión multimedia del espacio de trabajo.
+- Incorporar una selección inicial de tipografías locales.
+- Proporcionar un selector tipográfico básico.
+- Corregir errores que comprometan el funcionamiento.
+- Ejecutar las validaciones correspondientes.
+- Consolidar la documentación, integrar y cerrar la issue.
+
+La gestión multimedia integrada se considera una ampliación
+justificada porque resuelve una limitación estructural del
+flujo de edición individual.
+
+La importación directa ya forma parte del roadmap de v0.2.0.
+
+No incorporar nuevas capacidades creativas avanzadas a esta
+rama sin una evaluación expresa de alcance.
+
+La siguiente prioridad funcional permanece vinculada a los
+controles temporales y pistas multimedia de la issue #17.
+
+## 9. Registro consolidado
+
+Todas las propuestas de la carga inicial se registran el
+14/12/2026.
+
+Las versiones sugeridas son orientativas y no modifican
+automáticamente el roadmap oficial.
+
+| ID | Propuesta | Categoría | Prioridad | Complejidad inicial | Versión sugerida | Estado |
+| --- | --- | --- | --- | --- | --- | --- |
+| PB-001 | Estilos predeterminados de texto | Editor | Media | Media | v0.4.0 | Postergada |
+| PB-002 | Selector tipográfico avanzado | Editor | Media | Media | Por definir | Postergada |
+| PB-003 | Importación de tipografías personalizadas | Editor | Media | Media | Por definir | Postergada |
+| PB-004 | Carpetas y colecciones multimedia | Recursos | Media | Media | v0.4.0 | Postergada |
+| PB-005 | Recursos favoritos | Recursos | Media | Baja | v0.4.0 | Postergada |
+| PB-006 | Etiquetas de recursos | Recursos | Media | Media | v0.4.0 | Postergada |
+| PB-007 | Papelera y restauración de archivos | Recursos | Media | Alta | v0.4.0 | Postergada |
+| PB-008 | Importación mediante arrastre de archivos externos | Recursos | Media | Media | Por definir | Postergada |
+| PB-009 | Ampliación del ámbito de recursos existentes | Recursos | Media | Media | v0.4.0 | Postergada |
+| PB-010 | Selección automática de recursos según el guion | Automatización | Por evaluar | Alta | Por definir | Propuesta |
+| PB-011 | Formas avanzadas y elementos 3D | Editor | Baja | Alta | v1.x+ | Postergada |
+| PB-012 | Comercialización de Kinetik | Producto | Por evaluar | Alta | Posterior al MVP | Propuesta |
+| PB-013 | Gestión multimedia integrada en el editor | Editor y recursos | Alta | Media | v0.2.0 | Implementada |
+| PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
+
+## 10. Detalle de propuestas
+
+### PB-001 — Estilos predeterminados de texto
+
+Proporcionar configuraciones reutilizables para títulos,
+subtítulos, cuerpo de texto, destacados y llamadas a la acción.
+
+Permitir personalización de tipografía, tamaño, color,
+alineación y apariencia.
+
+Evaluar su integración con estilos, perfiles creativos
+y plantillas contemplados en RF-20.
+
+Decisión: postergar. La inserción y edición básica de textos
+es suficiente para continuar el primer flujo funcional.
+
+### PB-002 — Selector tipográfico avanzado
+
+Ampliar el selector inicial con categorías, favoritos,
+tipografías recientes, filtros por características y
+previsualizaciones configurables.
+
+Depende del catálogo local y de la resolución consistente
+de fuentes entre editor y renderizado.
+
+Decisión: el selector básico con búsqueda y previsualización
+está implementado y validado localmente en la issue #16.
+
+Se incorporaron 30 familias modernas, 112 variantes y
+compatibilidad con nueve familias tradicionales.
+
+Las capacidades avanzadas permanecen postergadas.
+La fidelidad con el renderizador se comprobará posteriormente.
+
+### PB-003 — Importación de tipografías personalizadas
+
+Permitir incorporar archivos tipográficos compatibles,
+registrar sus metadatos y utilizarlos en composiciones.
+
+Evaluar formatos, validación, almacenamiento, licencias,
+seguridad y fidelidad del renderizado.
+
+Decisión: postergar hasta consolidar el catálogo de fuentes
+locales y verificar su utilización en las salidas definitivas.
+
+### PB-004 — Carpetas y colecciones multimedia
+
+Organizar recursos mediante agrupaciones personalizadas
+sin duplicar físicamente los archivos.
+
+Evaluar colecciones independientes de los ámbitos de
+disponibilidad y del espacio de trabajo de cada contenido.
+
+Decisión: evaluar durante la evolución de la biblioteca
+prevista para v0.4.0.
+
+### PB-005 — Recursos favoritos
+
+Permitir marcar recursos utilizados frecuentemente y
+acceder a ellos mediante filtros específicos.
+
+Decisión: postergar hasta contar con experiencia de uso
+y una biblioteca suficientemente amplia.
+
+### PB-006 — Etiquetas de recursos
+
+Permitir clasificar recursos mediante etiquetas y
+realizar búsquedas y filtros combinados.
+
+Considerar su utilización posterior en selección asistida
+y automatización de contenidos.
+
+Decisión: postergar para la biblioteca avanzada.
+
+### PB-007 — Papelera y restauración de archivos
+
+Separar la retirada recuperable de un recurso de su
+eliminación física definitiva.
+
+Conservar la identidad del archivo durante la recuperación.
+Evaluar integridad de referencias, políticas de retención,
+espacio de almacenamiento y eliminaciones pendientes.
+
+Referencia: mejora ya contemplada en la evolución de la
+biblioteca de la especificación de ingeniería.
+
+Decisión: no implementar en la issue #16.
+
+### PB-008 — Importación mediante arrastre de archivos externos
+
+Permitir arrastrar imágenes, videos y audios desde el
+explorador de archivos al editor o biblioteca.
+
+Reutilizar las validaciones, restricciones y operaciones
+de importación existentes.
+
+Decisión: priorizar inicialmente la importación mediante
+selector de archivos. Incorporar el arrastre posteriormente.
+
+### PB-009 — Ampliación del ámbito de recursos existentes
+
+Permitir que un recurso exclusivo de un contenido pueda
+pasar a estar disponible para el proyecto o globalmente.
+
+Evitar copias físicas innecesarias y preservar identidad,
+metadatos, licencias y referencias existentes.
+
+Evaluar las restricciones de cambio de ámbito y su efecto
+sobre otras producciones.
+
+Decisión: postergar hasta consolidar la gestión multimedia.
+
+### PB-010 — Selección automática de recursos según el guion
+
+Analizar un guion o contexto creativo para sugerir recursos
+existentes que resulten adecuados para una producción.
+
+Considerar metadatos, etiquetas, relevancia semántica,
+ámbitos permitidos, licencias y disponibilidad.
+
+Mantener revisión y sustitución manual de las sugerencias.
+
+La propuesta puede complementar las capacidades de
+composición automática y preparación de lotes previstas
+en el roadmap.
+
+Decisión: investigar posteriormente. No es una dependencia
+del primer flujo individual de producción.
+
+### PB-011 — Formas avanzadas y elementos 3D
+
+Ampliar las herramientas visuales con geometrías complejas,
+elementos tridimensionales, partículas y transformaciones
+avanzadas cuando exista una necesidad creativa justificada.
+
+Evaluar rendimiento, representación común y compatibilidad
+con el motor de renderizado.
+
+Referencia: evolución avanzada ya contemplada en la
+especificación de ingeniería.
+
+Decisión: conservar las formas básicas en la etapa actual.
+No incorporar motores 3D como dependencia del MVP.
+
+### PB-012 — Comercialización de Kinetik
+
+Evaluar la posibilidad de distribuir o comercializar
+la aplicación después de validar su utilidad real.
+
+Analizar demanda, costos, mantenimiento, seguridad,
+licencias, distribución y sostenibilidad económica.
+
+No incorporar suscripciones, facturación, planes comerciales
+ni infraestructura SaaS como requisito del MVP local.
+
+Referencia: evolución futura contemplada en la
+especificación de ingeniería.
+
+Decisión: reconsiderar cuando exista evidencia suficiente
+de utilización, calidad y productividad.
+
+### PB-013 — Gestión multimedia integrada en el editor
+
+Separar tres conceptos independientes:
+
+- Biblioteca: archivos multimedia disponibles.
+- Espacio de trabajo: recursos seleccionados para un contenido.
+- Composición: referencias utilizadas por escenas, páginas,
+  capas y pistas.
+
+El espacio de trabajo debe permitir seleccionar recursos
+sin incorporar automáticamente todos los archivos accesibles.
+
+Proporcionar acceso directo a la biblioteca mediante un
+panel superpuesto, con búsqueda, filtros y selección múltiple.
+
+Permitir importar archivos sin abandonar el editor,
+seleccionando su ámbito de disponibilidad:
+
+- Exclusivo del contenido.
+- Proyecto actual.
+- Global.
+
+La importación desde el editor incorpora el recurso al
+espacio de trabajo, pero no automáticamente a la composición.
+
+La importación desde la biblioteca principal no incorpora
+automáticamente recursos a espacios de trabajo existentes.
+
+Eliminar del panel significa retirar una asociación del
+espacio de trabajo, sin eliminar archivos ni capas.
+
+La eliminación física permanece exclusivamente en la
+biblioteca principal, con confirmación de impacto.
+
+Persistir la selección por contenido sin duplicar archivos
+multimedia y sin depender exclusivamente del navegador.
+
+Preservar los recursos utilizados por composiciones existentes
+al modificar el espacio de trabajo.
+
+No incorporar secciones de recursos ocultos, contadores
+de ocultación ni gestión de papelera en el editor.
+
+La implementación debe reutilizar los componentes, contratos
+y servicios existentes cuando resulte adecuado.
+
+El modelo se implementó mediante `production_resources`,
+con contratos compartidos y endpoints de consulta,
+incorporación y retirada.
+
+La interfaz mantiene las tres responsabilidades independientes
+y permite recuperar incorporaciones fallidas sin repetir
+la transferencia del archivo.
+
+Decisión: ampliación justificada y aprobada para v0.2.0.
+Limitar su implementación a las operaciones necesarias
+para el flujo individual de edición multimedia.
+
+Referencias: RF-15, RF-16, RF-18, RF-30 y ADR-22.
+
+Resultado al 15/12/2026: implementada y validada localmente.
+
+Evidencia: commits `12ffe0d`, `d562ea2` y `078c65c`.
+Integración en main pendiente.
+
+### PB-014 — Miniaturas reales de escenas, páginas y videos
+
+Actualmente las imágenes muestran miniaturas, los videos
+utilizan iconos y las tarjetas de escenas y páginas
+representan principalmente el fondo.
+
+Incorporar miniaturas que permitan distinguir composiciones
+y un fotograma representativo de cada video.
+
+Evaluar generación, actualización, caché, reutilización
+de mecanismos existentes y rendimiento.
+
+Decisión: no ampliar la issue #16. Evaluar posteriormente
+su coordinación con la issue #19, previsualización y fidelidad.
+
+La versión sugerida no constituye un compromiso definitivo.
+
+Las formas de onda de audio son una capacidad diferenciada
+que deberá evaluarse junto con los controles temporales.
+
+## 11. Plantilla para nuevas propuestas
+
+### PB-NNN — Título
+
+- Fecha de creación:
+- Última actualización:
+- Categoría:
+- Estado:
+- Prioridad:
+- Complejidad estimada:
+- Viabilidad técnica:
+- Versión sugerida:
+- Dependencias:
+- Referencias:
+
+#### Descripción
+
+#### Problema que resuelve
+
+#### Beneficios y limitaciones
+
+#### Evaluación de alcance
+
+#### Decisión
+
+#### Historial de decisiones
+
+## 12. Historial del documento
+
+| Fecha | Versión | Cambios |
+| --- | --- | --- |
+| 14/12/2026 | 1.0 | Creación del registro inicial, política de actualización inmediata, control de alcance, delimitación de la issue #16 y registro de propuestas PB-001 a PB-013. |
+| 15/12/2026 | 1.1 | PB-013 implementada localmente; selector básico completado sin adelantar PB-002 ni PB-003; PB-014 registrada y postergada. |

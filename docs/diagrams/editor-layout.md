@@ -38,11 +38,11 @@ El contrato compartido de composición ya representa el lienzo, las transformaci
 
 Las coordenadas se expresan en píxeles del lienzo real y los tiempos en milisegundos enteros, independientemente del viewport. La modalidad del documento determina si corresponde presentar páginas estáticas o una organización temporal.
 
-La biblioteca multimedia y la estructura inicial del editor están implementadas. El lienzo permite configurar dimensiones y fondo, ajustar el zoom y seleccionar elementos existentes. El inspector muestra propiedades contextuales y permite modificar las propiedades del lienzo actualmente soportadas.
+La biblioteca multimedia, la selección persistente de recursos y la edición visual están implementadas. El lienzo permite insertar, seleccionar y transformar elementos compatibles, editar textos y ajustar fondo, dimensiones y zoom. Las herramientas flotantes y las propiedades bajo demanda acompañan la selección.
 
 La integración de borradores, el guardado manual, la protección de cambios y la recuperación de conflictos están implementados.
 
-El panel inferior permite seleccionar páginas, escenas y elementos existentes, y conserva una altura configurable. Todavía no constituye una línea de tiempo audiovisual operativa.
+El panel inferior permite crear, duplicar, eliminar y reordenar escenas y páginas, y conserva una altura configurable. El panel de capas permite selección, orden, duplicación, visibilidad, bloqueo, opacidad y eliminación contextual. Todavía no existe una línea de tiempo audiovisual operativa.
 
 ### Distribución actual
 
@@ -54,12 +54,13 @@ flowchart TB
 
     subgraph WORK["Área principal del editor"]
         direction LR
-        LEFT["Recursos: búsqueda y filtros"]
+        LEFT["Recursos seleccionados, biblioteca e importación"]
         CENTER["Lienzo proporcional y zoom"]
-        RIGHT["Propiedades contextuales"]
+        RIGHT["Capas y propiedades bajo demanda"]
     end
 
-    STRUCTURE["Panel inferior redimensionable: páginas, escenas y elementos"]
+    STRUCTURE["Panel inferior redimensionable: páginas y escenas"]
+    TOOLS["Herramientas flotantes: inserción, estilos y tipografía"]
 
     NAV --- TOP
     TOP --> BAR
@@ -67,13 +68,14 @@ flowchart TB
     LEFT --- CENTER
     CENTER --- RIGHT
     CENTER --- STRUCTURE
+    TOOLS -.-> CENTER
 ```
 
 La navegación mantiene su preferencia de expansión y la posición de sus iconos. Las preferencias visuales no modifican el documento multimedia.
 
 ### Evolución prevista
 
-La edición directa de elementos, la creación y organización de escenas y páginas, las transformaciones, la reproducción sincronizada y los controles temporales se incorporarán conforme a las issues correspondientes.
+La edición directa, las transformaciones y las operaciones estructurales están implementadas en la issue #16. La reproducción sincronizada, los controles temporales, las miniaturas, las zonas seguras operativas y la fidelidad de render se abordarán conforme a las issues siguientes.
 
 La línea de tiempo evolucionará hacia pistas horizontales diferenciadas de imágenes, textos, títulos, subtítulos, formas, videos, narración, audios, efectos sonoros y música. Las transiciones se podrán gestionar desde la separación entre escenas cuando se implemente esa capacidad.
 

@@ -6,6 +6,11 @@ import { Test } from '@nestjs/testing';
 import {
   productionDraftSchema,
   type CompositionDocument,
+  type CompositionImageElement,
+  type CompositionImageResource,
+  type CompositionShapeElement,
+  type CompositionVideoElement,
+  type CompositionVideoResource,
   type StaticCompositionDocument,
   type TemporalCompositionDocument
 } from '@kinetik/contracts';
@@ -312,6 +317,239 @@ describe('ProductionDraftsController (e2e)', () => {
           .expect(200);
 
         expect(finalResponse.body).toEqual(updated);
+      }
+    );
+
+    it.each([reel, carousel, staticStory, animatedStory])(
+      'persists advanced layer properties and ordering in $contentType $mode mode',
+      async (template) => {
+        const composition = structuredClone(template);
+
+        const imageResource: CompositionImageResource = {
+          id: randomUUID(),
+          assetFileId: randomUUID(),
+          name: 'Imagen compartida',
+          mediaType: 'IMAGE',
+          checksum: 'ab'.repeat(32)
+        };
+
+        const originalImage: CompositionImageElement = {
+          id: randomUUID(),
+          name: 'Imagen original',
+          type: 'IMAGE',
+          transform: {
+            x: 100,
+            y: 200,
+            width: 400,
+            height: 300,
+            rotation: 15
+          },
+          opacity: 0.75,
+          visible: true,
+          properties: {
+            resourceId: imageResource.id,
+            fit: 'COVER'
+          }
+        };
+
+        const copiedImage: CompositionImageElement = {
+          ...structuredClone(originalImage),
+          id: randomUUID(),
+          name: 'Imagen original (copia)',
+          transform: {
+            ...originalImage.transform,
+            x: 120,
+            y: 220
+          },
+          locked: true
+        };
+
+        const shape: CompositionShapeElement = {
+          id: randomUUID(),
+          name: 'Forma oculta',
+          type: 'SHAPE',
+          transform: {
+            x: -50,
+            y: 300,
+            width: 250,
+            height: 150,
+            rotation: 45
+          },
+          opacity: 0.5,
+          visible: false,
+          properties: {
+            shape: 'RECTANGLE',
+            fillColor: '#336699',
+            stroke: {
+              color: '#FFFFFF',
+              width: 2
+            },
+            cornerRadius: 12
+          }
+        };
+
+        composition.resources.push(imageResource);
+
+        if (composition.mode === 'STATIC') {
+          composition.pages[0].layers = [
+            { element: originalImage },
+            { element: copiedImage },
+            { element: shape }
+          ];
+        } else {
+          const videoResource: CompositionVideoResource = {
+            id: randomUUID(),
+            assetFileId: randomUUID(),
+            name: 'Video de prueba',
+            mediaType: 'VIDEO',
+            checksum: 'cd'.repeat(32),
+            durationMs: 10000
+          };
+
+          const video: CompositionVideoElement = {
+            id: randomUUID(),
+            name: 'Video',
+            type: 'VIDEO',
+            transform: {
+              x: 200,
+              y: 300,
+              width: 500,
+              height: 800,
+              rotation: 10
+            },
+            opacity: 1,
+            visible: true,
+            locked: true,
+            properties: {
+              resourceId: videoResource.id,
+              fit: 'CONTAIN',
+              sourceStartMs: 1000,
+              audioGain: 0
+            }
+          };
+
+          composition.resources.push(videoResource);
+
+          composition.scenes[0].layers = [
+            {
+              element: originalImage,
+              startMs: 0,
+              durationMs: 5000
+            },
+            {
+              element: copiedImage,
+              startMs: 0,
+              durationMs: 5000
+            },
+            {
+              element: shape,
+              startMs: 500,
+              durationMs: 2000
+            },
+            {
+              element: video,
+              startMs: 1000,
+              durationMs: 3000
+            }
+          ];
+        }
+
+        const production = await createProduction(composition);
+
+        // Guardar por primera vez.
+
+        const created = await createDraft(production.id, composition);
+
+        expect(created.composition).toEqual(composition);
+        expect(created.revision).toBe(1);
+
+        const retrieved = await request(app.getHttpServer())
+          .get(draftPath(production.id))
+          .expect(200);
+
+        expect(productionDraftSchema.parse(retrieved.body)).toEqual(created);
+
+        // Modificar el orden y quitar la imagen original.
+        // La copia debe conservar su referencia multimedia.
+
+        const updatedComposition = structuredClone(composition);
+
+        if (updatedComposition.mode === 'STATIC') {
+          updatedComposition.pages[0].layers =
+            updatedComposition.pages[0].layers
+              .filter((layer) => layer.element.id !== originalImage.id)
+              .reverse();
+        } else {
+          updatedComposition.scenes[0].layers =
+            updatedComposition.scenes[0].layers
+              .filter((layer) => layer.element.id !== originalImage.id)
+              .reverse();
+        }
+
+        const response = await request(app.getHttpServer())
+          .put(draftPath(production.id))
+          .send({
+            composition: updatedComposition,
+            expectedRevision: 1
+          })
+          .expect(200);
+
+        const updated = productionDraftSchema.parse(response.body);
+
+        expect(updated.revision).toBe(2);
+
+        expect(updated.composition).toEqual(updatedComposition);
+
+        expect(updated.composition.resources).toEqual(composition.resources);
+
+        // Leer directamente desde PostgreSQL.
+
+        const stored = await dataSource
+          .getRepository(ProductionDraftEntity)
+          .findOneBy({
+            productionId: production.id
+          });
+
+        expect(stored?.composition).toEqual(updatedComposition);
+
+        expect(stored?.revision).toBe(2);
+
+        // Recuperar nuevamente mediante la API.
+
+        const restoredResponse = await request(app.getHttpServer())
+          .get(draftPath(production.id))
+          .expect(200);
+
+        const restored = productionDraftSchema.parse(restoredResponse.body);
+
+        expect(restored).toEqual(updated);
+
+        const restoredLayers =
+          restored.composition.mode === 'STATIC'
+            ? restored.composition.pages[0].layers
+            : restored.composition.scenes[0].layers;
+
+        const restoredCopy = restoredLayers.find(
+          (layer) => layer.element.id === copiedImage.id
+        )?.element;
+
+        const restoredShape = restoredLayers.find(
+          (layer) => layer.element.id === shape.id
+        )?.element;
+
+        expect(restoredCopy).toEqual(copiedImage);
+        expect(restoredShape).toEqual(shape);
+
+        expect(restoredCopy?.locked).toBe(true);
+        expect(restoredShape?.visible).toBe(false);
+
+        // Los elementos antiguos conservan la compatibilidad.
+
+        expect(restoredShape?.locked).toBeUndefined();
+
+        expect(
+          restoredLayers.some((layer) => layer.element.id === originalImage.id)
+        ).toBe(false);
       }
     );
 

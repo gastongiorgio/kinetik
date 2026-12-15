@@ -1,3 +1,5 @@
+import { NotificationToast } from '@/components/ui/notification-toast';
+
 import { useEffect, useRef, useState } from 'react';
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 
@@ -12,6 +14,7 @@ import { Plus, Ellipsis, Images } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 import { useProjects } from '@/features/projects/hooks/use-projects';
+import { useProductions } from '@/features/productions/hooks/use-productions';
 import {
   resourceKeys,
   useMediaAssets
@@ -120,6 +123,7 @@ export function ResourcesPage() {
   }
 
   const [projectId, setProjectId] = useState('');
+  const [productionId, setProductionId] = useState('');
   const [mediaType, setMediaType] = useState<MediaType | ''>('');
 
   const [search, setSearch] = useState('');
@@ -139,8 +143,27 @@ export function ResourcesPage() {
       ? ''
       : projectId;
 
+  const productions = useProductions(
+    {
+      projectId: effectiveProjectId || undefined
+    },
+    Boolean(effectiveProjectId)
+  );
+
+  const effectiveProductionId =
+    effectiveProjectId &&
+    productions.isSuccess &&
+    productions.data.some(
+      (production) =>
+        production.id === productionId &&
+        production.projectId === effectiveProjectId
+    )
+      ? productionId
+      : '';
+
   const resources = useMediaAssets({
     projectId: effectiveProjectId || undefined,
+    productionId: effectiveProductionId || undefined,
     mediaType: mediaType || undefined,
     search: search.trim() || undefined
   });
@@ -156,6 +179,9 @@ export function ResourcesPage() {
       return;
     }
     setProjectId(asset.scope.type === 'GLOBAL' ? '' : asset.scope.projectId);
+    setProductionId(
+      asset.scope.type === 'PRODUCTION' ? asset.scope.productionId : ''
+    );
     setMediaType('');
     setSearch('');
     setSelectedId(asset.id);
@@ -202,27 +228,17 @@ export function ResourcesPage() {
       </header>
 
       {projects.isError ? (
-        <section className="workspace-panel flex shrink-0 flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
-          <div className="flex-1 space-y-1">
-            <p role="alert" className="text-xs text-destructive">
-              No se pudieron cargar los proyectos.
-            </p>
-
-            <p className="text-xs text-muted-foreground">
-              La biblioteca global continúa disponible.
-            </p>
-          </div>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={projects.isFetching}
-            onClick={() => void projects.refetch()}
-          >
-            Reintentar proyectos
-          </Button>
-        </section>
+        <NotificationToast
+          tone="error"
+          title="Proyectos no disponibles"
+          message="No se pudieron cargar los proyectos."
+          description="Recuperá la información de los proyectos para acceder a sus recursos."
+          action={{
+            label: 'Reintentar proyectos',
+            disabled: projects.isFetching,
+            onClick: () => void projects.refetch()
+          }}
+        />
       ) : projects.isPending ? (
         <p role="status" className="text-xs text-muted-foreground">
           Cargando proyectos...
@@ -328,6 +344,8 @@ export function ResourcesPage() {
             projects={availableProjects}
             projectsAvailable={projectsAvailable}
             projectId={effectiveProjectId}
+            productionId={effectiveProductionId}
+            productions={productions}
             mediaType={mediaType}
             search={search}
             selectedId={selectedId}
@@ -336,6 +354,13 @@ export function ResourcesPage() {
               if (isSelectionLocked()) return;
 
               setProjectId(id);
+              setProductionId('');
+              setSelectedId(null);
+            }}
+            onProductionChange={(id) => {
+              if (isSelectionLocked()) return;
+
+              setProductionId(id);
               setSelectedId(null);
             }}
             onMediaTypeChange={setMediaType}

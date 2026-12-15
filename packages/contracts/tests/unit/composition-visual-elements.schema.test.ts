@@ -216,6 +216,38 @@ describe('compositionVisualElementSchema', () => {
     });
   });
 
+  describe('layer locking', () => {
+    it.each([textElement, imageElement, rectangleElement, ellipseElement])(
+      'preserves the locked state of $type elements',
+      (element) => {
+        const locked = {
+          ...element,
+          locked: true
+        };
+
+        const restored: unknown = JSON.parse(JSON.stringify(locked));
+
+        expect(compositionVisualElementSchema.parse(restored)).toEqual(locked);
+      }
+    );
+
+    it('preserves compatibility with elements without a lock property', () => {
+      const parsed = compositionVisualElementSchema.parse(textElement);
+
+      expect(parsed).toEqual(textElement);
+      expect(parsed.locked).toBeUndefined();
+    });
+
+    it.each(['true', 1, null])('rejects invalid lock values: %s', (locked) => {
+      expect(
+        compositionVisualElementSchema.safeParse({
+          ...textElement,
+          locked
+        }).success
+      ).toBe(false);
+    });
+  });
+
   describe('shared element properties', () => {
     it.each([-0.01, 1.01, Number.NaN, Number.POSITIVE_INFINITY, '1'])(
       'rejects invalid opacity %s',

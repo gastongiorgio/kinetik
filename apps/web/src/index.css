@@ -2,6 +2,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@import './features/productions/editor/fonts/editor-fonts.css';
 @import './components/layout/workspace-layout.css';
 
 @custom-variant dark (&:is(.dark *));
@@ -358,6 +359,12 @@
 
 .workspace-preview {
   box-shadow: var(--preview-shadow);
+}
+
+.kinetik-editor-scroll,
+.kinetik-editor-horizontal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
 }
 
 /* ==================================================

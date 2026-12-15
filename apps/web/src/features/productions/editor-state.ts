@@ -1,5 +1,8 @@
 import {
   compositionDocumentSchema,
+  mediaAssetSchema,
+  type CompositionResourceReference,
+  type MediaAsset,
   productionDraftRevisionSchema,
   productionDraftSchema,
   type CompositionDocument,
@@ -9,6 +12,26 @@ import {
   type ProductionDraft,
   type ProductionDraftRevision
 } from '@kinetik/contracts';
+
+import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
+
+import { getElementDragPosition } from './editor/editor-element-drag';
+
+import {
+  applyElementUpdate,
+  type ElementUpdate
+} from './editor-element-update';
+
+import {
+  canInsertMediaAsset,
+  createMediaInsertion,
+  type MediaInsertionPoint
+} from './create-media-insertion';
+
+import {
+  createInitialElement,
+  type InitialElementKind
+} from './create-initial-element';
 
 export interface EditorState {
   productionId: string;
@@ -22,6 +45,65 @@ export interface EditorState {
 export type EditorContainer = CompositionPage | CompositionScene;
 
 export type EditorAction =
+  | {
+      type: 'duplicate-layer';
+      containerId: string;
+      elementId: string;
+      newElementId: string;
+    }
+  | {
+      type: 'delete-layer';
+      containerId: string;
+      elementId: string;
+    }
+  | {
+      type: 'move-layer';
+      containerId: string;
+      elementId: string;
+      targetElementId: string;
+    }
+  | {
+      type: 'update-element';
+      containerId: string;
+      elementId: string;
+      changes: ElementUpdate;
+    }
+  | {
+      type: 'add-media-element';
+      asset: MediaAsset;
+      projectId: string;
+      elementId: string;
+      resourceId: string;
+      point?: MediaInsertionPoint;
+    }
+  | {
+      type: 'add-element';
+      elementId: string;
+      kind: InitialElementKind;
+      textSize?: {
+        width: number;
+        height: number;
+      };
+    }
+  | {
+      type: 'add-container';
+      containerId: string;
+    }
+  | {
+      type: 'duplicate-container';
+      containerId: string;
+      newContainerId: string;
+      newElementIds: string[];
+    }
+  | {
+      type: 'delete-container';
+      containerId: string;
+    }
+  | {
+      type: 'move-container';
+      containerId: string;
+      targetContainerId: string;
+    }
   | {
       type: 'replace-composition';
       composition: CompositionDocument;
@@ -66,6 +148,171 @@ function getContainers(
   return composition.mode === 'STATIC' ? composition.pages : composition.scenes;
 }
 
+export function canAddContainer(composition: CompositionDocument): boolean {
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const totalDurationMs = composition.scenes.reduce(
+    (total, scene) => total + scene.durationMs,
+    0
+  );
+
+  return Number.isSafeInteger(totalDurationMs + DEFAULT_SCENE_DURATION_MS);
+}
+
+export function canDuplicateContainer(
+  composition: CompositionDocument,
+  containerId: string
+): boolean {
+  const containers = getContainers(composition);
+
+  const index = containers.findIndex((container) =>
+    sameId(container.id, containerId)
+  );
+
+  if (index === -1) {
+    return false;
+  }
+
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const durationMs = composition.scenes[index].durationMs;
+
+  const totalDurationMs = composition.scenes.reduce(
+    (total, scene) => total + scene.durationMs,
+    0
+  );
+
+  if (!Number.isSafeInteger(totalDurationMs + durationMs)) {
+    return false;
+  }
+
+  const insertionTimeMs = composition.scenes
+    .slice(0, index + 1)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  return !composition.tracks.some((track) =>
+    track.items.some((item) => item.startMs + item.durationMs > insertionTimeMs)
+  );
+}
+
+export function canDeleteContainer(
+  composition: CompositionDocument,
+  containerId: string
+): boolean {
+  const containers = getContainers(composition);
+
+  if (containers.length <= 1) {
+    return false;
+  }
+
+  const index = containers.findIndex((container) =>
+    sameId(container.id, containerId)
+  );
+
+  if (index === -1) {
+    return false;
+  }
+
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const deletionStartMs = composition.scenes
+    .slice(0, index)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  return !composition.tracks.some((track) =>
+    track.items.some((item) => item.startMs + item.durationMs > deletionStartMs)
+  );
+}
+
+export function canMoveContainer(
+  composition: CompositionDocument,
+  containerId: string,
+  targetContainerId: string
+): boolean {
+  const containers = getContainers(composition);
+
+  const fromIndex = containers.findIndex((container) =>
+    sameId(container.id, containerId)
+  );
+
+  const toIndex = containers.findIndex((container) =>
+    sameId(container.id, targetContainerId)
+  );
+
+  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
+    return false;
+  }
+
+  if (composition.mode === 'STATIC') {
+    return true;
+  }
+
+  const firstIndex = Math.min(fromIndex, toIndex);
+  const lastIndex = Math.max(fromIndex, toIndex);
+
+  const affectedStartMs = composition.scenes
+    .slice(0, firstIndex)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  const affectedEndMs = composition.scenes
+    .slice(0, lastIndex + 1)
+    .reduce((total, scene) => total + scene.durationMs, 0);
+
+  return !composition.tracks.some((track) =>
+    track.items.some(
+      (item) =>
+        item.startMs < affectedEndMs &&
+        item.startMs + item.durationMs > affectedStartMs
+    )
+  );
+}
+
+function moveItem<T>(
+  containers: readonly T[],
+  fromIndex: number,
+  toIndex: number
+): T[] {
+  const reordered = [...containers];
+
+  const moved = reordered[fromIndex];
+
+  reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, moved);
+
+  return reordered;
+}
+
+export function getContainerPositionLabel(
+  mode: CompositionDocument['mode'],
+  index: number
+): string {
+  const prefix = mode === 'STATIC' ? 'Página' : 'Escena';
+
+  return `${prefix} ${index + 1}`;
+}
+
+function getNextContainerName(composition: CompositionDocument): string {
+  const containers = getContainers(composition);
+
+  const prefix = composition.mode === 'STATIC' ? 'Página' : 'Escena';
+
+  const names = new Set(containers.map((container) => container.name));
+
+  let index = containers.length + 1;
+
+  while (names.has(`${prefix} ${index}`)) {
+    index += 1;
+  }
+
+  return `${prefix} ${index}`;
+}
+
 function ensureCompatibleComposition(
   current: CompositionDocument,
   next: CompositionDocument
@@ -73,6 +320,57 @@ function ensureCompatibleComposition(
   if (current.contentType !== next.contentType || current.mode !== next.mode) {
     throw new Error('The composition must preserve its content type and mode');
   }
+}
+
+const DUPLICATE_ELEMENT_OFFSET = 20;
+
+function getDuplicateElementName(
+  originalName: string,
+  existingNames: readonly string[]
+): string {
+  const names = new Set(existingNames);
+
+  let index = 1;
+
+  while (true) {
+    const suffix = index === 1 ? ' (copia)' : ` (copia ${index})`;
+
+    const prefix = originalName.slice(0, 120 - suffix.length).trimEnd();
+
+    const candidate = `${prefix}${suffix}`;
+
+    if (!names.has(candidate)) {
+      return candidate;
+    }
+
+    index += 1;
+  }
+}
+
+function duplicateLayer<T extends { element: CompositionTemporalElement }>(
+  layers: readonly T[],
+  index: number,
+  newElementId: string,
+  name: string,
+  position: { x: number; y: number }
+): T[] {
+  // Crear una copia profunda para evitar compartir propiedades
+  // mutables entre el elemento original y el duplicado.
+
+  const copy = structuredClone(layers[index]);
+
+  copy.element.id = newElementId;
+  copy.element.name = name;
+
+  copy.element.transform = {
+    ...copy.element.transform,
+    ...position
+  };
+
+  // Las capas se almacenan de atras hacia adelante.
+  // Insertar la copia inmediatamente delante de la original.
+
+  return [...layers.slice(0, index + 1), copy, ...layers.slice(index + 1)];
 }
 
 function reconcileSelection(
@@ -173,11 +471,629 @@ export function getSelectedElement(
   );
 }
 
+function appendElement(
+  state: EditorState,
+  element: CompositionTemporalElement,
+  resources: CompositionResourceReference[] = state.composition.resources,
+  maxDurationMs: number | null = null
+): EditorState {
+  const current = state.composition;
+  const activeContainer = getActiveContainer(state);
+
+  if (current.mode === 'STATIC' && element.type === 'VIDEO') {
+    return state;
+  }
+
+  const result = compositionDocumentSchema.safeParse(
+    current.mode === 'STATIC'
+      ? {
+          ...current,
+          resources,
+          pages: current.pages.map((page) =>
+            sameId(page.id, activeContainer.id)
+              ? {
+                  ...page,
+                  layers: [...page.layers, { element }]
+                }
+              : page
+          )
+        }
+      : {
+          ...current,
+          resources,
+          scenes: current.scenes.map((scene) =>
+            sameId(scene.id, activeContainer.id)
+              ? {
+                  ...scene,
+                  layers: [
+                    ...scene.layers,
+                    {
+                      element,
+                      startMs: 0,
+                      durationMs: Math.min(
+                        scene.durationMs,
+                        maxDurationMs ?? scene.durationMs
+                      )
+                    }
+                  ]
+                }
+              : scene
+          )
+        }
+  );
+
+  if (!result.success) {
+    return state;
+  }
+
+  return reconcileSelection(
+    {
+      ...state,
+      selectedElementId: element.id
+    },
+    result.data
+  );
+}
+
 export function editorReducer(
   state: EditorState,
   action: EditorAction
 ): EditorState {
   switch (action.type) {
+    case 'duplicate-layer': {
+      const current = state.composition;
+
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const sourceIndex = activeContainer.layers.findIndex((layer) =>
+        sameId(layer.element.id, action.elementId)
+      );
+
+      const source = activeContainer.layers[sourceIndex];
+
+      if (!source || source.element.locked) {
+        return state;
+      }
+
+      const element = source.element;
+
+      const name = getDuplicateElementName(
+        element.name,
+        activeContainer.layers.map((layer) => layer.element.name)
+      );
+
+      const ellipse =
+        element.type === 'SHAPE' && element.properties.shape === 'ELLIPSE';
+
+      const position = getElementDragPosition(
+        element.transform,
+        current.canvas,
+        {
+          x: DUPLICATE_ELEMENT_OFFSET,
+          y: DUPLICATE_ELEMENT_OFFSET
+        },
+        ellipse
+      );
+
+      if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: duplicateLayer(
+                        page.layers,
+                        sourceIndex,
+                        action.newElementId,
+                        name,
+                        position
+                      )
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: duplicateLayer(
+                        scene.layers,
+                        sourceIndex,
+                        action.newElementId,
+                        name,
+                        position
+                      )
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          selectedElementId: action.newElementId
+        },
+        result.data
+      );
+    }
+
+    case 'delete-layer': {
+      const current = state.composition;
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const element = activeContainer.layers.find((layer) =>
+        sameId(layer.element.id, action.elementId)
+      )?.element;
+
+      if (!element || element.locked) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: page.layers.filter(
+                        (layer) => !sameId(layer.element.id, element.id)
+                      )
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: scene.layers.filter(
+                        (layer) => !sameId(layer.element.id, element.id)
+                      )
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
+    case 'move-layer': {
+      const current = state.composition;
+
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const fromIndex = activeContainer.layers.findIndex((layer) =>
+        sameId(layer.element.id, action.elementId)
+      );
+
+      const toIndex = activeContainer.layers.findIndex((layer) =>
+        sameId(layer.element.id, action.targetElementId)
+      );
+
+      if (
+        fromIndex === -1 ||
+        toIndex === -1 ||
+        fromIndex === toIndex ||
+        activeContainer.layers[fromIndex].element.locked
+      ) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: moveItem(page.layers, fromIndex, toIndex)
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: moveItem(scene.layers, fromIndex, toIndex)
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
+    case 'update-element': {
+      const current = state.composition;
+      const activeContainer = getActiveContainer(state);
+
+      if (!sameId(activeContainer.id, action.containerId)) {
+        return state;
+      }
+
+      const element = activeContainer.layers.find((layer) =>
+        sameId(layer.element.id, action.elementId)
+      )?.element;
+
+      if (!element) {
+        return state;
+      }
+
+      const updatedElement = applyElementUpdate(element, action.changes);
+
+      if (!updatedElement) {
+        return state;
+      }
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.map((page) =>
+                sameId(page.id, activeContainer.id)
+                  ? {
+                      ...page,
+                      layers: page.layers.map((layer) =>
+                        sameId(layer.element.id, element.id)
+                          ? {
+                              ...layer,
+                              element: updatedElement
+                            }
+                          : layer
+                      )
+                    }
+                  : page
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.map((scene) =>
+                sameId(scene.id, activeContainer.id)
+                  ? {
+                      ...scene,
+                      layers: scene.layers.map((layer) =>
+                        sameId(layer.element.id, element.id)
+                          ? {
+                              ...layer,
+                              element: updatedElement
+                            }
+                          : layer
+                      )
+                    }
+                  : scene
+              )
+            }
+      );
+
+      if (!result.success || sameComposition(current, result.data)) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
+    case 'add-element': {
+      const activeContainer = getActiveContainer(state);
+
+      const element = createInitialElement(
+        state.composition.canvas,
+        action.kind,
+        action.elementId,
+        activeContainer.layers.map((layer) => layer.element.name)
+      );
+
+      if (element.type === 'TEXT' && action.textSize) {
+        const { width, height } = action.textSize;
+
+        return appendElement(state, {
+          ...element,
+          transform: {
+            ...element.transform,
+            width,
+            height,
+            x: (state.composition.canvas.width - width) / 2,
+            y: (state.composition.canvas.height - height) / 2
+          }
+        });
+      }
+
+      return appendElement(state, element);
+    }
+
+    case 'add-media-element': {
+      const asset = mediaAssetSchema.safeParse(action.asset);
+
+      if (
+        !asset.success ||
+        !canInsertMediaAsset(
+          asset.data,
+          state.composition.mode,
+          action.projectId,
+          state.productionId
+        )
+      ) {
+        return state;
+      }
+
+      const activeContainer = getActiveContainer(state);
+
+      const insertion = createMediaInsertion(
+        state.composition,
+        asset.data,
+        action.elementId,
+        action.resourceId,
+        activeContainer.layers.map((layer) => layer.element.name),
+        action.point
+      );
+
+      if (!insertion) {
+        return state;
+      }
+
+      return appendElement(
+        state,
+        insertion.element,
+        insertion.resources,
+        insertion.maxDurationMs
+      );
+    }
+
+    case 'add-container': {
+      if (!canAddContainer(state.composition)) {
+        return state;
+      }
+
+      const current = state.composition;
+
+      const container = {
+        id: action.containerId,
+        name: getNextContainerName(current),
+        layers: []
+      };
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: [...current.pages, container]
+            }
+          : {
+              ...current,
+              scenes: [
+                ...current.scenes,
+                {
+                  ...container,
+                  durationMs: DEFAULT_SCENE_DURATION_MS
+                }
+              ]
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          activeContainerId: action.containerId,
+          selectedElementId: null
+        },
+        result.data
+      );
+    }
+
+    case 'duplicate-container': {
+      const current = state.composition;
+
+      if (!canDuplicateContainer(current, action.containerId)) {
+        return state;
+      }
+
+      const containers = getContainers(current);
+
+      const index = containers.findIndex((container) =>
+        sameId(container.id, action.containerId)
+      );
+
+      const source = containers[index];
+
+      if (!source || source.layers.length !== action.newElementIds.length) {
+        return state;
+      }
+
+      const name = getNextContainerName(current);
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: [
+                ...current.pages.slice(0, index + 1),
+                {
+                  ...current.pages[index],
+                  id: action.newContainerId,
+                  name,
+                  layers: current.pages[index].layers.map(
+                    (layer, layerIndex) => ({
+                      ...layer,
+                      element: {
+                        ...layer.element,
+                        id: action.newElementIds[layerIndex]
+                      }
+                    })
+                  )
+                },
+                ...current.pages.slice(index + 1)
+              ]
+            }
+          : {
+              ...current,
+              scenes: [
+                ...current.scenes.slice(0, index + 1),
+                {
+                  ...current.scenes[index],
+                  id: action.newContainerId,
+                  name,
+                  layers: current.scenes[index].layers.map(
+                    (layer, layerIndex) => ({
+                      ...layer,
+                      element: {
+                        ...layer.element,
+                        id: action.newElementIds[layerIndex]
+                      }
+                    })
+                  )
+                },
+                ...current.scenes.slice(index + 1)
+              ]
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(
+        {
+          ...state,
+          activeContainerId: action.newContainerId,
+          selectedElementId: null
+        },
+        result.data
+      );
+    }
+
+    case 'delete-container': {
+      const current = state.composition;
+
+      if (!canDeleteContainer(current, action.containerId)) {
+        return state;
+      }
+
+      const index = getContainers(current).findIndex((container) =>
+        sameId(container.id, action.containerId)
+      );
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: current.pages.filter(
+                (page) => !sameId(page.id, action.containerId)
+              )
+            }
+          : {
+              ...current,
+              scenes: current.scenes.filter(
+                (scene) => !sameId(scene.id, action.containerId)
+              )
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      if (!sameId(state.activeContainerId, action.containerId)) {
+        return reconcileSelection(state, result.data);
+      }
+
+      const remaining = getContainers(result.data);
+
+      const nextContainer = remaining[Math.min(index, remaining.length - 1)];
+
+      return reconcileSelection(
+        {
+          ...state,
+          activeContainerId: nextContainer.id,
+          selectedElementId: null
+        },
+        result.data
+      );
+    }
+
+    case 'move-container': {
+      const current = state.composition;
+
+      if (
+        !canMoveContainer(current, action.containerId, action.targetContainerId)
+      ) {
+        return state;
+      }
+
+      const containers = getContainers(current);
+
+      const fromIndex = containers.findIndex((container) =>
+        sameId(container.id, action.containerId)
+      );
+
+      const toIndex = containers.findIndex((container) =>
+        sameId(container.id, action.targetContainerId)
+      );
+
+      const result = compositionDocumentSchema.safeParse(
+        current.mode === 'STATIC'
+          ? {
+              ...current,
+              pages: moveItem(current.pages, fromIndex, toIndex)
+            }
+          : {
+              ...current,
+              scenes: moveItem(current.scenes, fromIndex, toIndex)
+            }
+      );
+
+      if (!result.success) {
+        return state;
+      }
+
+      return reconcileSelection(state, result.data);
+    }
+
     case 'replace-composition': {
       const composition = compositionDocumentSchema.parse(action.composition);
 

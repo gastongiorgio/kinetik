@@ -92,6 +92,18 @@ Los contratos HTTP no exponen las rutas físicas ni las claves privadas de almac
 
 Las referencias de CompositionDocument utilizan la identidad del archivo (`assetFileId`), diferenciada de la identidad lógica del recurso y del identificador interno de la referencia en la composición.
 
+### Selección multimedia por producción
+
+El archivo `resources/production-resource.schema.ts` incorpora los contratos de selección del espacio de trabajo.
+
+La incorporación recibe un objeto estricto `{ assetIds: UUID[] }` con al menos un UUID.
+
+La respuesta contiene `{ assetIds: UUID[] }` y admite una selección vacía.
+
+La compatibilidad de ámbitos, disponibilidad, restricciones de escritura e integridad se comprueban en el backend.
+
+Esta selección no forma parte del documento de composición ni de su revisión.
+
 ## Modelo común de composición
 
 `CompositionDocument` representa el contenido editable de una producción, independientemente de su persistencia, interfaz y motor de renderizado.
@@ -349,7 +361,7 @@ Actualmente se admite únicamente `schemaVersion: 1`. Las futuras incompatibilid
 
 La issue #9 incorpora el contrato compartido de composición con 522 pruebas automatizadas.
 
-La issue #11 integra el modelo de composición con la persistencia de borradores en el backend e incorpora 64 pruebas adicionales de contratos. La integración con un editor visual operativo permanece pendiente.
+La issue #11 integra el modelo de composición con la persistencia de borradores en el backend e incorpora 64 pruebas adicionales de contratos. La issue #15 integra el editor inicial; la issue #16 completa operaciones de edición visual, amplía validaciones e incorpora contratos de selección multimedia.
 
 Permanecen pendientes las capacidades de edición avanzada, transiciones, keyframes, interpolación, mezcla real de audio, estilos de resaltado de subtítulos, perfiles reutilizables, previsualización y renderizado.
 
@@ -392,6 +404,14 @@ pnpm git:check:poc
 La validación local del commit `a767cb5` aprobó las 651 pruebas de contratos compartidos. Como referencia histórica, la validación integral del commit `4402a17` aprobó 1112 pruebas del monorepositorio.
 
 La validación local de la issue #14, registrada en el commit `e28939d`, aprobó 864 pruebas de contratos compartidos, con 213 casos adicionales correspondientes a Resources.
+
+### Validación de la issue #16
+
+El procedimiento `validate:contracts` finalizó correctamente el 15/12/2026 sobre `53bb688`.
+
+El inventario acumulado es de 890 pruebas, incluidas 18 nuevas de selección multimedia.
+
+El extracto final disponible no contiene el resumen individual de Contracts.
 
 La cantidad de pruebas no representa una medición porcentual de cobertura.
 

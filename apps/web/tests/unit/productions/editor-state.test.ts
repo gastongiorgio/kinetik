@@ -314,6 +314,1070 @@ describe('Production editor state', () => {
     });
   });
 
+  describe('adding elements', () => {
+    const newElementId = '550e8400-e29b-41d4-a716-446655440097';
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'adds supported elements to the active container and selects them %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-container',
+            containerId: secondContainerId
+          }
+        );
+
+        for (const kind of ['TEXT', 'RECTANGLE', 'ELLIPSE'] as const) {
+          const next = editorReducer(state, {
+            type: 'add-element',
+            elementId: newElementId,
+            kind
+          });
+
+          const active = getActiveContainer(next);
+          const layer = active.layers[active.layers.length - 1];
+          const element = layer.element;
+
+          expect(active.id).toBe(secondContainerId);
+          expect(active.layers).toHaveLength(2);
+          expect(active.layers[0].element).toEqual(secondElement);
+
+          expect(element.id).toBe(newElementId);
+          expect(element.type).toBe(kind === 'TEXT' ? 'TEXT' : 'SHAPE');
+
+          if (element.type === 'SHAPE') {
+            expect(element.properties.shape).toBe(kind);
+          }
+
+          if (element.type === 'TEXT') {
+            expect(element.properties.text).toBe('Escribí tu texto');
+          }
+
+          expect(element.visible).toBe(true);
+          expect(element.opacity).toBe(1);
+          expect(element.transform.rotation).toBe(0);
+
+          expect(element.transform.x + element.transform.width / 2).toBeCloseTo(
+            composition.canvas.width / 2
+          );
+
+          expect(
+            element.transform.y + element.transform.height / 2
+          ).toBeCloseTo(composition.canvas.height / 2);
+
+          if ('startMs' in layer && 'durationMs' in active) {
+            expect(layer.startMs).toBe(0);
+            expect(layer.durationMs).toBe(active.durationMs);
+          } else {
+            expect(layer).not.toHaveProperty('startMs');
+            expect(layer).not.toHaveProperty('durationMs');
+          }
+
+          const nextContainers =
+            next.composition.mode === 'STATIC'
+              ? next.composition.pages
+              : next.composition.scenes;
+
+          const originalContainers =
+            composition.mode === 'STATIC'
+              ? composition.pages
+              : composition.scenes;
+
+          expect(nextContainers[0]).toEqual(originalContainers[0]);
+          expect(getSelectedElement(next)).toEqual(element);
+          expect(next.savedComposition).toEqual(composition);
+          expect(next.revision).toBe(1);
+          expect(hasUnsavedChanges(next)).toBe(true);
+          expect(state.composition).toEqual(composition);
+        }
+      }
+    );
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'rejects invalid or duplicated composition identifiers %#',
+      (createComposition) => {
+        const state = createEditorState(productionId, createComposition(), 1);
+
+        for (const elementId of [
+          'invalid-id',
+          firstContainerId,
+          secondContainerId,
+          firstElementId,
+          secondElementId.toUpperCase()
+        ]) {
+          expect(
+            editorReducer(state, {
+              type: 'add-element',
+              elementId,
+              kind: 'TEXT'
+            })
+          ).toBe(state);
+        }
+      }
+    );
+
+    it('generates independent elements and sequential names', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const first = editorReducer(state, {
+        type: 'add-element',
+        elementId: newElementId,
+        kind: 'TEXT'
+      });
+
+      const second = editorReducer(first, {
+        type: 'add-element',
+        elementId: '550e8400-e29b-41d4-a716-446655440098',
+        kind: 'TEXT'
+      });
+
+      expect(getSelectedElement(first)?.name).toBe('Texto 1');
+      expect(getSelectedElement(second)?.name).toBe('Texto 2');
+      expect(getActiveContainer(first).layers).toHaveLength(2);
+      expect(getActiveContainer(second).layers).toHaveLength(3);
+    });
+
+    it.each(['TEXT', 'RECTANGLE', 'ELLIPSE'] as const)(
+      'uses a contrasting initial color on a dark canvas for %s',
+      (kind) => {
+        const composition = createStaticComposition();
+
+        const state = createEditorState(productionId, {
+          ...composition,
+          canvas: {
+            ...composition.canvas,
+            backgroundColor: '#000000'
+          }
+        });
+
+        const next = editorReducer(state, {
+          type: 'add-element',
+          elementId: newElementId,
+          kind
+        });
+
+        const element = getSelectedElement(next);
+
+        expect(element).not.toBeNull();
+
+        if (kind === 'TEXT') {
+          expect(element?.properties).toMatchObject({
+            color: '#FFFFFF'
+          });
+        } else {
+          expect(element?.properties).toMatchObject({
+            fillColor: '#FFFFFF'
+          });
+        }
+      }
+    );
+
+    it('preserves added elements when confirming a draft save', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const changed = editorReducer(state, {
+        type: 'add-element',
+        elementId: newElementId,
+        kind: 'TEXT'
+      });
+
+      const saved = editorReducer(changed, {
+        type: 'confirm-save',
+        draft: createDraft(changed.composition, 2),
+        expectedRevision: 1,
+        submittedComposition: changed.composition
+      });
+
+      expect(saved.revision).toBe(2);
+      expect(saved.savedComposition).toEqual(changed.composition);
+      expect(saved.selectedElementId).toBe(newElementId);
+      expect(hasUnsavedChanges(saved)).toBe(false);
+    });
+  });
+
+  describe('adding containers', () => {
+    const newContainerId = '550e8400-e29b-41d4-a716-446655440099';
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'adds an empty container and selects it without modifying the saved document %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'add-container',
+          containerId: newContainerId
+        });
+
+        const active = getActiveContainer(changed);
+
+        expect(active.id).toBe(newContainerId);
+        expect(active.layers).toEqual([]);
+        expect(changed.selectedElementId).toBeNull();
+        expect(changed.revision).toBe(1);
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        if (changed.composition.mode === 'STATIC') {
+          expect(changed.composition.pages).toHaveLength(3);
+          expect(active).toEqual({
+            id: newContainerId,
+            name: 'Página 3',
+            layers: []
+          });
+        } else {
+          expect(changed.composition.scenes).toHaveLength(3);
+          expect(active).toEqual({
+            id: newContainerId,
+            name: 'Escena 3',
+            durationMs: 5000,
+            layers: []
+          });
+        }
+      }
+    );
+
+    it.each([firstContainerId, firstElementId, 'invalid-id'])(
+      'rejects invalid or conflicting identifiers: %s',
+      (id) => {
+        const state = createEditorState(
+          productionId,
+          createStaticComposition(),
+          1
+        );
+
+        expect(
+          editorReducer(state, {
+            type: 'add-container',
+            containerId: id
+          })
+        ).toBe(state);
+      }
+    );
+
+    it('prevents exceeding the safe total temporal duration', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          scenes: [
+            {
+              id: firstContainerId,
+              name: 'Escena 1',
+              durationMs: Number.MAX_SAFE_INTEGER,
+              layers: []
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'add-container',
+          containerId: newContainerId
+        })
+      ).toBe(state);
+    });
+  });
+
+  describe('duplicating containers', () => {
+    const copyId = '550e8400-e29b-41d4-a716-446655440091';
+    const copyElementId = '550e8400-e29b-41d4-a716-446655440092';
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'duplicates a container independently and preserves the saved document %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: copyId,
+          newElementIds: [copyElementId]
+        });
+
+        const source = getActiveContainer(state);
+        const copy = getActiveContainer(changed);
+
+        expect(copy.id).toBe(copyId);
+        expect(copy.name).toBe(
+          composition.mode === 'STATIC' ? 'Página 3' : 'Escena 3'
+        );
+
+        expect(copy.layers).toEqual(
+          source.layers.map((layer) => ({
+            ...layer,
+            element: {
+              ...layer.element,
+              id: copyElementId
+            }
+          }))
+        );
+
+        expect(copy.layers[0].element).not.toBe(source.layers[0].element);
+
+        expect(copy.layers[0].element.transform).not.toBe(
+          source.layers[0].element.transform
+        );
+
+        expect(changed.selectedElementId).toBeNull();
+        expect(changed.revision).toBe(1);
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(changed.composition.resources).toEqual(composition.resources);
+
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        const containers =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages
+            : changed.composition.scenes;
+
+        expect(containers.map((container) => container.id)).toEqual([
+          firstContainerId,
+          copyId,
+          secondContainerId
+        ]);
+
+        if ('durationMs' in source && 'durationMs' in copy) {
+          expect(copy.durationMs).toBe(source.durationMs);
+        }
+      }
+    );
+
+    it('assigns a different name to repeated copies', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      const first = editorReducer(state, {
+        type: 'duplicate-container',
+        containerId: firstContainerId,
+        newContainerId: copyId,
+        newElementIds: [copyElementId]
+      });
+
+      const second = editorReducer(first, {
+        type: 'duplicate-container',
+        containerId: firstContainerId,
+        newContainerId: '550e8400-e29b-41d4-a716-446655440093',
+        newElementIds: ['550e8400-e29b-41d4-a716-446655440094']
+      });
+
+      expect(getActiveContainer(second).name).toBe('Página 4');
+    });
+
+    it.each([{ ids: [] }, { ids: [firstElementId] }, { ids: ['invalid-id'] }])(
+      'rejects invalid or conflicting element identifiers %#',
+      ({ ids }) => {
+        const state = createEditorState(
+          productionId,
+          createStaticComposition(),
+          1
+        );
+
+        expect(
+          editorReducer(state, {
+            type: 'duplicate-container',
+            containerId: firstContainerId,
+            newContainerId: copyId,
+            newElementIds: ids
+          })
+        ).toBe(state);
+      }
+    );
+
+    it('rejects a conflicting container identifier', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: secondContainerId,
+          newElementIds: [copyElementId]
+        })
+      ).toBe(state);
+    });
+
+    it('rejects an unknown source container', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: copyId,
+          newContainerId: copyId,
+          newElementIds: [copyElementId]
+        })
+      ).toBe(state);
+    });
+
+    it('preserves global track timing when inserting a copy', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          tracks: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440095',
+              name: 'Superposición',
+              type: 'OVERLAY',
+              enabled: true,
+              items: [
+                {
+                  element: {
+                    ...firstElement,
+                    id: '550e8400-e29b-41d4-a716-446655440096'
+                  },
+                  startMs: 5000,
+                  durationMs: 5000
+                }
+              ]
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: copyId,
+          newElementIds: [copyElementId]
+        })
+      ).toBe(state);
+
+      const changed = editorReducer(state, {
+        type: 'duplicate-container',
+        containerId: secondContainerId,
+        newContainerId: copyId,
+        newElementIds: [copyElementId]
+      });
+
+      expect(getActiveContainer(changed).id).toBe(copyId);
+
+      if (
+        changed.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal composition');
+      }
+
+      expect(changed.composition.tracks).toEqual(state.composition.tracks);
+    });
+
+    it('rejects a copy that exceeds the safe temporal duration', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          scenes: [
+            {
+              id: firstContainerId,
+              name: 'Escena 1',
+              durationMs: Number.MAX_SAFE_INTEGER,
+              layers: []
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'duplicate-container',
+          containerId: firstContainerId,
+          newContainerId: copyId,
+          newElementIds: []
+        })
+      ).toBe(state);
+    });
+  });
+
+  describe('deleting containers', () => {
+    it.each([createStaticComposition, createTemporalComposition])(
+      'deletes the active container and selects the next one %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'delete-container',
+          containerId: firstContainerId
+        });
+
+        expect(getActiveContainer(changed).id).toBe(secondContainerId);
+
+        expect(changed.selectedElementId).toBeNull();
+
+        const containers =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages
+            : changed.composition.scenes;
+
+        expect(containers).toHaveLength(1);
+        expect(changed.revision).toBe(1);
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(hasUnsavedChanges(changed)).toBe(true);
+      }
+    );
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'preserves selection when deleting an inactive container %#',
+      (createComposition) => {
+        const state = editorReducer(
+          createEditorState(productionId, createComposition(), 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'delete-container',
+          containerId: secondContainerId
+        });
+
+        expect(changed.activeContainerId).toBe(firstContainerId);
+        expect(changed.selectedElementId).toBe(firstElementId);
+        expect(getSelectedElement(changed)).toEqual(firstElement);
+        expect(hasUnsavedChanges(changed)).toBe(true);
+      }
+    );
+
+    it.each([createStaticComposition, createTemporalComposition])(
+      'does not allow deleting the last remaining container %#',
+      (createComposition) => {
+        const state = createEditorState(productionId, createComposition(), 1);
+
+        const changed = editorReducer(state, {
+          type: 'delete-container',
+          containerId: secondContainerId
+        });
+
+        expect(
+          editorReducer(changed, {
+            type: 'delete-container',
+            containerId: firstContainerId
+          })
+        ).toBe(changed);
+      }
+    );
+
+    it('selects the previous container when deleting the last active container', () => {
+      const state = editorReducer(
+        createEditorState(productionId, createStaticComposition(), 1),
+        {
+          type: 'select-container',
+          containerId: secondContainerId
+        }
+      );
+
+      const changed = editorReducer(state, {
+        type: 'delete-container',
+        containerId: secondContainerId
+      });
+
+      expect(changed.activeContainerId).toBe(firstContainerId);
+      expect(changed.selectedElementId).toBeNull();
+    });
+
+    it('ignores an unknown container identifier', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'delete-container',
+          containerId: 'unknown'
+        })
+      ).toBe(state);
+    });
+
+    it('protects global tracks from temporal displacement', () => {
+      const composition = createTemporalComposition();
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          tracks: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440097',
+              name: 'Superposición',
+              type: 'OVERLAY',
+              enabled: true,
+              items: [
+                {
+                  element: {
+                    ...firstElement,
+                    id: '550e8400-e29b-41d4-a716-446655440098'
+                  },
+                  startMs: 0,
+                  durationMs: 5000
+                }
+              ]
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'delete-container',
+          containerId: firstContainerId
+        })
+      ).toBe(state);
+
+      const changed = editorReducer(state, {
+        type: 'delete-container',
+        containerId: secondContainerId
+      });
+
+      if (
+        changed.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal composition');
+      }
+
+      expect(changed.composition.scenes).toHaveLength(1);
+
+      expect(changed.composition.tracks).toEqual(state.composition.tracks);
+    });
+
+    it('preserves resources when their containing page is deleted', () => {
+      const composition = createStaticComposition();
+
+      const resourceId = '550e8400-e29b-41d4-a716-446655440081';
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          resources: [
+            {
+              id: resourceId,
+              assetFileId: '550e8400-e29b-41d4-a716-446655440082',
+              name: 'Imagen de prueba',
+              checksum: 'a'.repeat(64),
+              mediaType: 'IMAGE'
+            }
+          ],
+          pages: [
+            {
+              ...composition.pages[0],
+              layers: [
+                {
+                  element: {
+                    id: firstElementId,
+                    name: 'Imagen',
+                    type: 'IMAGE',
+                    transform: firstElement.transform,
+                    opacity: 1,
+                    visible: true,
+                    properties: {
+                      resourceId,
+                      fit: 'CONTAIN'
+                    }
+                  }
+                }
+              ]
+            },
+            composition.pages[1]
+          ]
+        },
+        1
+      );
+
+      const changed = editorReducer(state, {
+        type: 'delete-container',
+        containerId: firstContainerId
+      });
+
+      expect(changed).not.toBe(state);
+
+      expect(changed.composition.resources).toEqual(
+        state.composition.resources
+      );
+    });
+  });
+
+  describe('moving layers', () => {
+    it.each(['STATIC', 'TEMPORAL'] as const)(
+      'reorders layers without losing their contents in %s compositions',
+      (mode) => {
+        const extraElement = {
+          ...structuredClone(secondElement),
+          id: '550e8400-e29b-41d4-a716-446655440099',
+          visible: false
+        };
+
+        const composition =
+          mode === 'STATIC'
+            ? createStaticComposition()
+            : createTemporalComposition();
+
+        if (composition.mode === 'STATIC') {
+          composition.pages[0].layers.push({
+            element: extraElement
+          });
+        } else {
+          composition.scenes[0].layers.push({
+            element: extraElement,
+            startMs: 500,
+            durationMs: 1000
+          });
+        }
+
+        const original = structuredClone(composition);
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const originalLayers = getActiveContainer(state).layers;
+
+        const changed = editorReducer(state, {
+          type: 'move-layer',
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: extraElement.id
+        });
+
+        expect(getActiveContainer(changed).layers).toEqual([
+          originalLayers[1],
+          originalLayers[0]
+        ]);
+
+        expect(changed.selectedElementId).toBe(firstElementId);
+        expect(changed.activeContainerId).toBe(firstContainerId);
+        expect(changed.revision).toBe(1);
+
+        expect(getSelectedElement(changed)).toEqual(firstElement);
+
+        expect(changed.composition.resources).toEqual(original.resources);
+
+        expect(state.composition).toEqual(original);
+        expect(changed.savedComposition).toEqual(original);
+
+        const otherContainer =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages[1]
+            : changed.composition.scenes[1];
+
+        const originalOtherContainer =
+          original.mode === 'STATIC' ? original.pages[1] : original.scenes[1];
+
+        expect(otherContainer).toEqual(originalOtherContainer);
+
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        const restored = editorReducer(changed, {
+          type: 'move-layer',
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: extraElement.id
+        });
+
+        expect(restored.composition).toEqual(original);
+        expect(hasUnsavedChanges(restored)).toBe(false);
+      }
+    );
+
+    it('rejects missing elements unchanged destinations and inactive containers', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      for (const action of [
+        {
+          containerId: firstContainerId,
+          elementId: 'unknown',
+          targetElementId: firstElementId
+        },
+        {
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: 'unknown'
+        },
+        {
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: firstElementId
+        },
+        {
+          containerId: firstContainerId,
+          elementId: firstElementId,
+          targetElementId: secondElementId
+        },
+        {
+          containerId: secondContainerId,
+          elementId: firstElementId,
+          targetElementId: secondElementId
+        }
+      ]) {
+        expect(
+          editorReducer(state, {
+            type: 'move-layer',
+            ...action
+          })
+        ).toBe(state);
+      }
+
+      expect(hasUnsavedChanges(state)).toBe(false);
+    });
+  });
+
+  describe('moving containers', () => {
+    it.each([createStaticComposition, createTemporalComposition])(
+      'reorders containers while preserving their contents %#',
+      (createComposition) => {
+        const composition = createComposition();
+
+        const state = editorReducer(
+          createEditorState(productionId, composition, 1),
+          {
+            type: 'select-element',
+            elementId: firstElementId
+          }
+        );
+
+        const changed = editorReducer(state, {
+          type: 'move-container',
+          containerId: firstContainerId,
+          targetContainerId: secondContainerId
+        });
+
+        const original =
+          composition.mode === 'STATIC'
+            ? composition.pages
+            : composition.scenes;
+
+        const reordered =
+          changed.composition.mode === 'STATIC'
+            ? changed.composition.pages
+            : changed.composition.scenes;
+
+        expect(reordered).toEqual([original[1], original[0]]);
+
+        expect(changed.activeContainerId).toBe(firstContainerId);
+        expect(changed.selectedElementId).toBe(firstElementId);
+        expect(getSelectedElement(changed)).toEqual(firstElement);
+
+        expect(changed.composition.resources).toEqual(composition.resources);
+
+        expect(changed.savedComposition).toEqual(composition);
+        expect(state.composition).toEqual(composition);
+        expect(changed.revision).toBe(1);
+        expect(hasUnsavedChanges(changed)).toBe(true);
+
+        const restored = editorReducer(changed, {
+          type: 'move-container',
+          containerId: firstContainerId,
+          targetContainerId: secondContainerId
+        });
+
+        expect(restored.composition).toEqual(composition);
+        expect(hasUnsavedChanges(restored)).toBe(false);
+      }
+    );
+
+    it('ignores invalid and unchanged destinations', () => {
+      const state = createEditorState(
+        productionId,
+        createStaticComposition(),
+        1
+      );
+
+      for (const [source, target] of [
+        ['unknown', secondContainerId],
+        [firstContainerId, 'unknown'],
+        [firstContainerId, firstContainerId]
+      ]) {
+        expect(
+          editorReducer(state, {
+            type: 'move-container',
+            containerId: source,
+            targetContainerId: target
+          })
+        ).toBe(state);
+      }
+    });
+
+    it('moves a container across multiple positions', () => {
+      const composition = createStaticComposition();
+
+      const thirdId = '550e8400-e29b-41d4-a716-446655440099';
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          pages: [
+            ...composition.pages,
+            {
+              id: thirdId,
+              name: 'Página 3',
+              layers: []
+            }
+          ]
+        },
+        1
+      );
+
+      const changed = editorReducer(state, {
+        type: 'move-container',
+        containerId: firstContainerId,
+        targetContainerId: thirdId
+      });
+
+      if (changed.composition.mode !== 'STATIC') {
+        throw new Error('Expected static composition');
+      }
+
+      expect(changed.composition.pages.map((page) => page.id)).toEqual([
+        secondContainerId,
+        thirdId,
+        firstContainerId
+      ]);
+    });
+
+    it('protects overlapping global tracks and permits unaffected moves', () => {
+      const composition = createTemporalComposition();
+
+      const thirdId = '550e8400-e29b-41d4-a716-446655440099';
+
+      const state = createEditorState(
+        productionId,
+        {
+          ...composition,
+          scenes: [
+            ...composition.scenes,
+            {
+              id: thirdId,
+              name: 'Escena 3',
+              durationMs: 5000,
+              layers: []
+            }
+          ],
+          tracks: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440097',
+              name: 'Superposición',
+              type: 'OVERLAY',
+              enabled: true,
+              items: [
+                {
+                  element: {
+                    ...firstElement,
+                    id: '550e8400-e29b-41d4-a716-446655440098'
+                  },
+                  startMs: 0,
+                  durationMs: 5000
+                }
+              ]
+            }
+          ]
+        },
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'move-container',
+          containerId: firstContainerId,
+          targetContainerId: secondContainerId
+        })
+      ).toBe(state);
+
+      const changed = editorReducer(state, {
+        type: 'move-container',
+        containerId: secondContainerId,
+        targetContainerId: thirdId
+      });
+
+      if (
+        changed.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal composition');
+      }
+
+      expect(changed.composition.scenes.map((scene) => scene.id)).toEqual([
+        firstContainerId,
+        thirdId,
+        secondContainerId
+      ]);
+
+      expect(changed.composition.tracks).toEqual(state.composition.tracks);
+    });
+  });
+
   describe('composition changes', () => {
     it('detects pending changes without modifying the saved document', () => {
       const state = createEditorState(

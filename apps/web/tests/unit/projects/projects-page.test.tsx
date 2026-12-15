@@ -1,3 +1,5 @@
+import { NotificationProvider } from '@/components/ui/notification-toast';
+
 import type { Project } from '@kinetik/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -33,7 +35,9 @@ describe('ProjectsPage', () => {
   function renderPage() {
     return render(
       <QueryClientProvider client={queryClient}>
-        <ProjectsPage onOpenProductions={vi.fn()} />
+        <NotificationProvider>
+          <ProjectsPage onOpenProductions={vi.fn()} />
+        </NotificationProvider>
       </QueryClientProvider>
     );
   }
@@ -309,7 +313,9 @@ describe('ProjectsPage', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ProjectsPage onOpenProductions={onOpenProductions} />
+        <NotificationProvider>
+          <ProjectsPage onOpenProductions={onOpenProductions} />
+        </NotificationProvider>
       </QueryClientProvider>
     );
 
@@ -439,6 +445,18 @@ describe('ProjectsPage', () => {
     expect(
       await screen.findByText('No pudimos cargar tus proyectos.')
     ).toBeInTheDocument();
+
+    const notificationViewport = screen.getByRole('region', {
+      name: 'Notificaciones'
+    });
+
+    const errorNotification = within(notificationViewport).getByText(
+      'No pudimos cargar tus proyectos.'
+    );
+
+    expect(errorNotification).toBeInTheDocument();
+
+    expect(screen.getByRole('main')).not.toContainElement(errorNotification);
 
     await user.click(
       screen.getByRole('button', {

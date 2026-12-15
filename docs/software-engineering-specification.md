@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.13 — seguimiento de implementación | Editor visual compartido inicial, rediseño de workspaces, guardado y continuidad documental; desarrollo de v0.2.0 en curso | 10 de diciembre de 2026 |
+| 1.14 — seguimiento de implementación | Edición de escenas, páginas y capas, manipulación directa, integración multimedia persistente y tipografías locales; issue #16 validada localmente | 15 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La rama `feature/visual-editor` incorpora la estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces. Su integración en main permanece pendiente de las validaciones de cierre y del Pull Request. La manipulación directa de elementos, la edición temporal, la reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. Su implementación funcional está validada localmente sobre el commit `53bb688`, pendiente de Pull Request e integración en main. La edición temporal avanzada, la reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -43,6 +43,8 @@ Edición 1.11 | 09/12/2026 | Implementación de Resources mediante contratos com
 Edición 1.12 | 09/12/2026 | Ampliación de la visión de Inicio como centro de operaciones de contenido digital. Dashboard modular y personalizable, continuidad de trabajo, calendario editorial, distribución multiplataforma, métricas internas y externas, análisis comercial, alertas y asistencia estratégica opcional. Incorporación progresiva de RF-47–55, RN-51–59, RNF-20–21, HU-41–47, CP-052–060, EP-26–29 y ADR-26–28. Se conserva la prioridad del editor visual y del primer flujo completo de producción. Resources queda integrado mediante PR #26, commit 28d5cc9, con CI aprobado en main.
 
 Edición 1.13 | 10/12/2026 | Seguimiento de la issue #15: editor visual compartido inicial, integración de borradores, guardado manual, recuperación de conflictos, rediseño de workspaces, navegación plegable y 420 pruebas web aprobadas. Se incorpora documentación de continuidad y se precisa la evolución de la línea de tiempo multipista. Se conservan los requisitos, identificadores, decisiones de arquitectura y roadmap aprobados.
+
+Edición 1.14 | 15/12/2026 | Seguimiento de la issue #16: operaciones sobre escenas y páginas, incorporación de elementos visuales, propiedades y estilos, manipulación directa, gestión avanzada de capas, persistencia, biblioteca contextual, selección multimedia independiente y catálogo tipográfico local. Se registra la validación integral de aplicación, el inventario acumulado de 2282 pruebas y las limitaciones pendientes. Se preservan los requisitos, identificadores y roadmap aprobados.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -584,7 +586,7 @@ El diagrama utiliza cardinalidades entidad–relación para representar las asoc
 
 ### Estado del esquema físico
 
-Las tablas funcionales `projects`, `productions` y `production_drafts` están implementadas.
+Las tablas funcionales `projects`, `productions`, `production_drafts`, `media_assets`, `asset_files` y `production_resources` están implementadas.
 
 Productions contiene los campos `id`, `project_id`, `name`, `content_type`, `created_at` y `updated_at`. El proyecto asociado es obligatorio y la clave foránea utiliza `ON DELETE RESTRICT`.
 
@@ -597,6 +599,12 @@ ProductionDraft contiene `production_id`, `composition`, `revision`, `created_at
 La migración `1796772900000-CreateProductionDrafts.js` incorpora almacenamiento JSONB, restricciones de revisión positiva, documento JSON de tipo objeto y coherencia de fechas. La aplicación valida el contrato de composición y la compatibilidad con el tipo de producción.
 
 La creación es explícita. Las actualizaciones reemplazan el documento completo, incrementan su revisión y condicionan la escritura a la revisión esperada mediante una operación atómica de PostgreSQL. Las solicitudes incompatibles no sobrescriben el borrador.
+
+ProductionResources representa la selección persistente de recursos de cada espacio de trabajo. La tabla `production_resources` utiliza una clave primaria compuesta por `production_id` y `asset_id`, registra `added_at` y conserva integridad referencial mediante claves foráneas con ON DELETE CASCADE.
+
+La migración `1797252000000-CreateProductionResources.js` incorpora esta relación e inicializa las selecciones de borradores existentes a partir de referencias compatibles a recursos disponibles. Los contenidos nuevos comienzan con una selección vacía.
+
+La selección multimedia es independiente de las referencias utilizadas en el documento de composición. Retirar una asociación del espacio de trabajo no elimina el archivo, no modifica el borrador y no incrementa su revisión.
 
 Los restantes campos y entidades del modelo conceptual se incorporarán por unidad funcional. Consultar la [documentación de migraciones](../database/migrations/README.md).
 
@@ -724,7 +732,10 @@ API valida y reserva una operación pesada; responde 202 con jobId. Inicialmente
 | PUT /productions/:id/draft | Guardar revisión del borrador y validar concurrencia. Implementado. |
 | POST /productions/:id/generate | Autorizar render de la revisión seleccionada, devolver 202 o error de ocupado/incompatibilidad. |
 | GET /jobs/:id; POST /jobs/:id/cancel | Estado y solicitud de cancelación. |
-| GET/POST /assets; DELETE /assets/:id | Importación y validación de recursos, biblioteca y borrado validado. |
+| GET/POST /assets; DELETE /assets/:id | Importación y validación de recursos, biblioteca y borrado validado. Implementado. |
+| GET /productions/:id/resources | Recuperar la selección multimedia persistente. Implementado. |
+| POST /productions/:id/resources | Incorporar uno o varios recursos compatibles al espacio de trabajo. Implementado. |
+| DELETE /productions/:id/resources/:assetId | Retirar exclusivamente la asociación del espacio de trabajo. Implementado. |
 | GET/POST /configurations | Configuraciones independientes. |
 | POST /tools/:key/execute | Ejecutar operación independiente. |
 | POST /versions/:id/reviews; /exports | Revisar y exportar resultados exactos. |
@@ -801,11 +812,11 @@ La migración de medios se encuentra aplicada en las bases de desarrollo y prueb
 
 Las importaciones generan copias gestionadas y calculan SHA-256 durante la preparación del archivo. Se admite PNG, JPEG y WebP estático; MP4 H.264 con AAC opcional; MP3, WAV PCM compatible y M4A AAC. El límite predeterminado es de 512 MiB por archivo, configurable desde el backend. La interfaz consulta el límite efectivo antes de transmitir los bytes. No existe un límite independiente de duración audiovisual en la importación.
 
-La entrega de contenido utiliza streaming y rangos HTTP. La biblioteca ofrece búsqueda, filtros por proyecto y tipo multimedia, selección, previsualización, metadatos técnicos y registro opcional de licencia y procedencia. El ámbito exclusivo de producción está disponible en la API y se consulta desde el catálogo contextual del editor. La importación directa y la inserción en la composición permanecen pendientes.
+La entrega de contenido utiliza streaming y rangos HTTP. La biblioteca ofrece búsqueda, filtros por proyecto y tipo multimedia, selección, previsualización, metadatos técnicos y registro opcional de licencia y procedencia. El ámbito exclusivo de producción está disponible tanto en la API como en la biblioteca principal y el editor. La importación directa, la selección múltiple de recursos y la inserción compatible de imágenes y videos mediante clic y arrastre están implementadas.
 
 La eliminación requiere consultar los borradores afectados y confirmar el impacto vigente. El ciclo AVAILABLE, DELETION_PENDING y DELETED permite registrar intención, reintentar fallos físicos y conservar información histórica. Se elimina definitivamente la copia gestionada y no el original externo. No se implementa todavía una papelera ni restauración de bytes eliminados.
 
-La implementación satisface las capacidades iniciales de RF-15 y RF-16 y la eliminación confirmada de RF-18. No completa todavía RF-17, la integración directa con el editor, las reservas de archivos por trabajos activos ni RF-19, cuya independencia de salidas se validará con el renderizado y la exportación.
+La implementación satisface las capacidades iniciales de RF-15 y RF-16 y la eliminación confirmada de RF-18. La integración directa con el editor fue incorporada posteriormente en la issue #16. No completa todavía RF-17 en su totalidad, las reservas de archivos por trabajos activos ni RF-19, cuya independencia de salidas se validará con el renderizado y la exportación.
 
 #### Evidencia de validación de Resources
 
@@ -831,13 +842,13 @@ La inspección audiovisual no realiza una decodificación completa de todos los 
 
 Como mejoras propuestas para la biblioteca avanzada de v0.4.0, evaluar papelera y restauración conservando la identidad de los archivos, listado de eliminaciones pendientes, simplificación de controles de actualización, edición de metadatos y generación de recursos derivados mediante herramientas independientes.
 
-El recorte temporal no destructivo de video y audio, el posicionamiento y la transformación visual se abordarán dentro de las capacidades básicas del editor de v0.2.0 según los criterios de cada unidad funcional. La extracción de fragmentos como archivos reutilizables y otras operaciones de conversión o compresión se abordarán mediante las herramientas independientes previstas. Estas propuestas no incorporan funcionalidades avanzadas adicionales como condición para cerrar la issue #14.
+El posicionamiento y la transformación visual se implementaron en la issue #16. El recorte temporal no destructivo de video y audio se abordará mediante los controles temporales previstos para v0.2.0. La extracción de fragmentos como archivos reutilizables y otras operaciones de conversión o compresión se abordarán mediante las herramientas independientes previstas. Estas propuestas no incorporan funcionalidades avanzadas adicionales como condición para cerrar la issue #14.
 
 Estos resultados acreditan los comportamientos técnicos comprobados durante la issue #14, no el funcionamiento del editor ni la aceptación integral del MVP.
 
 #### Editor visual compartido: implementación de la issue #15
 
-La rama `feature/visual-editor` incorpora la integración de borradores con el frontend y la estructura inicial del editor para los formatos REEL, STORY y CAROUSEL.
+La issue #15 incorpora la integración de borradores con el frontend y la estructura inicial del editor para los formatos REEL, STORY y CAROUSEL. Está integrada en main mediante el PR #29.
 
 Se implementan composiciones iniciales, selección de modalidades de historia, estado transitorio de edición, carga y guardado manual de borradores, detección de cambios pendientes, recuperación de conflictos de revisión, protección de navegación y restricciones de edición.
 
@@ -884,13 +895,65 @@ La comprobación `pnpm git:check:poc` confirmó que el directorio de la POC perm
 
 Se mantiene la advertencia no bloqueante de Vite sobre el tamaño del bundle principal.
 
-La validación local está aprobada. La integración mediante Pull Request y la comprobación de GitHub Actions permanecen pendientes. Las pruebas históricas de navegador y la aceptación audiovisual integral del MVP no forman parte de estas 2120 pruebas.
+La validación local está aprobada. El PR #29 fue integrado el 11 de diciembre de 2026 mediante el commit `8b2c498`. GitHub Actions aprobó el Pull Request (ejecución 48769915526) y main después del merge (ejecución 48770518034). Las pruebas históricas de navegador y la aceptación audiovisual integral del MVP no forman parte de estas 2120 pruebas.
+
+#### Editor visual: implementación de la issue #16
+
+La edición visual compartida permite crear, duplicar, eliminar y reordenar escenas y páginas, incorporar textos, formas bidimensionales, imágenes y videos compatibles y modificar sus propiedades.
+
+La manipulación directa incluye desplazamiento, redimensionamiento, rotación, ajuste de contenido multimedia y controles de posición mediante teclado. La geometría de composición permanece independiente del zoom y de las preferencias de interfaz.
+
+La gestión de capas incorpora selección sincronizada, renombrado, orden de superposición, visibilidad, bloqueo, opacidad, duplicación y eliminación contextual. Las operaciones respetan las restricciones de escritura y se conservan mediante la persistencia de borradores existente.
+
+El editor diferencia tres conceptos:
+
+- Biblioteca: recursos disponibles y administrados según su ámbito.
+- Espacio de trabajo: selección persistente de recursos para un contenido.
+- Composición: elementos que utilizan efectivamente referencias multimedia.
+
+La incorporación a la selección no agrega automáticamente elementos al lienzo. Retirar un recurso del panel no elimina sus referencias ni sus archivos. La eliminación física continúa protegida por el mecanismo de comprobación de impacto de la biblioteca principal.
+
+Las operaciones REST de selección multimedia utilizan contratos Zod compartidos, validación de compatibilidad de ámbitos, restricciones sobre proyectos archivados y persistencia PostgreSQL. Las incorporaciones múltiples rechazan selecciones inválidas sin guardar parcialmente la operación. La retirada de asociaciones es idempotente.
+
+La importación desde el editor permite elegir ámbito global, de proyecto o exclusivo del contenido. Si la transferencia del archivo finaliza correctamente pero falla su incorporación al espacio de trabajo, puede reintentarse la asociación sin transferir nuevamente los bytes.
+
+#### Tipografías locales y consistencia geométrica
+
+El catálogo incorpora 30 familias modernas mediante Fontsource y conserva la compatibilidad con nueve familias tradicionales. Se distribuyen 112 variantes tipográficas y sus licencias originales. Las versiones de las dependencias se fijan mediante el manifiesto y el lockfile.
+
+El selector contextual proporciona búsqueda, representación de cada familia con su propia tipografía y restricciones según las variantes disponibles. Las fuentes locales se sirven desde la aplicación sin depender de servicios externos durante su utilización.
+
+La carga de fuentes mediante la API document.fonts precede a las operaciones tipográficas que requieren recalcular dimensiones. Se descartan resultados asíncronos obsoletos y se conserva la tipografía anterior ante fallos de carga durante un cambio.
+
+Las pruebas automatizadas simulan la disponibilidad de las fuentes y las mediciones geométricas del navegador. La comprobación visual complementa estas pruebas. La equivalencia entre el editor y el motor de renderizado definitivo permanece pendiente.
+
+#### Validación integral de la issue #16
+
+Validación local ejecutada el 15 de diciembre de 2026 sobre el commit funcional `53bb688`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 890 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 724 |
+| Total de la aplicación | 2282 |
+
+Se aprobaron los procedimientos validate:contracts, validate:api, validate:web, git:check:poc y git:check. La duración registrada fue de 2 minutos y 4 segundos.
+
+El registro final confirma 724 pruebas web aprobadas en 26 archivos, incluidas 232 pruebas de EditorWorkspace. Los recuentos de Contracts y API corresponden al inventario acumulado de las validaciones anteriores; sus resúmenes individuales no se incluyen en el extracto final disponible.
+
+La comprobación de integridad confirmó que la POC permanece intacta respecto de v0.1.0. Sus pruebas no se volvieron a ejecutar durante esta validación específica de aplicación.
+
+La compilación web finalizó correctamente. El JavaScript principal alcanzó 866,83 kB minificados y 261,15 kB con gzip. El CSS alcanzó 289,36 kB y 55,28 kB con gzip. La advertencia de Vite permanece registrada como deuda técnica.
+
+La issue #16 está validada localmente, pendiente de integración continua y merge. Estos resultados no acreditan todavía la producción audiovisual completa, la fidelidad del render ni las metas de productividad del MVP.
 
 #### Continuidad y unidades siguientes
 
 Las instrucciones generales se mantienen en `AGENTS.md`. El estado operativo, los commits relevantes, las limitaciones y el siguiente paso se registran en `docs/development-status.md`.
 
-Tras cerrar la issue #15 se continuará con la issue #16, edición de escenas, páginas y capas, respetando el roadmap vigente. La inserción de elementos, las transformaciones visuales, el orden de capas y las operaciones sobre contenedores no forman parte de las capacidades actualmente implementadas.
+La issue #15 está cerrada. La implementación funcional de la issue #16 está completada y validada localmente. Después de su cierre e integración, continuar con la issue #17, controles temporales y pistas multimedia, sin adelantar capacidades ajenas a esta entrega.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
 
@@ -1019,15 +1082,23 @@ Las referencias representan el objetivo a largo plazo. La fidelidad visual, el c
 
 El esquema funcional vigente conserva recursos a la izquierda, lienzo y vista previa al centro, propiedades a la derecha y escenas/capas/timeline en la parte inferior, con adaptación táctil progresiva. No exige la totalidad de controles avanzados en v0.2.
 
-Flujo individual: crear desde cero, plantilla, producción previa, datos importados o instrucciones → preparar y editar composición → reproducir vista previa → generar explícitamente → visualizar archivo final y corregir si es necesario → confirmar/exportar. La preparación automática no salta el editor. No exigir una aprobación previa formal. Flujo por lotes: elegir formato, cantidad y contexto → preparar borradores → previsualizar y personalizar individualmente o aplicar cambios colectivos → seleccionar piezas → renderizar → visualizar y exportar resultados. El usuario puede generar solo parte del lote, volver a editar y conservar resultados válidos.
+Flujo individual: crear desde cero, plantilla, producción previa, datos importados o instrucciones → preparar y editar composición → reproducir vista previa → generar explícitamente → visualizar archivo final y corregir si es necesario → confirmar/exportar. La preparación automática no salta el editor. Las plantillas y las composiciones generadas automáticamente son puntos de partida editables. Los resultados individuales y por lotes deben permitir modificar sus elementos y propiedades compatibles, sustituir recursos y regenerar partes concretas cuando corresponda, sin reconstruir toda la composición. No exigir una aprobación previa formal. Flujo por lotes: elegir formato, cantidad y contexto → preparar borradores → previsualizar y personalizar individualmente o aplicar cambios colectivos → seleccionar piezas → renderizar → visualizar y exportar resultados. El usuario puede generar solo parte del lote, volver a editar y conservar resultados válidos.
 
 El editor combinará navegación y biblioteca de recursos, lienzo central con selección y reproducción, inspector de propiedades y timeline/escenas. Permitirá incorporar medios externos, gestionar capas, ajustar posición, tamaño, estilos, duraciones, audio y transiciones según las capacidades implementadas. La vista previa puede usar proxies de menor resolución o caché, pero debe mantener geometría, tiempos y representación visual/sonora compatibles con el resultado. Informar limitaciones o faltantes, evitando presentar como fiel una aproximación desconocida.
 
 La interfaz implementada conserva navegación plegable, barra superior compacta, recursos a la izquierda, lienzo central, inspector a la derecha y panel inferior redimensionable. La edición mediante lápiz, el selector cromático contextual y la información técnica bajo demanda reducen los controles permanentes.
 
+Las herramientas de inserción y edición contextual permanecen separadas del espacio ocupado por el lienzo. La selección de recursos, las propiedades del elemento activo y el panel de capas permiten conservar una distribución compacta. El zoom admite valores de 75 % a 300 %, con ajuste automático al espacio disponible al 100 %.
+
+El panel inferior implementa operaciones estructurales sobre escenas y páginas. No constituye todavía una línea de tiempo audiovisual sincronizada.
+
 La evolución de la línea de tiempo audiovisual debe permitir representar horizontalmente pistas diferenciadas de imágenes, textos y títulos, subtítulos, formas, videos, narración, audio, efectos sonoros y música. Las transiciones entre escenas deberán poder seleccionarse y ajustarse desde la propia línea de tiempo cuando se implementen.
 
 La producción automatizada individual y por lotes debe conservar la posibilidad de intervenir manualmente sobre la composición. Incorporar controles avanzados de forma contextual y progresiva, sin replicar indiscriminadamente otros editores ni alterar las prioridades del roadmap. La definición detallada de tiempos, transiciones, solapamientos y operaciones se resolverá en las unidades funcionales correspondientes.
+
+El principio de diseño es simplificar la creación y la edición habitual sin sacrificar el control creativo avanzado. La complejidad de los controles debe crecer según las necesidades del usuario, utilizando herramientas contextuales y opciones avanzadas bajo demanda.
+
+Como referencia de interacción audiovisual, considerar la edición multipista de Canva: regla temporal, cabezal de reproducción, clips visuales, textos, subtítulos, videos y pistas de audio ajustables de forma independiente. Contemplar desplazamiento, recorte, duración, solapamiento y reproducción sincronizada. Mantener una vista compacta de escenas y una vista temporal detallada cuando se desarrollen las capacidades correspondientes, sin convertir esta referencia en una exigencia de paridad completa ni alterar el roadmap.
 
 Opciones avanzadas plegables y herramientas independientes accesibles directamente. Componentes reutilizables: AppSidebar, MediaPreview, SceneStrip, ConfigurationPanel, JobProgress, ReviewPanel y ExportDialog, creados cuando se necesiten.
 
@@ -1263,8 +1334,11 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Contrato común de composición | Implementado y validado para los tres formatos. |
 | Persistencia de borradores y control de revisión | Implementado y validado mediante la API. |
 | Biblioteca básica e importación de recursos multimedia | Implementada, validada e integrada en main mediante PR #26; issue #14 cerrada. |
-| Importación directa desde el editor | Pendiente de integración con el editor visual. |
-| Editor visual e integración de borradores con el frontend | Pendiente. |
+| Importación directa desde el editor | Implementada y validada localmente en la issue #16, con selección de ámbito y recuperación de incorporaciones fallidas. |
+| Editor visual e integración de borradores con el frontend | Integración inicial en main mediante PR #29. |
+| Edición de escenas, páginas, elementos visuales y capas | Implementada y validada localmente en la issue #16. |
+| Selección multimedia persistente y tipografías locales | Implementadas y validadas localmente en la issue #16. |
+| Controles temporales y pistas multimedia | Próxima unidad funcional: issue #17. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |
 | Dashboard operativo personalizable de Inicio | Previsto después de revisión y exportación, antes de la validación integral de v0.2.0. |
@@ -1446,7 +1520,9 @@ Los IDs ADR-01–25 son identificadores del registro consolidado de la especific
 | Licencias y compatibilidad | Verificar versión, compilación, pesos, recursos y redistribución antes de usar/adoptar. |
 | Integridad FS/BD | Definir y probar reserva, borrado pendiente, reconciliación y trazabilidad final. |
 | Identidad y UI | Base Graphite Blue e Hybrid Studio implementada con Geist Variable y navegación contextual. Refinar fidelidad, densidad, contraste, paneles y accesibilidad. Incorporar la referencia clara definitiva. |
-| Bundle del frontend | Vite advierte sobre un chunk superior a 500 kB minificados. Evaluar división de código y carga diferida por módulo sin ocultar la advertencia. |
+| Bundle del frontend | Vite advierte sobre un chunk superior a 500 kB. Medición del 15/12/2026: 866,83 kB minificados y 261,15 kB con gzip. Evaluar división de código y carga diferida sin ocultar la advertencia. |
+| Distribución tipográfica | Evaluar subconjuntos de caracteres, formatos de archivo y carga diferida según necesidades reales. Mantener las licencias y comprobar fidelidad con el renderizador. |
+| Miniaturas del editor | Pendientes las miniaturas reales de escenas, páginas y videos. Coordinar su implementación con previsualización y fidelidad, evitando mecanismos duplicados. |
 | Launcher | Seleccionar script/exe y gestión de PostgreSQL; inicio/cierre sin detener servicios ajenos. |
 | Contratos y esquema físico | Precisar estados, constraints, snapshots, links de outputs/reviews y migraciones. |
 | Productividad y calidad | Evaluar tiempo humano y total de publicaciones comparables; ajustar metas. |
@@ -1483,10 +1559,16 @@ Referencias para verificar durante la implementación (orientaciones publicitari
 - https://www.facebook.com/business/ads-guide/update/video/instagram-reels
 - https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads
 
+#### Gestión del Product Backlog
+
+Las propuestas y ampliaciones identificadas durante el desarrollo se registran en [Product Backlog](product-backlog.md), distinguiendo funcionalidades aprobadas, aplazadas, propuestas y descartadas.
+
+Evaluar valor, complejidad, dependencias y riesgo de desviación antes de ampliar una unidad funcional. La incorporación de mejoras no debe comprometer el primer flujo completo de producción multimedia.
+
 #### Control de alcance y fuente
 
 La especificación consolida los requisitos, reglas y decisiones de arquitectura vigentes. Se conservan los identificadores anteriores y se incorporan otros sin establecer equivalencia individual con inventarios preliminares. Los diagramas vigentes son fuentes Mermaid conceptuales en `docs/diagrams/`; su visualización se comprobará en GitHub y los contratos y el esquema físico se ajustarán durante la implementación. Los PNG técnicos de v1.5 son referencias históricas. Conservar la dirección visual objetivo, los registros de validaciones y la independencia de la POC.
 
 #### Siguiente paso
 
-Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia y editor visual inicial implementados, completar la integración mediante Pull Request y verificar CI de la issue #15, cuya validación integral local ya fue aprobada. Continuar v0.2.0 mediante las entregas funcionales previstas: issue #16 para edición de escenas, páginas y capas; issue #17 para controles temporales y pistas; issue #18 para zonas seguras; y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia y edición visual implementados, completar el cierre documental y la integración de la issue #16. Su validación funcional e integral local está aprobada sobre el commit `53bb688`. Continuar v0.2.0 mediante las entregas funcionales previstas: issue #17 para controles temporales y pistas; issue #18 para zonas seguras; y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

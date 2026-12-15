@@ -19,13 +19,14 @@ interface HsvColor {
 interface ColorPickerProps {
   label: string;
   value: string;
+  compact?: boolean;
   disabled?: boolean;
   onPreview: (color: string | null) => void;
   onCommit: (color: string) => void;
 }
 
 const RECENT_COLORS_KEY = 'kinetik.recentColors.v1';
-const MAX_RECENT_COLORS = 12;
+const MAX_RECENT_COLORS = 6;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -147,7 +148,7 @@ function rememberColor(color: string): void {
   }
 }
 
-function ColorPickerContent({
+export function ColorPickerContent({
   value,
   label,
   onPreview,
@@ -172,6 +173,11 @@ function ColorPickerContent({
   const markerX = 50 + Math.cos(radians) * hsv.saturation * 50;
   const markerY = 50 + Math.sin(radians) * hsv.saturation * 50;
 
+  function confirmColor(color: string) {
+    rememberColor(color);
+    onConfirm(color);
+  }
+
   function updateColor(next: HsvColor) {
     const color = hsvToHex(next);
 
@@ -189,6 +195,13 @@ function ColorPickerContent({
       setHsv(hexToHsv(normalized));
       onPreview(normalized);
     }
+  }
+
+  function updateWheelColor(next: HsvColor) {
+    updateColor({
+      ...next,
+      value: next.value === 0 ? 1 : next.value
+    });
   }
 
   function updateFromPointer(event: PointerEvent<HTMLButtonElement>) {
@@ -209,7 +222,7 @@ function ColorPickerContent({
         ? hsv.hue
         : ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 
-    updateColor({
+    updateWheelColor({
       hue,
       saturation: clamp(distance, 0, 1),
       value: hsv.value
@@ -222,7 +235,7 @@ function ColorPickerContent({
     switch (event.key) {
       case 'ArrowLeft':
         event.preventDefault();
-        updateColor({
+        updateWheelColor({
           ...hsv,
           hue: (hsv.hue - step + 360) % 360
         });
@@ -230,7 +243,7 @@ function ColorPickerContent({
 
       case 'ArrowRight':
         event.preventDefault();
-        updateColor({
+        updateWheelColor({
           ...hsv,
           hue: (hsv.hue + step) % 360
         });
@@ -238,7 +251,7 @@ function ColorPickerContent({
 
       case 'ArrowUp':
         event.preventDefault();
-        updateColor({
+        updateWheelColor({
           ...hsv,
           saturation: clamp(hsv.saturation + step / 100, 0, 1)
         });
@@ -246,7 +259,7 @@ function ColorPickerContent({
 
       case 'ArrowDown':
         event.preventDefault();
-        updateColor({
+        updateWheelColor({
           ...hsv,
           saturation: clamp(hsv.saturation - step / 100, 0, 1)
         });
@@ -286,17 +299,10 @@ function ColorPickerContent({
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-full bg-black"
-            style={{ opacity: 1 - hsv.value }}
-          />
-
-          <span
-            aria-hidden="true"
             className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_#111]"
             style={{
               left: `${markerX}%`,
-              top: `${markerY}%`,
-              backgroundColor: preview
+              top: `${markerY}%`
             }}
           />
         </button>
@@ -350,7 +356,7 @@ function ColorPickerContent({
                 event.preventDefault();
 
                 if (validHex) {
-                  onConfirm(validHex);
+                  confirmColor(validHex);
                 }
               }
             }}
@@ -402,7 +408,7 @@ function ColorPickerContent({
           disabled={validHex === null}
           onClick={() => {
             if (validHex) {
-              onConfirm(validHex);
+              confirmColor(validHex);
             }
           }}
         >
@@ -417,6 +423,7 @@ function ColorPickerContent({
 export function ColorPicker({
   label,
   value,
+  compact = false,
   disabled = false,
   onPreview,
   onCommit
@@ -444,7 +451,6 @@ export function ColorPicker({
       return;
     }
 
-    rememberColor(color);
     onCommit(color);
     changeOpen(false);
   }
@@ -455,20 +461,26 @@ export function ColorPicker({
       open={open && !disabled}
       onOpenChange={changeOpen}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={`flex min-w-0 items-center ${compact ? 'gap-1' : 'gap-2'}`}
+      >
         <span
           aria-hidden="true"
-          className="size-5 shrink-0 rounded border"
+          className={`shrink-0 rounded border ${compact ? 'size-4' : 'size-5'}`}
           style={{ backgroundColor: value }}
         />
 
-        <span className="font-mono text-sm uppercase">{value}</span>
+        <span
+          className={`font-mono uppercase ${compact ? 'text-xs' : 'text-sm'}`}
+        >
+          {value}
+        </span>
 
         <Popover.Trigger asChild>
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size={compact ? 'icon-xs' : 'icon-sm'}
             disabled={disabled}
             aria-label={`Editar ${label.toLowerCase()}`}
             title={`Editar ${label.toLowerCase()}`}
@@ -486,7 +498,7 @@ export function ColorPicker({
           align="start"
           sideOffset={12}
           collisionPadding={12}
-          className="z-50 w-72 max-w-[calc(100vw-24px)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain rounded-xl border bg-card p-3 text-card-foreground shadow-xl outline-none"
+          className="z-50 w-72 max-w-[calc(100vw-24px)] max-h-(--radix-popover-content-available-height) overflow-y-auto overscroll-contain rounded-xl border bg-card p-3 text-card-foreground shadow-xl outline-none"
         >
           <ColorPickerContent
             value={value}

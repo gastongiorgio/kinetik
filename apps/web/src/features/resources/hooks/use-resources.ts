@@ -9,7 +9,9 @@ import type {
   ImportMediaAssetInput,
   MediaAsset,
   MediaAssetQuery,
-  MediaAssetDeletionConfirmation
+  MediaAssetDeletionConfirmation,
+  AddProductionResourcesInput,
+  ProductionResourceSelection
 } from '@kinetik/contracts';
 
 import {
@@ -19,6 +21,9 @@ import {
   importMediaAsset,
   getMediaAssetDeletionImpact,
   deleteMediaAsset,
+  getProductionResources,
+  addProductionResources,
+  removeProductionResource,
   type ImportMediaAssetOptions
 } from '@/lib/api/resources';
 
@@ -26,6 +31,15 @@ export const resourceKeys = {
   all: ['resources'] as const,
 
   capabilities: () => [...resourceKeys.all, 'capabilities'] as const,
+
+  workspaceSelections: () =>
+    [...resourceKeys.all, 'workspace-selection'] as const,
+
+  workspaceSelection: (productionId: string) =>
+    [
+      ...resourceKeys.workspaceSelections(),
+      productionId.toLowerCase()
+    ] as const,
 
   lists: () => [...resourceKeys.all, 'list'] as const,
 
@@ -211,11 +225,95 @@ export function useDeleteMediaAsset() {
     retry: false,
 
     onSuccess: async (asset) => {
-      await synchronizeResourceCache(queryClient, asset);
+      await Promise.all([
+        synchronizeResourceCache(queryClient, asset),
+        queryClient.invalidateQueries({
+          queryKey: resourceKeys.workspaceSelections()
+        })
+      ]);
     },
 
     onError: async (_error, variables) => {
-      await refreshAfterFailedDeletion(queryClient, variables.id);
+      await Promise.all([
+        refreshAfterFailedDeletion(queryClient, variables.id),
+        queryClient.invalidateQueries({
+          queryKey: resourceKeys.workspaceSelections()
+        })
+      ]);
     }
+  });
+}
+
+export function useProductionResources(productionId: string) {
+  return useQuery({
+    queryKey: resourceKeys.workspaceSelection(productionId),
+
+    queryFn: ({ signal }) => getProductionResources(productionId, signal),
+
+    networkMode: 'always',
+    retry: false
+  });
+}
+
+async function synchronizeWorkspaceSelection(
+  queryClient: QueryClient,
+  productionId: string,
+  selection: ProductionResourceSelection
+): Promise<void> {
+  const key = resourceKeys.workspaceSelection(productionId);
+
+  await queryClient.cancelQueries({
+    queryKey: key,
+    exact: true
+  });
+
+  queryClient.setQueryData(key, selection);
+}
+
+export function useAddProductionResources(productionId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: AddProductionResourcesInput) =>
+      addProductionResources(productionId, input),
+
+    networkMode: 'always',
+    retry: false,
+
+    onSuccess: (selection) =>
+      synchronizeWorkspaceSelection(queryClient, productionId, selection),
+
+    onError: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: resourceKeys.workspaceSelection(productionId),
+          exact: true
+        }),
+        queryClient.invalidateQueries({
+          queryKey: resourceKeys.lists()
+        })
+      ]);
+    }
+  });
+}
+
+export function useRemoveProductionResource(productionId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (assetId: string) =>
+      removeProductionResource(productionId, assetId),
+
+    networkMode: 'always',
+    retry: false,
+
+    onSuccess: (selection) =>
+      synchronizeWorkspaceSelection(queryClient, productionId, selection),
+
+    onError: () =>
+      queryClient.invalidateQueries({
+        queryKey: resourceKeys.workspaceSelection(productionId),
+        exact: true
+      })
   });
 }

@@ -27,6 +27,7 @@ export const compositionVisualElementBaseSchema = z.strictObject({
   transform: compositionTransformSchema,
   opacity: z.number().min(0).max(1),
   visible: z.boolean(),
+  locked: z.boolean().optional(),
   safeAreaPolicy: compositionSafeAreaPolicySchema.optional()
 });
 
@@ -44,7 +45,10 @@ export const compositionVerticalAlignmentSchema = z.enum([
   'BOTTOM'
 ]);
 
+export const compositionTextWidthModeSchema = z.enum(['AUTO', 'FIXED']);
+
 export const compositionTextPropertiesSchema = z.strictObject({
+  widthMode: compositionTextWidthModeSchema.optional(),
   text: z.string(),
   fontFamily: z
     .string()

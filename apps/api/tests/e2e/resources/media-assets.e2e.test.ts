@@ -238,6 +238,402 @@ describe('MediaAssetsController (e2e)', () => {
     await app?.close();
   });
 
+  describe('Production workspace resources', () => {
+    function selectionPath(productionId: string) {
+      return `/productions/${productionId}/resources`;
+    }
+
+    it('starts with an empty selection even when resources are available', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      await importAsset();
+
+      await request(app.getHttpServer())
+        .get(selectionPath(production.id))
+        .expect(200, {
+          assetIds: []
+        });
+    });
+
+    it('adds compatible resources from all supported scopes without duplicates', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const global = await importAsset();
+
+      const projectAsset = await importAsset({
+        type: 'PROJECT',
+        projectId: project.id
+      });
+
+      const exclusive = await importAsset({
+        type: 'PRODUCTION',
+        projectId: project.id,
+        productionId: production.id
+      });
+
+      const expected = [global.id, projectAsset.id, exclusive.id].sort();
+
+      await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [
+            global.id,
+            projectAsset.id,
+            exclusive.id,
+            global.id.toUpperCase()
+          ]
+        })
+        .expect(200, {
+          assetIds: expected
+        });
+
+      await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [global.id]
+        })
+        .expect(200, {
+          assetIds: expected
+        });
+
+      await request(app.getHttpServer())
+        .get(selectionPath(production.id))
+        .expect(200, {
+          assetIds: expected
+        });
+    });
+
+    it('maintains independent selections for different productions', async () => {
+      const project = await createProject();
+
+      const first = await createProduction(project.id);
+      const second = await createProduction(project.id);
+
+      const asset = await importAsset();
+
+      for (const production of [first, second]) {
+        await request(app.getHttpServer())
+          .post(selectionPath(production.id))
+          .send({
+            assetIds: [asset.id]
+          })
+          .expect(200, {
+            assetIds: [asset.id]
+          });
+      }
+
+      await request(app.getHttpServer())
+        .delete(`${selectionPath(first.id)}/${asset.id}`)
+        .expect(200, {
+          assetIds: []
+        });
+
+      await request(app.getHttpServer())
+        .get(selectionPath(second.id))
+        .expect(200, {
+          assetIds: [asset.id]
+        });
+    });
+
+    it('rejects the entire selection when one resource belongs to another scope', async () => {
+      const project = await createProject();
+      const otherProject = await createProject();
+
+      const production = await createProduction(project.id);
+      const otherProduction = await createProduction(project.id);
+
+      const global = await importAsset();
+
+      const foreignProject = await importAsset({
+        type: 'PROJECT',
+        projectId: otherProject.id
+      });
+
+      const foreignProduction = await importAsset({
+        type: 'PRODUCTION',
+        projectId: project.id,
+        productionId: otherProduction.id
+      });
+
+      for (const assetId of [
+        foreignProject.id,
+        foreignProduction.id,
+        randomUUID()
+      ]) {
+        const response = await request(app.getHttpServer())
+          .post(selectionPath(production.id))
+          .send({
+            assetIds: [global.id, assetId]
+          })
+          .expect(404);
+
+        expect(response.body).toMatchObject({
+          code: 'ASSET_NOT_FOUND'
+        });
+
+        await request(app.getHttpServer())
+          .get(selectionPath(production.id))
+          .expect(200, {
+            assetIds: []
+          });
+      }
+    });
+
+    it('rejects resources pending physical deletion', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const asset = await importAsset();
+
+      await dataSource.getRepository(AssetFileEntity).update(asset.file.id, {
+        availability: 'DELETION_PENDING'
+      });
+
+      const response = await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [asset.id]
+        })
+        .expect(404);
+
+      expect(response.body).toMatchObject({
+        code: 'ASSET_NOT_FOUND'
+      });
+
+      await request(app.getHttpServer())
+        .get(selectionPath(production.id))
+        .expect(200, {
+          assetIds: []
+        });
+    });
+
+    it('excludes physically deleted resources from available selections', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const asset = await importAsset();
+
+      await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [asset.id]
+        })
+        .expect(200);
+
+      const impact = await getImpact(asset.id);
+
+      await request(app.getHttpServer())
+        .delete(`/assets/${asset.id}`)
+        .query({
+          confirmationToken: impact.confirmationToken
+        })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get(selectionPath(production.id))
+        .expect(200, {
+          assetIds: []
+        });
+
+      await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [asset.id]
+        })
+        .expect(404);
+    });
+
+    it('allows reading but rejects modifications for archived projects', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const asset = await importAsset();
+
+      await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [asset.id]
+        })
+        .expect(200);
+
+      await dataSource.getRepository(ProjectEntity).update(project.id, {
+        status: 'ARCHIVED'
+      });
+
+      await request(app.getHttpServer())
+        .get(selectionPath(production.id))
+        .expect(200, {
+          assetIds: [asset.id]
+        });
+
+      const addResponse = await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [asset.id]
+        })
+        .expect(409);
+
+      expect(addResponse.body).toMatchObject({
+        code: 'PROJECT_ARCHIVED'
+      });
+
+      const removeResponse = await request(app.getHttpServer())
+        .delete(`${selectionPath(production.id)}/${asset.id}`)
+        .expect(409);
+
+      expect(removeResponse.body).toMatchObject({
+        code: 'PROJECT_ARCHIVED'
+      });
+    });
+
+    it('removes a resource without modifying its file or existing draft', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      const asset = await importAsset();
+
+      const composition: TemporalCompositionDocument = {
+        schemaVersion: 1,
+        contentType: 'REEL',
+        mode: 'TEMPORAL',
+        canvas: {
+          width: 1080,
+          height: 1920,
+          backgroundColor: '#FFFFFF'
+        },
+        safeArea: {
+          enabled: false,
+          margins: {
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0
+          }
+        },
+        resources: [
+          {
+            id: randomUUID(),
+            assetFileId: asset.file.id,
+            name: asset.name,
+            checksum: asset.file.checksum,
+            mediaType: 'IMAGE'
+          }
+        ],
+        timing: {
+          fps: 30
+        },
+        scenes: [
+          {
+            id: randomUUID(),
+            name: 'Escena inicial',
+            durationMs: 5000,
+            layers: []
+          }
+        ],
+        tracks: [],
+        output: {
+          format: 'MP4'
+        }
+      };
+
+      await request(app.getHttpServer())
+        .post(`/productions/${production.id}/draft`)
+        .send({ composition })
+        .expect(201);
+
+      const originalDraft = await dataSource
+        .getRepository(ProductionDraftEntity)
+        .findOneByOrFail({
+          productionId: production.id
+        });
+
+      await request(app.getHttpServer())
+        .post(selectionPath(production.id))
+        .send({
+          assetIds: [asset.id]
+        })
+        .expect(200);
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await request(app.getHttpServer())
+          .delete(`${selectionPath(production.id)}/${asset.id}`)
+          .expect(200, {
+            assetIds: []
+          });
+      }
+
+      const currentDraft = await dataSource
+        .getRepository(ProductionDraftEntity)
+        .findOneByOrFail({
+          productionId: production.id
+        });
+
+      expect(currentDraft).toEqual(originalDraft);
+
+      await request(app.getHttpServer())
+        .get(`/assets/${asset.id}`)
+        .expect(200, asset);
+
+      await request(app.getHttpServer())
+        .get(`/assets/${asset.id}/content`)
+        .expect(200);
+
+      expect(await listResources()).toEqual([asset]);
+    });
+
+    it('returns not found for a nonexistent production', async () => {
+      const path = selectionPath(randomUUID());
+      const assetId = randomUUID();
+
+      await request(app.getHttpServer()).get(path).expect(404);
+
+      await request(app.getHttpServer())
+        .post(path)
+        .send({
+          assetIds: [assetId]
+        })
+        .expect(404);
+
+      await request(app.getHttpServer())
+        .delete(`${path}/${assetId}`)
+        .expect(404);
+    });
+
+    it('rejects invalid identifiers and malformed selection requests', async () => {
+      const project = await createProject();
+      const production = await createProduction(project.id);
+
+      await request(app.getHttpServer())
+        .get(selectionPath('invalid'))
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post(selectionPath('invalid'))
+        .send({
+          assetIds: [randomUUID()]
+        })
+        .expect(400);
+
+      for (const body of [
+        {},
+        { assetIds: [] },
+        { assetIds: ['invalid'] },
+        { assetIds: [randomUUID()], unexpected: true }
+      ]) {
+        await request(app.getHttpServer())
+          .post(selectionPath(production.id))
+          .send(body)
+          .expect(400);
+      }
+
+      await request(app.getHttpServer())
+        .delete(`${selectionPath(production.id)}/invalid`)
+        .expect(400);
+    });
+  });
+
   describe('Runtime isolation', () => {
     it('uses isolated test storage and upload limits', () => {
       expect(runtime.storageRoot).toBe(join(runtime.workingDirectory, 'data'));

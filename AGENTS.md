@@ -118,11 +118,20 @@ Para varios archivos, incluir encabezados que identifiquen claramente cada ruta.
 
 No solicitar nuevamente información que pueda obtenerse del repositorio o de los documentos de seguimiento.
 
+Al proporcionar cambios visuales, incluir al final de las instrucciones los comandos `pnpm dev:api` y `pnpm dev:web`, indicando que se ejecutan en terminales independientes, junto con la URL local de la aplicación. Si los servidores ya están activos, no exigir su reinicio sin motivo técnico.
+
 ## Control de versiones
 
 - Utilizar GitHub Flow.
-- Trabajar mediante ramas por funcionalidad.
-- Realizar commits atómicos.
+- Trabajar mediante una rama por issue, funcionalidad o unidad de desarrollo relevante.
+- Agrupar en la misma rama todos los cambios técnicos y documentales relacionados con su objetivo.
+- Reservar los Pull Requests para el cierre de issues, hitos o cambios independientes que justifiquen una integración propia.
+- No crear un Pull Request por cada commit, unidad técnica intermedia, corrección menor o actualización documental.
+- Los Pull Requests cumplen una función de integración, trazabilidad y presentación profesional del proyecto; no deben introducir burocracia innecesaria.
+- Incorporar las actualizaciones documentales posteriores a un merge en la siguiente rama de trabajo, salvo que exista una necesidad justificada de publicarlas independientemente.
+- Realizar commits atómicos por cada unidad técnica coherente y validada.
+- Publicar los avances de una rama sin necesidad de crear un Pull Request.
+- Mantener independientes la granularidad de los commits y la de los Pull Requests.
 - Utilizar Conventional Commits en inglés.
 - Escribir títulos de Pull Requests en inglés.
 - Escribir descripciones de Pull Requests en español.
@@ -131,6 +140,9 @@ No solicitar nuevamente información que pueda obtenerse del repositorio o de lo
 - No ejecutar automáticamente `git add`, `git commit`, `git push` ni `git pull`.
 - Revisar los cambios antes de confirmar y publicar.
 - No cerrar una issue sin comprobar sus criterios de aceptación.
+- Ejecutar las validaciones integrales correspondientes antes de integrar una rama.
+- Verificar CI antes del merge y comprobar la integración antes de eliminar las ramas.
+- Evitar ramas y Pull Requests adicionales cuando los cambios puedan incorporarse razonablemente en una rama funcional existente.
 
 El usuario ejecuta manualmente las operaciones de incorporación, confirmación y sincronización de cambios.
 
@@ -168,6 +180,12 @@ Mantener un modelo común de composición para reels, historias y carruseles, in
 
 Equilibrar la automatización con el control manual.
 
+Simplificar el proceso de creación y edición sin limitar innecesariamente la libertad creativa.
+
+Las plantillas, las composiciones generadas mediante IA y las producciones por lotes deben ser puntos de partida editables, no moldes rígidos. Permitir modificar individualmente los elementos y propiedades compatibles sin reconstruir ni regenerar toda la composición.
+
+Priorizar las operaciones habituales mediante controles sencillos y ofrecer edición avanzada bajo demanda. El MVP no requiere paridad funcional completa con otros editores, pero las capacidades implementadas deben permitir un control manual suficiente sobre el resultado.
+
 La producción rápida, la producción por lotes y la edición manual deben compartir composiciones, recursos, configuraciones y procesos compatibles.
 
 Mostrar herramientas avanzadas cuando el usuario las necesite, sin imponer complejidad en el flujo habitual.
@@ -179,6 +197,8 @@ No replicar indiscriminadamente otras aplicaciones de edición. Incorporar las c
 ## Actualización obligatoria del contexto
 
 Mantener `docs/development-status.md` actualizado después de las unidades relevantes y antes de cambiar de rama, cerrar una sesión extensa o iniciar una nueva etapa.
+
+Las actualizaciones del contexto deben formar parte del flujo normal de desarrollo. No requieren ramas ni Pull Requests independientes, salvo que exista una necesidad concreta y justificada.
 
 Registrar:
 
@@ -197,6 +217,34 @@ Registrar:
 No registrar como confirmado el hash del commit que todavía no existe. Utilizar el último commit verificable y distinguirlo del estado pendiente de documentación.
 
 Conservar las decisiones relevantes en sus documentos definitivos cuando corresponda. El seguimiento operativo no sustituye la especificación ni los ADR.
+
+### Control de alcance
+
+Registrar las propuestas, ampliaciones, aplazamientos y descartes en `docs/product-backlog.md`.
+
+Antes de ampliar una unidad funcional, evaluar:
+
+- Pertenencia al alcance aprobado.
+- Valor para el producto.
+- Complejidad y dependencias.
+- Riesgo de retrasar el siguiente hito.
+- Alternativas de implementación o aplazamiento.
+
+Acordar las ampliaciones relevantes antes de implementarlas.
+
+No adelantar funcionalidades por el solo hecho de haberlas registrado en el backlog.
+
+### Bitácora de desarrollo
+
+Mantener `docs/development-journal.md` como registro de desafíos técnicos y aprendizajes.
+
+Documentar problemas reales, alternativas investigadas, decisiones, soluciones, resultados comprobables y limitaciones.
+
+Referenciar commits, pruebas, código y documentación relacionada.
+
+Distinguir conocimientos practicados de conceptos estudiados.
+
+No afirmar dominio profesional, cobertura completa ni mejoras de productividad sin evidencia suficiente.
 
 ## Privacidad
 

@@ -4,9 +4,14 @@ import {
   useState,
   type CSSProperties,
   type Dispatch,
+  type KeyboardEvent,
   type ReactNode
 } from 'react';
-import { compositionCanvasSchema } from '@kinetik/contracts';
+import {
+  compositionCanvasSchema,
+  type CompositionTransform,
+  type MediaAsset
+} from '@kinetik/contracts';
 import {
   CheckCircle2,
   CircleAlert,
@@ -18,10 +23,26 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-
-import { useMediaAssets } from '@/features/resources/hooks/use-resources';
+import { NotificationToast } from '@/components/ui/notification-toast';
 
 import {
+  EditorQueryNotifications,
+  type EditorQueryFailure
+} from './editor-query-notifications';
+
+import {
+  useMediaAssets,
+  useProductionResources,
+  useRemoveProductionResource
+} from '@/features/resources/hooks/use-resources';
+
+import { getResourceErrorMessage } from '@/features/resources/resource-presentation';
+
+import {
+  canAddContainer,
+  canDeleteContainer,
+  canDuplicateContainer,
+  canMoveContainer,
   getActiveContainer,
   getSelectedElement,
   hasUnsavedChanges,
@@ -29,23 +50,58 @@ import {
   type EditorState
 } from '@/features/productions/editor-state';
 
+import {
+  createInitialElement,
+  type InitialElementKind
+} from '@/features/productions/create-initial-element';
+
+import {
+  canInsertMediaAsset,
+  type MediaInsertionPoint
+} from '@/features/productions/create-media-insertion';
+
+import {
+  applyElementUpdate,
+  type ElementUpdate
+} from '../editor-element-update';
+
 import { EditorCanvas } from './editor-canvas';
+
+import { useActiveEditorFonts } from './fonts/editor-font-loading';
+
+import { getElementDragPosition } from './editor-element-drag';
+
+import {
+  hasTextLayoutChanged,
+  measureInitialTextSize,
+  measureNaturalTextWidth,
+  measureTextHeight,
+  usesNaturalTextWidth
+} from './editor-text-layout';
+import { EditorLayersPanel } from './editor-layers-panel';
 import { EditorPropertiesPanel } from './editor-properties-panel';
 import { EditorResourcePanel } from './editor-resource-panel';
+import { EditorResourceLibrary } from './editor-resource-library';
+import { EditorResourceImport } from './editor-resource-import';
+
 import { EditorStructurePanel } from './editor-structure-panel';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
-const MIN_STRUCTURE_HEIGHT = 96;
+const MIN_STRUCTURE_HEIGHT = 144;
 const MAX_STRUCTURE_HEIGHT = 360;
 const STRUCTURE_RESIZE_STEP = 16;
+
+const KEYBOARD_MOVE_STEP = 1;
+const KEYBOARD_FAST_MOVE_STEP = 10;
+const KEYBOARD_POSITION_EPSILON = 0.000001;
 
 function clampStructureHeight(height: number, max: number) {
   return Math.min(max, Math.max(MIN_STRUCTURE_HEIGHT, Math.round(height)));
 }
 
 function getDefaultStructureHeight() {
-  return Math.min(112, Math.max(96, Math.round(window.innerHeight * 0.13)));
+  return 160;
 }
 
 function readStructureHeight(): number | null {
@@ -69,6 +125,7 @@ function readStructureHeight(): number | null {
 }
 
 interface EditorWorkspaceProps {
+  queryFailures?: readonly EditorQueryFailure[];
   identity?: ReactNode;
   state: EditorState;
   projectId: string;
@@ -83,6 +140,7 @@ interface EditorWorkspaceProps {
 }
 
 export function EditorWorkspace({
+  queryFailures = [],
   identity,
   state,
   projectId,
@@ -97,11 +155,67 @@ export function EditorWorkspace({
 
   const assets = resources.data ?? [];
 
+  const resourceSelection = useProductionResources(state.productionId);
+
+  const removal = useRemoveProductionResource(state.productionId);
+
+  const selectedAssetIds = new Set(
+    (resourceSelection.data?.assetIds ?? []).map((id) => id.toLowerCase())
+  );
+
+  const selectedAssets = assets.filter((asset) =>
+    selectedAssetIds.has(asset.id.toLowerCase())
+  );
+
+  const canRemoveResources =
+    canEdit &&
+    !resources.isError &&
+    !resourceSelection.isError &&
+    !resourceSelection.isPending &&
+    !removal.isPending;
+
+  const [geometryPreview, setGeometryPreview] = useState<{
+    elementId: string;
+    transform: CompositionTransform;
+  } | null>(null);
+
+  const failures = [...queryFailures];
+
+  if (resources.isError || resourceSelection.isError) {
+    failures.push({
+      id: 'resources',
+      label: 'recursos',
+      message: resources.isError
+        ? 'No se pudieron actualizar los recursos.'
+        : 'No se pudieron recuperar los recursos del contenido.',
+      retrying: resources.isFetching || resourceSelection.isFetching,
+      onRetry: () => {
+        if (resources.isError) {
+          void resources.refetch();
+        }
+
+        if (resourceSelection.isError) {
+          void resourceSelection.refetch();
+        }
+      }
+    });
+  }
+
   const { composition, revision } = state;
 
   const [previewBackground, setPreviewBackground] = useState<string | null>(
     null
   );
+
+  const [mediaDrag, setMediaDrag] = useState<{
+    assetId: string;
+    containerId: string;
+  } | null>(null);
+
+  const [contextPanel, setContextPanel] = useState<{
+    elementId: string;
+    kind: 'properties' | 'position';
+  } | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -185,10 +299,36 @@ export function EditorWorkspace({
 
   const selectedElement = getSelectedElement(state);
 
+  const activeContextPanel =
+    contextPanel?.elementId === selectedElement?.id ? contextPanel : null;
+
+  const propertiesOpen = activeContextPanel?.kind === 'properties';
+
+  const positionOpen = activeContextPanel?.kind === 'position';
+
   const elements = activeContainer.layers.map((layer) => layer.element);
 
+  const activeFonts = useActiveEditorFonts(elements);
+
   const pendingChanges = hasUnsavedChanges(state);
-  const canModifyComposition = canEdit && !save?.pending;
+
+  const canModifyComposition =
+    canEdit && !save?.pending && !activeFonts.pending;
+
+  const activeGeometryPreview =
+    canModifyComposition &&
+    selectedElement &&
+    geometryPreview?.elementId === selectedElement.id
+      ? geometryPreview.transform
+      : null;
+
+  const displayedSelectedElement =
+    selectedElement && activeGeometryPreview
+      ? {
+          ...selectedElement,
+          transform: activeGeometryPreview
+        }
+      : selectedElement;
 
   const saveStatus = save?.pending
     ? {
@@ -281,14 +421,553 @@ export function EditorWorkspace({
     });
   }
 
+  function addElement(kind: InitialElementKind) {
+    if (!canModifyComposition) {
+      return;
+    }
+
+    const elementId = crypto.randomUUID();
+
+    const element = createInitialElement(
+      composition.canvas,
+      kind,
+      elementId,
+      elements.map((item) => item.name)
+    );
+
+    const textSize =
+      element.type === 'TEXT'
+        ? measureInitialTextSize(element, composition.canvas.width)
+        : null;
+
+    dispatch({
+      type: 'add-element',
+      elementId,
+      kind,
+      ...(textSize ? { textSize } : {})
+    });
+  }
+
+  function removeResource(asset: MediaAsset) {
+    if (!canRemoveResources) {
+      return;
+    }
+
+    removal.mutate(asset.id);
+  }
+
+  function getInsertionBlockReason(asset: MediaAsset): string | null {
+    if (asset.file.availability !== 'AVAILABLE') {
+      return 'No disponible';
+    }
+
+    const mediaType = asset.file.metadata.mediaType;
+
+    if (mediaType === 'AUDIO') {
+      return 'Audio: próxima etapa';
+    }
+
+    if (mediaType === 'VIDEO' && composition.mode === 'STATIC') {
+      return 'Solo en contenido temporal';
+    }
+
+    if (!canModifyComposition) {
+      return 'Edición no disponible';
+    }
+
+    if (resources.isError || resourceSelection.isError) {
+      return 'Recursos sin actualizar';
+    }
+
+    if (
+      !canInsertMediaAsset(
+        asset,
+        composition.mode,
+        projectId,
+        state.productionId
+      )
+    ) {
+      return 'Fuera del ámbito';
+    }
+
+    return null;
+  }
+
+  const draggedAsset = mediaDrag
+    ? selectedAssets.find((item) => item.id === mediaDrag.assetId)
+    : undefined;
+
+  const draggedAssetId =
+    mediaDrag &&
+    mediaDrag.containerId === activeContainer.id &&
+    draggedAsset &&
+    getInsertionBlockReason(draggedAsset) === null
+      ? draggedAsset.id
+      : null;
+
+  function startMediaDrag(assetId: string) {
+    const asset = selectedAssets.find((item) => item.id === assetId);
+
+    if (!asset || getInsertionBlockReason(asset) !== null) {
+      return;
+    }
+
+    setMediaDrag({
+      assetId,
+      containerId: activeContainer.id
+    });
+  }
+
+  function endMediaDrag() {
+    setMediaDrag(null);
+  }
+
+  function dropMediaAsset(assetId: string, point: MediaInsertionPoint) {
+    if (assetId !== draggedAssetId) {
+      return;
+    }
+
+    endMediaDrag();
+    addMediaAsset(assetId, point);
+  }
+
+  function addMediaAsset(assetId: string, point?: MediaInsertionPoint) {
+    const asset = selectedAssets.find((item) => item.id === assetId);
+
+    if (!asset || getInsertionBlockReason(asset) !== null) {
+      return;
+    }
+
+    dispatch({
+      type: 'add-media-element',
+      asset,
+      projectId,
+      elementId: crypto.randomUUID(),
+      resourceId: crypto.randomUUID(),
+      ...(point ? { point } : {})
+    });
+  }
+
+  function addContainer() {
+    if (!canModifyComposition || !canAddContainer(composition)) {
+      return;
+    }
+
+    dispatch({
+      type: 'add-container',
+      containerId: crypto.randomUUID()
+    });
+  }
+
+  function duplicateContainer(id: string) {
+    if (!canModifyComposition || !canDuplicateContainer(composition, id)) {
+      return;
+    }
+
+    const containers =
+      composition.mode === 'STATIC' ? composition.pages : composition.scenes;
+
+    const source = containers.find((container) => container.id === id);
+
+    if (!source) {
+      return;
+    }
+
+    dispatch({
+      type: 'duplicate-container',
+      containerId: source.id,
+      newContainerId: crypto.randomUUID(),
+      newElementIds: source.layers.map(() => crypto.randomUUID())
+    });
+  }
+
+  function deleteContainer(id: string) {
+    if (!canModifyComposition || !canDeleteContainer(composition, id)) {
+      return;
+    }
+
+    dispatch({
+      type: 'delete-container',
+      containerId: id
+    });
+  }
+
+  function moveContainer(id: string, targetId: string) {
+    if (!canModifyComposition || !canMoveContainer(composition, id, targetId)) {
+      return;
+    }
+
+    dispatch({
+      type: 'move-container',
+      containerId: id,
+      targetContainerId: targetId
+    });
+  }
+
   function selectContainer(id: string) {
+    setContextPanel(null);
+    endMediaDrag();
     dispatch({
       type: 'select-container',
       containerId: id
     });
   }
 
+  function toggleContextPanel(kind: 'properties' | 'position') {
+    if (!selectedElement) {
+      return;
+    }
+
+    setContextPanel(
+      activeContextPanel?.kind === kind
+        ? null
+        : {
+            elementId: selectedElement.id,
+            kind
+          }
+    );
+  }
+
+  function updateElement(
+    elementId: string,
+    changes: ElementUpdate,
+    constrainGeometry = false
+  ): boolean {
+    const element = elements.find((candidate) => candidate.id === elementId);
+
+    if (!canModifyComposition || !element) {
+      return false;
+    }
+
+    const updated = applyElementUpdate(element, changes);
+
+    if (!updated) {
+      return false;
+    }
+
+    let finalChanges: ElementUpdate = changes;
+
+    if (
+      element.type === 'TEXT' &&
+      changes.type === 'TEXT' &&
+      changes.transform?.width !== undefined &&
+      changes.transform.width !== element.transform.width &&
+      changes.properties?.widthMode === undefined
+    ) {
+      finalChanges = {
+        ...changes,
+        properties: {
+          ...changes.properties,
+          widthMode: 'FIXED'
+        }
+      };
+    }
+
+    if (
+      element.type === 'TEXT' &&
+      updated.type === 'TEXT' &&
+      changes.type === 'TEXT' &&
+      changes.transform?.height === undefined &&
+      hasTextLayoutChanged(element, updated)
+    ) {
+      let width = updated.transform.width;
+
+      if (
+        changes.transform?.width === undefined &&
+        usesNaturalTextWidth(element, composition.canvas.width)
+      ) {
+        width =
+          measureNaturalTextWidth(updated, composition.canvas.width) ?? width;
+      }
+
+      const height = measureTextHeight({
+        ...updated,
+        transform: {
+          ...updated.transform,
+          width
+        }
+      });
+
+      if (height !== null) {
+        finalChanges = {
+          ...finalChanges,
+          transform: {
+            ...changes.transform,
+            width,
+            height
+          }
+        };
+      }
+    }
+
+    if (constrainGeometry && finalChanges.transform) {
+      const candidate = applyElementUpdate(element, finalChanges);
+
+      if (!candidate) {
+        return false;
+      }
+
+      const initial = element.transform;
+      const requested = candidate.transform;
+
+      const geometryChanged =
+        initial.x !== requested.x ||
+        initial.y !== requested.y ||
+        initial.width !== requested.width ||
+        initial.height !== requested.height ||
+        initial.rotation !== requested.rotation;
+
+      if (geometryChanged) {
+        const ellipse =
+          candidate.type === 'SHAPE' &&
+          candidate.properties.shape === 'ELLIPSE';
+
+        const position = getElementDragPosition(
+          requested,
+          composition.canvas,
+          { x: 0, y: 0 },
+          ellipse
+        );
+
+        if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+          return false;
+        }
+
+        const x =
+          Math.abs(position.x - requested.x) < KEYBOARD_POSITION_EPSILON
+            ? requested.x
+            : position.x;
+
+        const y =
+          Math.abs(position.y - requested.y) < KEYBOARD_POSITION_EPSILON
+            ? requested.y
+            : position.y;
+
+        finalChanges = {
+          ...finalChanges,
+          transform: {
+            ...finalChanges.transform,
+            x,
+            y
+          }
+        };
+
+        if (!applyElementUpdate(element, finalChanges)) {
+          return false;
+        }
+      }
+    }
+
+    dispatch({
+      type: 'update-element',
+      containerId: activeContainer.id,
+      elementId,
+      changes: finalChanges
+    });
+
+    return true;
+  }
+
+  function updateSelectedElement(changes: ElementUpdate): boolean {
+    return (
+      selectedElement !== null && updateElement(selectedElement.id, changes)
+    );
+  }
+
+  function updateSelectedElementPosition(changes: ElementUpdate): boolean {
+    if (!selectedElement || activeGeometryPreview) {
+      return false;
+    }
+
+    return updateElement(selectedElement.id, changes, true);
+  }
+
+  function handleElementKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !selectedElement
+    ) {
+      return;
+    }
+
+    const target = event.target;
+
+    // Aceptar teclas solamente desde el boton que representa
+    // el elemento seleccionado, en el lienzo o en las capas.
+
+    if (
+      !(target instanceof HTMLButtonElement) ||
+      target.dataset.editorElementSelection !== selectedElement.id
+    ) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+
+      selectElement(null);
+      return;
+    }
+
+    if (
+      !canModifyComposition ||
+      !selectedElement.visible ||
+      selectedElement.locked ||
+      activeGeometryPreview
+    ) {
+      return;
+    }
+
+    const step = event.shiftKey ? KEYBOARD_FAST_MOVE_STEP : KEYBOARD_MOVE_STEP;
+
+    let x = 0;
+    let y = 0;
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        x = -step;
+        break;
+
+      case 'ArrowRight':
+        x = step;
+        break;
+
+      case 'ArrowUp':
+        y = -step;
+        break;
+
+      case 'ArrowDown':
+        y = step;
+        break;
+
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const initial = selectedElement.transform;
+
+    const ellipse =
+      selectedElement.type === 'SHAPE' &&
+      selectedElement.properties.shape === 'ELLIPSE';
+
+    const position = getElementDragPosition(
+      initial,
+      composition.canvas,
+      { x, y },
+      ellipse
+    );
+
+    if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+      return;
+    }
+
+    // Evitar diferencias insignificantes de punto flotante.
+
+    const nextX =
+      Math.abs(position.x - initial.x) < KEYBOARD_POSITION_EPSILON
+        ? initial.x
+        : position.x;
+
+    const nextY =
+      Math.abs(position.y - initial.y) < KEYBOARD_POSITION_EPSILON
+        ? initial.y
+        : position.y;
+
+    // No generar cambios si el elemento ya alcanzo un limite.
+
+    if (nextX === initial.x && nextY === initial.y) {
+      return;
+    }
+
+    updateElement(selectedElement.id, {
+      type: selectedElement.type,
+      transform: {
+        x: nextX,
+        y: nextY
+      }
+    });
+  }
+
+  function moveLayer(
+    containerId: string,
+    elementId: string,
+    targetElementId: string
+  ) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    dispatch({
+      type: 'move-layer',
+      containerId,
+      elementId,
+      targetElementId
+    });
+  }
+
+  function deleteLayer(containerId: string, elementId: string) {
+    if (
+      !canModifyComposition ||
+      activeGeometryPreview ||
+      containerId !== activeContainer.id
+    ) {
+      return;
+    }
+
+    const element = elements.find((candidate) => candidate.id === elementId);
+
+    if (!element || element.locked) {
+      return;
+    }
+
+    if (state.selectedElementId === elementId) {
+      setContextPanel(null);
+    }
+
+    dispatch({
+      type: 'delete-layer',
+      containerId,
+      elementId
+    });
+  }
+
+  function duplicateSelectedLayer(containerId: string, elementId: string) {
+    if (
+      !canModifyComposition ||
+      activeGeometryPreview ||
+      containerId !== activeContainer.id
+    ) {
+      return;
+    }
+
+    const source = elements.find((element) => element.id === elementId);
+
+    if (!source || source.locked) {
+      return;
+    }
+
+    setContextPanel(null);
+
+    dispatch({
+      type: 'duplicate-layer',
+      containerId,
+      elementId,
+      newElementId: crypto.randomUUID()
+    });
+  }
+
   function selectElement(id: string | null) {
+    if (id !== state.selectedElementId) {
+      setContextPanel(null);
+    }
     dispatch({
       type: 'select-element',
       elementId: id
@@ -296,7 +975,24 @@ export function EditorWorkspace({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1">
+    <div
+      className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-0"
+      onKeyDown={handleElementKeyboard}
+    >
+      <EditorQueryNotifications failures={failures} />
+
+      {removal.isError && (
+        <NotificationToast
+          tone="error"
+          title="No se pudo quitar el recurso"
+          message={getResourceErrorMessage(
+            removal.error,
+            'No se pudo retirar el recurso del panel.'
+          )}
+          onDismiss={() => removal.reset()}
+        />
+      )}
+
       <section
         aria-label="Estado del borrador"
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-1 pb-2 text-xs"
@@ -343,6 +1039,18 @@ export function EditorWorkspace({
           >
             <span aria-hidden="true">·</span>
             <span>Cambios sin guardar</span>
+          </span>
+        )}
+
+        {activeFonts.pending && (
+          <span role="status" className="text-xs text-muted-foreground">
+            Cargando tipografías...
+          </span>
+        )}
+
+        {activeFonts.failed && (
+          <span role="alert" className="text-xs text-warning">
+            No se pudieron cargar todas las tipografías.
           </span>
         )}
 
@@ -397,9 +1105,20 @@ export function EditorWorkspace({
         </details>
 
         {save?.error && (
-          <p role="alert" className="basis-full text-xs text-destructive">
-            {save.error}
-          </p>
+          <NotificationToast
+            tone="error"
+            title={save.blocked ? 'Guardado bloqueado' : 'Error al guardar'}
+            message={save.error}
+            {...(!save.blocked
+              ? {
+                  action: {
+                    label: 'Reintentar guardado',
+                    disabled: !canEdit || !pendingChanges || save.pending,
+                    onClick: save.onSave
+                  }
+                }
+              : {})}
+          />
         )}
       </section>
 
@@ -414,33 +1133,87 @@ export function EditorWorkspace({
       >
         <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
           <EditorResourcePanel
-            assets={assets}
-            loading={resources.isPending || resources.isFetching}
-            failed={resources.isError}
-            onRetry={() => void resources.refetch()}
+            assets={selectedAssets}
+            resourceActions={
+              <>
+                <EditorResourceLibrary
+                  productionId={state.productionId}
+                  assets={assets}
+                  selectedAssetIds={selectedAssetIds}
+                  disabled={!canRemoveResources}
+                />
+
+                <EditorResourceImport
+                  projectId={projectId}
+                  productionId={state.productionId}
+                  disabled={!canRemoveResources}
+                />
+              </>
+            }
+            loading={
+              resources.isPending ||
+              resources.isFetching ||
+              resourceSelection.isPending ||
+              resourceSelection.isFetching
+            }
+            failed={resources.isError || resourceSelection.isError}
+            getInsertionBlockReason={getInsertionBlockReason}
+            onInsertAsset={addMediaAsset}
+            onStartMediaDrag={startMediaDrag}
+            onEndMediaDrag={endMediaDrag}
+            canRemoveResources={canRemoveResources}
+            onRemove={removeResource}
           />
         </div>
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
+            onGeometryPreview={setGeometryPreview}
             composition={previewComposition}
             elements={elements}
             selectedElementId={state.selectedElementId}
+            onUpdateElement={updateSelectedElement}
+            onUpdateElementById={updateElement}
+            propertiesOpen={propertiesOpen}
+            onToggleProperties={() => toggleContextPanel('properties')}
+            positionOpen={positionOpen}
+            onTogglePosition={() => toggleContextPanel('position')}
             assets={assets}
             onSelectElement={selectElement}
+            canEdit={canModifyComposition}
+            onAddElement={addElement}
+            draggedAssetId={draggedAssetId}
+            onDropAsset={dropMediaAsset}
           />
         </div>
 
         <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
           <EditorPropertiesPanel
             composition={composition}
-            selectedElement={selectedElement}
-            canEdit={canModifyComposition}
+            selectedElement={displayedSelectedElement}
+            propertiesOpen={propertiesOpen}
+            positionOpen={positionOpen}
+            onUpdateElement={updateSelectedElementPosition}
+            onCloseProperties={() => setContextPanel(null)}
+            canEdit={
+              canModifyComposition &&
+              !activeGeometryPreview &&
+              !selectedElement?.locked
+            }
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
-            onClearSelection={() => selectElement(null)}
-          />
+          >
+            <EditorLayersPanel
+              state={state}
+              canEdit={canModifyComposition && !activeGeometryPreview}
+              onSelectElement={selectElement}
+              onUpdateElement={updateElement}
+              onMoveLayer={moveLayer}
+              onDeleteLayer={deleteLayer}
+              onDuplicateLayer={duplicateSelectedLayer}
+            />
+          </EditorPropertiesPanel>
         </div>
 
         <div
@@ -544,8 +1317,24 @@ export function EditorWorkspace({
 
           <EditorStructurePanel
             state={state}
+            canAddContainer={
+              canModifyComposition && canAddContainer(composition)
+            }
+            onAddContainer={addContainer}
+            canDuplicateContainer={(id) =>
+              canModifyComposition && canDuplicateContainer(composition, id)
+            }
+            onDuplicateContainer={duplicateContainer}
+            canDeleteContainer={(id) =>
+              canModifyComposition && canDeleteContainer(composition, id)
+            }
+            onDeleteContainer={deleteContainer}
+            canMoveContainer={(id, targetId) =>
+              canModifyComposition &&
+              canMoveContainer(composition, id, targetId)
+            }
+            onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
-            onSelectElement={selectElement}
           />
         </div>
       </div>

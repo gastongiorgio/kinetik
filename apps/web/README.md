@@ -6,7 +6,7 @@ Su objetivo es proporcionar una interfaz de trabajo común para edición visual,
 
 ## Estado de implementación
 
-La infraestructura del frontend, los workspaces básicos de Projects y Productions, la biblioteca multimedia y la estructura inicial del editor visual compartido están implementados.
+La infraestructura, los workspaces de Projects y Contenido, la biblioteca multimedia y las operaciones de edición visual compartida están implementados. La issue #16 está validada localmente, pendiente de integración.
 
 Consultar las [instrucciones generales](../../AGENTS.md) y el [estado de continuidad](../../docs/development-status.md) antes de retomar una unidad de desarrollo.
 
@@ -333,7 +333,7 @@ Las revisiones de concurrencia no constituyen un historial de versiones inmutabl
 
 #### Lienzo y propiedades
 
-El lienzo mantiene las dimensiones reales del documento independientemente del viewport. El zoom admite valores entre 1 % y 200 %, con ajuste al espacio disponible como referencia del 100 %.
+El lienzo mantiene las dimensiones reales del documento independientemente del viewport. El zoom admite valores entre 75 % y 300 %, con ajuste al espacio disponible como referencia del 100 %.
 
 El inspector permite modificar el formato, las dimensiones y el color de fondo del lienzo. El nombre del contenido, el ancho y el alto utilizan edición en línea.
 
@@ -344,16 +344,48 @@ Las preferencias visuales, el zoom y la selección no modifican la composición 
 #### Distribución y estructura
 
 - `editor-workspace.tsx`: coordinación visual y panel inferior redimensionable.
-- `editor-canvas.tsx`: representación proporcional y selección de elementos existentes.
-- `editor-resource-panel.tsx`: búsqueda y filtros de recursos disponibles.
+- `editor-canvas.tsx`: representación proporcional, selección y manipulación directa de elementos.
+- `editor-resource-panel.tsx`: recursos seleccionados, búsqueda, filtros y retirada no destructiva.
+- `editor-resource-library.tsx`: selección múltiple desde la biblioteca.
+- `editor-resource-import.tsx`: importación contextual y recuperación de incorporaciones fallidas.
+- `editor-text-layout.ts` y `fonts/`: medición tipográfica, catálogo, selector y carga de fuentes.
 - `editor-properties-panel.tsx`: propiedades contextuales.
-- `editor-structure-panel.tsx`: selección de páginas, escenas y elementos.
+- `editor-structure-panel.tsx` y `editor-layers-panel.tsx`: operaciones estructurales y gestión contextual de capas.
 
 El panel inferior conserva su altura preferida en `localStorage` mediante `kinetik.editor.structureHeight.v1`. Puede redimensionarse mediante arrastre o teclado y restablecerse mediante doble clic.
 
+#### Edición visual implementada
+
+- Creación, duplicación, eliminación y reordenamiento de escenas y páginas.
+- Numeración dinámica y protección del último contenedor.
+- Inserción de textos, formas 2D, imágenes y videos compatibles.
+- Incorporación multimedia mediante clic y arrastre.
+- Edición directa de textos sobre el lienzo.
+- Estilos tipográficos, color, alineación, interlineado y espaciado.
+- Relleno, contorno y redondeo de formas.
+- Desplazamiento, redimensionamiento y rotación directa.
+- Ajustes multimedia Encajar, Rellenar y Estirar.
+- Controles numéricos y desplazamiento mediante teclado.
+- Gestión de capas: renombrado, orden, duplicación, visibilidad, bloqueo, opacidad y eliminación.
+- Herramientas flotantes y propiedades bajo demanda.
+
+#### Catálogo tipográfico
+
+Se incorporan 30 familias modernas mediante Fontsource y se conserva la compatibilidad con nueve familias tradicionales.
+
+El catálogo contiene 112 variantes importadas. Las versiones se fijan mediante el manifiesto y el lockfile; las licencias se conservan en `public/font-licenses/`.
+
+El selector flotante proporciona búsqueda y vista previa de cada familia.
+
+Se normalizan las variantes incompatibles y se utiliza `document.fonts` antes de recalcular dimensiones con fuentes locales.
+
+Se descartan solicitudes asíncronas obsoletas y se conserva la tipografía anterior ante fallos de carga durante un cambio.
+
+La equivalencia tipográfica con el motor de renderizado permanece pendiente.
+
 #### Capacidades pendientes
 
-El catálogo de recursos todavía no permite insertar elementos en el lienzo. Las operaciones de creación, transformación, eliminación, duplicación y reordenamiento de elementos, escenas y páginas corresponden a la issue #16.
+Las miniaturas reales de escenas, páginas y videos, los estilos predeterminados, las fuentes personalizadas, el historial de deshacer y rehacer y la validación táctil integral permanecen pendientes.
 
 Los controles temporales y pistas multimedia corresponden a la issue #17. La reproducción sincronizada y la fidelidad frente al render definitivo se abordarán en las unidades posteriores.
 
@@ -377,7 +409,15 @@ El progreso distingue el envío de bytes del procesamiento posterior del servido
 
 - Biblioteca global: muestra los recursos compartidos entre proyectos.
 - Biblioteca de proyecto: incluye los globales y los propios del proyecto seleccionado, sin incluir recursos de otros proyectos.
-- Recursos exclusivos de producción: disponibles en la API y consultados en el catálogo contextual del editor. La importación directa y la inserción en la composición permanecen pendientes.
+- Recursos exclusivos de producción: disponibles en la biblioteca principal mediante el filtro de contenido y en el editor.
+
+El panel del editor representa una selección persistente independiente del catálogo y de las referencias del borrador.
+
+La biblioteca contextual permite seleccionar varios recursos. La importación directa permite elegir ámbito y agrega el archivo al panel, no automáticamente al lienzo.
+
+Quitar del panel no elimina archivos ni capas.
+
+Si falla la asociación después de importar, puede reintentarse sin repetir la transferencia. La eliminación física continúa en Biblioteca.
 
 La búsqueda admite el nombre del recurso y del archivo original. Los filtros permiten seleccionar imágenes, videos y audios. Una importación confirmada ajusta el contexto del catálogo y selecciona el recurso.
 
@@ -447,11 +487,15 @@ La importación y reproducción de imágenes, audio WAV y videos MP4 se verifica
 
 ### Inventario de pruebas
 
-Última validación web registrada del rediseño: 10 de diciembre de 2026, código funcional del commit `fc9d5f4`. Se aprobaron 420 pruebas en 22 archivos, además de Prettier, ESLint, TypeScript y compilación.
+Última validación web: 15/12/2026, commit funcional `53bb688`.
+
+Se aprobaron 724 pruebas en 26 archivos, incluidas 232 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación.
+
+Las seis pruebas nuevas de tipografía simulan carga de fuentes y mediciones. El funcionamiento se comprobó adicionalmente en el navegador. Estas pruebas no equivalen a validar la salida renderizada.
 
 La cobertura funcional incluye consultas de borradores, composiciones iniciales, estado del editor, navegación, guardado, conflictos de revisión, selección, zoom, dimensiones, selector cromático, panel inferior redimensionable, navegación plegable y los workspaces de gestión.
 
-El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 420 pruebas.
+El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 724 pruebas.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
@@ -500,7 +544,7 @@ La estructura compartida de la interfaz se administra mediante el componente `Ap
 
 El acceso a la API REST se centraliza en el cliente HTTP.
 
-Los contratos de Projects, Productions y Composition se encuentran en `@kinetik/contracts`. El futuro editor reutilizará `CompositionDocument` como representación compartida del contenido editable, manteniendo separado su estado transitorio. Los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
+Los contratos de Projects, Productions, Composition y Resources se encuentran en `@kinetik/contracts`. El editor reutiliza `CompositionDocument` como representación compartida del contenido editable, manteniendo separado su estado transitorio. Los mecanismos adicionales de gestión del estado se incorporarán cuando las funcionalidades correspondientes lo requieran.
 
 El procesamiento multimedia y la ejecución de operaciones pesadas corresponden al backend.
 
@@ -520,7 +564,9 @@ El acceso desde celulares y tablets mediante un despliegue cloud autónomo se ev
 
 ## Pendientes técnicos
 
-- Optimizar la división del bundle de JavaScript e investigar el impacto de las exportaciones compartidas. En la validación integral de `4402a17`, Vite generó un archivo JavaScript principal de 567,04 kB minificados y 178,63 kB comprimidos con gzip. La compilación finalizó correctamente, con una advertencia no bloqueante por superar 500 kB.
+- Optimizar la división del bundle. En `53bb688`, Vite produjo JavaScript de 866,83 kB minificados (261,15 kB gzip) y CSS de 289,36 kB (55,28 kB gzip). La compilación finalizó correctamente con la advertencia no bloqueante de 500 kB.
+- Evaluar subconjuntos tipográficos y carga diferida.
+- Comprobar fidelidad tipográfica entre editor y renderizador.
 - Refinar la fidelidad visual, las proporciones y la densidad del workspace.
 - Incorporar la referencia visual clara definitiva.
 - Extender la navegación contextual con los futuros niveles del editor.
