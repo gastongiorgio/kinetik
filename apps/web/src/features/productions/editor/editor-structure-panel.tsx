@@ -11,6 +11,84 @@ import {
   type EditorState
 } from '@/features/productions/editor-state';
 
+import {
+  formatSceneDurationSeconds,
+  parseSceneDurationSeconds
+} from '../editor-scene-duration';
+
+interface SceneDurationFormProps {
+  durationMs: number;
+  disabled: boolean;
+  onApply: (durationMs: number) => string | null;
+}
+
+function SceneDurationForm({
+  durationMs,
+  disabled,
+  onApply
+}: SceneDurationFormProps) {
+  const [value, setValue] = useState(formatSceneDurationSeconds(durationMs));
+
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <form
+      className="space-y-1.5 px-2 py-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+
+        if (disabled) {
+          return;
+        }
+
+        const nextDurationMs = parseSceneDurationSeconds(value);
+
+        if (nextDurationMs === null) {
+          setError('Ingresá una duración válida en segundos.');
+          return;
+        }
+
+        setError(onApply(nextDurationMs));
+      }}
+    >
+      <label className="block space-y-1">
+        <span className="text-xs font-medium">Duración (s)</span>
+
+        <input
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          disabled={disabled}
+          aria-invalid={error !== null}
+          maxLength={24}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setError(null);
+          }}
+          className="h-8 w-full rounded-md border border-input bg-field-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        />
+      </label>
+
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        className="h-7 w-full text-xs"
+        disabled={disabled}
+      >
+        Aplicar
+      </Button>
+    </form>
+  );
+}
+
 interface EditorStructurePanelProps {
   state: EditorState;
   canAddContainer: boolean;
@@ -22,6 +100,8 @@ interface EditorStructurePanelProps {
   canMoveContainer: (id: string, targetId: string) => boolean;
   onMoveContainer: (id: string, targetId: string) => void;
   onSelectContainer: (id: string) => void;
+  canChangeSceneDuration: boolean;
+  onChangeSceneDuration: (id: string, durationMs: number) => string | null;
 }
 
 export function EditorStructurePanel({
@@ -34,7 +114,9 @@ export function EditorStructurePanel({
   onDuplicateContainer,
   canMoveContainer,
   onMoveContainer,
-  onSelectContainer
+  onSelectContainer,
+  canChangeSceneDuration,
+  onChangeSceneDuration
 }: EditorStructurePanelProps) {
   const { composition } = state;
 
@@ -408,6 +490,23 @@ export function EditorStructurePanel({
                             >
                               {positionLabel}
                             </p>
+
+                            {'durationMs' in container && (
+                              <>
+                                <SceneDurationForm
+                                  key={`${container.id}:${container.durationMs}`}
+                                  durationMs={container.durationMs}
+                                  disabled={!canChangeSceneDuration}
+                                  onApply={(durationMs) =>
+                                    onChangeSceneDuration(
+                                      container.id,
+                                      durationMs
+                                    )
+                                  }
+                                />
+                                <div className="my-1 border-t" />
+                              </>
+                            )}
 
                             <Popover.Close asChild>
                               <Button

@@ -86,6 +86,8 @@ import { EditorResourceImport } from './editor-resource-import';
 
 import { EditorStructurePanel } from './editor-structure-panel';
 
+import { updateSceneDuration } from '../editor-scene-duration';
+
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
 const MIN_STRUCTURE_HEIGHT = 144;
@@ -546,6 +548,27 @@ export function EditorWorkspace({
       resourceId: crypto.randomUUID(),
       ...(point ? { point } : {})
     });
+  }
+
+  function changeSceneDuration(id: string, durationMs: number): string | null {
+    if (!canModifyComposition) {
+      return 'El contenido no admite modificaciones.';
+    }
+
+    const result = updateSceneDuration(composition, id, durationMs);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
   }
 
   function addContainer() {
@@ -1317,6 +1340,8 @@ export function EditorWorkspace({
 
           <EditorStructurePanel
             state={state}
+            canChangeSceneDuration={canModifyComposition}
+            onChangeSceneDuration={changeSceneDuration}
             canAddContainer={
               canModifyComposition && canAddContainer(composition)
             }

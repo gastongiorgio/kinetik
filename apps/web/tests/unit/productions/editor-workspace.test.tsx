@@ -899,6 +899,142 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  it('edits a scene duration using its contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    expect(input).toHaveValue('5');
+
+    await user.clear(input);
+
+    await user.type(input, '7,5');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(
+      within(
+        screen.getByRole('button', {
+          name: 'Escena 1'
+        })
+      ).getByText('7.5 s')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects an invalid scene duration without changing the draft', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(input);
+
+    await user.type(input, '0');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(
+      screen.getByText('Ingresá una duración válida en segundos.')
+    ).toBeInTheDocument();
+
+    expect(
+      within(
+        screen.getByRole('button', {
+          name: 'Escena 1'
+        })
+      ).getByText('5 s')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('disables scene duration editing in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      }),
+      false
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Duración (s)'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    ).toBeDisabled();
+  });
+
+  it('does not expose temporal duration controls for static pages', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Duración (s)'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('duplicates a temporal scene with its original duration', async () => {
     const user = userEvent.setup();
 
