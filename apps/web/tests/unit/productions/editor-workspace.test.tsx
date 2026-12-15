@@ -1081,6 +1081,174 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('zooms the timeline and ruler independently of the canvas', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const canvasZoom = screen.getByRole('slider', {
+      name: 'Zoom del lienzo'
+    }) as HTMLInputElement;
+
+    const originalCanvasZoom = canvasZoom.value;
+
+    const timelineZoom = screen.getByRole('slider', {
+      name: 'Zoom temporal'
+    });
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    expect(timelineZoom).toHaveValue('100');
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    fireEvent.change(timelineZoom, {
+      target: { value: '200' }
+    });
+
+    expect(scene).toHaveStyle({ width: '400px' });
+
+    expect(
+      screen
+        .getByRole('group', {
+          name: 'Regla temporal'
+        })
+        .querySelector('[data-time-ms="1000"]')
+    ).toHaveStyle({ left: '80px' });
+
+    expect(canvasZoom.value).toBe(originalCanvasZoom);
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Restablecer zoom temporal'
+      })
+    );
+
+    expect(timelineZoom).toHaveValue('100');
+    expect(scene).toHaveStyle({ width: '200px' });
+  });
+
+  it('uses the current timeline scale when resizing scenes', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const zoom = screen.getByRole('slider', {
+      name: 'Zoom temporal'
+    });
+
+    fireEvent.change(zoom, {
+      target: { value: '200' }
+    });
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 400, 100);
+
+    expect(zoom).toBeDisabled();
+
+    elementPointer(handle, 'pointermove', 480, 100);
+
+    expect(screen.getByText('Total: 6 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 480, 100);
+
+    expect(zoom).toBeEnabled();
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '480px' });
+  });
+
+  it('allows timeline inspection in read-only mode', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      }),
+      false
+    );
+
+    const zoom = screen.getByRole('slider', {
+      name: 'Zoom temporal'
+    });
+
+    expect(zoom).toBeEnabled();
+
+    fireEvent.change(zoom, {
+      target: { value: '500' }
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '1000px' });
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+  });
+
+  it('does not expose timeline zoom for static compositions', () => {
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('slider', {
+        name: 'Zoom temporal'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('preserves proportional widths for very short scenes at high zoom', () => {
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.scenes[0].durationMs = 100;
+
+    renderWorkspace(composition);
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    expect(scene).toHaveStyle({ width: '4px' });
+
+    fireEvent.change(
+      screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      }),
+      {
+        target: { value: '1000' }
+      }
+    );
+
+    expect(scene).toHaveStyle({ width: '40px' });
+
+    expect(screen.getByText('Total: 0.1 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('renders major and minor ruler ticks using the timeline scale', () => {
     renderWorkspace(
       createInitialComposition({
