@@ -67,6 +67,8 @@ import {
 
 import { EditorCanvas } from './editor-canvas';
 
+import { useActiveEditorFonts } from './fonts/editor-font-loading';
+
 import { getElementDragPosition } from './editor-element-drag';
 
 import {
@@ -306,8 +308,12 @@ export function EditorWorkspace({
 
   const elements = activeContainer.layers.map((layer) => layer.element);
 
+  const activeFonts = useActiveEditorFonts(elements);
+
   const pendingChanges = hasUnsavedChanges(state);
-  const canModifyComposition = canEdit && !save?.pending;
+
+  const canModifyComposition =
+    canEdit && !save?.pending && !activeFonts.pending;
 
   const activeGeometryPreview =
     canModifyComposition &&
@@ -1033,6 +1039,18 @@ export function EditorWorkspace({
           >
             <span aria-hidden="true">·</span>
             <span>Cambios sin guardar</span>
+          </span>
+        )}
+
+        {activeFonts.pending && (
+          <span role="status" className="text-xs text-muted-foreground">
+            Cargando tipografías...
+          </span>
+        )}
+
+        {activeFonts.failed && (
+          <span role="alert" className="text-xs text-warning">
+            No se pudieron cargar todas las tipografías.
           </span>
         )}
 

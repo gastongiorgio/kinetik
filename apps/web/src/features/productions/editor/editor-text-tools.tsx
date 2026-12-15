@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   AlignCenter,
@@ -21,9 +21,14 @@ import { ColorPickerContent } from '@/components/ui/color-picker';
 
 import type { ElementUpdate } from '../editor-element-update';
 
+import { localEditorFonts } from './fonts/editor-font-catalog';
+import { EditorFontPicker } from './fonts/editor-font-picker';
+
+import { isEditorFontReady, loadEditorFont } from './fonts/editor-font-loading';
+
 type TextUpdate = Extract<ElementUpdate, { type: 'TEXT' }>;
 
-type TextTool = 'color' | 'alignment' | 'spacing';
+type TextTool = 'font' | 'color' | 'alignment' | 'spacing';
 
 interface EditorTextToolsProps {
   element: CompositionTextElement;
@@ -34,17 +39,15 @@ interface EditorTextToolsProps {
   onPreview: (changes: ElementUpdate | null) => void;
 }
 
-const fontFamilies = [
-  'Arial',
-  'Calibri',
-  'Georgia',
-  'Tahoma',
-  'Times New Roman',
-  'Trebuchet MS',
-  'Verdana',
-  'Courier New',
-  'Impact'
-];
+function closestWeight(weights: readonly number[], preferred: number): number {
+  return weights.reduce(
+    (closest, weight) =>
+      Math.abs(weight - preferred) < Math.abs(closest - preferred)
+        ? weight
+        : closest,
+    weights[0] ?? 400
+  );
+}
 
 const horizontalOptions = [
   { value: 'LEFT', label: 'Izquierda', icon: AlignLeft },
@@ -193,12 +196,55 @@ export function EditorTextTools({
 
   const properties = element.properties;
 
-  const fonts = fontFamilies.includes(properties.fontFamily)
-    ? fontFamilies
-    : [properties.fontFamily, ...fontFamilies];
+  const [fontPending, setFontPending] = useState(false);
+  const [fontError, setFontError] = useState(false);
+
+  const fontRequest = useRef(0);
+
+  const latest = useRef<{
+    element: CompositionTextElement;
+    canEdit: boolean;
+    onUpdate: EditorTextToolsProps['onUpdate'];
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    latest.current = {
+      element,
+      canEdit,
+      onUpdate
+    };
+
+    return () => {
+      latest.current = null;
+    };
+  }, [element, canEdit, onUpdate]);
+
+  const currentFont = localEditorFonts.find(
+    (font) => font.family === properties.fontFamily
+  );
 
   const bold = properties.fontWeight >= 700;
   const italic = properties.fontStyle === 'ITALIC';
+
+  const nextWeight = bold ? 400 : 700;
+
+  const currentWeights = currentFont
+    ? italic
+      ? currentFont.italicWeights
+      : currentFont.normalWeights
+    : undefined;
+
+  const oppositeStyleWeights = currentFont
+    ? italic
+      ? currentFont.normalWeights
+      : currentFont.italicWeights
+    : undefined;
+
+  const canToggleBold = !currentWeights || currentWeights.includes(nextWeight);
+
+  const canToggleItalic =
+    !oppositeStyleWeights ||
+    oppositeStyleWeights.includes(properties.fontWeight);
 
   function update(changes: NonNullable<TextUpdate['properties']>): boolean {
     return (
@@ -210,7 +256,99 @@ export function EditorTextTools({
     );
   }
 
+  async function updateTypography(
+    changes: NonNullable<TextUpdate['properties']>,
+    closePicker = false
+  ) {
+    if (!canEdit) {
+      return;
+    }
+
+    const request = ++fontRequest.current;
+
+    const next = {
+      ...properties,
+      ...changes
+    };
+
+    setFontError(false);
+
+    if (!isEditorFontReady(next, next.text)) {
+      setFontPending(true);
+
+      const loaded = await loadEditorFont(next, next.text);
+
+      if (request !== fontRequest.current || !latest.current) {
+        return;
+      }
+
+      setFontPending(false);
+
+      if (latest.current.element !== element || !latest.current.canEdit) {
+        return;
+      }
+
+      if (!loaded) {
+        setFontError(true);
+        return;
+      }
+    }
+
+    const current = latest.current;
+
+    if (
+      request !== fontRequest.current ||
+      !current?.canEdit ||
+      current.element !== element
+    ) {
+      return;
+    }
+
+    const updated = current.onUpdate({
+      type: 'TEXT',
+      properties: changes
+    });
+
+    if (updated && closePicker) {
+      closeTool();
+    }
+  }
+
+  function selectFont(fontFamily: string) {
+    const font = localEditorFonts.find(
+      (candidate) => candidate.family === fontFamily
+    );
+
+    if (!font) {
+      void updateTypography({ fontFamily }, true);
+      return;
+    }
+
+    const fontStyle =
+      italic && font.italicWeights.length > 0 ? 'ITALIC' : 'NORMAL';
+
+    const weights =
+      fontStyle === 'ITALIC' ? font.italicWeights : font.normalWeights;
+
+    const fontWeight = closestWeight(weights, properties.fontWeight);
+
+    void updateTypography(
+      {
+        fontFamily,
+        fontWeight,
+        fontStyle
+      },
+      true
+    );
+  }
+
+  function cancelFontRequest() {
+    fontRequest.current++;
+    setFontPending(false);
+    setFontError(false);
+  }
   function closeTool() {
+    cancelFontRequest();
     onPreview(null);
     setTool(null);
   }
@@ -220,6 +358,7 @@ export function EditorTextTools({
       return;
     }
 
+    cancelFontRequest();
     onPreview(null);
 
     setTool((current) => (open ? name : current === name ? null : current));
@@ -245,20 +384,25 @@ export function EditorTextTools({
 
       <span aria-hidden="true" className="h-5 w-px bg-border" />
 
-      <select
+      <EditorFontPicker
         value={properties.fontFamily}
-        disabled={!canEdit}
-        aria-label="Tipografía"
-        title="Cambiar la familia tipográfica"
-        className="h-8 w-28 min-w-0 rounded-md border border-input bg-field-surface px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-        onChange={(event) => update({ fontFamily: event.target.value })}
-      >
-        {fonts.map((font) => (
-          <option key={font} value={font} style={{ fontFamily: font }}>
-            {font}
-          </option>
-        ))}
-      </select>
+        disabled={!canEdit || fontPending}
+        open={canEdit && tool === 'font'}
+        onOpenChange={(open) => changeOpen('font', open)}
+        onSelect={selectFont}
+      />
+
+      {fontPending && (
+        <span role="status" className="text-xs text-muted-foreground">
+          Cargando tipografía...
+        </span>
+      )}
+
+      {fontError && (
+        <span role="alert" className="text-xs text-destructive">
+          No se pudo cargar la tipografía.
+        </span>
+      )}
 
       <TextNumber
         key={element.id}
@@ -274,11 +418,17 @@ export function EditorTextTools({
         type="button"
         variant={bold ? 'secondary' : 'ghost'}
         size="icon-sm"
-        disabled={!canEdit}
+        disabled={!canEdit || fontPending || !canToggleBold}
         aria-label="Negrita"
         aria-pressed={bold}
-        title={bold ? 'Quitar negrita' : 'Aplicar negrita'}
-        onClick={() => update({ fontWeight: bold ? 400 : 700 })}
+        title={
+          !canToggleBold
+            ? 'Variante no disponible en esta tipografía'
+            : bold
+              ? 'Quitar negrita'
+              : 'Aplicar negrita'
+        }
+        onClick={() => void updateTypography({ fontWeight: nextWeight })}
       >
         <Bold aria-hidden="true" />
       </Button>
@@ -287,12 +437,18 @@ export function EditorTextTools({
         type="button"
         variant={italic ? 'secondary' : 'ghost'}
         size="icon-sm"
-        disabled={!canEdit}
+        disabled={!canEdit || fontPending || !canToggleItalic}
         aria-label="Cursiva"
         aria-pressed={italic}
-        title={italic ? 'Quitar cursiva' : 'Aplicar cursiva'}
+        title={
+          !canToggleItalic
+            ? 'Variante no disponible en esta tipografía'
+            : italic
+              ? 'Quitar cursiva'
+              : 'Aplicar cursiva'
+        }
         onClick={() =>
-          update({
+          void updateTypography({
             fontStyle: italic ? 'NORMAL' : 'ITALIC'
           })
         }

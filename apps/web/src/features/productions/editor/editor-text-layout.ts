@@ -1,5 +1,7 @@
 import type { CompositionTextElement } from '@kinetik/contracts';
 
+import { isEditorFontReady } from './fonts/editor-font-loading';
+
 interface TextSize {
   width: number;
   height: number;
@@ -33,6 +35,10 @@ function measureTextBox(
   }
 
   const properties = element.properties;
+
+  if (!isEditorFontReady(properties, properties.text)) {
+    return null;
+  }
 
   const measurement = document.createElement('div');
 

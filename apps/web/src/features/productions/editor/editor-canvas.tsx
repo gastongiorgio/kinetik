@@ -245,6 +245,7 @@ function ElementContent({
             justifyContent: verticalAlignment[properties.verticalAlignment],
             color: properties.color,
             fontFamily: properties.fontFamily,
+            fontSynthesis: 'none',
             fontSize: canvasUnit(properties.fontSize, canvasWidth),
             fontWeight: properties.fontWeight,
             fontStyle: properties.fontStyle === 'ITALIC' ? 'italic' : 'normal',
@@ -1036,6 +1037,7 @@ export function EditorCanvas({
                             style={{
                               color: properties.color,
                               fontFamily: properties.fontFamily,
+                              fontSynthesis: 'none',
                               fontSize: canvasUnit(properties.fontSize, width),
                               fontWeight: properties.fontWeight,
                               fontStyle:

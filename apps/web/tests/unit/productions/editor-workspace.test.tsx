@@ -12,6 +12,7 @@ import type {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -285,6 +286,7 @@ function WorkspaceHarness({
 
 describe('EditorWorkspace', () => {
   let queryClient: QueryClient;
+  let restoreFontSet: (() => void) | undefined;
   let storedAssets: MediaAsset[];
   let workspaceAssetIds: string[];
 
@@ -365,6 +367,8 @@ describe('EditorWorkspace', () => {
 
   afterEach(() => {
     cleanup();
+    restoreFontSet?.();
+    restoreFontSet = undefined;
     queryClient.clear();
     vi.restoreAllMocks();
   });
@@ -5480,6 +5484,90 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  async function openTypography(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Tipografía'
+      })
+    );
+
+    return within(
+      await screen.findByRole('dialog', {
+        name: 'Elegir tipografía'
+      })
+    );
+  }
+
+  async function selectTypography(
+    user: ReturnType<typeof userEvent.setup>,
+    family: string
+  ) {
+    const picker = await openTypography(user);
+
+    await user.click(
+      picker.getByRole('button', {
+        name: `Seleccionar tipografía: ${family}`
+      })
+    );
+  }
+
+  function installMockFontSet(fontSet: {
+    check: (descriptor: string) => boolean;
+    load: () => Promise<object[]>;
+  }) {
+    const previous = Object.getOwnPropertyDescriptor(document, 'fonts');
+
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: fontSet
+    });
+
+    restoreFontSet = () => {
+      if (previous) {
+        Object.defineProperty(document, 'fonts', previous);
+      } else {
+        Reflect.deleteProperty(document, 'fonts');
+      }
+    };
+  }
+
+  function mockReadyFonts() {
+    installMockFontSet({
+      check: vi.fn(() => true),
+      load: vi.fn(async () => [{}])
+    });
+  }
+
+  function mockDeferredMontserrat() {
+    let loaded = false;
+
+    let resolveLoad: (faces: object[]) => void = () => {};
+
+    const pending = new Promise<object[]>((resolve) => {
+      resolveLoad = resolve;
+    });
+
+    const check = vi.fn(
+      (descriptor: string) => !descriptor.includes('"Montserrat"') || loaded
+    );
+
+    const load = vi.fn(() => pending);
+
+    installMockFontSet({
+      check,
+      load
+    });
+
+    return {
+      check,
+      load,
+      finish(success: boolean) {
+        loaded = success;
+        resolveLoad(success ? [{}] : []);
+      }
+    };
+  }
+
   function getTextSurface() {
     return screen.getByRole('button', {
       name: 'Seleccionar en lienzo: Título'
@@ -5553,7 +5641,7 @@ describe('EditorWorkspace', () => {
 
     expect(screen.getByRole('button', { name: 'Negrita' })).toBeEnabled();
 
-    expect(screen.getByRole('combobox', { name: 'Tipografía' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Tipografía' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Negrita' }));
 
@@ -5570,10 +5658,7 @@ describe('EditorWorkspace', () => {
 
     expect(getTextSurface().style.fontStyle).toBe('italic');
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Tipografía' }),
-      'Georgia'
-    );
+    await selectTypography(user, 'Georgia');
 
     expect(getTextSurface().style.fontFamily).toBe('Georgia');
 
@@ -5882,10 +5967,7 @@ describe('EditorWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Título' }));
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Tipografía' }),
-      'Georgia'
-    );
+    await selectTypography(user, 'Georgia');
 
     expect(getTextSurface().style.fontFamily).toBe('Georgia');
 
@@ -5915,6 +5997,261 @@ describe('EditorWorkspace', () => {
     expect(getTextSurface().style.fontStyle).toBe('italic');
 
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('searches font families and previews them without modifying the text', async () => {
+    const user = userEvent.setup();
+
+    mockReadyFonts();
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    const picker = await openTypography(user);
+
+    const available = within(
+      picker.getByRole('group', {
+        name: 'Tipografías disponibles'
+      })
+    );
+
+    expect(available.getAllByRole('button')).toHaveLength(39);
+
+    expect(
+      available.getByRole('button', {
+        name: 'Seleccionar tipografía: Arial'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const search = picker.getByRole('searchbox', {
+      name: 'Buscar tipografía'
+    });
+
+    await user.type(search, 'montserrat');
+
+    expect(available.getAllByRole('button')).toHaveLength(1);
+
+    expect(available.getByText('Montserrat')).toHaveStyle({
+      fontFamily: 'Montserrat'
+    });
+
+    await user.clear(search);
+    await user.type(search, 'fuente-inexistente');
+
+    expect(
+      picker.getByText('No se encontraron tipografías.')
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Elegir tipografía'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getTextSurface().style.fontFamily).toBe('Arial');
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('normalizes unsupported font variants when switching families', async () => {
+    const user = userEvent.setup();
+
+    mockReadyFonts();
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await selectTypography(user, 'Montserrat');
+
+    await user.click(screen.getByRole('button', { name: 'Negrita' }));
+
+    await user.click(screen.getByRole('button', { name: 'Cursiva' }));
+
+    expect(getTextSurface().style.fontWeight).toBe('700');
+    expect(getTextSurface().style.fontStyle).toBe('italic');
+
+    await selectTypography(user, 'Anton');
+
+    expect(getTextSurface().style.fontFamily).toBe('Anton');
+    expect(getTextSurface().style.fontWeight).toBe('400');
+    expect(getTextSurface().style.fontStyle).toBe('normal');
+
+    expect(screen.getByRole('button', { name: 'Negrita' })).toBeDisabled();
+
+    expect(screen.getByRole('button', { name: 'Cursiva' })).toBeDisabled();
+
+    expect(getTextSurface()).toHaveTextContent(
+      'Aprendé a organizar tus finanzas'
+    );
+
+    await selectTypography(user, 'Montserrat');
+
+    expect(screen.getByRole('button', { name: 'Negrita' })).toBeEnabled();
+
+    expect(screen.getByRole('button', { name: 'Cursiva' })).toBeEnabled();
+  });
+
+  it('waits for a local font before applying and measuring the text', async () => {
+    const user = userEvent.setup();
+    const fonts = mockDeferredMontserrat();
+    const composition = createComposition();
+
+    const originalBounds = Element.prototype.getBoundingClientRect;
+
+    const measurements = vi.fn();
+
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        if (
+          this instanceof HTMLDivElement &&
+          this.dataset.editorTextMeasure === 'true' &&
+          this.style.fontFamily === 'Montserrat'
+        ) {
+          measurements();
+
+          return new DOMRect(0, 0, 400, 180);
+        }
+
+        return originalBounds.call(this);
+      }
+    );
+
+    renderWorkspace(composition);
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await selectTypography(user, 'Montserrat');
+
+    expect(fonts.load).toHaveBeenCalledTimes(1);
+    expect(getTextSurface().style.fontFamily).toBe('Arial');
+    expect(measurements).not.toHaveBeenCalled();
+
+    expect(screen.getByText('Cargando tipografía...')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await act(async () => {
+      fonts.finish(true);
+    });
+
+    await waitFor(() => {
+      expect(getTextSurface().style.fontFamily).toBe('Montserrat');
+    });
+
+    expect(measurements).toHaveBeenCalled();
+
+    const frame = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    expect(parseFloat(frame.style.height)).toBeCloseTo(
+      (180 / composition.canvas.height) * 100
+    );
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves the original typography when loading fails', async () => {
+    const user = userEvent.setup();
+    const fonts = mockDeferredMontserrat();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await selectTypography(user, 'Montserrat');
+
+    await act(async () => {
+      fonts.finish(false);
+    });
+
+    expect(
+      await screen.findByText('No se pudo cargar la tipografía.')
+    ).toBeInTheDocument();
+
+    expect(getTextSurface().style.fontFamily).toBe('Arial');
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    const picker = within(
+      screen.getByRole('dialog', {
+        name: 'Elegir tipografía'
+      })
+    );
+
+    await user.click(
+      picker.getByRole('button', {
+        name: 'Seleccionar tipografía: Georgia'
+      })
+    );
+
+    expect(getTextSurface().style.fontFamily).toBe('Georgia');
+  });
+
+  it('discards a pending typography change after closing the picker', async () => {
+    const user = userEvent.setup();
+    const fonts = mockDeferredMontserrat();
+
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Título' }));
+
+    await selectTypography(user, 'Montserrat');
+
+    expect(fonts.load).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Elegir tipografía'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      fonts.finish(true);
+    });
+
+    expect(getTextSurface().style.fontFamily).toBe('Arial');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('loads the typography of an existing composition without changing its saved state', async () => {
+    const fonts = mockDeferredMontserrat();
+    const composition = createComposition();
+
+    for (const page of composition.pages) {
+      for (const layer of page.layers) {
+        if (layer.element.type === 'TEXT') {
+          layer.element.properties.fontFamily = 'Montserrat';
+        }
+      }
+    }
+
+    renderWorkspace(composition);
+
+    expect(
+      await screen.findByText('Cargando tipografías...')
+    ).toBeInTheDocument();
+
+    expect(fonts.load).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fonts.finish(true);
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Cargando tipografías...')
+      ).not.toBeInTheDocument();
+    });
+
+    expect(getTextSurface().style.fontFamily).toBe('Montserrat');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('previews and confirms text colors', async () => {
@@ -6053,7 +6390,7 @@ describe('EditorWorkspace', () => {
       await user.click(screen.getByRole('button', { name: 'Título' }));
 
       expect(
-        screen.getAllByRole('combobox', {
+        screen.getAllByRole('button', {
           name: 'Tipografía'
         })
       ).toHaveLength(1);
@@ -6073,7 +6410,7 @@ describe('EditorWorkspace', () => {
       await user.click(screen.getByRole('button', { name: 'Rectángulo' }));
 
       expect(
-        screen.queryByRole('combobox', {
+        screen.queryByRole('button', {
           name: 'Tipografía'
         })
       ).not.toBeInTheDocument();
@@ -6107,7 +6444,7 @@ describe('EditorWorkspace', () => {
 
     expect(screen.getByRole('button', { name: 'Editar texto' })).toBeDisabled();
 
-    expect(screen.getByRole('combobox', { name: 'Tipografía' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tipografía' })).toBeDisabled();
 
     expect(screen.getByRole('button', { name: 'Negrita' })).toBeDisabled();
 
