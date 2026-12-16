@@ -951,7 +951,7 @@ export function EditorTimelineLayers({
                         top: toPixels(displayDurationMs) < 44 ? -22 : 4,
                         left:
                           toPixels(displayStartMs) +
-                          Math.max(0, toPixels(displayDurationMs) - 28)
+                          Math.max(0, toPixels(displayDurationMs) - 34)
                       }}
                     >
                       <Ellipsis aria-hidden="true" className="size-3.5" />
