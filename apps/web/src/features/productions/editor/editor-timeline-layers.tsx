@@ -539,7 +539,6 @@ export function EditorTimelineLayers({
           key={row.key}
           track={composition.tracks.find((track) => track.id === row.trackId)}
           actions={canEdit && !selectionDisabled ? trackActions : null}
-          menuLeft={toPixels(totalDurationMs) + 12}
           data-timeline-row={rowIndex}
           data-timeline-drop={
             activeDrag?.started &&

@@ -27,7 +27,6 @@ export interface TimelineTrackActions {
 interface EditorTimelineTrackRowProps extends ComponentPropsWithoutRef<'div'> {
   track: CompositionTrack | undefined;
   actions: TimelineTrackActions | null;
-  menuLeft: number;
   selectedClipId?: string | null;
 }
 
@@ -36,7 +35,6 @@ type Confirmation = 'track' | 'clip';
 export function EditorTimelineTrackRow({
   track,
   actions,
-  menuLeft,
   selectedClipId = null,
   children,
   ...rowProps
@@ -49,11 +47,6 @@ export function EditorTimelineTrackRow({
 
   const [audioClipId, setAudioClipId] = useState<string | null>(null);
 
-  const [contextPoint, setContextPoint] = useState<{
-    x: number;
-    y: number;
-  } | null>(null);
-
   const contextOpening = useRef(false);
 
   const available = Boolean(track && actions);
@@ -62,20 +55,16 @@ export function EditorTimelineTrackRow({
     setOpen(false);
   }
 
-  function openMenu(
-    point: { x: number; y: number } | null,
-    clipId: string | null
-  ) {
+  function openMenu(fromContextMenu: boolean, clipId: string | null) {
     if (!track || !actions) {
       return;
     }
 
-    contextOpening.current = point !== null;
+    contextOpening.current = fromContextMenu;
 
     setName(track.name);
     setError(null);
     setConfirmation(null);
-    setContextPoint(point);
 
     setAudioClipId(
       track.type === 'AUDIO' && track.items.some((clip) => clip.id === clipId)
@@ -160,20 +149,12 @@ export function EditorTimelineTrackRow({
         event.preventDefault();
         event.stopPropagation();
 
-        const rect = event.currentTarget.getBoundingClientRect();
-
         const clipId =
           event.target
             .closest('[data-timeline-audio-clip-id]')
             ?.getAttribute('data-timeline-audio-clip-id') ?? selectedClipId;
 
-        openMenu(
-          {
-            x: event.clientX - rect.left,
-            y: event.clientY - rect.top
-          },
-          clipId
-        );
+        openMenu(true, clipId);
       }}
     >
       {children}
@@ -183,7 +164,7 @@ export function EditorTimelineTrackRow({
           open={open}
           onOpenChange={(nextOpen) => {
             if (nextOpen) {
-              openMenu(null, selectedClipId);
+              openMenu(false, selectedClipId);
             } else {
               setOpen(false);
               setConfirmation(null);
@@ -191,26 +172,12 @@ export function EditorTimelineTrackRow({
             }
           }}
         >
-          <Popover.Anchor asChild>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute"
-              style={{
-                left: contextPoint?.x ?? menuLeft,
-                top: contextPoint?.y ?? 4,
-                width: contextPoint ? 1 : 20,
-                height: contextPoint ? 1 : 20
-              }}
-            />
-          </Popover.Anchor>
-
           <Popover.Trigger asChild>
             <button
               type="button"
               aria-label={`Acciones de pista: ${track.name}`}
               title={`Administrar pista: ${track.name}`}
-              className="absolute top-1 z-30 flex size-5 items-center justify-center rounded bg-background/90 text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-              style={{ left: menuLeft }}
+              className="sticky right-1 z-30 ml-auto mr-1 flex size-5 translate-y-1 items-center justify-center rounded bg-background/80 text-muted-foreground opacity-60 transition-opacity hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:opacity-100"
             >
               <Ellipsis aria-hidden="true" className="size-3.5" />
             </button>
@@ -220,7 +187,7 @@ export function EditorTimelineTrackRow({
             <Popover.Content
               aria-label="Administrar pista"
               side="top"
-              align="start"
+              align="end"
               sideOffset={6}
               collisionPadding={8}
               className="z-50 w-60 max-w-[calc(100vw-24px)] space-y-2 rounded-lg border bg-card p-2 text-card-foreground shadow-lg outline-none"

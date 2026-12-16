@@ -53,7 +53,6 @@ export function EditorTimelineSubtitles({
             key={track.id}
             track={track}
             actions={trackActions}
-            menuLeft={toPixels(durationMs) + 12}
             data-timeline-subtitle-row=""
             data-timeline-track-id={track.id}
             data-timeline-track-type="SUBTITLE"

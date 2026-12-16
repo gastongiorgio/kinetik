@@ -338,7 +338,6 @@ export function EditorTimelineAudio({
             key={track.id}
             track={track}
             actions={canEdit && !selectionDisabled ? trackActions : null}
-            menuLeft={toPixels(durationMs) + 12}
             selectedClipId={selectedClipId}
             data-timeline-audio-row=""
             data-timeline-track-id={track.id}
