@@ -393,6 +393,40 @@ describe('Global visual layer selection', () => {
     ).toBe(state);
   });
 
+  it('rejects scene deletion when global elements would exceed the remaining duration', () => {
+    const state = createEditorState(
+      productionId,
+      createGlobalComposition(4000, 3000),
+      1
+    );
+
+    for (const containerId of [firstContainerId, secondContainerId]) {
+      expect(
+        editorReducer(state, {
+          type: 'delete-container',
+          containerId
+        })
+      ).toBe(state);
+    }
+
+    expect(hasUnsavedChanges(state)).toBe(false);
+  });
+
+  it('protects disabled global tracks when reducing the composition duration', () => {
+    const composition = createGlobalComposition(4000, 3000);
+
+    composition.tracks[0].enabled = false;
+
+    const state = createEditorState(productionId, composition, 1);
+
+    expect(
+      editorReducer(state, {
+        type: 'delete-container',
+        containerId: secondContainerId
+      })
+    ).toBe(state);
+  });
+
   it('locates a visual element in a global track', () => {
     const composition = createGlobalComposition();
 
@@ -1443,14 +1477,29 @@ describe('Production editor state', () => {
         1
       );
 
-      expect(
-        editorReducer(state, {
-          type: 'duplicate-container',
-          containerId: firstContainerId,
-          newContainerId: copyId,
-          newElementIds: [copyElementId]
-        })
-      ).toBe(state);
+      const earlyCopy = editorReducer(state, {
+        type: 'duplicate-container',
+        containerId: firstContainerId,
+        newContainerId: copyId,
+        newElementIds: [copyElementId]
+      });
+
+      if (
+        earlyCopy.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal compositions.');
+      }
+
+      expect(earlyCopy.composition.scenes).toHaveLength(3);
+
+      expect(earlyCopy.composition.scenes.map((scene) => scene.id)).toEqual([
+        firstContainerId,
+        copyId,
+        secondContainerId
+      ]);
+
+      expect(earlyCopy.composition.tracks).toEqual(state.composition.tracks);
 
       const changed = editorReducer(state, {
         type: 'duplicate-container',
@@ -1612,7 +1661,7 @@ describe('Production editor state', () => {
       ).toBe(state);
     });
 
-    it('protects global tracks from temporal displacement', () => {
+    it('preserves global track timing when deleting scenes', () => {
       const composition = createTemporalComposition();
 
       const state = createEditorState(
@@ -1641,12 +1690,23 @@ describe('Production editor state', () => {
         1
       );
 
-      expect(
-        editorReducer(state, {
-          type: 'delete-container',
-          containerId: firstContainerId
-        })
-      ).toBe(state);
+      const withoutFirst = editorReducer(state, {
+        type: 'delete-container',
+        containerId: firstContainerId
+      });
+
+      if (
+        withoutFirst.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal compositions.');
+      }
+
+      expect(withoutFirst.composition.scenes.map((scene) => scene.id)).toEqual([
+        secondContainerId
+      ]);
+
+      expect(withoutFirst.composition.tracks).toEqual(state.composition.tracks);
 
       const changed = editorReducer(state, {
         type: 'delete-container',
@@ -1968,7 +2028,7 @@ describe('Production editor state', () => {
       ]);
     });
 
-    it('protects overlapping global tracks and permits unaffected moves', () => {
+    it('preserves absolute global track timing when moving scenes', () => {
       const composition = createTemporalComposition();
 
       const thirdId = '550e8400-e29b-41d4-a716-446655440099';
@@ -2008,13 +2068,26 @@ describe('Production editor state', () => {
         1
       );
 
-      expect(
-        editorReducer(state, {
-          type: 'move-container',
-          containerId: firstContainerId,
-          targetContainerId: secondContainerId
-        })
-      ).toBe(state);
+      const reordered = editorReducer(state, {
+        type: 'move-container',
+        containerId: firstContainerId,
+        targetContainerId: secondContainerId
+      });
+
+      if (
+        reordered.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal compositions.');
+      }
+
+      expect(reordered.composition.scenes.map((scene) => scene.id)).toEqual([
+        secondContainerId,
+        firstContainerId,
+        thirdId
+      ]);
+
+      expect(reordered.composition.tracks).toEqual(state.composition.tracks);
 
       const changed = editorReducer(state, {
         type: 'move-container',

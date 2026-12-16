@@ -17,7 +17,7 @@ import {
 
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
-import { getSceneTimeRanges, getTotalDurationMs } from './editor-time';
+import { getTotalDurationMs } from './editor-time';
 
 import { getElementDragPosition } from './editor/editor-element-drag';
 
@@ -187,15 +187,7 @@ export function canDuplicateContainer(
 
   const totalDurationMs = getTotalDurationMs(composition.scenes);
 
-  if (!Number.isSafeInteger(totalDurationMs + durationMs)) {
-    return false;
-  }
-
-  const insertionTimeMs = getSceneTimeRanges(composition.scenes)[index].endMs;
-
-  return !composition.tracks.some((track) =>
-    track.items.some((item) => item.startMs + item.durationMs > insertionTimeMs)
-  );
+  return Number.isSafeInteger(totalDurationMs + durationMs);
 }
 
 export function canDeleteContainer(
@@ -220,10 +212,16 @@ export function canDeleteContainer(
     return true;
   }
 
-  const deletionStartMs = getSceneTimeRanges(composition.scenes)[index].startMs;
+  const nextTotalDurationMs =
+    getTotalDurationMs(composition.scenes) -
+    composition.scenes[index].durationMs;
 
-  return !composition.tracks.some((track) =>
-    track.items.some((item) => item.startMs + item.durationMs > deletionStartMs)
+  return composition.tracks.every((track) =>
+    track.items.every(
+      (item) =>
+        item.startMs < nextTotalDurationMs &&
+        item.durationMs <= nextTotalDurationMs - item.startMs
+    )
   );
 }
 
@@ -242,30 +240,7 @@ export function canMoveContainer(
     sameId(container.id, targetContainerId)
   );
 
-  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
-    return false;
-  }
-
-  if (composition.mode === 'STATIC') {
-    return true;
-  }
-
-  const firstIndex = Math.min(fromIndex, toIndex);
-  const lastIndex = Math.max(fromIndex, toIndex);
-
-  const ranges = getSceneTimeRanges(composition.scenes);
-
-  const affectedStartMs = ranges[firstIndex].startMs;
-
-  const affectedEndMs = ranges[lastIndex].endMs;
-
-  return !composition.tracks.some((track) =>
-    track.items.some(
-      (item) =>
-        item.startMs < affectedEndMs &&
-        item.startMs + item.durationMs > affectedStartMs
-    )
-  );
+  return fromIndex !== -1 && toIndex !== -1 && fromIndex !== toIndex;
 }
 
 function moveItem<T>(

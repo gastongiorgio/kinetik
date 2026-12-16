@@ -887,7 +887,11 @@ export function EditorStructurePanel({
                         {pendingDeletionId === container.id ? (
                           <ContextualDeleteConfirmation
                             title={`¿Eliminar ${positionLabel}?`}
-                            description="También se quitarán sus elementos."
+                            description={
+                              isStatic
+                                ? 'También se quitarán sus elementos.'
+                                : 'Se quitarán las capas propias de la escena. Las pistas globales se conservarán.'
+                            }
                             confirmLabel={
                               isStatic ? 'Eliminar página' : 'Eliminar escena'
                             }
