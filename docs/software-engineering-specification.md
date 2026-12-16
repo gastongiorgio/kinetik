@@ -955,7 +955,7 @@ La comprobación de integridad confirmó que la POC permanece intacta respecto d
 
 La compilación web finalizó correctamente. El JavaScript principal alcanzó 866,83 kB minificados y 261,15 kB con gzip. El CSS alcanzó 289,36 kB y 55,28 kB con gzip. La advertencia de Vite permanece registrada como deuda técnica.
 
-La issue #16 está validada localmente, pendiente de integración continua y merge. Estos resultados no acreditan todavía la producción audiovisual completa, la fidelidad del render ni las metas de productividad del MVP.
+La issue #16 fue validada localmente e integrada posteriormente en main mediante el PR #30. Estos resultados no acreditan todavía la producción audiovisual completa, la fidelidad del render ni las metas de productividad del MVP.
 
 #### Edición temporal multipista: implementación de la issue #17
 

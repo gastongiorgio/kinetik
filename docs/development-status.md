@@ -16,8 +16,8 @@
 | Último commit funcional verificado | f58bcb2 |
 | Última unidad funcional implementada | 9.3.7.2 — Controles visuales de audio |
 | Última unidad funcional validada | 9.3.8 — Validación integral |
-| Unidad actual | 9.4 — Consolidación documental |
-| Próxima acción | Revisión documental final y preparación del Pull Request |
+| Unidad actual | 9.5 — Integración y cierre |
+| Próxima acción | Publicar la rama y preparar el Pull Request |
 | Siguiente issue funcional | #18 — Herramientas de zonas seguras |
 | Pruebas web verificadas | 1140/1140, en 31 archivos |
 | Inventario acumulado de pruebas de aplicación | 2708 |
@@ -33,7 +33,7 @@ Issue anterior: https://github.com/gastongiorgio/kinetik/issues/16
 
 Issue activa: https://github.com/gastongiorgio/kinetik/issues/17
 
-La implementación funcional de la issue #17 está completada y validada localmente. Resta finalizar la revisión documental, aprobar el Pull Request y verificar su integración.
+La implementación funcional y la consolidación documental de la issue #17 están completadas y validadas localmente. Resta publicar la rama, aprobar el Pull Request y verificar su integración.
 
 No iniciar nuevas funcionalidades hasta completar el cierre de esta issue.
 
@@ -500,8 +500,13 @@ Plan interno ejecutado:
 - [x] 9.4.1 — Arquitectura, contratos y aprendizajes.
 - [x] 9.4.2 — Especificación y diagramas.
 - [x] 9.4.3 — README y continuidad.
-- [ ] 9.4.4 — Revisión documental final.
-- [ ] 9.5 — Pull Request, CI, merge y cierre.
+- [x] 9.4.4 — Revisión documental final.
+- [ ] 9.5.1 — Publicación de la rama.
+- [ ] 9.5.2 — Pull Request.
+- [ ] 9.5.3 — Integración continua.
+- [ ] 9.5.4 — Merge y cierre.
+
+La revisión documental final verificó diez documentos, tres enlaces relativos nuevos, cuarenta referencias a archivos, codificación UTF-8, delimitadores Markdown e integridad Git. También confirmó la conservación de la POC respecto de v0.1.0.
 
 La representación de subtítulos existentes está validada mediante pruebas automatizadas. Su comprobación visual con recursos reales permanece pendiente.
 
@@ -723,8 +728,8 @@ Completar el cierre de la issue #17 en la rama feature/temporal-track-editing.
 
 1. Leer AGENTS.md y este documento.
 2. Verificar la rama, los commits y el estado local.
-3. Completar la unidad 9.4.4 de revisión documental.
-4. Comprobar coherencia, enlaces, formato, privacidad e integridad Git.
+3. Confirmar la finalización de la consolidación documental.
+4. Confirmar que el directorio de trabajo permanece limpio.
 5. Publicar la rama existente.
 6. Preparar el Pull Request con título en inglés y descripción en español.
 7. Verificar CI del Pull Request.
