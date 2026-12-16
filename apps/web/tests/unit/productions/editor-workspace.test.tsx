@@ -12086,6 +12086,193 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  function createSubtitleWorkspaceComposition(enabled = true, empty = false) {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.tracks.push({
+      id: id(110),
+      name: 'Subtítulos',
+      type: 'SUBTITLE',
+      enabled,
+      style: {
+        transform: {
+          x: 90,
+          y: 1500,
+          width: 900,
+          height: 200,
+          rotation: 0
+        },
+        opacity: 1,
+        textStyle: {
+          fontFamily: 'Arial',
+          fontSize: 48,
+          fontWeight: 600,
+          fontStyle: 'NORMAL',
+          color: '#FFFFFF',
+          alignment: 'CENTER',
+          verticalAlignment: 'MIDDLE',
+          lineHeight: 1.2,
+          letterSpacing: 0
+        }
+      },
+      items: empty
+        ? []
+        : [
+            {
+              id: id(111),
+              text: 'Hola a todos',
+              startMs: 1000,
+              durationMs: 2000,
+              words: [
+                {
+                  text: 'Hola',
+                  startMs: 0,
+                  durationMs: 600
+                },
+                {
+                  text: 'a',
+                  startMs: 600,
+                  durationMs: 200
+                },
+                {
+                  text: 'todos',
+                  startMs: 800,
+                  durationMs: 1200
+                }
+              ]
+            },
+            {
+              id: id(112),
+              text: 'Bienvenidos a Kinetik',
+              startMs: 4000,
+              durationMs: 3000,
+              words: []
+            }
+          ]
+    });
+
+    return composition;
+  }
+
+  it('represents subtitle blocks using their absolute temporal intervals', () => {
+    renderWorkspace(createSubtitleWorkspaceComposition());
+
+    const subtitles = screen.getByRole('group', {
+      name: 'Pistas de subtítulos'
+    });
+
+    const first = within(subtitles)
+      .getByText('Hola a todos')
+      .closest('[data-timeline-subtitle-block-id]');
+
+    const second = within(subtitles)
+      .getByText('Bienvenidos a Kinetik')
+      .closest('[data-timeline-subtitle-block-id]');
+
+    expect(first).toHaveAttribute('data-start-ms', '1000');
+    expect(first).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(first).toHaveStyle({
+      left: '40px',
+      width: '80px'
+    });
+
+    expect(second).toHaveAttribute('data-start-ms', '4000');
+    expect(second).toHaveAttribute('data-duration-ms', '3000');
+
+    expect(second).toHaveStyle({
+      left: '160px',
+      width: '120px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('places subtitle tracks above visual tracks and audio tracks below scenes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSubtitleWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    await user.click(insert);
+
+    const subtitles = screen.getByRole('group', {
+      name: 'Pistas de subtítulos'
+    });
+
+    const visual = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const main = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-timeline-main-row]');
+
+    if (!main) {
+      throw new Error('Expected main timeline row.');
+    }
+
+    expect(
+      subtitles.compareDocumentPosition(visual) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      visual.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      main.compareDocumentPosition(audio) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('retains disabled subtitle tracks for inspection', () => {
+    renderWorkspace(createSubtitleWorkspaceComposition(false));
+
+    const subtitles = screen.getByRole('group', {
+      name: 'Pistas de subtítulos'
+    });
+
+    const row = subtitles.querySelector('[data-timeline-subtitle-row]');
+
+    expect(row).toHaveClass('opacity-50');
+
+    expect(within(subtitles).getByText('Hola a todos')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not allocate timeline space for empty subtitle tracks', () => {
+    renderWorkspace(createSubtitleWorkspaceComposition(true, true));
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de subtítulos'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not display subtitle tracks in static compositions', () => {
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de subtítulos'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('inserts an audio resource into a temporal composition', async () => {
     const user = userEvent.setup();
 

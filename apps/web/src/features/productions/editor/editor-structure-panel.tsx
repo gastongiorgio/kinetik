@@ -32,6 +32,7 @@ import {
 import { EditorTimelineRuler } from './editor-timeline-ruler';
 import { EditorTimelineLayers } from './editor-timeline-layers';
 import { EditorTimelineAudio } from './editor-timeline-audio';
+import { EditorTimelineSubtitles } from './editor-timeline-subtitles';
 
 import type { TimelineLayerChange } from '../editor-layer-timing';
 
@@ -503,6 +504,14 @@ export function EditorStructurePanel({
         >
           {!isStatic && (
             <EditorTimelineRuler
+              durationMs={previewTotalDurationMs}
+              pixelsPerSecond={pixelsPerSecond}
+            />
+          )}
+
+          {composition.mode === 'TEMPORAL' && (
+            <EditorTimelineSubtitles
+              composition={composition}
               durationMs={previewTotalDurationMs}
               pixelsPerSecond={pixelsPerSecond}
             />
