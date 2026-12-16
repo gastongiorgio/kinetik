@@ -11,6 +11,7 @@ import {
 
 import { canAccessMediaAsset } from './create-media-insertion';
 import { getTotalDurationMs } from './editor-time';
+import type { LayerTimingBounds } from './editor-layer-timing';
 
 export type AudioTrackUpdateResult =
   | {
@@ -257,4 +258,293 @@ export function removeAudioClip(
     ok: true,
     composition: result.data
   };
+}
+
+export type AudioClipDestination =
+  | {
+      kind: 'existing';
+      trackId: string;
+    }
+  | {
+      kind: 'new';
+      trackId: string;
+      referenceTrackId: string;
+      placement: 'above' | 'below';
+    };
+
+function getAudioMoveContext(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string
+) {
+  if (composition.mode !== 'TEMPORAL') {
+    return null;
+  }
+
+  const track = composition.tracks.find((candidate) =>
+    sameId(candidate.id, trackId)
+  );
+
+  if (!track || track.type !== 'AUDIO' || !track.enabled) {
+    return null;
+  }
+
+  const clip = track.items.find((candidate) => sameId(candidate.id, clipId));
+
+  if (!clip) {
+    return null;
+  }
+
+  return {
+    composition,
+    track,
+    clip,
+    totalDurationMs: getTotalDurationMs(composition.scenes)
+  };
+}
+
+export function getAudioClipMoveBounds(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string
+): LayerTimingBounds | null {
+  const context = getAudioMoveContext(composition, trackId, clipId);
+
+  if (!context) {
+    return null;
+  }
+
+  const { track, clip, totalDurationMs } = context;
+
+  const endMs = clip.startMs + clip.durationMs;
+
+  let minMs = 0;
+
+  let maxMs = totalDurationMs - clip.durationMs;
+
+  for (const item of track.items) {
+    if (sameId(item.id, clip.id)) {
+      continue;
+    }
+
+    const itemEndMs = item.startMs + item.durationMs;
+
+    if (itemEndMs <= clip.startMs) {
+      minMs = Math.max(minMs, itemEndMs);
+    } else if (item.startMs >= endMs) {
+      maxMs = Math.min(maxMs, item.startMs - clip.durationMs);
+    } else {
+      return null;
+    }
+  }
+
+  if (minMs > maxMs) {
+    return null;
+  }
+
+  return {
+    minMs,
+    maxMs,
+    currentMs: clip.startMs
+  };
+}
+
+export function relocateAudioClip(
+  composition: CompositionDocument,
+  sourceTrackId: string,
+  clipId: string,
+  destination: AudioClipDestination,
+  startMs: number
+): AudioTrackUpdateResult {
+  const context = getAudioMoveContext(composition, sourceTrackId, clipId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'El audio no admite desplazamientos.'
+    };
+  }
+
+  const { track, clip, totalDurationMs } = context;
+
+  if (
+    !Number.isSafeInteger(startMs) ||
+    startMs < 0 ||
+    startMs > totalDurationMs - clip.durationMs
+  ) {
+    return {
+      ok: false,
+      message: 'La posición debe permanecer dentro del contenido.'
+    };
+  }
+
+  const sameTrack =
+    destination.kind === 'existing' && sameId(destination.trackId, track.id);
+
+  const currentTracks = context.composition.tracks;
+
+  if (sameTrack) {
+    const bounds = getAudioClipMoveBounds(composition, sourceTrackId, clipId);
+
+    if (!bounds || startMs < bounds.minMs || startMs > bounds.maxMs) {
+      return {
+        ok: false,
+        message: 'La posición supera el espacio disponible de la pista.'
+      };
+    }
+
+    if (startMs === clip.startMs) {
+      return {
+        ok: true,
+        composition: context.composition
+      };
+    }
+  }
+
+  const nextClip: CompositionAudioClip = {
+    ...clip,
+    startMs
+  };
+
+  const endMs = startMs + clip.durationMs;
+
+  if (destination.kind === 'existing' && !sameTrack) {
+    const target = currentTracks.find((candidate) =>
+      sameId(candidate.id, destination.trackId)
+    );
+
+    if (
+      !target ||
+      target.type !== 'AUDIO' ||
+      !target.enabled ||
+      target.purpose !== track.purpose
+    ) {
+      return {
+        ok: false,
+        message: 'La pista de destino no es compatible.'
+      };
+    }
+
+    const overlaps = target.items.some(
+      (item) => item.startMs < endMs && item.startMs + item.durationMs > startMs
+    );
+
+    if (overlaps) {
+      return {
+        ok: false,
+        message: 'El intervalo está ocupado por otro audio.'
+      };
+    }
+  }
+
+  const tracks = currentTracks.map((candidate) => {
+    if (candidate.type !== 'AUDIO') {
+      return candidate;
+    }
+
+    const isSource = sameId(candidate.id, track.id);
+
+    const isTarget =
+      destination.kind === 'existing' &&
+      sameId(candidate.id, destination.trackId);
+
+    if (!isSource && !isTarget) {
+      return candidate;
+    }
+
+    let items = candidate.items;
+
+    if (isSource) {
+      items = items.filter((item) => !sameId(item.id, clipId));
+    }
+
+    if (isTarget) {
+      items = [...items, nextClip].sort(
+        (first, second) => first.startMs - second.startMs
+      );
+    }
+
+    return {
+      ...candidate,
+      items
+    };
+  });
+
+  if (destination.kind === 'new') {
+    if (
+      currentTracks.some((candidate) =>
+        sameId(candidate.id, destination.trackId)
+      )
+    ) {
+      return {
+        ok: false,
+        message: 'La nueva pista ya existe.'
+      };
+    }
+
+    const referenceIndex = tracks.findIndex(
+      (candidate) =>
+        candidate.type === 'AUDIO' &&
+        sameId(candidate.id, destination.referenceTrackId)
+    );
+
+    if (referenceIndex === -1) {
+      return {
+        ok: false,
+        message: 'La pista de referencia no existe.'
+      };
+    }
+
+    const insertionIndex =
+      destination.placement === 'above' ? referenceIndex : referenceIndex + 1;
+
+    tracks.splice(insertionIndex, 0, {
+      id: destination.trackId,
+      type: 'AUDIO',
+      purpose: track.purpose,
+      enabled: true,
+      name: audioTrackNames[track.purpose],
+      items: [nextClip]
+    });
+  }
+
+  const result = temporalCompositionDocumentSchema.safeParse({
+    ...context.composition,
+    tracks: tracks.filter(
+      (candidate) =>
+        candidate.type !== 'AUDIO' ||
+        !sameId(candidate.id, track.id) ||
+        candidate.items.length > 0
+    )
+  });
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'El traslado no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}
+
+export function moveAudioClip(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string,
+  startMs: number
+): AudioTrackUpdateResult {
+  return relocateAudioClip(
+    composition,
+    trackId,
+    clipId,
+    {
+      kind: 'existing',
+      trackId
+    },
+    startMs
+  );
 }
