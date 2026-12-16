@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.14 — seguimiento de implementación | Edición de escenas, páginas y capas, manipulación directa, integración multimedia persistente y tipografías locales; issue #16 validada localmente | 15 de diciembre de 2026 |
+| 1.15 — seguimiento de implementación | Edición temporal multipista, intervalos globales, recortes y administración multimedia; issue #17 validada localmente | 16 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. Su implementación funcional está validada localmente sobre el commit `53bb688`, pendiente de Pull Request e integración en main. La edición temporal avanzada, la reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. Su implementación funcional está validada localmente sobre el commit `f58bcb2`, pendiente de Pull Request e integración en main. La reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -45,6 +45,8 @@ Edición 1.12 | 09/12/2026 | Ampliación de la visión de Inicio como centro de 
 Edición 1.13 | 10/12/2026 | Seguimiento de la issue #15: editor visual compartido inicial, integración de borradores, guardado manual, recuperación de conflictos, rediseño de workspaces, navegación plegable y 420 pruebas web aprobadas. Se incorpora documentación de continuidad y se precisa la evolución de la línea de tiempo multipista. Se conservan los requisitos, identificadores, decisiones de arquitectura y roadmap aprobados.
 
 Edición 1.14 | 15/12/2026 | Seguimiento de la issue #16: operaciones sobre escenas y páginas, incorporación de elementos visuales, propiedades y estilos, manipulación directa, gestión avanzada de capas, persistencia, biblioteca contextual, selección multimedia independiente y catálogo tipográfico local. Se registra la validación integral de aplicación, el inventario acumulado de 2282 pruebas y las limitaciones pendientes. Se preservan los requisitos, identificadores y roadmap aprobados.
+
+Edición 1.15 | 16/12/2026 | Seguimiento de la issue #17: edición temporal multipista, normalización de borradores anteriores, intervalos globales, desplazamiento horizontal y vertical, recortes no destructivos, administración de pistas y volumen de audio. Se registra la validación integral local y se actualizan los diagramas afectados. Se conservan los requisitos, identificadores, decisiones generales y roadmap aprobados.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -486,7 +488,7 @@ UML conceptual de clases y multiplicidades; atributos abreviados. Los detalles d
 
 CompositionDocument incluye versión de esquema, formato, dimensiones y perfil temporal cuando corresponda, escenas o páginas ordenadas, capas de elementos con identificadores estables, pistas globales, referencias a recursos y configuración de salida. Cada elemento declara tipo y propiedades compatibles: transformación, apariencia, tipografía, duración, animación, audio, agrupación o máscara cuando se implementen, zona segura y variables. El editor y los adaptadores de render comparten la interpretación del documento; no se almacena código ejecutable generado por IA como composición.
 
-La escena es una unidad de organización temporal o estática; las pistas permiten continuidad a través de escenas. Una página estática no exige duración ni FPS. Las coordenadas, unidades temporales, orden de capas, interpolación, mezcla y capacidades se precisarán en los contratos de cada entrega; se mantiene el sistema de referencia del lienzo definido para zonas seguras. El frontend puede aplicar operaciones de edición y mantener historial de sesión; el backend valida la composición, sus referencias y la revisión persistida.
+Las escenas determinan la estructura y duración total de las composiciones temporales; las páginas organizan las composiciones estáticas. Las pistas globales permiten intervalos independientes que atraviesan escenas. Una página estática no exige duración ni FPS. Las coordenadas, unidades temporales, orden de capas, interpolación, mezcla y capacidades se precisarán en los contratos de cada entrega; se mantiene el sistema de referencia del lienzo definido para zonas seguras. El frontend puede aplicar operaciones de edición y mantener historial de sesión; el backend valida la composición, sus referencias y la revisión persistida.
 
 Diagrama conceptual abreviado; las cardinalidades de composición dependen del formato válido y las relaciones de persistencia se precisarán por módulo. Una producción puede reutilizar una plantilla sin depender de su existencia futura.
 
@@ -498,7 +500,13 @@ Los documentos estáticos contienen páginas ordenadas y salida PNG; admiten his
 
 Las coordenadas y dimensiones de elementos se expresan en píxeles del lienzo. Los tiempos se expresan en milisegundos enteros seguros. El orden de los arrays determina la secuencia y superposición. La duración total temporal se deriva de las escenas consecutivas.
 
-El modelo admite texto, imágenes, formas, video, audio, subtítulos semánticos y superposiciones globales. Las referencias multimedia identifican archivos gestionados y preservan metadatos sin incorporar rutas físicas. Las zonas seguras conservan márgenes proporcionales y políticas opcionales por elemento o estilo de subtítulos.
+El modelo admite texto, imágenes, formas, video, audio, subtítulos semánticos y superposiciones globales.
+
+La edición temporal utiliza las pistas globales como representación habitual de elementos visuales, audio y subtítulos. Las capas visuales locales de borradores anteriores se convierten mediante una operación compartida y validada al inicializar la sesión de edición.
+
+Las escenas pueden modificarse sin trasladar automáticamente los intervalos globales. La reducción de la duración total se restringe cuando compromete elementos existentes. El editor evita solapamientos dentro de una misma pista visual o de audio durante sus operaciones de edición.
+
+La organización global conserva el contrato compartido, los recursos y las referencias existentes, sin introducir una migración física de PostgreSQL. Las referencias multimedia identifican archivos gestionados y preservan metadatos sin incorporar rutas físicas. Las zonas seguras conservan márgenes proporcionales y políticas opcionales por elemento o estilo de subtítulos.
 
 La validación estructural y semántica interna comprende identificadores, compatibilidad de modalidades, referencias multimedia, tipos de recursos, límites temporales, recortes y márgenes. No acredita disponibilidad física, autorización, compatibilidad de motores ni fidelidad audiovisual.
 
@@ -842,7 +850,7 @@ La inspección audiovisual no realiza una decodificación completa de todos los 
 
 Como mejoras propuestas para la biblioteca avanzada de v0.4.0, evaluar papelera y restauración conservando la identidad de los archivos, listado de eliminaciones pendientes, simplificación de controles de actualización, edición de metadatos y generación de recursos derivados mediante herramientas independientes.
 
-El posicionamiento y la transformación visual se implementaron en la issue #16. El recorte temporal no destructivo de video y audio se abordará mediante los controles temporales previstos para v0.2.0. La extracción de fragmentos como archivos reutilizables y otras operaciones de conversión o compresión se abordarán mediante las herramientas independientes previstas. Estas propuestas no incorporan funcionalidades avanzadas adicionales como condición para cerrar la issue #14.
+El posicionamiento y la transformación visual se implementaron en la issue #16. El recorte temporal no destructivo de video y audio está implementado mediante los controles temporales de la issue #17. La extracción de fragmentos como archivos reutilizables y otras operaciones de conversión o compresión se abordarán mediante las herramientas independientes previstas. Estas propuestas no incorporan funcionalidades avanzadas adicionales como condición para cerrar la issue #14.
 
 Estos resultados acreditan los comportamientos técnicos comprobados durante la issue #14, no el funcionamiento del editor ni la aceptación integral del MVP.
 
@@ -949,11 +957,61 @@ La compilación web finalizó correctamente. El JavaScript principal alcanzó 86
 
 La issue #16 está validada localmente, pendiente de integración continua y merge. Estos resultados no acreditan todavía la producción audiovisual completa, la fidelidad del render ni las metas de productividad del MVP.
 
+#### Edición temporal multipista: implementación de la issue #17
+
+El editor incorpora una línea de tiempo horizontal redimensionable, regla graduada, duración total, zoom temporal y ajuste a la escala de referencia.
+
+Las composiciones temporales se organizan mediante una fila de escenas, pistas visuales y de subtítulos superiores y pistas de audio inferiores. Una pista visual puede contener elementos de distintos tipos en intervalos independientes.
+
+Las capacidades implementadas comprenden:
+
+- Edición numérica y visual de la duración de escenas.
+- Desplazamiento horizontal y reorganización vertical de elementos visuales y audio.
+- Inserción de elementos visuales y audios en pistas compatibles.
+- Creación de pistas según necesidad y eliminación automática de pistas visuales y de audio vacías.
+- Recortes no destructivos con conservación de los archivos originales.
+- Edición numérica de intervalos temporales.
+- Administración contextual de pistas, nombres y estados de activación.
+- Clasificación de audio en narración, música y efectos sonoros.
+- Ajuste de ganancia individual de clips de audio.
+- Representación temporal de bloques de subtítulos existentes.
+- Normalización de borradores anteriores y validación de límites temporales.
+
+La interfaz utiliza colores e iconos diferenciados y menús contextuales discretos. Las preferencias visuales no forman parte de los documentos multimedia.
+
+La selección y representación de elementos en el lienzo todavía se basa en la escena activa. No constituye una evaluación audiovisual sincronizada en un instante exacto de reproducción.
+
+El cabezal de reproducción, el desplazamiento temporal interactivo durante la vista previa, la reproducción sonora y visual sincronizada y la fidelidad de render permanecen pendientes.
+
+#### Validación integral de la issue #17
+
+Validación local completada el 16 de diciembre de 2026 sobre el commit `f58bcb2`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 900 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1140 |
+| Total de la aplicación | 2708 |
+
+Los procedimientos de validación de contratos, API y frontend finalizaron correctamente.
+
+El registro final confirma directamente 1140 pruebas web aprobadas en 31 archivos, incluidas 356 pruebas de EditorWorkspace. Los restantes recuentos corresponden al inventario acumulado de las validaciones anteriores.
+
+Se comprobó la integridad de la POC respecto de v0.1.0 sin repetir sus pruebas.
+
+La compilación web finalizó correctamente. La advertencia de Vite relacionada con el tamaño del bundle permanece registrada como deuda técnica.
+
+Las comprobaciones manuales confirmaron la inserción de elementos, los desplazamientos temporales, la reorganización de pistas y su diferenciación visual. La comprobación sonora de los niveles de audio y la visualización con subtítulos reales permanecen pendientes.
+
+El Pull Request, la integración continua y el merge de la issue #17 todavía no se han completado.
+
 #### Continuidad y unidades siguientes
 
 Las instrucciones generales se mantienen en `AGENTS.md`. El estado operativo, los commits relevantes, las limitaciones y el siguiente paso se registran en `docs/development-status.md`.
 
-La issue #15 está cerrada. La implementación funcional de la issue #16 está completada y validada localmente. Después de su cierre e integración, continuar con la issue #17, controles temporales y pistas multimedia, sin adelantar capacidades ajenas a esta entrega.
+Las issues #15 y #16 están integradas. La implementación funcional de la issue #17 está completada y validada localmente. Después de su cierre e integración, continuar con la issue #18, herramientas de zonas seguras, sin adelantar capacidades ajenas a esta entrega.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
 
@@ -1088,11 +1146,15 @@ El editor combinará navegación y biblioteca de recursos, lienzo central con se
 
 La interfaz implementada conserva navegación plegable, barra superior compacta, recursos a la izquierda, lienzo central, inspector a la derecha y panel inferior redimensionable. La edición mediante lápiz, el selector cromático contextual y la información técnica bajo demanda reducen los controles permanentes.
 
-Las herramientas de inserción y edición contextual permanecen separadas del espacio ocupado por el lienzo. La selección de recursos, las propiedades del elemento activo y el panel de capas permiten conservar una distribución compacta. El zoom admite valores de 75 % a 300 %, con ajuste automático al espacio disponible al 100 %.
+Las herramientas de inserción y edición contextual permanecen separadas del espacio ocupado por el lienzo. La selección de recursos, las propiedades del elemento activo y el panel de capas permiten conservar una distribución compacta. El editor proporciona controles de zoom del lienzo y de la línea temporal, con restablecimiento a la escala de referencia del 100 %.
 
-El panel inferior implementa operaciones estructurales sobre escenas y páginas. No constituye todavía una línea de tiempo audiovisual sincronizada.
+El panel inferior presenta páginas en las composiciones estáticas y una línea de tiempo multipista en las temporales.
 
-La evolución de la línea de tiempo audiovisual debe permitir representar horizontalmente pistas diferenciadas de imágenes, textos y títulos, subtítulos, formas, videos, narración, audio, efectos sonoros y música. Las transiciones entre escenas deberán poder seleccionarse y ajustarse desde la propia línea de tiempo cuando se implementen.
+La línea temporal dispone de regla graduada, escenas proporcionales, pistas globales, desplazamientos, recortes, edición numérica y administración contextual. Las pistas visuales se organizan por orden de superposición; los audios se mantienen debajo de las escenas.
+
+Los tipos de elementos se distinguen mediante colores e iconos. Los menús contextuales utilizan estilos compartidos con mayor contraste al interactuar.
+
+La reproducción sincronizada, el cabezal de reproducción y las transiciones entre escenas se incorporarán en las unidades correspondientes.
 
 La producción automatizada individual y por lotes debe conservar la posibilidad de intervenir manualmente sobre la composición. Incorporar controles avanzados de forma contextual y progresiva, sin replicar indiscriminadamente otros editores ni alterar las prioridades del roadmap. La definición detallada de tiempos, transiciones, solapamientos y operaciones se resolverá en las unidades funcionales correspondientes.
 
@@ -1338,7 +1400,7 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Editor visual e integración de borradores con el frontend | Integración inicial en main mediante PR #29. |
 | Edición de escenas, páginas, elementos visuales y capas | Implementada y validada localmente en la issue #16. |
 | Selección multimedia persistente y tipografías locales | Implementadas y validadas localmente en la issue #16. |
-| Controles temporales y pistas multimedia | Próxima unidad funcional: issue #17. |
+| Controles temporales y pistas multimedia | Implementados y validados localmente en la issue #17. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |
 | Dashboard operativo personalizable de Inicio | Previsto después de revisión y exportación, antes de la validación integral de v0.2.0. |
@@ -1571,4 +1633,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia y edición visual implementados, completar el cierre documental y la integración de la issue #16. Su validación funcional e integral local está aprobada sobre el commit `53bb688`. Continuar v0.2.0 mediante las entregas funcionales previstas: issue #17 para controles temporales y pistas; issue #18 para zonas seguras; y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia, edición visual y edición temporal multipista implementados, completar el cierre documental y la integración de la issue #17. Su validación funcional e integral local está aprobada sobre el commit `f58bcb2`. Continuar v0.2.0 con la issue #18 para zonas seguras y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

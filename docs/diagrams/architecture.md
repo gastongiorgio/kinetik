@@ -41,9 +41,9 @@ flowchart LR
 
 Projects y Productions utilizan esta organización por capas.
 
-El paquete de contratos compartidos incorpora `CompositionDocument`, independiente de la persistencia y los motores multimedia. El contrato está disponible para ambas aplicaciones e integrado con la persistencia de borradores del backend. Su integración con el editor permanece pendiente.
+El paquete de contratos compartidos incorpora `CompositionDocument`, independiente de la persistencia y los motores multimedia. El contrato está disponible para ambas aplicaciones e integrado con la persistencia de borradores del backend. El editor visual y temporal utiliza este mismo contrato para editar y validar las composiciones.
 
-La persistencia de borradores utiliza PostgreSQL y JSONB con control de revisión. El almacenamiento multimedia, el editor de composición y la coordinación de motores todavía no están integrados en la aplicación.
+La persistencia de borradores utiliza PostgreSQL y JSONB con control de revisión. El almacenamiento multimedia y el editor de composición están integrados. La coordinación de motores, la reproducción sincronizada y el renderizado desde el flujo web permanecen pendientes.
 
 Consultar la [documentación de contratos compartidos](../../packages/contracts/README.md) para conocer el modelo efectivamente implementado.
 
