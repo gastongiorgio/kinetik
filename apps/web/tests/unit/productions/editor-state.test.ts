@@ -631,6 +631,140 @@ describe('Global visual layer selection', () => {
     expect(hasUnsavedChanges(reopened)).toBe(false);
   });
 
+  it('removes a visual track when its last element is deleted', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const snapshot = structuredClone(state.composition);
+
+    const next = editorReducer(state, {
+      type: 'delete-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId
+    });
+
+    if (next.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    expect(next.composition.tracks).toHaveLength(0);
+
+    expect(next.composition.resources).toEqual(state.composition.resources);
+
+    expect(next.composition.scenes).toEqual(createGlobalComposition().scenes);
+
+    expect(state.composition).toEqual(snapshot);
+    expect(hasUnsavedChanges(next)).toBe(true);
+
+    const restored = editorReducer(next, {
+      type: 'discard-changes'
+    });
+
+    expect(restored.composition).toEqual(snapshot);
+    expect(hasUnsavedChanges(restored)).toBe(false);
+  });
+
+  it('retains visual tracks that still contain elements after deletion', () => {
+    const composition = createGlobalComposition();
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    const remainingElementId = '550e8400-e29b-41d4-a716-446655440094';
+
+    track.items.push({
+      element: {
+        ...structuredClone(firstElement),
+        id: remainingElementId
+      },
+      startMs: 0,
+      durationMs: 1000
+    });
+
+    const state = createEditorState(productionId, composition, 1);
+
+    const next = editorReducer(state, {
+      type: 'delete-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId
+    });
+
+    if (next.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    expect(next.composition.tracks).toHaveLength(1);
+
+    expect(next.composition.tracks[0]).toMatchObject({
+      id: trackId,
+      items: [
+        {
+          element: { id: remainingElementId },
+          startMs: 0,
+          durationMs: 1000
+        }
+      ]
+    });
+  });
+
+  it('removes empty visual tracks when normalizing existing drafts', () => {
+    const composition = createGlobalComposition();
+
+    composition.scenes = composition.scenes.map((scene) => ({
+      ...scene,
+      layers: []
+    }));
+
+    const emptyTrackId = '550e8400-e29b-41d4-a716-446655440095';
+
+    const audioTrackId = '550e8400-e29b-41d4-a716-446655440096';
+
+    composition.tracks.unshift({
+      id: emptyTrackId,
+      name: 'Pista visual vacía',
+      enabled: true,
+      type: 'OVERLAY',
+      items: []
+    });
+
+    composition.tracks.push({
+      id: audioTrackId,
+      name: 'Música',
+      enabled: true,
+      type: 'AUDIO',
+      purpose: 'MUSIC',
+      items: []
+    });
+
+    const draft = createDraft(composition, 3);
+
+    const snapshot = structuredClone(draft);
+
+    const normalized = normalizeDraftVisualTracks(draft, () => {
+      throw new Error('Unexpected track creation.');
+    });
+
+    if (normalized.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    expect(normalized.composition.tracks.map((track) => track.id)).toEqual([
+      trackId,
+      audioTrackId
+    ]);
+
+    expect(normalized.composition.tracks).toEqual(composition.tracks.slice(1));
+
+    expect(draft).toEqual(snapshot);
+    expect(normalized.revision).toBe(3);
+
+    expect(hasUnsavedChanges(createEditorStateFromDraft(normalized))).toBe(
+      false
+    );
+  });
+
   it('locates a visual element in a global track', () => {
     const composition = createGlobalComposition();
 

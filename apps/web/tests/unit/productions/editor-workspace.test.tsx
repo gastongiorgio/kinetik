@@ -6786,6 +6786,48 @@ describe('EditorWorkspace', () => {
     );
   });
 
+  it('removes an empty visual track from the timeline after deleting its last element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    ).toBeInTheDocument();
+
+    const dialog = await openLayerDeletion(user, 'Forma global');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    );
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Escena 1' })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Escena 2' })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('represents a global visual layer with its absolute temporal interval', () => {
     renderWorkspace(createGlobalWorkspaceComposition());
 

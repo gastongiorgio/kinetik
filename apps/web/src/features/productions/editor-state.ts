@@ -494,24 +494,48 @@ export function normalizeDraftVisualTracks(
   draft: ProductionDraft,
   createTrackId: () => string
 ): ProductionDraft {
-  const { composition } = draft;
+  let composition = draft.composition;
 
   if (
-    composition.mode !== 'TEMPORAL' ||
-    !composition.scenes.some((scene) => scene.layers.length > 0)
+    composition.mode === 'TEMPORAL' &&
+    composition.scenes.some((scene) => scene.layers.length > 0)
   ) {
-    return draft;
+    const result = convertSceneLayersToGlobalTracks(composition, createTrackId);
+
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+
+    composition = result.composition;
   }
 
-  const result = convertSceneLayersToGlobalTracks(composition, createTrackId);
+  composition = removeEmptyVisualTracks(composition);
 
-  if (!result.ok) {
-    throw new Error(result.message);
+  return composition === draft.composition ? draft : { ...draft, composition };
+}
+
+/**
+ * Removes unused visual tracks without changing the
+ * remaining track identities or stacking order.
+ */
+export function removeEmptyVisualTracks(
+  composition: CompositionDocument
+): CompositionDocument {
+  if (composition.mode !== 'TEMPORAL') {
+    return composition;
+  }
+
+  const tracks = composition.tracks.filter(
+    (track) => track.type !== 'OVERLAY' || track.items.length > 0
+  );
+
+  if (tracks.length === composition.tracks.length) {
+    return composition;
   }
 
   return {
-    ...draft,
-    composition: result.composition
+    ...composition,
+    tracks
   };
 }
 
@@ -918,7 +942,9 @@ export function editorReducer(
           )
         });
 
-        return result.success ? reconcileSelection(state, result.data) : state;
+        return result.success
+          ? reconcileSelection(state, removeEmptyVisualTracks(result.data))
+          : state;
       }
 
       const element = activeContainer.layers.find((layer) =>
