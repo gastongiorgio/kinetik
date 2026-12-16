@@ -1081,6 +1081,250 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
   });
 
+  function createLayerTimelineComposition() {
+    const composition = createInitialComposition(
+      {
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      },
+      () => firstPageId
+    );
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.scenes = [
+      {
+        id: firstPageId,
+        name: 'Escena 1',
+        durationMs: 5000,
+        layers: [
+          {
+            element: structuredClone(shape),
+            startMs: 1000,
+            durationMs: 2000
+          }
+        ]
+      },
+      {
+        id: secondPageId,
+        name: 'Escena 2',
+        durationMs: 5000,
+        layers: [
+          {
+            element: {
+              ...structuredClone(shape),
+              id: id(91),
+              name: 'Segunda forma'
+            },
+            startMs: 500,
+            durationMs: 1500
+          }
+        ]
+      }
+    ];
+
+    return composition;
+  }
+
+  it('represents scene layers using their absolute composition intervals', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const timeline = within(
+      screen.getByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    );
+
+    const first = timeline.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    const second = timeline.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    expect(first).toHaveStyle({
+      left: '40px',
+      width: '80px'
+    });
+
+    expect(second).toHaveStyle({
+      left: '220px',
+      width: '60px'
+    });
+
+    expect(first).toHaveAttribute('data-start-ms', '1000');
+    expect(second).toHaveAttribute('data-start-ms', '5500');
+
+    expect(first.parentElement).toBe(second.parentElement);
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      }),
+      {
+        target: { value: '200' }
+      }
+    );
+
+    expect(first).toHaveStyle({
+      left: '80px',
+      width: '160px'
+    });
+
+    expect(second).toHaveStyle({
+      left: '440px',
+      width: '120px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('synchronizes timeline, scene, canvas and layer selection', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createLayerTimelineComposition());
+
+    const first = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    const second = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Segunda forma'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      within(screen.getByRole('region', { name: 'Capas' })).getByRole(
+        'button',
+        { name: 'Segunda forma' }
+      )
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(
+      within(screen.getByRole('region', { name: 'Capas' })).getByRole(
+        'button',
+        { name: 'Rectángulo' }
+      )
+    );
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates following layer positions during scene resize previews', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const second = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    expect(second).toHaveStyle({
+      left: '220px',
+      width: '60px'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 240, 100);
+
+    expect(second).toHaveStyle({
+      left: '260px',
+      width: '60px'
+    });
+
+    fireEvent.keyDown(handle, {
+      key: 'Escape'
+    });
+
+    expect(second).toHaveStyle({
+      left: '220px',
+      width: '60px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('allows timeline layer selection in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createLayerTimelineComposition(), false);
+
+    const layer = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    expect(layer).toBeEnabled();
+
+    await user.click(layer);
+
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves static pages without timeline layer rows', () => {
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Lista de páginas'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('zooms the timeline and ruler independently of the canvas', () => {
     renderWorkspace(
       createInitialComposition({

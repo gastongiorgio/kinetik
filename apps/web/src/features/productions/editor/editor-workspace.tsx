@@ -991,6 +991,26 @@ export function EditorWorkspace({
     });
   }
 
+  function selectTimelineLayer(sceneId: string, elementId: string) {
+    if (composition.mode !== 'TEMPORAL') {
+      return;
+    }
+
+    const scene = composition.scenes.find(
+      (candidate) => candidate.id === sceneId
+    );
+
+    if (!scene?.layers.some((layer) => layer.element.id === elementId)) {
+      return;
+    }
+
+    if (sceneId !== state.activeContainerId) {
+      selectContainer(sceneId);
+    }
+
+    selectElement(elementId);
+  }
+
   function selectElement(id: string | null) {
     if (id !== state.selectedElementId) {
       setContextPanel(null);
@@ -1369,6 +1389,7 @@ export function EditorWorkspace({
             }
             onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
+            onSelectLayer={selectTimelineLayer}
           />
         </div>
       </div>

@@ -30,6 +30,7 @@ import {
 } from '../editor-scene-duration';
 
 import { EditorTimelineRuler } from './editor-timeline-ruler';
+import { EditorTimelineLayers } from './editor-timeline-layers';
 
 import { EditorZoomControl } from './editor-zoom-control';
 
@@ -149,6 +150,7 @@ interface EditorStructurePanelProps {
   canMoveContainer: (id: string, targetId: string) => boolean;
   onMoveContainer: (id: string, targetId: string) => void;
   onSelectContainer: (id: string) => void;
+  onSelectLayer: (sceneId: string, elementId: string) => void;
   canChangeSceneDuration: boolean;
   onChangeSceneDuration: (id: string, durationMs: number) => string | null;
 }
@@ -168,6 +170,7 @@ export function EditorStructurePanel({
   canMoveContainer,
   onMoveContainer,
   onSelectContainer,
+  onSelectLayer,
   canChangeSceneDuration,
   onChangeSceneDuration
 }: EditorStructurePanelProps) {
@@ -467,7 +470,11 @@ export function EditorStructurePanel({
           }}
           role="group"
           aria-label={isStatic ? 'Lista de páginas' : 'Lista de escenas'}
-          className="kinetik-editor-horizontal-scroll min-w-0 shrink-0 overflow-x-auto overflow-y-hidden"
+          className={`kinetik-editor-horizontal-scroll min-w-0 ${
+            isStatic
+              ? 'shrink-0 overflow-x-auto overflow-y-hidden'
+              : 'kinetik-editor-scroll overflow-auto desktop:min-h-0 desktop:flex-1'
+          }`}
         >
           {!isStatic && (
             <EditorTimelineRuler
@@ -952,6 +959,18 @@ export function EditorStructurePanel({
               <Plus aria-hidden="true" className="size-4" />
             </Button>
           </div>
+
+          {composition.mode === 'TEMPORAL' && (
+            <EditorTimelineLayers
+              scenes={composition.scenes}
+              pixelsPerSecond={pixelsPerSecond}
+              activeSceneId={state.activeContainerId}
+              selectedElementId={state.selectedElementId}
+              sceneDurationPreview={activeResize}
+              selectionDisabled={activeResize !== null}
+              onSelectLayer={onSelectLayer}
+            />
+          )}
         </div>
 
         <div
