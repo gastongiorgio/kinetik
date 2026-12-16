@@ -1,3 +1,5 @@
+import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
+
 import { NotificationToast } from '@/components/ui/notification-toast';
 
 import { useEffect, useRef, useState } from 'react';
@@ -279,7 +281,7 @@ export function ResourcesPage() {
             <summary
               aria-label="Opciones de biblioteca"
               title="Opciones avanzadas"
-              className="inline-flex size-(--control-height-compact) cursor-pointer list-none items-center justify-center rounded-control border border-input/70 bg-field-surface outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+              className={`inline-flex size-(--control-height-compact) cursor-pointer list-none items-center justify-center rounded-control select-none group-open:opacity-100 [&::-webkit-details-marker]:hidden ${contextualMenuTriggerClassName}`}
             >
               <Ellipsis aria-hidden="true" className="size-4" />
             </summary>

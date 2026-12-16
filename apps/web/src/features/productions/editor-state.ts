@@ -1,5 +1,6 @@
 import {
   compositionDocumentSchema,
+  convertSceneLayersToGlobalTracks,
   mediaAssetSchema,
   type CompositionResourceReference,
   type MediaAsset,
@@ -9,11 +10,16 @@ import {
   type CompositionPage,
   type CompositionScene,
   type CompositionTemporalElement,
+  type CompositionTemporalLayer,
+  type TemporalCompositionDocument,
   type ProductionDraft,
   type ProductionDraftRevision
 } from '@kinetik/contracts';
 
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
+
+import { getTotalDurationMs } from './editor-time';
+import { removeEmptyVisualTracks } from './editor-visual-tracks';
 
 import { getElementDragPosition } from './editor/editor-element-drag';
 
@@ -50,6 +56,7 @@ export type EditorAction =
       containerId: string;
       elementId: string;
       newElementId: string;
+      newTrackId?: string;
     }
   | {
       type: 'delete-layer';
@@ -74,11 +81,13 @@ export type EditorAction =
       projectId: string;
       elementId: string;
       resourceId: string;
+      newTrackId?: string;
       point?: MediaInsertionPoint;
     }
   | {
       type: 'add-element';
       elementId: string;
+      newTrackId?: string;
       kind: InitialElementKind;
       textSize?: {
         width: number;
@@ -153,10 +162,7 @@ export function canAddContainer(composition: CompositionDocument): boolean {
     return true;
   }
 
-  const totalDurationMs = composition.scenes.reduce(
-    (total, scene) => total + scene.durationMs,
-    0
-  );
+  const totalDurationMs = getTotalDurationMs(composition.scenes);
 
   return Number.isSafeInteger(totalDurationMs + DEFAULT_SCENE_DURATION_MS);
 }
@@ -181,22 +187,9 @@ export function canDuplicateContainer(
 
   const durationMs = composition.scenes[index].durationMs;
 
-  const totalDurationMs = composition.scenes.reduce(
-    (total, scene) => total + scene.durationMs,
-    0
-  );
+  const totalDurationMs = getTotalDurationMs(composition.scenes);
 
-  if (!Number.isSafeInteger(totalDurationMs + durationMs)) {
-    return false;
-  }
-
-  const insertionTimeMs = composition.scenes
-    .slice(0, index + 1)
-    .reduce((total, scene) => total + scene.durationMs, 0);
-
-  return !composition.tracks.some((track) =>
-    track.items.some((item) => item.startMs + item.durationMs > insertionTimeMs)
-  );
+  return Number.isSafeInteger(totalDurationMs + durationMs);
 }
 
 export function canDeleteContainer(
@@ -221,12 +214,16 @@ export function canDeleteContainer(
     return true;
   }
 
-  const deletionStartMs = composition.scenes
-    .slice(0, index)
-    .reduce((total, scene) => total + scene.durationMs, 0);
+  const nextTotalDurationMs =
+    getTotalDurationMs(composition.scenes) -
+    composition.scenes[index].durationMs;
 
-  return !composition.tracks.some((track) =>
-    track.items.some((item) => item.startMs + item.durationMs > deletionStartMs)
+  return composition.tracks.every((track) =>
+    track.items.every(
+      (item) =>
+        item.startMs < nextTotalDurationMs &&
+        item.durationMs <= nextTotalDurationMs - item.startMs
+    )
   );
 }
 
@@ -245,32 +242,7 @@ export function canMoveContainer(
     sameId(container.id, targetContainerId)
   );
 
-  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
-    return false;
-  }
-
-  if (composition.mode === 'STATIC') {
-    return true;
-  }
-
-  const firstIndex = Math.min(fromIndex, toIndex);
-  const lastIndex = Math.max(fromIndex, toIndex);
-
-  const affectedStartMs = composition.scenes
-    .slice(0, firstIndex)
-    .reduce((total, scene) => total + scene.durationMs, 0);
-
-  const affectedEndMs = composition.scenes
-    .slice(0, lastIndex + 1)
-    .reduce((total, scene) => total + scene.durationMs, 0);
-
-  return !composition.tracks.some((track) =>
-    track.items.some(
-      (item) =>
-        item.startMs < affectedEndMs &&
-        item.startMs + item.durationMs > affectedStartMs
-    )
-  );
+  return fromIndex !== -1 && toIndex !== -1 && fromIndex !== toIndex;
 }
 
 function moveItem<T>(
@@ -373,6 +345,69 @@ function duplicateLayer<T extends { element: CompositionTemporalElement }>(
   return [...layers.slice(0, index + 1), copy, ...layers.slice(index + 1)];
 }
 
+export interface GlobalVisualLayerLocation {
+  trackId: string;
+  layer: CompositionTemporalLayer;
+}
+
+export function findGlobalVisualLayer(
+  composition: CompositionDocument,
+  elementId: string
+): GlobalVisualLayerLocation | null {
+  if (composition.mode !== 'TEMPORAL') {
+    return null;
+  }
+
+  for (const track of composition.tracks) {
+    if (track.type !== 'OVERLAY') {
+      continue;
+    }
+
+    const layer = track.items.find((item) =>
+      sameId(item.element.id, elementId)
+    );
+
+    if (layer) {
+      return {
+        trackId: track.id,
+        layer
+      };
+    }
+  }
+
+  return null;
+}
+
+function resolveGlobalLayerScene(
+  composition: TemporalCompositionDocument,
+  layer: CompositionTemporalLayer,
+  preferredSceneId: string
+): CompositionScene {
+  let sceneStartMs = 0;
+
+  let firstMatchingScene: CompositionScene | undefined;
+
+  const layerEndMs = layer.startMs + layer.durationMs;
+
+  for (const scene of composition.scenes) {
+    const sceneEndMs = sceneStartMs + scene.durationMs;
+
+    const intersects = layer.startMs < sceneEndMs && layerEndMs > sceneStartMs;
+
+    if (intersects) {
+      firstMatchingScene ??= scene;
+
+      if (sameId(scene.id, preferredSceneId)) {
+        return scene;
+      }
+    }
+
+    sceneStartMs = sceneEndMs;
+  }
+
+  return firstMatchingScene ?? composition.scenes[0];
+}
+
 function reconcileSelection(
   state: EditorState,
   composition: CompositionDocument
@@ -392,6 +427,29 @@ function reconcileSelection(
       : activeContainer.layers.find((layer) =>
           sameId(layer.element.id, selectedElementId)
         )?.element;
+
+  if (
+    !selectedElement &&
+    selectedElementId !== null &&
+    composition.mode === 'TEMPORAL'
+  ) {
+    const globalLayer = findGlobalVisualLayer(composition, selectedElementId);
+
+    if (globalLayer) {
+      const scene = resolveGlobalLayerScene(
+        composition,
+        globalLayer.layer,
+        activeContainer.id
+      );
+
+      return {
+        ...state,
+        composition,
+        activeContainerId: scene.id,
+        selectedElementId: globalLayer.layer.element.id
+      };
+    }
+  }
 
   return {
     ...state,
@@ -426,6 +484,37 @@ export function createEditorState(
   };
 }
 
+/**
+ * Normalizes legacy temporal visual layers before a draft
+ * enters an editing session.
+ *
+ * The original persisted draft is never modified.
+ * Static and already normalized drafts are returned unchanged.
+ */
+export function normalizeDraftVisualTracks(
+  draft: ProductionDraft,
+  createTrackId: () => string
+): ProductionDraft {
+  let composition = draft.composition;
+
+  if (
+    composition.mode === 'TEMPORAL' &&
+    composition.scenes.some((scene) => scene.layers.length > 0)
+  ) {
+    const result = convertSceneLayersToGlobalTracks(composition, createTrackId);
+
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+
+    composition = result.composition;
+  }
+
+  composition = removeEmptyVisualTracks(composition);
+
+  return composition === draft.composition ? draft : { ...draft, composition };
+}
+
 export function createEditorStateFromDraft(
   input: ProductionDraft
 ): EditorState {
@@ -455,6 +544,67 @@ export function getActiveContainer(state: EditorState): EditorContainer {
   );
 }
 
+/**
+ * Returns the editable visual layers intersecting the active
+ * scene, in back-to-front stacking order.
+ *
+ * This is an editor projection, not a frame-accurate
+ * playback representation.
+ */
+export function getActiveVisualLayers(
+  state: EditorState
+): readonly { element: CompositionTemporalElement }[] {
+  const activeContainer = getActiveContainer(state);
+
+  const composition = state.composition;
+
+  if (composition.mode === 'STATIC') {
+    return activeContainer.layers;
+  }
+
+  let sceneStartMs = 0;
+
+  for (const scene of composition.scenes) {
+    if (sameId(scene.id, activeContainer.id)) {
+      const sceneEndMs = sceneStartMs + scene.durationMs;
+
+      const globalLayers = composition.tracks.flatMap((track) =>
+        track.type === 'OVERLAY' && track.enabled
+          ? track.items.filter(
+              (layer) =>
+                layer.startMs < sceneEndMs &&
+                layer.startMs + layer.durationMs > sceneStartMs
+            )
+          : []
+      );
+
+      return [...scene.layers, ...globalLayers];
+    }
+
+    sceneStartMs += scene.durationMs;
+  }
+
+  return activeContainer.layers;
+}
+
+function getActiveGlobalVisualLayer(
+  state: EditorState,
+  elementId: string
+): GlobalVisualLayerLocation | null {
+  const location = findGlobalVisualLayer(state.composition, elementId);
+
+  if (
+    !location ||
+    !getActiveVisualLayers(state).some((layer) =>
+      sameId(layer.element.id, elementId)
+    )
+  ) {
+    return null;
+  }
+
+  return location;
+}
+
 export function getSelectedElement(
   state: EditorState
 ): CompositionTemporalElement | null {
@@ -464,63 +614,121 @@ export function getSelectedElement(
     return null;
   }
 
+  const localElement = getActiveContainer(state).layers.find((layer) =>
+    sameId(layer.element.id, selectedElementId)
+  )?.element;
+
+  if (localElement) {
+    return localElement;
+  }
+
   return (
-    getActiveContainer(state).layers.find((layer) =>
-      sameId(layer.element.id, selectedElementId)
-    )?.element ?? null
+    findGlobalVisualLayer(state.composition, selectedElementId)?.layer
+      .element ?? null
   );
 }
 
 function appendElement(
   state: EditorState,
   element: CompositionTemporalElement,
+  newTrackId?: string,
   resources: CompositionResourceReference[] = state.composition.resources,
   maxDurationMs: number | null = null
 ): EditorState {
   const current = state.composition;
   const activeContainer = getActiveContainer(state);
 
-  if (current.mode === 'STATIC' && element.type === 'VIDEO') {
-    return state;
+  let candidate: CompositionDocument;
+
+  if (current.mode === 'STATIC') {
+    if (element.type === 'VIDEO') {
+      return state;
+    }
+
+    candidate = {
+      ...current,
+      resources,
+      pages: current.pages.map((page) =>
+        sameId(page.id, activeContainer.id)
+          ? {
+              ...page,
+              layers: [...page.layers, { element }]
+            }
+          : page
+      )
+    };
+  } else {
+    if (!newTrackId) {
+      return state;
+    }
+
+    const sceneIndex = current.scenes.findIndex((scene) =>
+      sameId(scene.id, activeContainer.id)
+    );
+
+    if (sceneIndex === -1) {
+      return state;
+    }
+
+    const scene = current.scenes[sceneIndex];
+
+    const startMs = current.scenes
+      .slice(0, sceneIndex)
+      .reduce((total, previous) => total + previous.durationMs, 0);
+
+    const durationMs = Math.min(
+      scene.durationMs,
+      maxDurationMs ?? scene.durationMs
+    );
+
+    const layer: CompositionTemporalLayer = {
+      element,
+      startMs,
+      durationMs
+    };
+
+    const endMs = startMs + durationMs;
+
+    // Reuse the topmost visual track when possible,
+    // preserving the insertion's frontmost stacking order.
+    const topTrack = [...current.tracks]
+      .reverse()
+      .find((track) => track.type === 'OVERLAY');
+
+    const canReuse =
+      topTrack &&
+      topTrack.enabled &&
+      topTrack.items.every(
+        (item) =>
+          item.startMs + item.durationMs <= startMs || item.startMs >= endMs
+      );
+
+    candidate = {
+      ...current,
+      resources,
+      tracks: canReuse
+        ? current.tracks.map((track) =>
+            track.type === 'OVERLAY' && sameId(track.id, topTrack.id)
+              ? {
+                  ...track,
+                  items: [...track.items, layer]
+                }
+              : track
+          )
+        : [
+            ...current.tracks,
+            {
+              id: newTrackId,
+              name: 'Pista visual',
+              enabled: true,
+              type: 'OVERLAY',
+              items: [layer]
+            }
+          ]
+    };
   }
 
-  const result = compositionDocumentSchema.safeParse(
-    current.mode === 'STATIC'
-      ? {
-          ...current,
-          resources,
-          pages: current.pages.map((page) =>
-            sameId(page.id, activeContainer.id)
-              ? {
-                  ...page,
-                  layers: [...page.layers, { element }]
-                }
-              : page
-          )
-        }
-      : {
-          ...current,
-          resources,
-          scenes: current.scenes.map((scene) =>
-            sameId(scene.id, activeContainer.id)
-              ? {
-                  ...scene,
-                  layers: [
-                    ...scene.layers,
-                    {
-                      element,
-                      startMs: 0,
-                      durationMs: Math.min(
-                        scene.durationMs,
-                        maxDurationMs ?? scene.durationMs
-                      )
-                    }
-                  ]
-                }
-              : scene
-          )
-        }
-  );
+  const result = compositionDocumentSchema.safeParse(candidate);
 
   if (!result.success) {
     return state;
@@ -553,7 +761,9 @@ export function editorReducer(
         sameId(layer.element.id, action.elementId)
       );
 
-      const source = activeContainer.layers[sourceIndex];
+      const globalLayer = getActiveGlobalVisualLayer(state, action.elementId);
+
+      const source = globalLayer?.layer ?? activeContainer.layers[sourceIndex];
 
       if (!source || source.element.locked) {
         return state;
@@ -563,7 +773,7 @@ export function editorReducer(
 
       const name = getDuplicateElementName(
         element.name,
-        activeContainer.layers.map((layer) => layer.element.name)
+        getActiveVisualLayers(state).map((layer) => layer.element.name)
       );
 
       const ellipse =
@@ -581,6 +791,51 @@ export function editorReducer(
 
       if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
         return state;
+      }
+
+      if (globalLayer && current.mode === 'TEMPORAL') {
+        if (!action.newTrackId) {
+          return state;
+        }
+
+        const trackIndex = current.tracks.findIndex((track) =>
+          sameId(track.id, globalLayer.trackId)
+        );
+
+        const copy = duplicateLayer(
+          [globalLayer.layer],
+          0,
+          action.newElementId,
+          name,
+          position
+        )[1];
+
+        const result = compositionDocumentSchema.safeParse({
+          ...current,
+          tracks: [
+            ...current.tracks.slice(0, trackIndex + 1),
+            {
+              id: action.newTrackId,
+              name: 'Pista visual',
+              type: 'OVERLAY',
+              enabled: true,
+              items: [copy]
+            },
+            ...current.tracks.slice(trackIndex + 1)
+          ]
+        });
+
+        if (!result.success) {
+          return state;
+        }
+
+        return reconcileSelection(
+          {
+            ...state,
+            selectedElementId: action.newElementId
+          },
+          result.data
+        );
       }
 
       const result = compositionDocumentSchema.safeParse(
@@ -640,6 +895,32 @@ export function editorReducer(
 
       if (!sameId(activeContainer.id, action.containerId)) {
         return state;
+      }
+
+      const globalLayer = getActiveGlobalVisualLayer(state, action.elementId);
+
+      if (globalLayer && current.mode === 'TEMPORAL') {
+        if (globalLayer.layer.element.locked) {
+          return state;
+        }
+
+        const result = compositionDocumentSchema.safeParse({
+          ...current,
+          tracks: current.tracks.map((track) =>
+            track.type === 'OVERLAY' && sameId(track.id, globalLayer.trackId)
+              ? {
+                  ...track,
+                  items: track.items.filter(
+                    (item) => !sameId(item.element.id, action.elementId)
+                  )
+                }
+              : track
+          )
+        });
+
+        return result.success
+          ? reconcileSelection(state, removeEmptyVisualTracks(result.data))
+          : state;
       }
 
       const element = activeContainer.layers.find((layer) =>
@@ -754,6 +1035,44 @@ export function editorReducer(
         return state;
       }
 
+      const globalLayer = getActiveGlobalVisualLayer(state, action.elementId);
+
+      if (globalLayer && current.mode === 'TEMPORAL') {
+        const updatedElement = applyElementUpdate(
+          globalLayer.layer.element,
+          action.changes
+        );
+
+        if (!updatedElement) {
+          return state;
+        }
+
+        const result = compositionDocumentSchema.safeParse({
+          ...current,
+          tracks: current.tracks.map((track) =>
+            track.type === 'OVERLAY' && sameId(track.id, globalLayer.trackId)
+              ? {
+                  ...track,
+                  items: track.items.map((item) =>
+                    sameId(item.element.id, action.elementId)
+                      ? {
+                          ...item,
+                          element: updatedElement
+                        }
+                      : item
+                  )
+                }
+              : track
+          )
+        });
+
+        if (!result.success || sameComposition(current, result.data)) {
+          return state;
+        }
+
+        return reconcileSelection(state, result.data);
+      }
+
       const element = activeContainer.layers.find((layer) =>
         sameId(layer.element.id, action.elementId)
       )?.element;
@@ -816,31 +1135,33 @@ export function editorReducer(
     }
 
     case 'add-element': {
-      const activeContainer = getActiveContainer(state);
-
       const element = createInitialElement(
         state.composition.canvas,
         action.kind,
         action.elementId,
-        activeContainer.layers.map((layer) => layer.element.name)
+        getActiveVisualLayers(state).map((layer) => layer.element.name)
       );
 
       if (element.type === 'TEXT' && action.textSize) {
         const { width, height } = action.textSize;
 
-        return appendElement(state, {
-          ...element,
-          transform: {
-            ...element.transform,
-            width,
-            height,
-            x: (state.composition.canvas.width - width) / 2,
-            y: (state.composition.canvas.height - height) / 2
-          }
-        });
+        return appendElement(
+          state,
+          {
+            ...element,
+            transform: {
+              ...element.transform,
+              width,
+              height,
+              x: (state.composition.canvas.width - width) / 2,
+              y: (state.composition.canvas.height - height) / 2
+            }
+          },
+          action.newTrackId
+        );
       }
 
-      return appendElement(state, element);
+      return appendElement(state, element, action.newTrackId);
     }
 
     case 'add-media-element': {
@@ -858,14 +1179,12 @@ export function editorReducer(
         return state;
       }
 
-      const activeContainer = getActiveContainer(state);
-
       const insertion = createMediaInsertion(
         state.composition,
         asset.data,
         action.elementId,
         action.resourceId,
-        activeContainer.layers.map((layer) => layer.element.name),
+        getActiveVisualLayers(state).map((layer) => layer.element.name),
         action.point
       );
 
@@ -876,6 +1195,7 @@ export function editorReducer(
       return appendElement(
         state,
         insertion.element,
+        action.newTrackId,
         insertion.resources,
         insertion.maxDurationMs
       );
@@ -1140,13 +1460,44 @@ export function editorReducer(
         sameId(layer.element.id, elementId)
       )?.element;
 
-      if (!element || element.id === state.selectedElementId) {
+      if (element) {
+        if (element.id === state.selectedElementId) {
+          return state;
+        }
+
+        return {
+          ...state,
+          selectedElementId: element.id
+        };
+      }
+
+      if (state.composition.mode !== 'TEMPORAL') {
+        return state;
+      }
+
+      const globalLayer = findGlobalVisualLayer(state.composition, elementId);
+
+      if (!globalLayer) {
+        return state;
+      }
+
+      const scene = resolveGlobalLayerScene(
+        state.composition,
+        globalLayer.layer,
+        state.activeContainerId
+      );
+
+      if (
+        scene.id === state.activeContainerId &&
+        globalLayer.layer.element.id === state.selectedElementId
+      ) {
         return state;
       }
 
       return {
         ...state,
-        selectedElementId: element.id
+        activeContainerId: scene.id,
+        selectedElementId: globalLayer.layer.element.id
       };
     }
 

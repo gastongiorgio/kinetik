@@ -10,6 +10,8 @@ import type { ElementUpdate } from '../editor-element-update';
 
 import {
   getActiveContainer,
+  getActiveVisualLayers,
+  findGlobalVisualLayer,
   getContainerPositionLabel,
   type EditorState
 } from '@/features/productions/editor-state';
@@ -53,8 +55,14 @@ export function EditorLayersPanel({
 
   const activeContainer = getActiveContainer(state);
 
+  const visualLayers = getActiveVisualLayers(state);
+
+  function isGlobalLayer(elementId: string): boolean {
+    return findGlobalVisualLayer(state.composition, elementId) !== null;
+  }
+
   function requestDeletion(elementId: string) {
-    const element = activeContainer.layers.find(
+    const element = visualLayers.find(
       (layer) => layer.element.id === elementId
     )?.element;
 
@@ -66,7 +74,7 @@ export function EditorLayersPanel({
   }
 
   function requestDuplication(elementId: string) {
-    const element = activeContainer.layers.find(
+    const element = visualLayers.find(
       (layer) => layer.element.id === elementId
     )?.element;
 
@@ -100,7 +108,7 @@ export function EditorLayersPanel({
   // La composicion almacena las capas de atras hacia adelante.
   // El panel las muestra de adelante hacia atras.
 
-  const orderedLayers = [...activeContainer.layers].reverse();
+  const orderedLayers = [...visualLayers].reverse();
 
   const canReorder = canEdit && orderedLayers.length > 1;
 
@@ -133,6 +141,8 @@ export function EditorLayersPanel({
       source !== null &&
       source.containerId === activeContainer.id &&
       source.elementId !== targetElementId &&
+      !isGlobalLayer(source.elementId) &&
+      !isGlobalLayer(targetElementId) &&
       orderedLayers.some(
         (layer) =>
           layer.element.id === source.elementId && !layer.element.locked
@@ -164,7 +174,7 @@ export function EditorLayersPanel({
         <span>Capas</span>
 
         <span className="text-xs text-muted-foreground" aria-hidden="true">
-          {activeContainer.layers.length}
+          {visualLayers.length}
         </span>
 
         <ChevronDown
@@ -233,7 +243,9 @@ export function EditorLayersPanel({
                   const previous = orderedLayers[index - 1];
                   const next = orderedLayers[index + 1];
 
-                  const canDrag = canReorder && !element.locked;
+                  const globalLayer = isGlobalLayer(element.id);
+
+                  const canDrag = canReorder && !element.locked && !globalLayer;
 
                   const dragging = draggedIndex === index;
 
@@ -300,9 +312,11 @@ export function EditorLayersPanel({
                         size="icon-xs"
                         aria-label={`Reordenar capa: ${element.name}`}
                         title={
-                          element.locked
-                            ? 'Desbloqueá la capa para reordenarla.'
-                            : 'Arrastrá para cambiar el orden de la capa.'
+                          globalLayer
+                            ? 'La capa pertenece a una pista global.'
+                            : element.locked
+                              ? 'Desbloqueá la capa para reordenarla.'
+                              : 'Arrastrá para cambiar el orden de la capa.'
                         }
                         aria-keyshortcuts={
                           canDrag ? 'ArrowUp ArrowDown' : undefined
@@ -369,7 +383,7 @@ export function EditorLayersPanel({
                           const target =
                             event.key === 'ArrowUp' ? previous : next;
 
-                          if (target) {
+                          if (target && !isGlobalLayer(target.element.id)) {
                             onMoveLayer(
                               activeContainer.id,
                               element.id,

@@ -1,3 +1,11 @@
+import type { AudioClipEditHandler } from './editor-timeline-audio';
+
+import {
+  removeCompositionTrack,
+  updateCompositionTrack,
+  type TrackManagementChange
+} from '../editor-track-management';
+
 import {
   useEffect,
   useRef,
@@ -44,6 +52,8 @@ import {
   canDuplicateContainer,
   canMoveContainer,
   getActiveContainer,
+  getActiveVisualLayers,
+  findGlobalVisualLayer,
   getSelectedElement,
   hasUnsavedChanges,
   type EditorAction,
@@ -85,6 +95,30 @@ import { EditorResourceLibrary } from './editor-resource-library';
 import { EditorResourceImport } from './editor-resource-import';
 
 import { EditorStructurePanel } from './editor-structure-panel';
+
+import { updateSceneDuration } from '../editor-scene-duration';
+
+import {
+  canInsertAudioAsset,
+  insertAudioClip,
+  relocateAudioClip,
+  trimAudioClip,
+  setAudioClipInterval,
+  setAudioClipGain,
+  removeAudioClip,
+  type AudioClipDestination
+} from '../editor-audio-tracks';
+
+import { getSceneTimeRanges } from '../editor-time';
+
+import {
+  moveGlobalLayer,
+  relocateGlobalLayer,
+  trimGlobalLayer,
+  setGlobalLayerInterval,
+  updateSceneLayerTiming,
+  type TimelineLayerChange
+} from '../editor-layer-timing';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
@@ -203,6 +237,29 @@ export function EditorWorkspace({
 
   const { composition, revision } = state;
 
+  const [audioSelection, setAudioSelection] = useState<string | null>(null);
+
+  const selectedAudioClipId =
+    audioSelection &&
+    !state.selectedElementId &&
+    composition.mode === 'TEMPORAL' &&
+    composition.tracks.some(
+      (track) =>
+        track.type === 'AUDIO' &&
+        track.enabled &&
+        track.items.some((clip) => clip.id === audioSelection)
+    )
+      ? audioSelection
+      : null;
+
+  if (audioSelection && !selectedAudioClipId) {
+    setAudioSelection(null);
+  }
+
+  const [canvasZoom, setCanvasZoom] = useState(100);
+
+  const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(100);
+
   const [previewBackground, setPreviewBackground] = useState<string | null>(
     null
   );
@@ -306,7 +363,7 @@ export function EditorWorkspace({
 
   const positionOpen = activeContextPanel?.kind === 'position';
 
-  const elements = activeContainer.layers.map((layer) => layer.element);
+  const elements = getActiveVisualLayers(state).map((layer) => layer.element);
 
   const activeFonts = useActiveEditorFonts(elements);
 
@@ -444,6 +501,9 @@ export function EditorWorkspace({
       type: 'add-element',
       elementId,
       kind,
+      ...(composition.mode === 'TEMPORAL'
+        ? { newTrackId: crypto.randomUUID() }
+        : {}),
       ...(textSize ? { textSize } : {})
     });
   }
@@ -464,7 +524,20 @@ export function EditorWorkspace({
     const mediaType = asset.file.metadata.mediaType;
 
     if (mediaType === 'AUDIO') {
-      return 'Audio: próxima etapa';
+      if (composition.mode === 'STATIC') {
+        return 'Audio: solo en contenido temporal';
+      }
+
+      const metadata = asset.file.metadata;
+
+      if (
+        metadata.mediaType !== 'AUDIO' ||
+        typeof metadata.durationMs !== 'number' ||
+        !Number.isSafeInteger(metadata.durationMs) ||
+        metadata.durationMs <= 0
+      ) {
+        return 'Duración de audio no disponible';
+      }
     }
 
     if (mediaType === 'VIDEO' && composition.mode === 'STATIC') {
@@ -479,14 +552,22 @@ export function EditorWorkspace({
       return 'Recursos sin actualizar';
     }
 
-    if (
-      !canInsertMediaAsset(
-        asset,
-        composition.mode,
-        projectId,
-        state.productionId
-      )
-    ) {
+    const canInsert =
+      mediaType === 'AUDIO'
+        ? canInsertAudioAsset(
+            asset,
+            composition.mode,
+            projectId,
+            state.productionId
+          )
+        : canInsertMediaAsset(
+            asset,
+            composition.mode,
+            projectId,
+            state.productionId
+          );
+
+    if (!canInsert) {
       return 'Fuera del ámbito';
     }
 
@@ -501,6 +582,7 @@ export function EditorWorkspace({
     mediaDrag &&
     mediaDrag.containerId === activeContainer.id &&
     draggedAsset &&
+    draggedAsset.file.metadata.mediaType !== 'AUDIO' &&
     getInsertionBlockReason(draggedAsset) === null
       ? draggedAsset.id
       : null;
@@ -508,7 +590,11 @@ export function EditorWorkspace({
   function startMediaDrag(assetId: string) {
     const asset = selectedAssets.find((item) => item.id === assetId);
 
-    if (!asset || getInsertionBlockReason(asset) !== null) {
+    if (
+      !asset ||
+      asset.file.metadata.mediaType === 'AUDIO' ||
+      getInsertionBlockReason(asset) !== null
+    ) {
       return;
     }
 
@@ -538,14 +624,72 @@ export function EditorWorkspace({
       return;
     }
 
+    if (asset.file.metadata.mediaType === 'AUDIO') {
+      if (composition.mode !== 'TEMPORAL' || point || activeGeometryPreview) {
+        return;
+      }
+
+      const range = getSceneTimeRanges(composition.scenes).find(
+        (candidate) => candidate.sceneId === activeContainer.id
+      );
+
+      if (!range) {
+        return;
+      }
+
+      const result = insertAudioClip(composition, {
+        asset,
+        projectId,
+        productionId: state.productionId,
+        trackId: crypto.randomUUID(),
+        clipId: crypto.randomUUID(),
+        resourceId: crypto.randomUUID(),
+        purpose: 'MUSIC',
+        startMs: range.startMs
+      });
+
+      if (result.ok) {
+        dispatch({
+          type: 'replace-composition',
+          composition: result.composition
+        });
+      }
+
+      return;
+    }
+
     dispatch({
       type: 'add-media-element',
       asset,
       projectId,
       elementId: crypto.randomUUID(),
       resourceId: crypto.randomUUID(),
+      ...(composition.mode === 'TEMPORAL'
+        ? { newTrackId: crypto.randomUUID() }
+        : {}),
       ...(point ? { point } : {})
     });
+  }
+
+  function changeSceneDuration(id: string, durationMs: number): string | null {
+    if (!canModifyComposition) {
+      return 'El contenido no admite modificaciones.';
+    }
+
+    const result = updateSceneDuration(composition, id, durationMs);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
   }
 
   function addContainer() {
@@ -605,6 +749,7 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
+    setAudioSelection(null);
     setContextPanel(null);
     endMediaDrag();
     dispatch({
@@ -960,11 +1105,268 @@ export function EditorWorkspace({
       type: 'duplicate-layer',
       containerId,
       elementId,
-      newElementId: crypto.randomUUID()
+      newElementId: crypto.randomUUID(),
+      ...(findGlobalVisualLayer(composition, elementId)
+        ? { newTrackId: crypto.randomUUID() }
+        : {})
     });
   }
 
+  function changeLayerTiming(
+    ownerId: string,
+    elementId: string,
+    change: TimelineLayerChange
+  ): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición temporal no está disponible.';
+    }
+
+    const globalLayer = findGlobalVisualLayer(composition, elementId);
+
+    if (globalLayer && globalLayer.trackId !== ownerId) {
+      return 'La pista del elemento no está disponible.';
+    }
+
+    const result =
+      change.kind === 'relocate'
+        ? relocateGlobalLayer(
+            composition,
+            ownerId,
+            elementId,
+            change.destination,
+            change.startMs
+          )
+        : globalLayer
+          ? change.kind === 'set-interval'
+            ? setGlobalLayerInterval(
+                composition,
+                ownerId,
+                elementId,
+                change.startMs,
+                change.durationMs
+              )
+            : change.kind === 'move'
+              ? moveGlobalLayer(composition, ownerId, elementId, change.valueMs)
+              : trimGlobalLayer(
+                  composition,
+                  ownerId,
+                  elementId,
+                  change.kind,
+                  change.valueMs
+                )
+          : updateSceneLayerTiming(composition, ownerId, elementId, change);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
+  }
+
+  function selectTimelineLayer(ownerId: string, elementId: string) {
+    if (composition.mode !== 'TEMPORAL') {
+      return;
+    }
+
+    const globalLayer = findGlobalVisualLayer(composition, elementId);
+
+    if (globalLayer) {
+      if (globalLayer.trackId === ownerId) {
+        selectElement(elementId);
+      }
+
+      return;
+    }
+
+    const scene = composition.scenes.find(
+      (candidate) => candidate.id === ownerId
+    );
+
+    if (!scene?.layers.some((layer) => layer.element.id === elementId)) {
+      return;
+    }
+
+    if (ownerId !== state.activeContainerId) {
+      selectContainer(ownerId);
+    }
+
+    selectElement(elementId);
+  }
+
+  function selectAudioClip(id: string | null) {
+    selectElement(null);
+    setAudioSelection(id);
+  }
+
+  function clearTrackVisualSelection(trackId: string) {
+    if (composition.mode !== 'TEMPORAL') {
+      return;
+    }
+
+    const track = composition.tracks.find(
+      (candidate) => candidate.id === trackId
+    );
+
+    if (
+      track?.type === 'OVERLAY' &&
+      track.items.some((item) => item.element.id === state.selectedElementId)
+    ) {
+      selectElement(null);
+    }
+  }
+
+  function changeTrack(
+    trackId: string,
+    change: TrackManagementChange
+  ): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de pistas no está disponible.';
+    }
+
+    const result = updateCompositionTrack(composition, trackId, change);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (result.composition !== composition) {
+      if (change.kind === 'set-enabled' && !change.enabled) {
+        clearTrackVisualSelection(trackId);
+      }
+
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
+  }
+
+  function deleteTrack(trackId: string): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de pistas no está disponible.';
+    }
+
+    const result = removeCompositionTrack(composition, trackId);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    clearTrackVisualSelection(trackId);
+
+    dispatch({
+      type: 'replace-composition',
+      composition: result.composition
+    });
+
+    return null;
+  }
+
+  function deleteAudioClip(trackId: string, clipId: string): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de audio no está disponible.';
+    }
+
+    const result = removeAudioClip(composition, trackId, clipId);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: result.composition
+    });
+
+    return null;
+  }
+
+  const editAudioClip: AudioClipEditHandler = (trackId, clipId, change) => {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de audio no está disponible.';
+    }
+
+    let result =
+      change.kind === 'settings'
+        ? setAudioClipInterval(
+            composition,
+            trackId,
+            clipId,
+            change.startMs,
+            change.durationMs
+          )
+        : trimAudioClip(
+            composition,
+            trackId,
+            clipId,
+            change.kind,
+            change.valueMs
+          );
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (change.kind === 'settings') {
+      result = setAudioClipGain(
+        result.composition,
+        trackId,
+        clipId,
+        change.gain
+      );
+
+      if (!result.ok) {
+        return result.message;
+      }
+    }
+
+    if (result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
+  };
+
+  function changeAudioClipLocation(
+    trackId: string,
+    clipId: string,
+    destination: AudioClipDestination,
+    startMs: number
+  ) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    const result = relocateAudioClip(
+      composition,
+      trackId,
+      clipId,
+      destination,
+      startMs
+    );
+
+    if (result.ok && result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+  }
+
   function selectElement(id: string | null) {
+    setAudioSelection(null);
     if (id !== state.selectedElementId) {
       setContextPanel(null);
     }
@@ -1131,7 +1533,7 @@ export function EditorWorkspace({
         }
         className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_var(--editor-structure-height)] desktop:items-stretch desktop:gap-0 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]"
       >
-        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:min-h-0">
           <EditorResourcePanel
             assets={selectedAssets}
             resourceActions={
@@ -1168,6 +1570,7 @@ export function EditorWorkspace({
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
+            zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
             composition={previewComposition}
             elements={elements}
@@ -1187,7 +1590,7 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-span-2 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-start-1 desktop:min-h-0">
           <EditorPropertiesPanel
             composition={composition}
             selectedElement={displayedSelectedElement}
@@ -1218,7 +1621,7 @@ export function EditorWorkspace({
 
         <div
           id="editor-structure-panel"
-          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-2 desktop:row-start-2 desktop:min-h-0"
+          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-3 desktop:col-start-1 desktop:row-start-2 desktop:min-h-0"
         >
           <div
             role="separator"
@@ -1316,7 +1719,13 @@ export function EditorWorkspace({
           </div>
 
           <EditorStructurePanel
+            canvasZoom={canvasZoom}
+            onCanvasZoomChange={setCanvasZoom}
+            requestedTimelineZoom={requestedTimelineZoom}
+            onTimelineZoomChange={setRequestedTimelineZoom}
             state={state}
+            canChangeSceneDuration={canModifyComposition}
+            onChangeSceneDuration={changeSceneDuration}
             canAddContainer={
               canModifyComposition && canAddContainer(composition)
             }
@@ -1335,6 +1744,20 @@ export function EditorWorkspace({
             }
             onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
+            onSelectLayer={selectTimelineLayer}
+            canChangeLayerTiming={
+              canModifyComposition && !activeGeometryPreview
+            }
+            onChangeLayerTiming={changeLayerTiming}
+            selectedAudioClipId={selectedAudioClipId}
+            onSelectAudioClip={selectAudioClip}
+            onRelocateAudioClip={changeAudioClipLocation}
+            onEditAudioClip={editAudioClip}
+            trackActions={{
+              onUpdateTrack: changeTrack,
+              onDeleteTrack: deleteTrack,
+              onDeleteAudioClip: deleteAudioClip
+            }}
           />
         </div>
       </div>

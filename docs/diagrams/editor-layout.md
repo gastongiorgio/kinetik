@@ -42,7 +42,7 @@ La biblioteca multimedia, la selección persistente de recursos y la edición vi
 
 La integración de borradores, el guardado manual, la protección de cambios y la recuperación de conflictos están implementados.
 
-El panel inferior permite crear, duplicar, eliminar y reordenar escenas y páginas, y conserva una altura configurable. El panel de capas permite selección, orden, duplicación, visibilidad, bloqueo, opacidad y eliminación contextual. Todavía no existe una línea de tiempo audiovisual operativa.
+El panel inferior permite crear, duplicar, eliminar y reordenar escenas y páginas, y conserva una altura configurable. El panel de capas permite selección, orden, duplicación, visibilidad, bloqueo, opacidad y eliminación contextual. Las composiciones temporales disponen de una línea de tiempo multipista editable. La reproducción sincronizada permanece pendiente.
 
 ### Distribución actual
 
@@ -59,7 +59,7 @@ flowchart TB
         RIGHT["Capas y propiedades bajo demanda"]
     end
 
-    STRUCTURE["Panel inferior redimensionable: páginas y escenas"]
+    STRUCTURE["Panel inferior redimensionable: páginas o línea temporal multipista"]
     TOOLS["Herramientas flotantes: inserción, estilos y tipografía"]
 
     NAV --- TOP
@@ -73,11 +73,37 @@ flowchart TB
 
 La navegación mantiene su preferencia de expansión y la posición de sus iconos. Las preferencias visuales no modifican el documento multimedia.
 
+### Organización temporal implementada
+
+```mermaid
+flowchart TB
+    RULER["Regla temporal y escala"]
+    SUBTITLE["Pistas de subtítulos"]
+    VISUAL["Pistas visuales: imágenes, videos, textos y formas"]
+    SCENES["Fila de escenas: estructura y duración total"]
+    AUDIO["Pistas de audio: narración, música y efectos"]
+    CONTROLS["Duración total y controles de zoom"]
+
+    RULER --- SUBTITLE
+    SUBTITLE --- VISUAL
+    VISUAL --- SCENES
+    SCENES --- AUDIO
+    AUDIO --- CONTROLS
+```
+
+Las pistas globales utilizan intervalos absolutos. Las escenas determinan la duración total y no contienen habitualmente los elementos visuales temporales del editor.
+
+La reorganización de pistas y los recortes respetan los límites de composición, los fragmentos disponibles de los recursos y las restricciones de edición.
+
+Los elementos se diferencian mediante colores e iconos. Los controles contextuales mantienen una apariencia discreta y se muestran con mayor contraste durante la interacción.
+
+El diagrama representa la organización funcional de las categorías, no una cantidad fija de pistas.
+
 ### Evolución prevista
 
-La edición directa, las transformaciones y las operaciones estructurales están implementadas en la issue #16. La reproducción sincronizada, los controles temporales, las miniaturas, las zonas seguras operativas y la fidelidad de render se abordarán conforme a las issues siguientes.
+La edición directa, las transformaciones y las operaciones estructurales están implementadas en la issue #16. Los controles temporales multipista están implementados en la issue #17. La reproducción sincronizada, las miniaturas, las zonas seguras operativas y la fidelidad de render se abordarán conforme a las issues siguientes.
 
-La línea de tiempo evolucionará hacia pistas horizontales diferenciadas de imágenes, textos, títulos, subtítulos, formas, videos, narración, audios, efectos sonoros y música. Las transiciones se podrán gestionar desde la separación entre escenas cuando se implemente esa capacidad.
+La línea de tiempo incorporará un cabezal de reproducción, desplazamiento temporal de la vista previa y controles de reproducción audiovisual. Las transiciones se podrán gestionar desde la separación entre escenas cuando se implemente esa capacidad.
 
 La automatización y la edición manual compartirán el mismo documento de composición. Las funcionalidades avanzadas se incorporarán progresivamente, sin imponer complejidad innecesaria ni adelantar unidades del roadmap.
 

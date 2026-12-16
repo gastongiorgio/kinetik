@@ -1,3 +1,5 @@
+import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
+
 import { useState } from 'react';
 import type { MediaAsset } from '@kinetik/contracts';
 
@@ -110,6 +112,7 @@ export function ResourceTechnicalInfo({ asset }: { asset: MediaAsset }) {
           size="icon-sm"
           aria-label="Opciones del archivo"
           title="Opciones del archivo"
+          className={contextualMenuTriggerClassName}
         >
           <Ellipsis aria-hidden="true" />
         </Button>

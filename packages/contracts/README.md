@@ -248,7 +248,7 @@ Las escenas se reproducen consecutivamente. La duración total se deriva de la s
 
 Los clips de audio y video representan recortes a velocidad normal. El modelo inicial no admite cambios de velocidad, reproducción inversa ni bucles.
 
-Las pistas globales pueden atravesar límites de escenas:
+Las pistas globales pueden atravesar límites de escenas y constituyen la representación habitual de los elementos de las composiciones temporales en el editor:
 
 - AUDIO: narración, música y efectos sonoros.
 - SUBTITLE: bloques semánticos con estilo compartido y tiempos por palabra cuando estén disponibles.
@@ -259,6 +259,20 @@ El audio admite ganancia lineal entre 0 y 4. Un valor de 0 representa silencio y
 Los bloques de subtítulos y sus palabras deben estar ordenados y no superponerse dentro de su colección. Los subtítulos manuales pueden tener una colección de palabras vacía. El texto completo del bloque se conserva independientemente de las marcas por palabra.
 
 Las pistas desactivadas conservan sus datos y se someten a las mismas validaciones estructurales y semánticas. Su exclusión de la reproducción y el render deberá implementarse en los consumidores.
+
+#### Compatibilidad con composiciones anteriores
+
+La función `convertSceneLayersToGlobalTracks` transforma las capas visuales locales de escenas en pistas globales de superposición.
+
+La conversión calcula posiciones absolutas a partir de las duraciones acumuladas de las escenas, conserva los identificadores de elementos y sus propiedades, y utiliza un generador de identificadores proporcionado por el consumidor para crear las pistas.
+
+La operación valida el documento resultante, conserva los recursos y las pistas globales existentes y no modifica el documento de entrada.
+
+El editor utiliza esta capacidad para normalizar borradores temporales anteriores sin escribir directamente sobre la persistencia. Las composiciones estáticas mantienen su organización mediante capas de páginas.
+
+No se introduce una migración física de PostgreSQL ni un cambio de versión del esquema por esta operación.
+
+Las restricciones de edición, reorganización y limpieza de pistas vacías se gestionan mediante las operaciones del editor. La validación estructural del contrato y las políticas de interacción son responsabilidades diferenciadas.
 
 ### Recursos multimedia
 

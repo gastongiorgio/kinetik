@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.1 |
+| Versión del documento | 1.3 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 15/12/2026 |
+| Última actualización | 16/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -216,6 +216,8 @@ automáticamente el roadmap oficial.
 | PB-012 | Comercialización de Kinetik | Producto | Por evaluar | Alta | Posterior al MVP | Propuesta |
 | PB-013 | Gestión multimedia integrada en el editor | Editor y recursos | Alta | Media | v0.2.0 | Implementada |
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
+| PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
+| PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
 
 ## 10. Detalle de propuestas
 
@@ -463,6 +465,56 @@ La versión sugerida no constituye un compromiso definitivo.
 Las formas de onda de audio son una capacidad diferenciada
 que deberá evaluarse junto con los controles temporales.
 
+### PB-015 — Distribución personalizable del editor
+
+Fecha de creación: 15/12/2026.
+
+Evaluar una distribución configurable de los paneles
+del editor según las preferencias y necesidades del usuario.
+
+Considerar mecanismos de contracción, expansión,
+redimensionamiento, reorganización y restauración
+de la distribución predeterminada.
+
+Evaluar posteriormente paneles desacoplables y
+configuraciones persistentes de espacios de trabajo.
+
+La distribución básica de ancho completo del panel
+inferior se implementó en la issue #17 como preparación
+para la edición temporal multipista.
+
+Evidencia: commit ed4c994.
+
+Decisión: postergar las capacidades avanzadas de
+personalización hasta validar el flujo de producción
+multimedia individual mediante contenidos reales.
+
+No incorporar dependencias de gestión avanzada de
+ventanas ni modificar el alcance de v0.2.0.
+
+### PB-016 — Rediseño de la paleta del tema claro
+
+Fecha de registro: 16/12/2026.
+
+La comprobación visual del editor evidenció insuficiente
+contraste entre superficies, paneles, controles y estados
+de selección en el tema claro.
+
+Rediseñar su paleta mediante los tokens compartidos de
+la interfaz, manteniendo una jerarquía visual consistente
+y diferenciando los distintos tipos de elementos.
+
+Conservar el tema oscuro y el patrón discreto de menús
+contextuales aprobado durante la issue #17.
+
+Validar contraste, legibilidad, estados interactivos
+y consistencia en ambos temas.
+
+Decisión: postergar el rediseño. No constituye una
+dependencia del primer flujo audiovisual ni modifica
+el alcance de la issue #17.
+
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -496,3 +548,5 @@ que deberá evaluarse junto con los controles temporales.
 | --- | --- | --- |
 | 14/12/2026 | 1.0 | Creación del registro inicial, política de actualización inmediata, control de alcance, delimitación de la issue #16 y registro de propuestas PB-001 a PB-013. |
 | 15/12/2026 | 1.1 | PB-013 implementada localmente; selector básico completado sin adelantar PB-002 ni PB-003; PB-014 registrada y postergada. |
+| 15/12/2026 | 1.2 | PB-015 registrada y postergada; distribución personalizable del editor. |
+| 16/12/2026 | 1.3 | PB-016 registrada y postergada. Se conserva el diseño del tema oscuro. |

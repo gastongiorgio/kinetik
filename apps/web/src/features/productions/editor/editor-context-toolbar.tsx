@@ -1,3 +1,5 @@
+import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
+
 import type { CompositionTemporalElement } from '@kinetik/contracts';
 
 import {
@@ -156,7 +158,7 @@ export function EditorContextToolbar({
               size="icon-sm"
               aria-label="Más opciones del elemento"
               title="Más opciones del elemento"
-              className="data-[state=open]:bg-muted"
+              className={contextualMenuTriggerClassName}
             >
               <Ellipsis aria-hidden="true" />
             </Button>

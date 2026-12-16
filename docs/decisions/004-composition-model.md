@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceptada. Contrato común de composición, persistencia de borradores e integración con el editor visual implementados y validados localmente. Versiones históricas y fidelidad de render pendientes.
+Aceptada. Contrato común de composición, persistencia de borradores, edición visual y edición temporal multipista implementados y validados localmente. Reproducción sincronizada, versiones históricas y fidelidad de render pendientes.
 
 ## Fecha
 
@@ -22,7 +22,13 @@ La POC validó contratos parametrizables y renderizado audiovisual, pero no un e
 
 ## Decisión
 
-Adoptar un documento común de composición con escenas o páginas ordenadas, capas de elementos y pistas temporales. Permitir pistas globales que atraviesen escenas cuando corresponda, como narración, música, subtítulos y superposiciones. Las piezas estáticas no requieren duración ni FPS.
+Adoptar un documento común de composición. Las composiciones estáticas contienen páginas ordenadas con capas visuales y no requieren duración ni FPS.
+
+En las composiciones temporales, las escenas determinan la estructura y la duración total. Los elementos visuales, audios y subtítulos se organizan mediante pistas globales con intervalos absolutos respecto del inicio de la composición.
+
+Los elementos globales pueden atravesar límites de escenas. La modificación, duplicación, eliminación o reordenamiento de escenas no desplaza automáticamente sus intervalos. Las operaciones que reduzcan la duración total deben conservar la validez de todos los elementos.
+
+Las pistas representan agrupaciones editables independientes. El editor evita superposiciones dentro de una misma pista visual o de audio y permite trasladar elementos entre pistas compatibles. Las pistas vacías se retiran cuando dejan de ser necesarias.
 
 Utilizar PostgreSQL y TypeORM con entidades relacionales para identidades, relaciones, restricciones y consultas, y JSONB validado para composiciones, configuraciones, contexto y snapshots. Los binarios se almacenan fuera de la base de datos.
 
@@ -80,7 +86,13 @@ La tipografía utiliza las propiedades existentes del contrato. El editor incorp
 
 Se conserva la independencia del modelo respecto del renderizador.
 
-La implementación está validada localmente, pendiente de integración en main. La siguiente unidad funcional corresponde a la issue #17: controles temporales y pistas multimedia.
+La issue #17 implementa la edición temporal multipista, los intervalos globales, la administración de pistas, el desplazamiento horizontal y vertical y los recortes no destructivos.
+
+Los borradores temporales anteriores se normalizan al ingresar a una sesión de edición mediante una operación compartida y validada. Se conservan los identificadores de elementos, referencias multimedia, intervalos absolutos y orden de superposición. La normalización no modifica directamente el borrador persistido.
+
+La validación integral local concluyó el 16 de diciembre de 2026 sobre `f58bcb2`, con 1140 pruebas web aprobadas y la integridad de la POC verificada.
+
+La reproducción sincronizada y la interpretación de los intervalos durante el render se implementarán en las entregas correspondientes. La issue #17 permanece pendiente de integración al registrar esta validación.
 
 Consultar [el estado de continuidad](../development-status.md) para conocer la unidad activa y la evidencia de implementación vigente.
 

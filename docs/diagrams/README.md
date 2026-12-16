@@ -24,6 +24,8 @@ El modelo común de composición está implementado mediante contratos TypeScrip
 
 Los borradores y su control de revisión están implementados. La biblioteca multimedia básica incorpora recursos persistidos, archivos gestionados, inspección, almacenamiento y servicios de importación, consulta y eliminación. Las versiones históricas, trabajos, lotes y exportación continúan representando capacidades previstas. Los diagramas conceptuales no implican la existencia de todas las clases, tablas o servicios correspondientes.
 
+El editor visual y temporal multipista está implementado. Los diagramas correspondientes distinguen las capacidades disponibles de la reproducción sincronizada, la automatización y el renderizado previstos.
+
 Consultar los README de las aplicaciones, la [documentación de contratos compartidos](../../packages/contracts/README.md) y las migraciones para conocer el estado efectivo de implementación.
 
 ## Mantenimiento

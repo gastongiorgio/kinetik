@@ -572,6 +572,32 @@ describe('EditorWorkspace', () => {
         ).toBeInTheDocument();
       }
 
+      if (!isStatic) {
+        const timeline = screen.getByRole('group', {
+          name: 'Elementos de la línea de tiempo'
+        });
+
+        const tracks = timeline.querySelectorAll(
+          '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+        );
+
+        expect(tracks).toHaveLength(3);
+
+        const blocks = timeline.querySelectorAll(
+          'button[data-timeline-element-id]'
+        );
+
+        expect(blocks).toHaveLength(3);
+
+        for (const block of blocks) {
+          expect(block).toHaveAttribute('data-start-ms', '5000');
+
+          expect(block).toHaveAttribute('data-duration-ms', '5000');
+
+          expect(block).toHaveAttribute('data-timeline-track-id');
+        }
+      }
+
       const layers = within(
         screen.getByRole('group', {
           name: `Elementos de ${secondName}`
@@ -897,6 +923,1408 @@ describe('EditorWorkspace', () => {
     ).toBeInTheDocument();
 
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('previews scene duration during dragging and commits it on release', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 320, 100);
+
+    expect(scene).toHaveStyle({ width: '320px' });
+
+    expect(screen.getByText('Total: 8 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 320, 100);
+
+    expect(scene).toHaveStyle({ width: '320px' });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('reduces an empty scene by dragging its trailing edge', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 120, 100);
+    elementPointer(handle, 'pointerup', 120, 100);
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '120px' });
+
+    expect(screen.getByText('Total: 3 s')).toBeInTheDocument();
+  });
+
+  it('cancels temporal resizing using Escape', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 320, 100);
+
+    fireEvent.keyDown(handle, { key: 'Escape' });
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 320, 100);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('cancels a scene resize when the pointer is cancelled', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 320, 100);
+    elementPointer(handle, 'pointercancel', 320, 100);
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('limits scene resizing to the existing layer intervals', () => {
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.scenes[0].layers = [
+      {
+        element: shape,
+        startMs: 1000,
+        durationMs: 3000
+      }
+    ];
+
+    renderWorkspace(composition);
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 80, 100);
+
+    expect(screen.getByText('Límite de duración')).toBeInTheDocument();
+
+    expect(screen.getByText('Total: 4 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 80, 100);
+
+    expect(screen.getByText('Total: 4 s')).toBeInTheDocument();
+  });
+
+  it('adjusts scene duration using keyboard controls', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    fireEvent.keyDown(handle, {
+      key: 'ArrowRight',
+      shiftKey: true
+    });
+
+    expect(screen.getByText('Total: 6 s')).toBeInTheDocument();
+
+    fireEvent.keyDown(handle, {
+      key: 'ArrowLeft'
+    });
+
+    expect(screen.getByText('Total: 5.9 s')).toBeInTheDocument();
+  });
+
+  it('hides scene resize handles in read-only mode', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      }),
+      false
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Ajustar duración de Escena 1'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  function createLayerTimelineComposition() {
+    const composition = createInitialComposition(
+      {
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      },
+      () => firstPageId
+    );
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.scenes = [
+      {
+        id: firstPageId,
+        name: 'Escena 1',
+        durationMs: 5000,
+        layers: [
+          {
+            element: structuredClone(shape),
+            startMs: 1000,
+            durationMs: 2000
+          }
+        ]
+      },
+      {
+        id: secondPageId,
+        name: 'Escena 2',
+        durationMs: 5000,
+        layers: [
+          {
+            element: {
+              ...structuredClone(shape),
+              id: id(91),
+              name: 'Segunda forma'
+            },
+            startMs: 500,
+            durationMs: 1500
+          }
+        ]
+      }
+    ];
+
+    return composition;
+  }
+
+  it('places visual layers above the main scene row with a sticky ruler', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const viewport = screen.getByRole('group', {
+      name: 'Lista de escenas'
+    });
+
+    const ruler = screen.getByRole('group', {
+      name: 'Regla temporal'
+    });
+
+    const layers = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const mainRow = viewport.querySelector('[data-timeline-main-row]');
+
+    if (!mainRow) {
+      throw new Error('Expected main timeline row.');
+    }
+
+    expect(ruler.parentElement).toBe(viewport);
+    expect(layers.parentElement).toBe(viewport);
+    expect(mainRow.parentElement).toBe(viewport);
+
+    expect(ruler).toHaveClass('sticky', 'top-0');
+    expect(viewport).toHaveClass('overflow-auto');
+
+    expect(
+      ruler.compareDocumentPosition(layers) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      layers.compareDocumentPosition(mainRow) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      within(mainRow as HTMLElement).getByRole('button', {
+        name: 'Escena 1'
+      })
+    ).toBeInTheDocument();
+
+    expect(viewport).not.toContainElement(
+      screen.getByRole('group', {
+        name: 'Controles temporales'
+      })
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps timeline rows extended beyond the composition interval', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layers = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const row = layers.querySelector('[data-timeline-row="0"]');
+
+    expect(row).toHaveClass('h-7');
+    expect(layers).toHaveStyle({ minWidth: '448px' });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      }),
+      {
+        target: { value: '200' }
+      }
+    );
+
+    expect(layers).toHaveStyle({ minWidth: '848px' });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('supports mixed element types in the same visual timeline row', async () => {
+    const user = userEvent.setup();
+
+    const composition = createLayerTimelineComposition();
+
+    const text = createComposition().pages[0].layers.find(
+      (layer) => layer.element.type === 'TEXT'
+    )?.element;
+
+    if (!text || text.type !== 'TEXT') {
+      throw new Error('Expected a text fixture.');
+    }
+
+    composition.scenes[1].layers[0].element = {
+      ...structuredClone(text),
+      name: 'Texto temporal'
+    };
+
+    renderWorkspace(composition);
+
+    const shapeBlock = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    const textBlock = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Texto temporal, Escena 2'
+    });
+
+    expect(shapeBlock.parentElement).toBe(textBlock.parentElement);
+
+    expect(shapeBlock).toHaveAttribute('data-timeline-element-type', 'SHAPE');
+
+    expect(textBlock).toHaveAttribute('data-timeline-element-type', 'TEXT');
+
+    expect(shapeBlock).toHaveClass('bg-slate-200');
+    expect(textBlock).toHaveClass('bg-cyan-100');
+
+    await user.click(textBlock);
+
+    expect(textBlock).toHaveAttribute('aria-pressed', 'true');
+
+    expect(textBlock).toHaveClass('bg-cyan-100', 'ring-primary', 'ring-2');
+
+    expect(shapeBlock).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  function getFirstTimelineLayer() {
+    return screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+  }
+
+  it.each([100, 200, 400])(
+    'moves a timeline layer precisely at %i percent temporal zoom',
+    (zoom) => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cambiar zoom a línea de tiempo'
+        })
+      );
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: String(zoom) }
+        }
+      );
+
+      const layer = getFirstTimelineLayer();
+      const pixelsPerSecond = (40 * zoom) / 100;
+
+      elementPointer(layer, 'pointerdown', 100, 100);
+
+      elementPointer(layer, 'pointermove', 100 + pixelsPerSecond, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '2000');
+      expect(layer).toHaveAttribute('data-duration-ms', '2000');
+      expect(layer).toHaveAttribute('data-timeline-dragging', 'true');
+
+      expect(layer).toHaveStyle({
+        left: `${pixelsPerSecond * 2}px`,
+        width: `${pixelsPerSecond * 2}px`
+      });
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(layer, 'pointerup', 100 + pixelsPerSecond, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '2000');
+      expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+      expect(layer).not.toHaveAttribute('data-timeline-dragging');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('limits horizontal layer movement to its owning scene', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = getFirstTimelineLayer();
+
+    elementPointer(layer, 'pointerdown', 100, 100);
+    elementPointer(layer, 'pointermove', 900, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '3000');
+    expect(layer).toHaveAttribute('data-duration-ms', '2000');
+
+    elementPointer(layer, 'pointermove', -500, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '0');
+
+    elementPointer(layer, 'pointerup', -500, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '0');
+    expect(layer).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it.each(['Escape', 'pointercancel'])(
+    'cancels provisional timeline movement using %s',
+    (method) => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const layer = getFirstTimelineLayer();
+
+      elementPointer(layer, 'pointerdown', 100, 100);
+      elementPointer(layer, 'pointermove', 140, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '2000');
+
+      if (method === 'Escape') {
+        fireEvent.keyDown(layer, { key: 'Escape' });
+      } else {
+        elementPointer(layer, 'pointercancel', 140, 100);
+      }
+
+      expect(layer).toHaveAttribute('data-start-ms', '1000');
+
+      elementPointer(layer, 'pointerup', 140, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '1000');
+
+      expect(layer).not.toHaveAttribute('data-timeline-dragging');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('selects timeline elements without moving them on a simple click', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = getFirstTimelineLayer();
+
+    elementPointer(layer, 'pointerdown', 100, 100);
+    elementPointer(layer, 'pointermove', 102, 100);
+    elementPointer(layer, 'pointerup', 102, 100);
+
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+    expect(layer).toHaveAttribute('data-start-ms', '1000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it.each(['locked', 'read-only'])(
+    'prevents timeline movement when the element is %s',
+    (restriction) => {
+      const composition = createLayerTimelineComposition();
+
+      if (restriction === 'locked') {
+        composition.scenes[0].layers[0].element.locked = true;
+      }
+
+      renderWorkspace(composition, restriction !== 'read-only');
+
+      const layer = getFirstTimelineLayer();
+
+      elementPointer(layer, 'pointerdown', 100, 100);
+      elementPointer(layer, 'pointermove', 140, 100);
+      elementPointer(layer, 'pointerup', 140, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '1000');
+      expect(layer).not.toHaveAttribute('data-timeline-dragging');
+
+      fireEvent.click(layer);
+
+      expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('accounts for horizontal scrolling during timeline movement', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = getFirstTimelineLayer();
+
+    const viewport = screen.getByRole('group', {
+      name: 'Lista de escenas'
+    });
+
+    viewport.scrollLeft = 0;
+
+    elementPointer(layer, 'pointerdown', 100, 100);
+
+    viewport.scrollLeft = 40;
+
+    elementPointer(layer, 'pointermove', 100, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '2000');
+
+    elementPointer(layer, 'pointerup', 100, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '2000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('selects the owning scene when dragging a layer from another scene', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    elementPointer(layer, 'pointerdown', 220, 100);
+    elementPointer(layer, 'pointermove', 260, 100);
+    elementPointer(layer, 'pointerup', 260, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '6500');
+    expect(layer).toHaveAttribute('data-duration-ms', '1500');
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Segunda forma'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('represents scene layers using their absolute composition intervals', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const timeline = within(
+      screen.getByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    );
+
+    const first = timeline.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    const second = timeline.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    expect(first).toHaveStyle({
+      left: '40px',
+      width: '80px'
+    });
+
+    expect(second).toHaveStyle({
+      left: '220px',
+      width: '60px'
+    });
+
+    expect(first).toHaveAttribute('data-start-ms', '1000');
+    expect(second).toHaveAttribute('data-start-ms', '5500');
+
+    expect(first.parentElement).toBe(second.parentElement);
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      }),
+      {
+        target: { value: '200' }
+      }
+    );
+
+    expect(first).toHaveStyle({
+      left: '80px',
+      width: '160px'
+    });
+
+    expect(second).toHaveStyle({
+      left: '440px',
+      width: '120px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('synchronizes timeline, scene, canvas and layer selection', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createLayerTimelineComposition());
+
+    const first = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    const second = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Segunda forma'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      within(screen.getByRole('region', { name: 'Capas' })).getByRole(
+        'button',
+        { name: 'Segunda forma' }
+      )
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(
+      within(screen.getByRole('region', { name: 'Capas' })).getByRole(
+        'button',
+        { name: 'Rectángulo' }
+      )
+    );
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates following layer positions during scene resize previews', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const second = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    expect(second).toHaveStyle({
+      left: '220px',
+      width: '60px'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', 240, 100);
+
+    expect(second).toHaveStyle({
+      left: '260px',
+      width: '60px'
+    });
+
+    fireEvent.keyDown(handle, {
+      key: 'Escape'
+    });
+
+    expect(second).toHaveStyle({
+      left: '220px',
+      width: '60px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('allows timeline layer selection in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createLayerTimelineComposition(), false);
+
+    const layer = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    expect(layer).toBeEnabled();
+
+    await user.click(layer);
+
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves static pages without timeline layer rows', () => {
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Lista de páginas'
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('zooms the timeline and ruler independently of the canvas', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    function getCanvasZoom() {
+      return screen.getByRole('slider', {
+        name: 'Zoom del lienzo'
+      });
+    }
+
+    function getTimelineZoom() {
+      return screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      });
+    }
+
+    function selectTimelineZoom() {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cambiar zoom a línea de tiempo'
+        })
+      );
+    }
+
+    function selectCanvasZoom() {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cambiar zoom a lienzo'
+        })
+      );
+    }
+
+    expect(getCanvasZoom()).toHaveValue('100');
+
+    expect(
+      screen.queryByRole('slider', {
+        name: 'Zoom temporal'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    fireEvent.change(getCanvasZoom(), {
+      target: { value: '150' }
+    });
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.5');
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    selectTimelineZoom();
+
+    expect(getTimelineZoom()).toHaveValue('100');
+
+    expect(
+      screen.queryByRole('slider', {
+        name: 'Zoom del lienzo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getAllByRole('slider', {
+        name: /^(Zoom del lienzo|Zoom temporal)$/
+      })
+    ).toHaveLength(1);
+
+    fireEvent.change(getTimelineZoom(), {
+      target: { value: '200' }
+    });
+
+    expect(scene).toHaveStyle({ width: '400px' });
+
+    expect(
+      screen
+        .getByRole('group', {
+          name: 'Regla temporal'
+        })
+        .querySelector('[data-time-ms="1000"]')
+    ).toHaveStyle({ left: '80px' });
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.5');
+
+    selectCanvasZoom();
+
+    expect(getCanvasZoom()).toHaveValue('150');
+    expect(scene).toHaveStyle({ width: '400px' });
+
+    selectTimelineZoom();
+
+    expect(getTimelineZoom()).toHaveValue('200');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Restablecer zoom temporal'
+      })
+    );
+
+    expect(getTimelineZoom()).toHaveValue('100');
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1.5');
+
+    fireEvent.change(getTimelineZoom(), {
+      target: { value: '300' }
+    });
+
+    selectCanvasZoom();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Ajustar al espacio disponible'
+      })
+    );
+
+    expect(getCanvasZoom()).toHaveValue('100');
+    expect(canvas.style.getPropertyValue('--editor-zoom')).toBe('1');
+    expect(scene).toHaveStyle({ width: '600px' });
+
+    selectTimelineZoom();
+
+    expect(getTimelineZoom()).toHaveValue('300');
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('uses the current timeline scale when resizing scenes', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    const zoom = screen.getByRole('slider', {
+      name: 'Zoom temporal'
+    });
+
+    fireEvent.change(zoom, {
+      target: { value: '200' }
+    });
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 400, 100);
+
+    expect(zoom).toBeDisabled();
+
+    elementPointer(handle, 'pointermove', 480, 100);
+
+    expect(screen.getByText('Total: 6 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 480, 100);
+
+    expect(zoom).toBeEnabled();
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '480px' });
+  });
+
+  it('allows timeline inspection in read-only mode', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      }),
+      false
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    const zoom = screen.getByRole('slider', {
+      name: 'Zoom temporal'
+    });
+
+    expect(zoom).toBeEnabled();
+
+    fireEvent.change(zoom, {
+      target: { value: '500' }
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '1000px' });
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+  });
+
+  it('does not expose timeline zoom for static compositions', () => {
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('slider', {
+        name: 'Zoom del lienzo'
+      })
+    ).toHaveValue('100');
+
+    expect(
+      screen.queryByRole('slider', {
+        name: 'Zoom temporal'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('preserves proportional widths for very short scenes at high zoom', () => {
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.scenes[0].durationMs = 100;
+
+    renderWorkspace(composition);
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    expect(scene).toHaveStyle({ width: '4px' });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      }),
+      {
+        target: { value: '1000' }
+      }
+    );
+
+    expect(scene).toHaveStyle({ width: '40px' });
+
+    expect(screen.getByText('Total: 0.1 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('renders major and minor ruler ticks using the timeline scale', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const ruler = screen.getByRole('group', {
+      name: 'Regla temporal'
+    });
+
+    const firstTick = ruler.querySelector('[data-time-ms="0"]');
+
+    const minorTick = ruler.querySelector('[data-time-ms="500"]');
+
+    const majorTick = ruler.querySelector('[data-time-ms="2000"]');
+
+    expect(firstTick).toHaveStyle({ left: '0px' });
+
+    expect(minorTick).toHaveStyle({ left: '20px' });
+
+    expect(minorTick).toHaveAttribute('data-major-tick', 'false');
+
+    expect(majorTick).toHaveStyle({ left: '80px' });
+
+    expect(majorTick).toHaveAttribute('data-major-tick', 'true');
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not render a temporal ruler for static compositions', () => {
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Regla temporal'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows resizing an empty scene down to 100 milliseconds', () => {
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+    elementPointer(handle, 'pointermove', -100, 100);
+
+    expect(screen.getByText('Total: 0.1 s')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', -100, 100);
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '4px' });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects manually entered scene durations below 100 milliseconds', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(input);
+    await user.type(input, '0.05');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(
+      screen.getByText('La duración mínima es de 0,1 segundos.')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('represents scene durations with proportional timeline widths', () => {
+    const composition = createInitialComposition(
+      {
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      },
+      () => firstPageId
+    );
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    renderWorkspace({
+      ...composition,
+      scenes: [
+        {
+          id: firstPageId,
+          name: 'Escena 1',
+          durationMs: 5000,
+          layers: []
+        },
+        {
+          id: secondPageId,
+          name: 'Escena 2',
+          durationMs: 8000,
+          layers: []
+        },
+        {
+          id: id(100),
+          name: 'Escena 3',
+          durationMs: 3000,
+          layers: []
+        }
+      ]
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 1' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '200px' });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 2' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '320px' });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Escena 3' })
+        .closest('[data-scene-id]')
+    ).toHaveStyle({ width: '120px' });
+
+    expect(screen.getByText('Total: 16 s')).toBeInTheDocument();
+  });
+
+  it('updates timeline width when a scene duration changes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(input);
+    await user.type(input, '8');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(scene).toHaveStyle({ width: '320px' });
+
+    expect(screen.getByText('Total: 8 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves the static page layout without temporal blocks', () => {
+    renderWorkspace();
+
+    const page = screen.getByRole('button', {
+      name: 'Página 1'
+    });
+
+    expect(page.closest('[data-scene-id]')).toBeNull();
+
+    expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
+  });
+
+  it('edits a scene duration using its contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    expect(input).toHaveValue('5');
+
+    await user.clear(input);
+
+    await user.type(input, '7,5');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(
+      within(
+        screen.getByRole('button', {
+          name: 'Escena 1'
+        })
+      ).getByText('7.5 s')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects an invalid scene duration without changing the draft', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(input);
+
+    await user.type(input, '0');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(
+      screen.getByText('Ingresá una duración válida en segundos.')
+    ).toBeInTheDocument();
+
+    expect(
+      within(
+        screen.getByRole('button', {
+          name: 'Escena 1'
+        })
+      ).getByText('5 s')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('disables scene duration editing in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createInitialComposition({
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      }),
+      false
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Escena 1'
+      })
+    );
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Duración (s)'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Aplicar'
+      })
+    ).toBeDisabled();
+  });
+
+  it('does not expose temporal duration controls for static pages', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Acciones de Página 1'
+      })
+    );
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Duración (s)'
+      })
+    ).not.toBeInTheDocument();
   });
 
   it('duplicates a temporal scene with its original duration', async () => {
@@ -5037,6 +6465,1434 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function createGlobalWorkspaceComposition(): CompositionDocument {
+    const composition = createInitialComposition(
+      {
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      },
+      () => firstPageId
+    );
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    return {
+      ...composition,
+      scenes: [
+        ...composition.scenes,
+        {
+          id: secondPageId,
+          name: 'Escena 2',
+          durationMs: 5000,
+          layers: []
+        }
+      ],
+      tracks: [
+        {
+          id: id(90),
+          name: 'Pista visual',
+          type: 'OVERLAY',
+          enabled: true,
+          items: [
+            {
+              element: {
+                ...structuredClone(shape),
+                name: 'Forma global'
+              },
+              startMs: 3000,
+              durationMs: 4000
+            }
+          ]
+        }
+      ]
+    };
+  }
+
+  it('resizes an earlier scene without moving global timeline blocks', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    const block = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '160px'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+
+    // Request a duration shorter than the permitted limit.
+    elementPointer(handle, 'pointermove', 40, 100);
+
+    // The global element ends at 7000 ms. The second scene
+    // contributes 5000 ms, so the first scene requires 2000 ms.
+    expect(scene).toHaveStyle({ width: '80px' });
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '160px'
+    });
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 40, 100);
+
+    expect(scene).toHaveStyle({ width: '80px' });
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  function getGlobalTimelineBlock() {
+    return screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+  }
+
+  function createVerticalMovementComposition(fullDuration = false) {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const source = composition.tracks[0];
+
+    if (source.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    if (fullDuration) {
+      source.items[0].startMs = 0;
+      source.items[0].durationMs = 10000;
+    }
+
+    composition.tracks.push({
+      id: id(95),
+      name: 'Pista de destino',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(shape),
+            id: id(96),
+            name: 'Forma de destino'
+          },
+          startMs: 0,
+          durationMs: 2000
+        }
+      ]
+    });
+
+    return composition;
+  }
+
+  function mockVisualTrackGeometry() {
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const rows = timeline.querySelectorAll<HTMLElement>(
+      '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+    );
+
+    expect(rows).toHaveLength(2);
+
+    rows.forEach((row, index) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 100 + index * 30, 448, 28)
+      );
+    });
+
+    return {
+      timeline,
+      target: rows[0],
+      source: rows[1]
+    };
+  }
+
+  it('moves global elements diagonally into an existing track', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { timeline, target } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 160, 114);
+
+    expect(block).toHaveAttribute('data-start-ms', '4000');
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'true');
+
+    expect(target).toHaveAttribute('data-timeline-drop', 'valid');
+
+    expect(block).toHaveStyle({
+      transform: 'translateY(-30px)'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 160, 114);
+
+    const moved = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista de destino'
+    });
+
+    expect(moved).toHaveAttribute('data-timeline-track-id', id(95));
+
+    expect(moved).toHaveAttribute('data-start-ms', '4000');
+
+    expect(moved).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(moved).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      timeline.querySelectorAll(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    ).toHaveLength(1);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects an occupied destination without modifying the original track', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { target, timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 0, 114);
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    expect(target).toHaveAttribute('data-timeline-drop', 'invalid');
+
+    elementPointer(block, 'pointerup', 0, 114);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(
+      timeline.querySelectorAll(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    ).toHaveLength(2);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('creates a higher visual track when dropping above an existing track', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 120, 98);
+
+    expect(
+      timeline.querySelector('[data-timeline-insertion-marker="above"]')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 120, 98);
+
+    const moved = getGlobalTimelineBlock();
+
+    const rows = timeline.querySelectorAll(
+      '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+    );
+
+    expect(rows).toHaveLength(2);
+
+    expect(rows[0].contains(moved)).toBe(true);
+
+    expect(rows[1]).toHaveAttribute('data-timeline-track-id', id(95));
+
+    expect(moved).not.toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(moved).toHaveAttribute('data-start-ms', '3000');
+  });
+
+  it('supports vertical movement of elements spanning the entire composition', () => {
+    renderWorkspace(createVerticalMovementComposition(true));
+
+    const { timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 0, 144);
+    elementPointer(block, 'pointermove', 0, 98);
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'true');
+
+    elementPointer(block, 'pointerup', 0, 98);
+
+    const moved = getGlobalTimelineBlock();
+
+    expect(moved).toHaveAttribute('data-duration-ms', '10000');
+
+    expect(moved).toHaveAttribute('data-start-ms', '0');
+
+    expect(
+      timeline
+        .querySelector(
+          '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+        )
+        ?.contains(moved)
+    ).toBe(true);
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels vertical timeline movement through %s',
+    (method) => {
+      renderWorkspace(createVerticalMovementComposition());
+
+      const { timeline } = mockVisualTrackGeometry();
+
+      const block = getGlobalTimelineBlock();
+
+      elementPointer(block, 'pointerdown', 120, 144);
+      elementPointer(block, 'pointermove', 160, 114);
+
+      expect(block).toHaveAttribute('data-timeline-dragging', 'true');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(block, { key: 'Escape' });
+      } else {
+        elementPointer(block, 'pointercancel', 160, 114);
+      }
+
+      elementPointer(block, 'pointerup', 160, 114);
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+
+      expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+      expect(
+        timeline.querySelectorAll(
+          '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+        )
+      ).toHaveLength(2);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('cancels global movement when dropping outside visual tracks', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 160, 500);
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    elementPointer(block, 'pointerup', 160, 500);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  function getGlobalTrimHandle(edge: 'trim-start' | 'trim-end'): HTMLElement {
+    const handle = getGlobalTimelineBlock().querySelector<HTMLElement>(
+      `[data-timeline-trim-edge="${edge}"]`
+    );
+
+    if (!handle) {
+      throw new Error('Expected global trim handle.');
+    }
+
+    return handle;
+  }
+
+  it('trims the leading edge while preserving the original end', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-start');
+
+    elementPointer(handle, 'pointerdown', 120, 100);
+    elementPointer(block, 'pointermove', 200, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '5000');
+    expect(block).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(block).toHaveStyle({
+      left: '200px',
+      width: '80px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 200, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '5000');
+    expect(block).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('extends the trailing edge across scene boundaries', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 100);
+    elementPointer(block, 'pointermove', 360, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '6000');
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '240px'
+    });
+
+    elementPointer(block, 'pointerup', 360, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '6000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('limits visual trimming before another element in the same track', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Elemento siguiente'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 100);
+    elementPointer(block, 'pointermove', 400, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '4500');
+
+    elementPointer(block, 'pointerup', 400, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '4500');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Elemento siguiente, Pista visual'
+      })
+    ).toHaveAttribute('data-start-ms', '7500');
+  });
+
+  it('limits timeline trimming to the minimum editable duration', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 100);
+    elementPointer(block, 'pointermove', 0, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '100');
+
+    elementPointer(block, 'pointerup', 0, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '100');
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels timeline trimming through %s',
+    (method) => {
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const block = getGlobalTimelineBlock();
+
+      const handle = getGlobalTrimHandle('trim-start');
+
+      elementPointer(handle, 'pointerdown', 120, 100);
+      elementPointer(block, 'pointermove', 160, 100);
+
+      expect(block).toHaveAttribute('data-duration-ms', '3000');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(block, { key: 'Escape' });
+      } else {
+        elementPointer(block, 'pointercancel', 160, 100);
+      }
+
+      elementPointer(block, 'pointerup', 160, 100);
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+      expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('does not change tracks during a trim gesture', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 144);
+    elementPointer(block, 'pointermove', 320, 114);
+    elementPointer(block, 'pointerup', 320, 114);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(
+      timeline.querySelectorAll(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    ).toHaveLength(2);
+  });
+
+  it('does not expose trim handles for locked elements', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].element.locked = true;
+
+    renderWorkspace(composition);
+
+    expect(
+      getGlobalTimelineBlock().querySelectorAll('[data-timeline-trim-edge]')
+    ).toHaveLength(0);
+  });
+
+  it('does not expose trim handles in read-only mode', () => {
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    expect(
+      getGlobalTimelineBlock().querySelectorAll('[data-timeline-trim-edge]')
+    ).toHaveLength(0);
+  });
+
+  async function openGlobalTimingMenu() {
+    fireEvent.contextMenu(getGlobalTimelineBlock());
+
+    return screen.findByRole('dialog', {
+      name: 'Tiempo del elemento'
+    });
+  }
+
+  it('edits global timing through the selected element menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    await user.click(getGlobalTimelineBlock());
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Tiempo del elemento: Forma global'
+      })
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Tiempo del elemento'
+    });
+
+    const start = within(dialog).getByRole('textbox', {
+      name: 'Inicio (s)'
+    });
+
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    expect(start).toHaveValue('3');
+    expect(duration).toHaveValue('4');
+
+    await user.clear(start);
+    await user.type(start, '0');
+
+    await user.clear(duration);
+    await user.type(duration, '2,345');
+
+    expect(within(dialog).getByText('Final: 2.345 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '0');
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '2345'
+    );
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('opens numeric timing through the contextual mouse action', async () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const dialog = await openGlobalTimingMenu();
+
+    expect(dialog).toBeInTheDocument();
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: 'Inicio (s)'
+      })
+    ).toHaveValue('3');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('rejects invalid numeric timing without closing the menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const dialog = await openGlobalTimingMenu();
+
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(duration);
+    await user.type(duration, '0.05');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '4000'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.clear(duration);
+    await user.type(duration, '0.1');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-duration-ms', '100');
+  });
+
+  it('reports occupied numeric intervals without modifying the draft', async () => {
+    const user = userEvent.setup();
+
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Elemento siguiente'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const dialog = await openGlobalTimingMenu();
+
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(duration);
+    await user.type(duration, '6');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'El intervalo está ocupado'
+    );
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '4000'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('discards unconfirmed numeric timing when closing with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const dialog = await openGlobalTimingMenu();
+
+    const start = within(dialog).getByRole('textbox', {
+      name: 'Inicio (s)'
+    });
+
+    await user.clear(start);
+    await user.type(start, '5');
+
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '3000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not expose numeric timing for locked elements', async () => {
+    const user = userEvent.setup();
+
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].element.locked = true;
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    await user.click(block);
+    fireEvent.contextMenu(block);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Tiempo del elemento: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not expose numeric timing in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    const block = getGlobalTimelineBlock();
+
+    await user.click(block);
+    fireEvent.contextMenu(block);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Tiempo del elemento: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('moves global elements across scene boundaries', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    elementPointer(block, 'pointerdown', 120, 100);
+    elementPointer(block, 'pointermove', 240, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '6000');
+
+    expect(block).toHaveAttribute('data-timeline-dragging', 'true');
+
+    expect(block).toHaveStyle({
+      left: '240px',
+      width: '160px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 240, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '6000');
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(block).not.toHaveAttribute('data-timeline-dragging');
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it.each([
+    [-1000, '0'],
+    [1000, '6000']
+  ])(
+    'limits global dragging at the composition boundaries',
+    (position, expectedStart) => {
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const block = getGlobalTimelineBlock();
+
+      elementPointer(block, 'pointerdown', 120, 100);
+      elementPointer(block, 'pointermove', position, 100);
+
+      expect(block).toHaveAttribute('data-start-ms', expectedStart);
+
+      elementPointer(block, 'pointerup', position, 100);
+
+      expect(block).toHaveAttribute('data-start-ms', expectedStart);
+
+      expect(block).toHaveAttribute('data-duration-ms', '4000');
+    }
+  );
+
+  it('limits global dragging before the next element in the same track', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Elemento siguiente'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 100);
+    elementPointer(block, 'pointermove', 300, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3500');
+
+    elementPointer(block, 'pointerup', 300, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3500');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Elemento siguiente, Pista visual'
+      })
+    ).toHaveAttribute('data-start-ms', '7500');
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels global dragging through %s without modifying the draft',
+    (method) => {
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const block = getGlobalTimelineBlock();
+
+      elementPointer(block, 'pointerdown', 120, 100);
+      elementPointer(block, 'pointermove', 200, 100);
+
+      expect(block).toHaveAttribute('data-start-ms', '5000');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(block, { key: 'Escape' });
+      } else {
+        elementPointer(block, 'pointercancel', 200, 100);
+      }
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+
+      expect(block).not.toHaveAttribute('data-timeline-dragging');
+
+      elementPointer(block, 'pointerup', 200, 100);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('prevents dragging locked global elements', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].element.locked = true;
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 100);
+    elementPointer(block, 'pointermove', 200, 100);
+    elementPointer(block, 'pointerup', 200, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents global dragging in read-only mode', () => {
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 100);
+    elementPointer(block, 'pointermove', 200, 100);
+    elementPointer(block, 'pointerup', 200, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('moves an element from an inactive scene without cancelling the drag', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].startMs = 6000;
+    track.items[0].durationMs = 2000;
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 240, 100);
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    elementPointer(block, 'pointermove', 80, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '2000');
+
+    elementPointer(block, 'pointerup', 80, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '2000');
+
+    expect(screen.getByRole('button', { name: 'Escena 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('removes an empty visual track from the timeline after deleting its last element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    ).toBeInTheDocument();
+
+    const dialog = await openLayerDeletion(user, 'Forma global');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Eliminar capa'
+      })
+    );
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Elementos de la línea de tiempo'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Escena 1' })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Escena 2' })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('represents a global visual layer with its absolute temporal interval', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const block = within(timeline).getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '160px'
+    });
+  });
+
+  it('synchronizes global timeline selection with canvas and layers', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const block = within(timeline).getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    await user.click(block);
+
+    expect(block).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('activates an intersecting scene when selecting a distant global element', async () => {
+    const user = userEvent.setup();
+
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].startMs = 6000;
+    track.items[0].durationMs = 2000;
+
+    renderWorkspace(composition);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+      })
+    );
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('represents multiple independent elements in the same global track', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Segunda forma global'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const row = timeline.querySelector(
+      '[data-timeline-row][data-timeline-track-id="' + id(90) + '"]'
+    );
+
+    expect(row).not.toBeNull();
+
+    expect(
+      row?.querySelectorAll('button[data-timeline-element-id]')
+    ).toHaveLength(2);
+
+    expect(
+      within(timeline).getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Segunda forma global, Pista visual'
+      })
+    ).toHaveAttribute('data-start-ms', '7500');
+  });
+
+  it('orders global overlay tracks from front to back in the timeline', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.tracks.push({
+      id: id(95),
+      name: 'Pista superior',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(shape),
+            id: id(96),
+            name: 'Forma superior'
+          },
+          startMs: 1000,
+          durationMs: 2000
+        }
+      ]
+    });
+
+    renderWorkspace(composition);
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const rows = timeline.querySelectorAll(
+      '[data-timeline-row][data-timeline-track-id]'
+    );
+
+    expect(
+      Array.from(rows, (row) => row.getAttribute('data-timeline-track-id'))
+    ).toEqual([id(95), id(90)]);
+  });
+
+  it('retains disabled global tracks without allowing their selection', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.tracks[0].enabled = false;
+
+    renderWorkspace(composition);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows inspecting global timeline elements in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    const block = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    expect(block).toBeEnabled();
+
+    await user.click(block);
+
+    expect(block).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('displays the same global layer across multiple scenes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Forma global'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+
+    expect(
+      screen.getAllByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveLength(1);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves global visibility changes across scenes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ocultar capa: Forma global'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar capa: Forma global'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('duplicates a global layer from the existing layer menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    await duplicateLayerFromMenu(user, 'Forma global');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global (copia)'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('hides and restores an unselected layer without changing its opacity', async () => {
     const user = userEvent.setup();
 
@@ -7116,6 +9972,73 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  it.each(['STATIC', 'TEMPORAL'] as const)(
+    'spans the full workspace width with the bottom panel in %s mode',
+    (mode) => {
+      renderWorkspace(
+        mode === 'STATIC'
+          ? createComposition()
+          : createInitialComposition({
+              contentType: 'REEL',
+              mode: 'TEMPORAL'
+            })
+      );
+
+      const resources = screen.getByRole('region', {
+        name: 'Recursos del editor'
+      });
+
+      const properties = screen.getByRole('region', {
+        name: 'Propiedades de selección'
+      });
+
+      const canvas = screen.getByRole('region', {
+        name: 'Lienzo de composición'
+      });
+
+      const separator = screen.getByRole('separator', {
+        name: 'Ajustar altura del panel inferior'
+      });
+
+      const structure = document.getElementById('editor-structure-panel');
+
+      expect(structure).toHaveClass(
+        'desktop:col-span-3',
+        'desktop:col-start-1',
+        'desktop:row-start-2'
+      );
+
+      expect(resources.parentElement).toHaveClass(
+        'desktop:col-start-1',
+        'desktop:row-start-1'
+      );
+
+      expect(properties.parentElement).toHaveClass(
+        'desktop:col-start-3',
+        'desktop:row-start-1'
+      );
+
+      expect(canvas.parentElement).toHaveClass(
+        'desktop:col-start-2',
+        'desktop:row-start-1'
+      );
+
+      expect(resources.parentElement).not.toHaveClass('desktop:row-span-2');
+
+      expect(properties.parentElement).not.toHaveClass('desktop:row-span-2');
+
+      expect(structure).toContainElement(separator);
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        })
+      ).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
   it('resizes and resets the structure panel without modifying the composition', async () => {
     const storageKey = 'kinetik.editor.structureHeight.v1';
 
@@ -9163,13 +12086,1218 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  function createSubtitleWorkspaceComposition(enabled = true, empty = false) {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.tracks.push({
+      id: id(110),
+      name: 'Subtítulos',
+      type: 'SUBTITLE',
+      enabled,
+      style: {
+        transform: {
+          x: 90,
+          y: 1500,
+          width: 900,
+          height: 200,
+          rotation: 0
+        },
+        opacity: 1,
+        textStyle: {
+          fontFamily: 'Arial',
+          fontSize: 48,
+          fontWeight: 600,
+          fontStyle: 'NORMAL',
+          color: '#FFFFFF',
+          alignment: 'CENTER',
+          verticalAlignment: 'MIDDLE',
+          lineHeight: 1.2,
+          letterSpacing: 0
+        }
+      },
+      items: empty
+        ? []
+        : [
+            {
+              id: id(111),
+              text: 'Hola a todos',
+              startMs: 1000,
+              durationMs: 2000,
+              words: [
+                {
+                  text: 'Hola',
+                  startMs: 0,
+                  durationMs: 600
+                },
+                {
+                  text: 'a',
+                  startMs: 600,
+                  durationMs: 200
+                },
+                {
+                  text: 'todos',
+                  startMs: 800,
+                  durationMs: 1200
+                }
+              ]
+            },
+            {
+              id: id(112),
+              text: 'Bienvenidos a Kinetik',
+              startMs: 4000,
+              durationMs: 3000,
+              words: []
+            }
+          ]
+    });
+
+    return composition;
+  }
+
+  it('represents subtitle blocks using their absolute temporal intervals', () => {
+    renderWorkspace(createSubtitleWorkspaceComposition());
+
+    const subtitles = screen.getByRole('group', {
+      name: 'Pistas de subtítulos'
+    });
+
+    const first = within(subtitles)
+      .getByText('Hola a todos')
+      .closest('[data-timeline-subtitle-block-id]');
+
+    const second = within(subtitles)
+      .getByText('Bienvenidos a Kinetik')
+      .closest('[data-timeline-subtitle-block-id]');
+
+    expect(first).toHaveAttribute('data-start-ms', '1000');
+    expect(first).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(first).toHaveStyle({
+      left: '40px',
+      width: '80px'
+    });
+
+    expect(second).toHaveAttribute('data-start-ms', '4000');
+    expect(second).toHaveAttribute('data-duration-ms', '3000');
+
+    expect(second).toHaveStyle({
+      left: '160px',
+      width: '120px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('places subtitle tracks above visual tracks and audio tracks below scenes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSubtitleWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    await user.click(insert);
+
+    const subtitles = screen.getByRole('group', {
+      name: 'Pistas de subtítulos'
+    });
+
+    const visual = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const main = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-timeline-main-row]');
+
+    if (!main) {
+      throw new Error('Expected main timeline row.');
+    }
+
+    expect(
+      subtitles.compareDocumentPosition(visual) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      visual.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      main.compareDocumentPosition(audio) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('retains disabled subtitle tracks for inspection', () => {
+    renderWorkspace(createSubtitleWorkspaceComposition(false));
+
+    const subtitles = screen.getByRole('group', {
+      name: 'Pistas de subtítulos'
+    });
+
+    const row = subtitles.querySelector('[data-timeline-subtitle-row]');
+
+    expect(row).toHaveClass('opacity-50');
+
+    expect(within(subtitles).getByText('Hola a todos')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not allocate timeline space for empty subtitle tracks', () => {
+    renderWorkspace(createSubtitleWorkspaceComposition(true, true));
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de subtítulos'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not display subtitle tracks in static compositions', () => {
+    renderWorkspace();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de subtítulos'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  function getAudioTimeline() {
+    return screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+  }
+
+  function getAudioTimelineBlocks() {
+    return within(getAudioTimeline()).getAllByRole('button', {
+      name: `Seleccionar audio en línea de tiempo: ${audioAsset.name}`
+    });
+  }
+
+  async function insertTimelineAudio(
+    user: ReturnType<typeof userEvent.setup>,
+    count = 1
+  ) {
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    for (let index = 0; index < count; index += 1) {
+      await user.click(insert);
+    }
+
+    return getAudioTimelineBlocks();
+  }
+
+  function mockAudioTrackGeometry() {
+    const rows = getAudioTimeline().querySelectorAll<HTMLElement>(
+      '[data-timeline-audio-row]'
+    );
+
+    expect(rows).toHaveLength(2);
+
+    rows.forEach((row, index) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 100 + index * 30, 448, 28)
+      );
+    });
+
+    return rows;
+  }
+
+  it('selects audio independently from visual elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [audio] = await insertTimelineAudio(user);
+
+    await user.click(getGlobalTimelineBlock());
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(audio);
+
+    expect(audio).toHaveAttribute('aria-pressed', 'true');
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(getGlobalTimelineBlock());
+
+    expect(audio).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('moves audio horizontally across scene boundaries', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [audio] = await insertTimelineAudio(user);
+
+    elementPointer(audio, 'pointerdown', 40, 114);
+    elementPointer(audio, 'pointermove', 240, 114);
+
+    expect(audio).toHaveAttribute('data-start-ms', '5000');
+
+    expect(audio).toHaveAttribute('data-timeline-dragging', 'true');
+
+    elementPointer(audio, 'pointerup', 240, 114);
+
+    expect(audio).toHaveAttribute('data-start-ms', '5000');
+
+    expect(audio).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(audio).not.toHaveAttribute('data-timeline-dragging');
+
+    expect(audio).toHaveStyle({
+      left: '200px',
+      width: '200px'
+    });
+  });
+
+  it('moves audio into an existing track and removes the empty source', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [target, source] = await insertTimelineAudio(user, 2);
+
+    const rows = mockAudioTrackGeometry();
+
+    const targetTrackId = target.getAttribute('data-timeline-track-id');
+
+    const clipId = source.getAttribute('data-timeline-audio-clip-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 240, 114);
+
+    expect(source).toHaveAttribute('data-timeline-drop-valid', 'true');
+
+    expect(rows[0]).toHaveAttribute('data-timeline-drop', 'valid');
+
+    elementPointer(source, 'pointerup', 240, 114);
+
+    const moved = getAudioTimelineBlocks().find(
+      (block) => block.getAttribute('data-timeline-audio-clip-id') === clipId
+    );
+
+    expect(moved).toHaveAttribute('data-timeline-track-id', targetTrackId);
+
+    expect(moved).toHaveAttribute('data-start-ms', '5000');
+
+    expect(moved).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      getAudioTimeline().querySelectorAll('[data-timeline-audio-row]')
+    ).toHaveLength(1);
+  });
+
+  it('rejects audio relocation to an occupied interval', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [, source] = await insertTimelineAudio(user, 2);
+
+    const rows = mockAudioTrackGeometry();
+
+    const originalTrackId = source.getAttribute('data-timeline-track-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 40, 114);
+
+    expect(rows[0]).toHaveAttribute('data-timeline-drop', 'invalid');
+
+    expect(source).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    elementPointer(source, 'pointerup', 40, 114);
+
+    expect(source).toHaveAttribute('data-timeline-track-id', originalTrackId);
+
+    expect(source).toHaveAttribute('data-start-ms', '0');
+
+    expect(
+      getAudioTimeline().querySelectorAll('[data-timeline-audio-row]')
+    ).toHaveLength(2);
+  });
+
+  it('creates an audio track above an existing audio track', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [, source] = await insertTimelineAudio(user, 2);
+
+    mockAudioTrackGeometry();
+
+    const clipId = source.getAttribute('data-timeline-audio-clip-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 40, 98);
+
+    expect(
+      getAudioTimeline().querySelector(
+        '[data-timeline-insertion-marker="above"]'
+      )
+    ).toBeInTheDocument();
+
+    elementPointer(source, 'pointerup', 40, 98);
+
+    const rows = getAudioTimeline().querySelectorAll(
+      '[data-timeline-audio-row]'
+    );
+
+    const firstClip = rows[0].querySelector('[data-timeline-audio-clip-id]');
+
+    expect(rows).toHaveLength(2);
+
+    expect(firstClip).toHaveAttribute('data-timeline-audio-clip-id', clipId);
+
+    expect(firstClip).toHaveAttribute('data-start-ms', '0');
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels audio movement through %s',
+    async (method) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(audio, 'pointerdown', 40, 114);
+      elementPointer(audio, 'pointermove', 120, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '2000');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(audio, {
+          key: 'Escape'
+        });
+      } else {
+        elementPointer(audio, 'pointercancel', 120, 114);
+      }
+
+      elementPointer(audio, 'pointerup', 120, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+
+      expect(audio).not.toHaveAttribute('data-timeline-dragging');
+    }
+  );
+
+  it('keeps audio tracks separate from visual tracks during dragging', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [, source] = await insertTimelineAudio(user, 2);
+
+    mockAudioTrackGeometry();
+
+    const originalTrackId = source.getAttribute('data-timeline-track-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 120, 20);
+
+    expect(source).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    elementPointer(source, 'pointerup', 120, 20);
+
+    expect(source).toHaveAttribute('data-timeline-track-id', originalTrackId);
+
+    expect(source).toHaveAttribute('data-start-ms', '0');
+  });
+
+  describe('timeline track administration', () => {
+    async function openTrackMenu(
+      user: ReturnType<typeof userEvent.setup>,
+      name: string
+    ) {
+      await user.click(
+        screen.getByRole('button', {
+          name: `Acciones de pista: ${name}`
+        })
+      );
+
+      return screen.findByRole('dialog', {
+        name: 'Administrar pista'
+      });
+    }
+
+    it('renames visual tracks without modifying their timing', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      const name = within(dialog).getByRole('textbox', {
+        name: 'Nombre de la pista'
+      });
+
+      await user.clear(name);
+      await user.type(name, 'Imágenes principales');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar nombre'
+        })
+      );
+
+      const block = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Forma global, Imágenes principales'
+      });
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+
+      expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    });
+
+    it('disables and restores a visual track without removing its elements', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      await user.click(getGlobalTimelineBlock());
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Desactivar pista'
+        })
+      );
+
+      expect(getGlobalTimelineBlock()).toBeDisabled();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Seleccionar en lienzo: Forma global'
+        })
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Activar pista'
+        })
+      );
+
+      expect(getGlobalTimelineBlock()).toBeEnabled();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Forma global'
+        })
+      ).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('changes audio classification without changing the clip interval', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openTrackMenu(user, 'Música');
+
+      await user.selectOptions(
+        within(dialog).getByRole('combobox', {
+          name: 'Tipo de audio'
+        }),
+        'NARRATION'
+      );
+
+      expect(
+        getAudioTimeline().querySelector('[data-timeline-audio-row]')
+      ).toHaveAttribute('data-timeline-audio-purpose', 'NARRATION');
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+    });
+
+    it('silences and restores audio tracks without removing their clips', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openTrackMenu(user, 'Música');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Silenciar pista'
+        })
+      );
+
+      expect(audio).toBeDisabled();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Activar sonido'
+        })
+      );
+
+      expect(audio).toBeEnabled();
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+    });
+
+    it('removes a selected audio clip and its empty track after confirmation', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      await user.click(audio);
+
+      const dialog = await openTrackMenu(user, 'Música');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar audio'
+        })
+      );
+
+      expect(audio).toBeInTheDocument();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Confirmar eliminación'
+        })
+      );
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Pistas de audio'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+        })
+      ).toBeEnabled();
+    });
+
+    it('opens audio administration through the contextual mouse action', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      fireEvent.contextMenu(audio);
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Administrar pista'
+      });
+
+      expect(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar audio'
+        })
+      ).toBeInTheDocument();
+    });
+
+    it('removes subtitle tracks only after confirmation', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSubtitleWorkspaceComposition());
+
+      const dialog = await openTrackMenu(user, 'Subtítulos');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar pista'
+        })
+      );
+
+      expect(
+        screen.getByRole('group', {
+          name: 'Pistas de subtítulos'
+        })
+      ).toBeInTheDocument();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Confirmar eliminación'
+        })
+      );
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Pistas de subtítulos'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(getGlobalTimelineBlock()).toBeInTheDocument();
+    });
+
+    it('preserves a track when its deletion is cancelled', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar pista'
+        })
+      );
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Cancelar'
+        })
+      );
+
+      expect(getGlobalTimelineBlock()).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('protects tracks containing locked visual elements', async () => {
+      const user = userEvent.setup();
+
+      const composition = createGlobalWorkspaceComposition();
+
+      if (composition.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      const track = composition.tracks[0];
+
+      if (track.type !== 'OVERLAY') {
+        throw new Error('Expected overlay track.');
+      }
+
+      track.items[0].element.locked = true;
+
+      renderWorkspace(composition);
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      expect(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar pista'
+        })
+      ).toBeDisabled();
+    });
+
+    it('does not expose track administration in read-only mode', () => {
+      renderWorkspace(createSubtitleWorkspaceComposition(), false);
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Acciones de pista: Pista visual'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Acciones de pista: Subtítulos'
+        })
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('interactive audio trimming and settings', () => {
+    function getAudioTrimHandle(
+      audio: HTMLElement,
+      edge: 'trim-start' | 'trim-end'
+    ): HTMLElement {
+      const handle = audio.querySelector<HTMLElement>(
+        `[data-timeline-trim-edge="${edge}"]`
+      );
+
+      if (!handle) {
+        throw new Error('Expected audio trim handle.');
+      }
+
+      return handle;
+    }
+
+    async function openAudioSettings(
+      user: ReturnType<typeof userEvent.setup>,
+      audio: HTMLElement
+    ) {
+      await user.click(audio);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Ajustes del audio: ${audioAsset.name}`
+        })
+      );
+
+      return screen.findByRole('dialog', {
+        name: 'Ajustes del audio'
+      });
+    }
+
+    it('trims the leading edge and preserves the original end', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const handle = getAudioTrimHandle(audio, 'trim-start');
+
+      elementPointer(handle, 'pointerdown', 0, 114);
+      elementPointer(audio, 'pointermove', 40, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '1000');
+      expect(audio).toHaveAttribute('data-duration-ms', '4000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '1000');
+
+      elementPointer(audio, 'pointerup', 40, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '1000');
+      expect(audio).toHaveAttribute('data-duration-ms', '4000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '1000');
+    });
+
+    it('recovers previously trimmed audio through the leading edge', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-start'),
+        'pointerdown',
+        0,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 40, 114);
+      elementPointer(audio, 'pointerup', 40, 114);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-start'),
+        'pointerdown',
+        40,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 0, 114);
+      elementPointer(audio, 'pointerup', 0, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '0');
+    });
+
+    it('trims the trailing edge without moving the source start', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-end'),
+        'pointerdown',
+        200,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 120, 114);
+      elementPointer(audio, 'pointerup', 120, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '0');
+
+      expect(audio).toHaveStyle({
+        width: '120px'
+      });
+    });
+
+    it('cancels audio trimming through Escape', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-end'),
+        'pointerdown',
+        200,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 120, 114);
+
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+
+      fireEvent.keyDown(audio, {
+        key: 'Escape'
+      });
+
+      elementPointer(audio, 'pointerup', 120, 114);
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+    });
+
+    it('does not relocate audio vertically during trimming', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user, 2);
+
+      mockAudioTrackGeometry();
+
+      const originalTrackId = audio.getAttribute('data-timeline-track-id');
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-end'),
+        'pointerdown',
+        200,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 120, 144);
+      elementPointer(audio, 'pointerup', 120, 144);
+
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+
+      expect(audio).toHaveAttribute('data-timeline-track-id', originalTrackId);
+
+      expect(
+        getAudioTimeline().querySelectorAll('[data-timeline-audio-row]')
+      ).toHaveLength(2);
+    });
+
+    it('edits audio position, duration and volume together', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openAudioSettings(user, audio);
+
+      const start = within(dialog).getByRole('textbox', {
+        name: 'Inicio (s)'
+      });
+
+      const duration = within(dialog).getByRole('textbox', {
+        name: 'Duración (s)'
+      });
+
+      const volume = within(dialog).getByRole('textbox', {
+        name: 'Volumen (%)'
+      });
+
+      expect(volume).toHaveValue('100');
+
+      await user.clear(start);
+      await user.type(start, '2.5');
+
+      await user.clear(duration);
+      await user.type(duration, '3');
+
+      await user.clear(volume);
+      await user.type(volume, '75');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar'
+        })
+      );
+
+      expect(audio).toHaveAttribute('data-start-ms', '2500');
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+      expect(audio).toHaveAttribute('data-audio-gain', '0.75');
+      expect(audio).toHaveAttribute('data-source-start-ms', '0');
+
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Ajustes del audio'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    it('rejects invalid volume without applying timing changes', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openAudioSettings(user, audio);
+
+      const duration = within(dialog).getByRole('textbox', {
+        name: 'Duración (s)'
+      });
+
+      const volume = within(dialog).getByRole('textbox', {
+        name: 'Volumen (%)'
+      });
+
+      await user.clear(duration);
+      await user.type(duration, '3');
+
+      await user.clear(volume);
+      await user.type(volume, '401');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar'
+        })
+      );
+
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(
+        'entre 0 y 400 %'
+      );
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+      expect(audio).toHaveAttribute('data-audio-gain', '1');
+    });
+
+    it('rejects invalid timing without applying volume changes', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openAudioSettings(user, audio);
+
+      const duration = within(dialog).getByRole('textbox', {
+        name: 'Duración (s)'
+      });
+
+      const volume = within(dialog).getByRole('textbox', {
+        name: 'Volumen (%)'
+      });
+
+      await user.clear(duration);
+      await user.type(duration, '20');
+
+      await user.clear(volume);
+      await user.type(volume, '50');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar'
+        })
+      );
+
+      expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+      expect(audio).toHaveAttribute('data-audio-gain', '1');
+    });
+
+    it('removes audio editing controls when the track is disabled', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      await user.click(audio);
+
+      expect(
+        screen.getByRole('button', {
+          name: `Ajustes del audio: ${audioAsset.name}`
+        })
+      ).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Acciones de pista: Música'
+        })
+      );
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Administrar pista'
+      });
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Silenciar pista'
+        })
+      );
+
+      expect(audio).toBeDisabled();
+
+      expect(audio.querySelectorAll('[data-timeline-trim-edge]')).toHaveLength(
+        0
+      );
+
+      expect(
+        screen.queryByRole('button', {
+          name: `Ajustes del audio: ${audioAsset.name}`
+        })
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('inserts an audio resource into a temporal composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    expect(insert).toBeEnabled();
+
+    expect(insert).toHaveAttribute('draggable', 'false');
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de audio'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(insert);
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const clip = within(audio)
+      .getByText(audioAsset.name)
+      .closest('[data-timeline-audio-clip-id]');
+
+    expect(clip).toHaveAttribute('data-start-ms', '0');
+    expect(clip).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(clip).toHaveStyle({
+      left: '0px',
+      width: '200px'
+    });
+
+    expect(audio.querySelector('[data-timeline-audio-row]')).toHaveAttribute(
+      'data-timeline-audio-purpose',
+      'MUSIC'
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${audioAsset.name}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('inserts audio at the absolute start of the selected scene', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    );
+
+    await user.click(insert);
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const clip = within(audio)
+      .getByText(audioAsset.name)
+      .closest('[data-timeline-audio-clip-id]');
+
+    expect(clip).toHaveAttribute('data-start-ms', '5000');
+    expect(clip).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(clip).toHaveStyle({
+      left: '200px',
+      width: '200px'
+    });
+  });
+
+  it('creates additional audio tracks for simultaneous clips', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    await user.click(insert);
+    await user.click(insert);
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const rows = audio.querySelectorAll('[data-timeline-audio-row]');
+
+    const clips = audio.querySelectorAll('[data-timeline-audio-clip-id]');
+
+    expect(rows).toHaveLength(2);
+    expect(clips).toHaveLength(2);
+
+    expect(clips[0].getAttribute('data-timeline-audio-clip-id')).not.toBe(
+      clips[1].getAttribute('data-timeline-audio-clip-id')
+    );
+
+    expect(clips[0]).toHaveAttribute('data-start-ms', '0');
+    expect(clips[1]).toHaveAttribute('data-start-ms', '0');
+  });
+
+  it('prevents audio insertion in read-only temporal content', async () => {
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de audio'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps incompatible media visible without allowing insertion', async () => {
     const user = userEvent.setup();
 
     renderWorkspace();
 
     const audio = await screen.findByRole('button', {
-      name: `Agregar al lienzo: ${audioAsset.name}`
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
     });
 
     const video = screen.getByRole('button', {
@@ -9182,7 +13310,9 @@ describe('EditorWorkspace', () => {
     expect(audio).toHaveAttribute('draggable', 'false');
     expect(video).toHaveAttribute('draggable', 'false');
 
-    expect(screen.getByText('Audio: próxima etapa')).toBeInTheDocument();
+    expect(
+      screen.getByText('Audio: solo en contenido temporal')
+    ).toBeInTheDocument();
 
     expect(screen.getByText('Solo en contenido temporal')).toBeInTheDocument();
 

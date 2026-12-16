@@ -632,6 +632,36 @@ describe('Production editor navigation', () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it('opens legacy temporal drafts using global tracks without writing to the server', async () => {
+    const { post, put } = mockApi({
+      draft: createPersistedDraft()
+    });
+
+    renderRouter(editorPath);
+
+    expect(await screen.findByText('Revisión 4')).toBeInTheDocument();
+
+    const block = await screen.findByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo de prueba, Pista visual 1'
+    });
+
+    expect(block).toHaveAttribute('data-timeline-track-id');
+
+    expect(block).toHaveAttribute('data-start-ms', '0');
+    expect(block).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Convertir a pistas globales'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('loads a persisted draft and supports element and scene selection', async () => {
     mockApi({
       draft: createPersistedDraft()
@@ -846,15 +876,14 @@ describe('Production editor navigation', () => {
 
     expect(copy).toHaveAttribute('aria-pressed', 'true');
 
-    // Reordenar la copia por debajo del original.
+    // Global ordering is managed by temporal tracks.
+    // Vertical track reordering is not available yet.
 
-    await user.click(
+    expect(
       screen.getByRole('button', {
         name: `Reordenar capa: ${copyName}`
       })
-    );
-
-    await user.keyboard('{ArrowDown}');
+    ).toBeDisabled();
 
     // Bloquear y ocultar la copia.
 
@@ -906,14 +935,20 @@ describe('Production editor navigation', () => {
       throw new Error('Expected temporal composition');
     }
 
-    const savedLayers = savedComposition.scenes[0].layers;
+    expect(
+      savedComposition.scenes.every((scene) => scene.layers.length === 0)
+    ).toBe(true);
+
+    const savedLayers = savedComposition.tracks.flatMap((track) =>
+      track.type === 'OVERLAY' ? track.items : []
+    );
 
     expect(savedLayers.map((layer) => layer.element.name)).toEqual([
-      copyName,
-      originalName
+      originalName,
+      copyName
     ]);
 
-    expect(savedLayers[0].element).toMatchObject({
+    expect(savedLayers[1].element).toMatchObject({
       name: copyName,
       locked: true,
       visible: false,
@@ -926,15 +961,15 @@ describe('Production editor navigation', () => {
       }
     });
 
-    expect(savedLayers[1].element).toMatchObject({
+    expect(savedLayers[0].element).toMatchObject({
       id: elementId,
       name: originalName,
       visible: true
     });
 
-    expect(savedLayers[1].element.locked).toBeUndefined();
+    expect(savedLayers[0].element.locked).toBeUndefined();
 
-    expect(savedLayers[0].element.id).not.toBe(elementId);
+    expect(savedLayers[1].element.id).not.toBe(elementId);
 
     // Cerrar el editor y eliminar su cache.
     // La siguiente apertura debe recuperar el borrador guardado.
@@ -962,7 +997,7 @@ describe('Production editor navigation', () => {
 
     // El panel muestra el orden inverso al almacenamiento.
 
-    expect(layerOrder).toEqual([originalName, `${copyName} (oculto)`]);
+    expect(layerOrder).toEqual([`${copyName} (oculto)`, originalName]);
 
     expect(
       screen.getByRole('button', {

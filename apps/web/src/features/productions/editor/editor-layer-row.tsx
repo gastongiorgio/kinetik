@@ -1,3 +1,5 @@
+import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
+
 import { useEffect, useId, useRef, useState } from 'react';
 
 import {
@@ -297,7 +299,7 @@ export function EditorLayerRow({
                 aria-label={`Acciones de capa: ${element.name}`}
                 title="Acciones de la capa"
                 data-layer-actions={element.id}
-                className="text-muted-foreground hover:text-foreground data-[state=open]:bg-muted"
+                className={contextualMenuTriggerClassName}
               >
                 <Ellipsis aria-hidden="true" />
               </Button>

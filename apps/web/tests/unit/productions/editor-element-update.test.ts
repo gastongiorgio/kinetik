@@ -28,6 +28,10 @@ const secondElementId = id(82);
 const resourceId = id(83);
 const secondContainerId = id(84);
 
+const firstTrackId = id(100);
+const secondTrackId = id(101);
+const duplicateTrackId = id(102);
+
 function createState(mode: 'STATIC' | 'TEMPORAL') {
   return createEditorState(
     productionId,
@@ -49,7 +53,13 @@ function addElement(
   return editorReducer(state, {
     type: 'add-element',
     kind,
-    elementId
+    elementId,
+    ...(state.composition.mode === 'TEMPORAL'
+      ? {
+          newTrackId:
+            elementId === firstElementId ? firstTrackId : secondTrackId
+        }
+      : {})
   });
 }
 
@@ -79,6 +89,18 @@ function update(
     elementId,
     changes
   });
+}
+
+function getStoredLayers(state: EditorState) {
+  const { composition } = state;
+
+  if (composition.mode === 'STATIC') {
+    return getActiveContainer(state).layers;
+  }
+
+  return composition.tracks.flatMap((track) =>
+    track.type === 'OVERLAY' ? track.items : []
+  );
 }
 
 function getElement(state: EditorState) {
@@ -291,14 +313,14 @@ describe('editor element updates', () => {
         }
       });
 
-      const layers = getActiveContainer(next).layers;
+      const layers = getStoredLayers(next);
 
       expect(layers.map((layer) => layer.element.id)).toEqual([
         firstElementId,
         secondElementId
       ]);
 
-      expect(layers[1]).toEqual(getActiveContainer(state).layers[1]);
+      expect(layers[1]).toEqual(getStoredLayers(state)[1]);
 
       if (mode === 'TEMPORAL') {
         expect(layers[0]).toMatchObject({
@@ -608,7 +630,8 @@ describe('editor element updates', () => {
         asset: mediaAsset,
         projectId,
         elementId: firstElementId,
-        resourceId
+        resourceId,
+        newTrackId: firstTrackId
       });
 
       const original = getElement(state);
@@ -636,7 +659,7 @@ describe('editor element updates', () => {
 
       expect(next.composition.resources).toEqual(state.composition.resources);
 
-      expect(getActiveContainer(next).layers[0]).toMatchObject({
+      expect(getStoredLayers(next)[0]).toMatchObject({
         startMs: 0,
         durationMs: 5000
       });
@@ -667,6 +690,9 @@ describe('editor element updates', () => {
       );
 
       const originalContainer = getActiveContainer(state);
+      const originalLayers = getStoredLayers(state);
+
+      expect(originalLayers).toHaveLength(2);
 
       const removed = editorReducer(state, {
         type: 'delete-layer',
@@ -674,10 +700,17 @@ describe('editor element updates', () => {
         elementId: secondElementId
       });
 
-      expect(getActiveContainer(removed)).toEqual({
-        ...originalContainer,
-        layers: [originalContainer.layers[0]]
-      });
+      expect(getStoredLayers(removed)).toEqual([originalLayers[0]]);
+
+      if (removed.composition.mode === 'TEMPORAL') {
+        expect(getActiveContainer(removed)).toEqual(originalContainer);
+        expect(removed.composition.tracks).toHaveLength(1);
+      } else {
+        expect(getActiveContainer(removed)).toEqual({
+          ...originalContainer,
+          layers: [originalLayers[0]]
+        });
+      }
 
       expect(removed.selectedElementId).toBe(firstElementId);
       expect(removed.activeContainerId).toBe(containerId);
@@ -691,14 +724,21 @@ describe('editor element updates', () => {
         elementId: firstElementId
       });
 
+      expect(getStoredLayers(empty)).toHaveLength(0);
+
       expect(getActiveContainer(empty)).toEqual({
         ...originalContainer,
         layers: []
       });
 
+      if (empty.composition.mode === 'TEMPORAL') {
+        expect(empty.composition.tracks).toHaveLength(0);
+      }
+
       expect(empty.selectedElementId).toBeNull();
 
       expect(getActiveContainer(state)).toEqual(originalContainer);
+      expect(getStoredLayers(state)).toEqual(originalLayers);
 
       const restored = editorReducer(empty, {
         type: 'discard-changes'
@@ -752,11 +792,12 @@ describe('editor element updates', () => {
           asset: mediaType === 'IMAGE' ? asset : createVideoAsset(),
           projectId,
           elementId: firstElementId,
-          resourceId
+          resourceId,
+          newTrackId: firstTrackId
         })
       );
 
-      expect(getActiveContainer(state).layers).toHaveLength(1);
+      expect(getStoredLayers(state)).toHaveLength(1);
       expect(state.composition.resources).toHaveLength(1);
 
       const removed = editorReducer(state, {
@@ -765,7 +806,7 @@ describe('editor element updates', () => {
         elementId: firstElementId
       });
 
-      expect(getActiveContainer(removed).layers).toHaveLength(0);
+      expect(getStoredLayers(removed)).toHaveLength(0);
 
       expect(removed.composition.resources).toEqual(
         state.composition.resources
@@ -789,7 +830,7 @@ describe('editor element updates', () => {
         firstElementId
       );
 
-      const originalLayers = getActiveContainer(state).layers;
+      const originalLayers = getStoredLayers(state);
 
       const original = getElement(state);
 
@@ -799,10 +840,13 @@ describe('editor element updates', () => {
         type: 'duplicate-layer',
         containerId,
         elementId: firstElementId,
-        newElementId
+        newElementId,
+        ...(state.composition.mode === 'TEMPORAL'
+          ? { newTrackId: duplicateTrackId }
+          : {})
       });
 
-      const layers = getActiveContainer(duplicated).layers;
+      const layers = getStoredLayers(duplicated);
 
       expect(layers.map((layer) => layer.element.id)).toEqual([
         firstElementId,
@@ -812,6 +856,16 @@ describe('editor element updates', () => {
 
       expect(layers[0]).toEqual(originalLayers[0]);
       expect(layers[2]).toEqual(originalLayers[1]);
+
+      if (duplicated.composition.mode === 'TEMPORAL') {
+        expect(duplicated.composition.tracks.map((track) => track.id)).toEqual([
+          firstTrackId,
+          duplicateTrackId,
+          secondTrackId
+        ]);
+
+        expect(getActiveContainer(duplicated).layers).toHaveLength(0);
+      }
 
       const copy = getElement(duplicated);
 
@@ -860,7 +914,7 @@ describe('editor element updates', () => {
 
       expect(getElement(changed).opacity).toBe(0.25);
 
-      expect(getActiveContainer(changed).layers[0].element).toEqual(original);
+      expect(getStoredLayers(changed)[0].element).toEqual(original);
 
       expect(state.composition).toEqual(duplicated.savedComposition);
     }
@@ -875,7 +929,8 @@ describe('editor element updates', () => {
           asset: mediaType === 'IMAGE' ? asset : createVideoAsset(),
           projectId,
           elementId: firstElementId,
-          resourceId
+          resourceId,
+          newTrackId: firstTrackId
         })
       );
 
@@ -883,10 +938,13 @@ describe('editor element updates', () => {
         type: 'duplicate-layer',
         containerId,
         elementId: firstElementId,
-        newElementId: secondElementId
+        newElementId: secondElementId,
+        ...(state.composition.mode === 'TEMPORAL'
+          ? { newTrackId: duplicateTrackId }
+          : {})
       });
 
-      expect(getActiveContainer(duplicated).layers).toHaveLength(2);
+      expect(getStoredLayers(duplicated)).toHaveLength(2);
 
       expect(getElement(duplicated).properties).toEqual(
         getElement(state).properties
@@ -898,7 +956,7 @@ describe('editor element updates', () => {
 
       expect(duplicated.composition.resources).toHaveLength(1);
 
-      expect(getActiveContainer(duplicated).layers[1]).toMatchObject({
+      expect(getStoredLayers(duplicated)[1]).toMatchObject({
         startMs: 0,
         durationMs: 5000
       });
