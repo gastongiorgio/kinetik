@@ -380,7 +380,31 @@ PR, CI y merge de la issue #16 están pendientes al registrar este cierre local.
 
 Evidencia: [Product Backlog](product-backlog.md), [estado del desarrollo](development-status.md) y commit `8869a9e`.
 
-## 11. Seguimiento del aprendizaje
+## 11. Evolución hacia una arquitectura multipista global
+
+### Problema
+
+La edición de elementos visuales dentro de escenas individuales restringía sus intervalos temporales e impedía desplazarlos libremente entre escenas. Esta organización también dificultaba una futura generación automatizada basada en la duración de narraciones y recursos.
+
+### Solución
+
+Se separó la estructura de escenas de la ubicación temporal de los elementos multimedia.
+
+Las pistas globales utilizan intervalos absolutos y permiten desplazar, reorganizar y recortar elementos sin modificar los archivos originales. Las operaciones se validan antes de actualizar el documento.
+
+Se incorporó una conversión de las capas locales anteriores para conservar la compatibilidad con los borradores existentes.
+
+### Resultado
+
+El editor permite reorganizar elementos visuales y audios independientemente de las escenas, administrar pistas y realizar recortes no destructivos.
+
+La arquitectura proporciona un documento común para la futura composición automatizada, la previsualización sincronizada y el renderizado, sin depender de las interacciones manuales del editor.
+
+La validación local aprobó 1140 pruebas web en 31 archivos. La reproducción audiovisual sincronizada todavía debe implementarse y validarse.
+
+Evidencia: [ADR-004](decisions/004-composition-model.md), [contratos compartidos](../packages/contracts/README.md) y commit `f58bcb2`.
+
+## 12. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 
