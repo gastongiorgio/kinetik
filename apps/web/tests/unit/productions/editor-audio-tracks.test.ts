@@ -14,6 +14,10 @@ import {
   getAudioClipMoveBounds,
   moveAudioClip,
   relocateAudioClip,
+  getAudioClipTrimBounds,
+  trimAudioClip,
+  setAudioClipInterval,
+  setAudioClipGain,
   type AudioInsertionInput,
   type AudioTrackUpdateResult
 } from '@/features/productions/editor-audio-tracks';
@@ -688,5 +692,275 @@ describe('Audio clip movement', () => {
         4000
       ).ok
     ).toBe(false);
+  });
+});
+
+describe('Audio clip trimming and gain', () => {
+  function createTrimComposition() {
+    const composition = unwrap(
+      insertAudioClip(
+        createComposition(),
+        createInput({
+          asset: createAudio(6000),
+          startMs: 1000
+        })
+      )
+    );
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'AUDIO') {
+      throw new Error('Expected audio track.');
+    }
+
+    track.items[0].durationMs = 3000;
+    track.items[0].sourceStartMs = 500;
+
+    return composition;
+  }
+
+  function getClip(composition: TemporalCompositionDocument) {
+    const track = composition.tracks[0];
+
+    if (track.type !== 'AUDIO') {
+      throw new Error('Expected audio track.');
+    }
+
+    return track.items[0];
+  }
+
+  it('calculates trim bounds using the original audio source', () => {
+    const composition = createTrimComposition();
+
+    expect(
+      getAudioClipTrimBounds(composition, id(90), id(91), 'trim-start')
+    ).toEqual({
+      minMs: 500,
+      maxMs: 3900,
+      currentMs: 1000
+    });
+
+    expect(
+      getAudioClipTrimBounds(composition, id(90), id(91), 'trim-end')
+    ).toEqual({
+      minMs: 1100,
+      maxMs: 6500,
+      currentMs: 4000
+    });
+  });
+
+  it('advances the source when trimming the leading edge', () => {
+    const composition = createTrimComposition();
+
+    const snapshot = structuredClone(composition);
+
+    const next = unwrap(
+      trimAudioClip(composition, id(90), id(91), 'trim-start', 2000)
+    );
+
+    expect(getClip(next)).toMatchObject({
+      startMs: 2000,
+      durationMs: 2000,
+      sourceStartMs: 1500,
+      gain: 1
+    });
+
+    expect(next.resources).toEqual(snapshot.resources);
+    expect(composition).toEqual(snapshot);
+  });
+
+  it('recovers previously trimmed audio content', () => {
+    const composition = createTrimComposition();
+
+    const shortened = unwrap(
+      trimAudioClip(composition, id(90), id(91), 'trim-start', 2000)
+    );
+
+    const restored = unwrap(
+      trimAudioClip(shortened, id(90), id(91), 'trim-start', 1000)
+    );
+
+    expect(restored).toEqual(composition);
+  });
+
+  it('extends the trailing edge across scene boundaries', () => {
+    const next = unwrap(
+      trimAudioClip(createTrimComposition(), id(90), id(91), 'trim-end', 6500)
+    );
+
+    expect(getClip(next)).toMatchObject({
+      startMs: 1000,
+      durationMs: 5500,
+      sourceStartMs: 500
+    });
+  });
+
+  it.each([
+    ['trim-start', 499],
+    ['trim-start', 3901],
+    ['trim-end', 1099],
+    ['trim-end', 6501],
+    ['trim-end', Number.NaN],
+    ['trim-end', 2000.5]
+  ] as const)('rejects invalid trim positions: %s %s', (edge, position) => {
+    const composition = createTrimComposition();
+
+    expect(trimAudioClip(composition, id(90), id(91), edge, position).ok).toBe(
+      false
+    );
+  });
+
+  it('supports the minimum editable duration of 100 milliseconds', () => {
+    const next = unwrap(
+      trimAudioClip(createTrimComposition(), id(90), id(91), 'trim-end', 1100)
+    );
+
+    expect(getClip(next).durationMs).toBe(100);
+  });
+
+  it('limits trimming before neighboring audio clips', () => {
+    const composition = createTrimComposition();
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'AUDIO') {
+      throw new Error('Expected audio track.');
+    }
+
+    track.items.push({
+      ...track.items[0],
+      id: id(94),
+      startMs: 5000,
+      durationMs: 1000
+    });
+
+    expect(
+      getAudioClipTrimBounds(composition, id(90), id(91), 'trim-end')?.maxMs
+    ).toBe(5000);
+
+    expect(
+      trimAudioClip(composition, id(90), id(91), 'trim-end', 5001).ok
+    ).toBe(false);
+  });
+
+  it('edits audio position and duration atomically', () => {
+    const composition = createTrimComposition();
+
+    const next = unwrap(
+      setAudioClipInterval(composition, id(90), id(91), 5234, 2345)
+    );
+
+    expect(getClip(next)).toMatchObject({
+      startMs: 5234,
+      durationMs: 2345,
+      sourceStartMs: 500,
+      gain: 1
+    });
+
+    expect(next.scenes).toEqual(composition.scenes);
+  });
+
+  it.each([
+    [-1, 1000],
+    [9000, 2000],
+    [1000, 99],
+    [1000, 5501],
+    [1000, Number.NaN]
+  ])('rejects invalid audio intervals: %s %s', (startMs, durationMs) => {
+    expect(
+      setAudioClipInterval(
+        createTrimComposition(),
+        id(90),
+        id(91),
+        startMs,
+        durationMs
+      ).ok
+    ).toBe(false);
+  });
+
+  it('rejects occupied numeric audio intervals', () => {
+    const composition = createTrimComposition();
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'AUDIO') {
+      throw new Error('Expected audio track.');
+    }
+
+    track.items.push({
+      ...track.items[0],
+      id: id(94),
+      startMs: 5000,
+      durationMs: 1000
+    });
+
+    expect(
+      setAudioClipInterval(composition, id(90), id(91), 4000, 2000).ok
+    ).toBe(false);
+  });
+
+  it.each([0, 0.25, 0.5, 2, 4])(
+    'updates audio gain without modifying timing: %s',
+    (gain) => {
+      const composition = createTrimComposition();
+
+      const originalClip = structuredClone(getClip(composition));
+
+      const next = unwrap(setAudioClipGain(composition, id(90), id(91), gain));
+
+      expect(getClip(next)).toEqual({
+        ...originalClip,
+        gain
+      });
+
+      expect(getClip(composition)).toEqual(originalClip);
+
+      expect(next.resources).toEqual(composition.resources);
+    }
+  );
+
+  it.each([-0.01, 4.01, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid audio gain: %s',
+    (gain) => {
+      expect(
+        setAudioClipGain(createTrimComposition(), id(90), id(91), gain).ok
+      ).toBe(false);
+    }
+  );
+
+  it('preserves composition identity for unchanged settings', () => {
+    const composition = createTrimComposition();
+
+    expect(
+      unwrap(trimAudioClip(composition, id(90), id(91), 'trim-end', 4000))
+    ).toBe(composition);
+
+    expect(
+      unwrap(setAudioClipInterval(composition, id(90), id(91), 1000, 3000))
+    ).toBe(composition);
+
+    expect(unwrap(setAudioClipGain(composition, id(90), id(91), 1))).toBe(
+      composition
+    );
+  });
+
+  it('prevents editing clips in disabled audio tracks', () => {
+    const composition = createTrimComposition();
+
+    composition.tracks[0].enabled = false;
+
+    expect(
+      getAudioClipTrimBounds(composition, id(90), id(91), 'trim-end')
+    ).toBeNull();
+
+    expect(
+      trimAudioClip(composition, id(90), id(91), 'trim-end', 5000).ok
+    ).toBe(false);
+
+    expect(
+      setAudioClipInterval(composition, id(90), id(91), 2000, 3000).ok
+    ).toBe(false);
+
+    expect(setAudioClipGain(composition, id(90), id(91), 0.5).ok).toBe(false);
   });
 });

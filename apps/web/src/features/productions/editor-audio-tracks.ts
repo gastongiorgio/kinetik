@@ -1,5 +1,6 @@
 import {
   mediaAssetSchema,
+  compositionAudioGainSchema,
   temporalCompositionDocumentSchema,
   type CompositionAudioClip,
   type CompositionAudioPurpose,
@@ -11,7 +12,10 @@ import {
 
 import { canAccessMediaAsset } from './create-media-insertion';
 import { getTotalDurationMs } from './editor-time';
-import type { LayerTimingBounds } from './editor-layer-timing';
+import {
+  MIN_LAYER_EDIT_DURATION_MS,
+  type LayerTimingBounds
+} from './editor-layer-timing';
 
 export type AudioTrackUpdateResult =
   | {
@@ -547,4 +551,265 @@ export function moveAudioClip(
     },
     startMs
   );
+}
+
+export type AudioClipTrimEdge = 'trim-start' | 'trim-end';
+
+type AudioMoveContext = NonNullable<ReturnType<typeof getAudioMoveContext>>;
+
+function getAudioSourceDuration(context: AudioMoveContext): number | null {
+  const resource = context.composition.resources.find((candidate) =>
+    sameId(candidate.id, context.clip.resourceId)
+  );
+
+  if (!resource || resource.mediaType !== 'AUDIO') {
+    return null;
+  }
+
+  return resource.durationMs ?? Number.MAX_SAFE_INTEGER;
+}
+
+function replaceAudioClip(
+  context: AudioMoveContext,
+  clip: CompositionAudioClip
+): AudioTrackUpdateResult {
+  const result = temporalCompositionDocumentSchema.safeParse({
+    ...context.composition,
+    tracks: context.composition.tracks.map((track) =>
+      track.type === 'AUDIO' && sameId(track.id, context.track.id)
+        ? {
+            ...track,
+            items: track.items
+              .map((item) => (sameId(item.id, clip.id) ? clip : item))
+              .sort((first, second) => first.startMs - second.startMs)
+          }
+        : track
+    )
+  });
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'El cambio no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}
+
+export function getAudioClipTrimBounds(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string,
+  edge: AudioClipTrimEdge
+): LayerTimingBounds | null {
+  const context = getAudioMoveContext(composition, trackId, clipId);
+
+  const movementBounds = getAudioClipMoveBounds(composition, trackId, clipId);
+
+  if (!context || !movementBounds) {
+    return null;
+  }
+
+  const sourceDurationMs = getAudioSourceDuration(context);
+
+  if (sourceDurationMs === null) {
+    return null;
+  }
+
+  const { clip } = context;
+
+  const endMs = clip.startMs + clip.durationMs;
+
+  const minDurationMs = Math.min(MIN_LAYER_EDIT_DURATION_MS, clip.durationMs);
+
+  if (edge === 'trim-start') {
+    return {
+      minMs: Math.max(movementBounds.minMs, clip.startMs - clip.sourceStartMs),
+      maxMs: endMs - minDurationMs,
+      currentMs: clip.startMs
+    };
+  }
+
+  return {
+    minMs: clip.startMs + minDurationMs,
+    maxMs: Math.min(
+      movementBounds.maxMs + clip.durationMs,
+      clip.startMs +
+        Math.min(
+          context.totalDurationMs - clip.startMs,
+          sourceDurationMs - clip.sourceStartMs
+        )
+    ),
+    currentMs: endMs
+  };
+}
+
+export function trimAudioClip(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string,
+  edge: AudioClipTrimEdge,
+  valueMs: number
+): AudioTrackUpdateResult {
+  const context = getAudioMoveContext(composition, trackId, clipId);
+
+  const bounds = getAudioClipTrimBounds(composition, trackId, clipId, edge);
+
+  if (!context || !bounds) {
+    return {
+      ok: false,
+      message: 'El audio no admite recortes temporales.'
+    };
+  }
+
+  if (
+    !Number.isSafeInteger(valueMs) ||
+    valueMs < bounds.minMs ||
+    valueMs > bounds.maxMs
+  ) {
+    return {
+      ok: false,
+      message: 'El recorte supera los límites disponibles.'
+    };
+  }
+
+  if (valueMs === bounds.currentMs) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  const { clip } = context;
+
+  if (edge === 'trim-start') {
+    const deltaMs = valueMs - clip.startMs;
+
+    return replaceAudioClip(context, {
+      ...clip,
+      startMs: valueMs,
+      durationMs: clip.durationMs - deltaMs,
+      sourceStartMs: clip.sourceStartMs + deltaMs
+    });
+  }
+
+  return replaceAudioClip(context, {
+    ...clip,
+    durationMs: valueMs - clip.startMs
+  });
+}
+
+export function setAudioClipInterval(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string,
+  startMs: number,
+  durationMs: number
+): AudioTrackUpdateResult {
+  const context = getAudioMoveContext(composition, trackId, clipId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'El audio no admite modificaciones temporales.'
+    };
+  }
+
+  const { clip, track, totalDurationMs } = context;
+
+  const sourceDurationMs = getAudioSourceDuration(context);
+
+  const minDurationMs = Math.min(MIN_LAYER_EDIT_DURATION_MS, clip.durationMs);
+
+  if (
+    !Number.isSafeInteger(startMs) ||
+    !Number.isSafeInteger(durationMs) ||
+    startMs < 0 ||
+    startMs >= totalDurationMs ||
+    durationMs < minDurationMs ||
+    durationMs > totalDurationMs - startMs
+  ) {
+    return {
+      ok: false,
+      message: 'El intervalo debe permanecer dentro del contenido.'
+    };
+  }
+
+  if (
+    sourceDurationMs === null ||
+    durationMs > sourceDurationMs - clip.sourceStartMs
+  ) {
+    return {
+      ok: false,
+      message: 'La duración supera el fragmento disponible del audio original.'
+    };
+  }
+
+  if (startMs === clip.startMs && durationMs === clip.durationMs) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  const endMs = startMs + durationMs;
+
+  const overlaps = track.items.some(
+    (item) =>
+      !sameId(item.id, clip.id) &&
+      item.startMs < endMs &&
+      item.startMs + item.durationMs > startMs
+  );
+
+  if (overlaps) {
+    return {
+      ok: false,
+      message: 'El intervalo está ocupado por otro audio.'
+    };
+  }
+
+  return replaceAudioClip(context, {
+    ...clip,
+    startMs,
+    durationMs
+  });
+}
+
+export function setAudioClipGain(
+  composition: CompositionDocument,
+  trackId: string,
+  clipId: string,
+  gain: number
+): AudioTrackUpdateResult {
+  const context = getAudioMoveContext(composition, trackId, clipId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'El audio no está disponible para edición.'
+    };
+  }
+
+  if (!compositionAudioGainSchema.safeParse(gain).success) {
+    return {
+      ok: false,
+      message: 'Ingresá un volumen válido entre 0 y 400 %.'
+    };
+  }
+
+  if (gain === context.clip.gain) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  return replaceAudioClip(context, {
+    ...context.clip,
+    gain
+  });
 }
