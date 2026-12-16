@@ -773,16 +773,32 @@ describe('Production editor state', () => {
           const next = editorReducer(state, {
             type: 'add-element',
             elementId: newElementId,
+            newTrackId: '550e8400-e29b-41d4-a716-446655440080',
             kind
           });
 
           const active = getActiveContainer(next);
-          const layer = active.layers[active.layers.length - 1];
+
+          const layer =
+            next.composition.mode === 'TEMPORAL'
+              ? findGlobalVisualLayer(next.composition, newElementId)?.layer
+              : active.layers[active.layers.length - 1];
+
+          if (!layer) {
+            throw new Error('Expected an inserted layer.');
+          }
+
           const element = layer.element;
 
           expect(active.id).toBe(secondContainerId);
-          expect(active.layers).toHaveLength(2);
+
+          expect(active.layers).toHaveLength(
+            next.composition.mode === 'STATIC' ? 2 : 1
+          );
+
           expect(active.layers[0].element).toEqual(secondElement);
+
+          expect(getActiveVisualLayers(next)).toHaveLength(2);
 
           expect(element.id).toBe(newElementId);
           expect(element.type).toBe(kind === 'TEXT' ? 'TEXT' : 'SHAPE');
@@ -808,7 +824,7 @@ describe('Production editor state', () => {
           ).toBeCloseTo(composition.canvas.height / 2);
 
           if ('startMs' in layer && 'durationMs' in active) {
-            expect(layer.startMs).toBe(0);
+            expect(layer.startMs).toBe(5000);
             expect(layer.durationMs).toBe(active.durationMs);
           } else {
             expect(layer).not.toHaveProperty('startMs');
@@ -851,6 +867,7 @@ describe('Production editor state', () => {
             editorReducer(state, {
               type: 'add-element',
               elementId,
+              newTrackId: '550e8400-e29b-41d4-a716-446655440080',
               kind: 'TEXT'
             })
           ).toBe(state);
@@ -942,6 +959,211 @@ describe('Production editor state', () => {
       expect(saved.savedComposition).toEqual(changed.composition);
       expect(saved.selectedElementId).toBe(newElementId);
       expect(hasUnsavedChanges(saved)).toBe(false);
+    });
+  });
+
+  describe('global visual insertion', () => {
+    const firstTrackId = '550e8400-e29b-41d4-a716-446655440080';
+
+    const secondTrackId = '550e8400-e29b-41d4-a716-446655440081';
+
+    const insertedElementId = '550e8400-e29b-41d4-a716-446655440082';
+
+    const nextElementId = '550e8400-e29b-41d4-a716-446655440083';
+
+    function createFirstInsertion() {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      return editorReducer(state, {
+        type: 'add-element',
+        elementId: insertedElementId,
+        newTrackId: firstTrackId,
+        kind: 'TEXT'
+      });
+    }
+
+    it('creates a global track without modifying the existing scenes', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      const next = editorReducer(state, {
+        type: 'add-element',
+        elementId: insertedElementId,
+        newTrackId: firstTrackId,
+        kind: 'TEXT'
+      });
+
+      expect(
+        findGlobalVisualLayer(next.composition, insertedElementId)
+      ).toMatchObject({
+        trackId: firstTrackId,
+        layer: {
+          startMs: 0,
+          durationMs: 5000,
+          element: { type: 'TEXT' }
+        }
+      });
+
+      if (
+        next.composition.mode !== 'TEMPORAL' ||
+        state.composition.mode !== 'TEMPORAL'
+      ) {
+        throw new Error('Expected temporal compositions.');
+      }
+
+      expect(next.composition.scenes).toEqual(state.composition.scenes);
+
+      expect(next.selectedElementId).toBe(insertedElementId);
+
+      expect(hasUnsavedChanges(next)).toBe(true);
+    });
+
+    it('reuses the top visual track for a non-overlapping element of another type', () => {
+      const first = createFirstInsertion();
+
+      const secondScene = editorReducer(first, {
+        type: 'select-container',
+        containerId: secondContainerId
+      });
+
+      const next = editorReducer(secondScene, {
+        type: 'add-element',
+        elementId: nextElementId,
+        newTrackId: secondTrackId,
+        kind: 'ELLIPSE'
+      });
+
+      if (next.composition.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      expect(next.composition.tracks).toHaveLength(1);
+
+      expect(next.composition.tracks[0]).toMatchObject({
+        id: firstTrackId,
+        type: 'OVERLAY',
+        items: [
+          {
+            startMs: 0,
+            durationMs: 5000,
+            element: {
+              id: insertedElementId,
+              type: 'TEXT'
+            }
+          },
+          {
+            startMs: 5000,
+            durationMs: 5000,
+            element: {
+              id: nextElementId,
+              type: 'SHAPE'
+            }
+          }
+        ]
+      });
+    });
+
+    it('creates a higher visual track when the existing interval is occupied', () => {
+      const first = createFirstInsertion();
+
+      const next = editorReducer(first, {
+        type: 'add-element',
+        elementId: nextElementId,
+        newTrackId: secondTrackId,
+        kind: 'RECTANGLE'
+      });
+
+      if (next.composition.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      expect(next.composition.tracks.map((track) => track.id)).toEqual([
+        firstTrackId,
+        secondTrackId
+      ]);
+
+      expect(
+        findGlobalVisualLayer(next.composition, nextElementId)
+      ).toMatchObject({
+        trackId: secondTrackId,
+        layer: {
+          startMs: 0,
+          durationMs: 5000
+        }
+      });
+
+      expect(next.selectedElementId).toBe(nextElementId);
+    });
+
+    it('does not insert into a disabled visual track', () => {
+      const first = createFirstInsertion();
+
+      if (first.composition.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      const disabled = editorReducer(first, {
+        type: 'replace-composition',
+        composition: {
+          ...first.composition,
+          tracks: first.composition.tracks.map((track) => ({
+            ...track,
+            enabled: false
+          }))
+        }
+      });
+
+      const secondScene = editorReducer(disabled, {
+        type: 'select-container',
+        containerId: secondContainerId
+      });
+
+      const next = editorReducer(secondScene, {
+        type: 'add-element',
+        elementId: nextElementId,
+        newTrackId: secondTrackId,
+        kind: 'RECTANGLE'
+      });
+
+      expect(
+        findGlobalVisualLayer(next.composition, nextElementId)?.trackId
+      ).toBe(secondTrackId);
+    });
+
+    it('rejects conflicting track identifiers atomically', () => {
+      const first = createFirstInsertion();
+
+      const next = editorReducer(first, {
+        type: 'add-element',
+        elementId: nextElementId,
+        newTrackId: firstTrackId,
+        kind: 'RECTANGLE'
+      });
+
+      expect(next).toBe(first);
+    });
+
+    it('requires a track identifier for temporal insertions', () => {
+      const state = createEditorState(
+        productionId,
+        createTemporalComposition(),
+        1
+      );
+
+      expect(
+        editorReducer(state, {
+          type: 'add-element',
+          elementId: insertedElementId,
+          kind: 'TEXT'
+        })
+      ).toBe(state);
     });
   });
 

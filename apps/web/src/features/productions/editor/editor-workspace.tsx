@@ -457,6 +457,9 @@ export function EditorWorkspace({
       type: 'add-element',
       elementId,
       kind,
+      ...(composition.mode === 'TEMPORAL'
+        ? { newTrackId: crypto.randomUUID() }
+        : {}),
       ...(textSize ? { textSize } : {})
     });
   }
@@ -557,6 +560,9 @@ export function EditorWorkspace({
       projectId,
       elementId: crypto.randomUUID(),
       resourceId: crypto.randomUUID(),
+      ...(composition.mode === 'TEMPORAL'
+        ? { newTrackId: crypto.randomUUID() }
+        : {}),
       ...(point ? { point } : {})
     });
   }

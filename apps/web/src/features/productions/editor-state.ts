@@ -79,11 +79,13 @@ export type EditorAction =
       projectId: string;
       elementId: string;
       resourceId: string;
+      newTrackId?: string;
       point?: MediaInsertionPoint;
     }
   | {
       type: 'add-element';
       elementId: string;
+      newTrackId?: string;
       kind: InitialElementKind;
       textSize?: {
         width: number;
@@ -621,53 +623,104 @@ export function getSelectedElement(
 function appendElement(
   state: EditorState,
   element: CompositionTemporalElement,
+  newTrackId?: string,
   resources: CompositionResourceReference[] = state.composition.resources,
   maxDurationMs: number | null = null
 ): EditorState {
   const current = state.composition;
   const activeContainer = getActiveContainer(state);
 
-  if (current.mode === 'STATIC' && element.type === 'VIDEO') {
-    return state;
+  let candidate: CompositionDocument;
+
+  if (current.mode === 'STATIC') {
+    if (element.type === 'VIDEO') {
+      return state;
+    }
+
+    candidate = {
+      ...current,
+      resources,
+      pages: current.pages.map((page) =>
+        sameId(page.id, activeContainer.id)
+          ? {
+              ...page,
+              layers: [...page.layers, { element }]
+            }
+          : page
+      )
+    };
+  } else {
+    if (!newTrackId) {
+      return state;
+    }
+
+    const sceneIndex = current.scenes.findIndex((scene) =>
+      sameId(scene.id, activeContainer.id)
+    );
+
+    if (sceneIndex === -1) {
+      return state;
+    }
+
+    const scene = current.scenes[sceneIndex];
+
+    const startMs = current.scenes
+      .slice(0, sceneIndex)
+      .reduce((total, previous) => total + previous.durationMs, 0);
+
+    const durationMs = Math.min(
+      scene.durationMs,
+      maxDurationMs ?? scene.durationMs
+    );
+
+    const layer: CompositionTemporalLayer = {
+      element,
+      startMs,
+      durationMs
+    };
+
+    const endMs = startMs + durationMs;
+
+    // Reuse the topmost visual track when possible,
+    // preserving the insertion's frontmost stacking order.
+    const topTrack = [...current.tracks]
+      .reverse()
+      .find((track) => track.type === 'OVERLAY');
+
+    const canReuse =
+      topTrack &&
+      topTrack.enabled &&
+      topTrack.items.every(
+        (item) =>
+          item.startMs + item.durationMs <= startMs || item.startMs >= endMs
+      );
+
+    candidate = {
+      ...current,
+      resources,
+      tracks: canReuse
+        ? current.tracks.map((track) =>
+            track.type === 'OVERLAY' && sameId(track.id, topTrack.id)
+              ? {
+                  ...track,
+                  items: [...track.items, layer]
+                }
+              : track
+          )
+        : [
+            ...current.tracks,
+            {
+              id: newTrackId,
+              name: 'Pista visual',
+              enabled: true,
+              type: 'OVERLAY',
+              items: [layer]
+            }
+          ]
+    };
   }
 
-  const result = compositionDocumentSchema.safeParse(
-    current.mode === 'STATIC'
-      ? {
-          ...current,
-          resources,
-          pages: current.pages.map((page) =>
-            sameId(page.id, activeContainer.id)
-              ? {
-                  ...page,
-                  layers: [...page.layers, { element }]
-                }
-              : page
-          )
-        }
-      : {
-          ...current,
-          resources,
-          scenes: current.scenes.map((scene) =>
-            sameId(scene.id, activeContainer.id)
-              ? {
-                  ...scene,
-                  layers: [
-                    ...scene.layers,
-                    {
-                      element,
-                      startMs: 0,
-                      durationMs: Math.min(
-                        scene.durationMs,
-                        maxDurationMs ?? scene.durationMs
-                      )
-                    }
-                  ]
-                }
-              : scene
-          )
-        }
-  );
+  const result = compositionDocumentSchema.safeParse(candidate);
 
   if (!result.success) {
     return state;
@@ -1072,31 +1125,33 @@ export function editorReducer(
     }
 
     case 'add-element': {
-      const activeContainer = getActiveContainer(state);
-
       const element = createInitialElement(
         state.composition.canvas,
         action.kind,
         action.elementId,
-        activeContainer.layers.map((layer) => layer.element.name)
+        getActiveVisualLayers(state).map((layer) => layer.element.name)
       );
 
       if (element.type === 'TEXT' && action.textSize) {
         const { width, height } = action.textSize;
 
-        return appendElement(state, {
-          ...element,
-          transform: {
-            ...element.transform,
-            width,
-            height,
-            x: (state.composition.canvas.width - width) / 2,
-            y: (state.composition.canvas.height - height) / 2
-          }
-        });
+        return appendElement(
+          state,
+          {
+            ...element,
+            transform: {
+              ...element.transform,
+              width,
+              height,
+              x: (state.composition.canvas.width - width) / 2,
+              y: (state.composition.canvas.height - height) / 2
+            }
+          },
+          action.newTrackId
+        );
       }
 
-      return appendElement(state, element);
+      return appendElement(state, element, action.newTrackId);
     }
 
     case 'add-media-element': {
@@ -1114,14 +1169,12 @@ export function editorReducer(
         return state;
       }
 
-      const activeContainer = getActiveContainer(state);
-
       const insertion = createMediaInsertion(
         state.composition,
         asset.data,
         action.elementId,
         action.resourceId,
-        activeContainer.layers.map((layer) => layer.element.name),
+        getActiveVisualLayers(state).map((layer) => layer.element.name),
         action.point
       );
 
@@ -1132,6 +1185,7 @@ export function editorReducer(
       return appendElement(
         state,
         insertion.element,
+        action.newTrackId,
         insertion.resources,
         insertion.maxDurationMs
       );

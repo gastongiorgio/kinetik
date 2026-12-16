@@ -572,6 +572,32 @@ describe('EditorWorkspace', () => {
         ).toBeInTheDocument();
       }
 
+      if (!isStatic) {
+        const timeline = screen.getByRole('group', {
+          name: 'Elementos de la línea de tiempo'
+        });
+
+        const tracks = timeline.querySelectorAll(
+          '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+        );
+
+        expect(tracks).toHaveLength(3);
+
+        const blocks = timeline.querySelectorAll(
+          'button[data-timeline-element-id]'
+        );
+
+        expect(blocks).toHaveLength(3);
+
+        for (const block of blocks) {
+          expect(block).toHaveAttribute('data-start-ms', '5000');
+
+          expect(block).toHaveAttribute('data-duration-ms', '5000');
+
+          expect(block).toHaveAttribute('data-timeline-track-id');
+        }
+      }
+
       const layers = within(
         screen.getByRole('group', {
           name: `Elementos de ${secondName}`

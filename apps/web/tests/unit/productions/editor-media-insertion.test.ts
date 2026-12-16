@@ -7,6 +7,7 @@ import { createInitialComposition } from '@/features/productions/create-initial-
 import {
   createEditorState,
   editorReducer,
+  findGlobalVisualLayer,
   getActiveContainer,
   getSelectedElement,
   hasUnsavedChanges,
@@ -51,7 +52,8 @@ function insert(
     asset: mediaAsset,
     projectId,
     elementId: nextElementId,
-    resourceId: nextResourceId
+    resourceId: nextResourceId,
+    newTrackId: id(94)
   });
 }
 
@@ -226,7 +228,12 @@ describe('editor media insertion', () => {
         }
       ]);
 
-      const layer = getActiveContainer(next).layers[0];
+      const layer =
+        mode === 'TEMPORAL'
+          ? findGlobalVisualLayer(next.composition, elementId)?.layer
+          : getActiveContainer(next).layers[0];
+
+      expect(layer).toBeDefined();
 
       if (mode === 'TEMPORAL') {
         expect(layer).toMatchObject({
@@ -256,21 +263,24 @@ describe('editor media insertion', () => {
 
       expect(getActiveContainer(next)).toMatchObject({
         durationMs: 5000,
-        layers: [
-          {
-            startMs: 0,
-            durationMs: expectedDuration,
-            element: {
-              type: 'VIDEO',
-              properties: {
-                resourceId,
-                fit: 'CONTAIN',
-                sourceStartMs: 0,
-                audioGain: 1
-              }
+        layers: []
+      });
+
+      expect(findGlobalVisualLayer(next.composition, elementId)).toMatchObject({
+        trackId: id(94),
+        layer: {
+          startMs: 0,
+          durationMs: expectedDuration,
+          element: {
+            type: 'VIDEO',
+            properties: {
+              resourceId,
+              fit: 'CONTAIN',
+              sourceStartMs: 0,
+              audioGain: 1
             }
           }
-        ]
+        }
       });
 
       expect(next.composition.resources[0]).toMatchObject({
@@ -281,6 +291,29 @@ describe('editor media insertion', () => {
       expect(next.selectedElementId).toBe(elementId);
     }
   );
+
+  it('inserts a video at the absolute start of the second scene', () => {
+    const state = createState('TEMPORAL');
+
+    const secondScene = editorReducer(state, {
+      type: 'add-container',
+      containerId: id(81)
+    });
+
+    const next = insert(secondScene, createVideo(2000));
+
+    expect(findGlobalVisualLayer(next.composition, elementId)).toMatchObject({
+      trackId: id(94),
+      layer: {
+        startMs: 5000,
+        durationMs: 2000,
+        element: { type: 'VIDEO' }
+      }
+    });
+
+    expect(getActiveContainer(next).layers).toHaveLength(0);
+    expect(next.composition.resources).toHaveLength(1);
+  });
 
   it('reuses a resource across independent containers', () => {
     const initial = createState('STATIC');
