@@ -8,6 +8,7 @@ export * from './compositions/composition-tracks.schema.js';
 export * from './compositions/composition-resources.schema.js';
 export * from './compositions/composition-safe-area.schema.js';
 export * from './compositions/composition-document.schema.js';
+export * from './compositions/composition-global-layers.js';
 export * from './productions/production-draft.schema.js';
 export * from './resources/media-asset.schema.js';
 export * from './resources/media-asset-http.schema.js';
