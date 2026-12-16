@@ -1,3 +1,5 @@
+import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
+
 import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
 
 import type {
@@ -177,7 +179,7 @@ export function EditorTimelineTrackRow({
               type="button"
               aria-label={`Acciones de pista: ${track.name}`}
               title={`Administrar pista: ${track.name}`}
-              className="sticky right-1 z-30 ml-auto mr-1 flex size-5 translate-y-1 items-center justify-center rounded bg-background/80 text-muted-foreground opacity-60 transition-opacity hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:opacity-100"
+              className={`sticky right-1 z-30 ml-auto mr-1 flex size-5 translate-y-1 items-center justify-center rounded ${contextualMenuTriggerClassName}`}
             >
               <Ellipsis aria-hidden="true" className="size-3.5" />
             </button>

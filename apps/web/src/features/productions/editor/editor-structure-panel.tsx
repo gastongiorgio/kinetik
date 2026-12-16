@@ -1,3 +1,8 @@
+import {
+  contextualMenuOverlayClassName,
+  contextualMenuSceneClassName
+} from '@/components/ui/contextual-menu-trigger';
+
 import type { TimelineTrackActions } from './editor-timeline-track-row';
 
 import {
@@ -861,11 +866,7 @@ export function EditorStructurePanel({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className={`absolute top-0.5 z-30 size-6 bg-black/75 text-white hover:bg-black/90 hover:text-white ${!isStatic && selected ? 'right-3' : 'right-0.5'} ${
-                          isStatic || selected
-                            ? ''
-                            : 'opacity-0 group-hover/scene:opacity-100 group-focus-within/scene:opacity-100'
-                        }`}
+                        className={`absolute top-0.5 z-30 size-6 ${isStatic ? contextualMenuOverlayClassName : contextualMenuSceneClassName} ${!isStatic && selected ? 'right-3' : 'right-0.5'}`}
                         aria-label={`Acciones de ${positionLabel}`}
                         title={`Acciones de ${positionLabel}`}
                         style={

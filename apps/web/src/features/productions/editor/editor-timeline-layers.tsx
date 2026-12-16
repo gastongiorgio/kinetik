@@ -1,3 +1,5 @@
+import { contextualMenuElementClasses } from '@/components/ui/contextual-menu-trigger';
+
 import {
   EditorTimelineTrackRow,
   type TimelineTrackActions
@@ -842,7 +844,7 @@ export function EditorTimelineLayers({
                       type="button"
                       aria-label={`Tiempo del elemento: ${element.name}`}
                       title="Editar tiempo"
-                      className="absolute z-30 flex size-5 items-center justify-center rounded bg-background/90 text-foreground shadow-sm hover:bg-background focus-visible:ring-1 focus-visible:ring-ring"
+                      className={`absolute z-30 flex size-5 items-center justify-center rounded ${contextualMenuElementClasses[element.type]}`}
                       style={{
                         top: toPixels(displayDurationMs) < 44 ? -22 : 4,
                         left:

@@ -1,3 +1,5 @@
+import { contextualMenuOverlayClassName } from '@/components/ui/contextual-menu-trigger';
+
 import { useState, type ReactNode } from 'react';
 
 import type { MediaAsset, MediaType } from '@kinetik/contracts';
@@ -192,7 +194,7 @@ function ResourceItem({
             type="button"
             aria-label={`Acciones del recurso: ${asset.name}`}
             title="Acciones del recurso"
-            className="absolute top-1.5 left-1.5 z-10 flex size-6 items-center justify-center rounded-md border bg-card text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            className={`absolute top-1.5 left-1.5 z-10 flex size-6 items-center justify-center rounded-md border border-border/40 ${contextualMenuOverlayClassName}`}
           >
             <MoreHorizontal aria-hidden="true" className="size-3.5" />
           </button>
