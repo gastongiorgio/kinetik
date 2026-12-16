@@ -152,10 +152,10 @@ interface EditorStructurePanelProps {
   canMoveContainer: (id: string, targetId: string) => boolean;
   onMoveContainer: (id: string, targetId: string) => void;
   onSelectContainer: (id: string) => void;
-  onSelectLayer: (sceneId: string, elementId: string) => void;
+  onSelectLayer: (ownerId: string, elementId: string) => void;
   canChangeLayerTiming: boolean;
   onChangeLayerTiming: (
-    sceneId: string,
+    ownerId: string,
     elementId: string,
     change: LayerTimingChange
   ) => void;

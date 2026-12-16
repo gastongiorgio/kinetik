@@ -11,6 +11,8 @@ import { createInitialComposition } from '@/features/productions/create-initial-
 import {
   clampLayerTimingValue,
   getSceneLayerTimingBounds,
+  getGlobalLayerMoveBounds,
+  moveGlobalLayer,
   updateSceneLayerTiming,
   type LayerTimingChange,
   type LayerTimingUpdateResult
@@ -542,5 +544,246 @@ describe('Editor layer timing', () => {
         }
       }
     });
+  });
+});
+
+describe('Global visual layer movement', () => {
+  const trackId = '550e8400-e29b-41d4-a716-446655440090';
+
+  const previousElementId = '550e8400-e29b-41d4-a716-446655440091';
+
+  const nextElementId = '550e8400-e29b-41d4-a716-446655440092';
+
+  function createGlobalComposition(video = false) {
+    const composition = video ? createVideoComposition() : createComposition();
+
+    const layer = structuredClone(composition.scenes[0].layers[0]);
+
+    return {
+      ...composition,
+      scenes: composition.scenes.map((scene) => ({
+        ...scene,
+        layers: []
+      })),
+      tracks: [
+        {
+          id: trackId,
+          name: 'Pista visual',
+          type: 'OVERLAY' as const,
+          enabled: true,
+          items: [layer]
+        }
+      ]
+    };
+  }
+
+  it('uses the complete composition duration as its movement boundary', () => {
+    const composition = createGlobalComposition();
+
+    expect(getGlobalLayerMoveBounds(composition, trackId, elementId)).toEqual({
+      minMs: 0,
+      maxMs: 8000,
+      currentMs: 1000
+    });
+  });
+
+  it.each([0, 4500, 6000, 8000])(
+    'moves a global element to %s milliseconds without changing scenes',
+    (startMs) => {
+      const composition = createGlobalComposition();
+
+      const snapshot = structuredClone(composition);
+
+      const result = moveGlobalLayer(composition, trackId, elementId, startMs);
+
+      const next = unwrap(result);
+
+      expect(next.scenes).toEqual(snapshot.scenes);
+
+      expect(next.tracks[0]).toMatchObject({
+        id: trackId,
+        items: [
+          {
+            ...snapshot.tracks[0].items[0],
+            startMs
+          }
+        ]
+      });
+
+      expect(next.resources).toEqual(snapshot.resources);
+
+      expect(composition).toEqual(snapshot);
+    }
+  );
+
+  it('preserves the video source interval during movement', () => {
+    const composition = createGlobalComposition(true);
+
+    const next = unwrap(moveGlobalLayer(composition, trackId, elementId, 6500));
+
+    expect(next.tracks[0]).toMatchObject({
+      items: [
+        {
+          startMs: 6500,
+          durationMs: 2000,
+          element: {
+            type: 'VIDEO',
+            properties: {
+              sourceStartMs: 500
+            }
+          }
+        }
+      ]
+    });
+
+    expect(next.resources).toEqual(composition.resources);
+  });
+
+  it('limits movement to the available space between neighboring elements', () => {
+    const composition = createGlobalComposition();
+
+    const items = composition.tracks[0].items;
+
+    items.push(
+      {
+        element: {
+          ...structuredClone(element),
+          id: previousElementId
+        },
+        startMs: 0,
+        durationMs: 500
+      },
+      {
+        element: {
+          ...structuredClone(element),
+          id: nextElementId
+        },
+        startMs: 7000,
+        durationMs: 1000
+      }
+    );
+
+    expect(getGlobalLayerMoveBounds(composition, trackId, elementId)).toEqual({
+      minMs: 500,
+      maxMs: 5000,
+      currentMs: 1000
+    });
+
+    expect(moveGlobalLayer(composition, trackId, elementId, 499).ok).toBe(
+      false
+    );
+
+    expect(moveGlobalLayer(composition, trackId, elementId, 5001).ok).toBe(
+      false
+    );
+
+    const next = unwrap(moveGlobalLayer(composition, trackId, elementId, 5000));
+
+    expect(next.tracks[0]).toMatchObject({
+      items: [
+        {
+          startMs: 5000,
+          durationMs: 2000
+        },
+        items[1],
+        items[2]
+      ]
+    });
+  });
+
+  it('does not restrict movement based on elements in other visual tracks', () => {
+    const composition = createGlobalComposition();
+
+    composition.tracks.push({
+      id: '550e8400-e29b-41d4-a716-446655440093',
+      name: 'Otra pista',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(element),
+            id: nextElementId
+          },
+          startMs: 4000,
+          durationMs: 5000
+        }
+      ]
+    });
+
+    const next = unwrap(moveGlobalLayer(composition, trackId, elementId, 6000));
+
+    expect(next.tracks[1]).toEqual(composition.tracks[1]);
+  });
+
+  it.each([-1, 8001, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid global positions: %s',
+    (startMs) => {
+      expect(
+        moveGlobalLayer(createGlobalComposition(), trackId, elementId, startMs)
+          .ok
+      ).toBe(false);
+    }
+  );
+
+  it('preserves composition identity for unchanged movement', () => {
+    const composition = createGlobalComposition();
+
+    expect(unwrap(moveGlobalLayer(composition, trackId, elementId, 1000))).toBe(
+      composition
+    );
+  });
+
+  it('protects locked global elements', () => {
+    const composition = createGlobalComposition();
+
+    composition.tracks[0].items[0].element.locked = true;
+
+    expect(
+      getGlobalLayerMoveBounds(composition, trackId, elementId)
+    ).toBeNull();
+
+    expect(moveGlobalLayer(composition, trackId, elementId, 6000).ok).toBe(
+      false
+    );
+  });
+
+  it('protects disabled visual tracks', () => {
+    const composition = createGlobalComposition();
+
+    composition.tracks[0].enabled = false;
+
+    expect(
+      getGlobalLayerMoveBounds(composition, trackId, elementId)
+    ).toBeNull();
+
+    expect(moveGlobalLayer(composition, trackId, elementId, 6000).ok).toBe(
+      false
+    );
+  });
+
+  it('rejects unknown tracks and elements', () => {
+    const composition = createGlobalComposition();
+
+    expect(
+      getGlobalLayerMoveBounds(composition, 'unknown', elementId)
+    ).toBeNull();
+
+    expect(
+      getGlobalLayerMoveBounds(composition, trackId, 'unknown')
+    ).toBeNull();
+  });
+
+  it('supports case-insensitive identifiers', () => {
+    const composition = createGlobalComposition();
+
+    expect(
+      moveGlobalLayer(
+        composition,
+        trackId.toUpperCase(),
+        elementId.toUpperCase(),
+        6000
+      ).ok
+    ).toBe(true);
   });
 });

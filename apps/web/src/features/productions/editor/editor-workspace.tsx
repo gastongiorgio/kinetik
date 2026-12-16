@@ -91,6 +91,7 @@ import { EditorStructurePanel } from './editor-structure-panel';
 import { updateSceneDuration } from '../editor-scene-duration';
 
 import {
+  moveGlobalLayer,
   updateSceneLayerTiming,
   type LayerTimingChange
 } from '../editor-layer-timing';
@@ -1008,7 +1009,7 @@ export function EditorWorkspace({
   }
 
   function changeLayerTiming(
-    sceneId: string,
+    ownerId: string,
     elementId: string,
     change: LayerTimingChange
   ) {
@@ -1016,12 +1017,19 @@ export function EditorWorkspace({
       return;
     }
 
-    const result = updateSceneLayerTiming(
-      composition,
-      sceneId,
-      elementId,
-      change
-    );
+    const globalLayer = findGlobalVisualLayer(composition, elementId);
+
+    if (
+      globalLayer &&
+      (globalLayer.trackId !== ownerId || change.kind !== 'move')
+    ) {
+      return;
+    }
+
+    const result =
+      globalLayer && change.kind === 'move'
+        ? moveGlobalLayer(composition, ownerId, elementId, change.valueMs)
+        : updateSceneLayerTiming(composition, ownerId, elementId, change);
 
     if (result.ok && result.composition !== composition) {
       dispatch({
@@ -1031,26 +1039,31 @@ export function EditorWorkspace({
     }
   }
 
-  function selectTimelineLayer(sceneId: string, elementId: string) {
+  function selectTimelineLayer(ownerId: string, elementId: string) {
     if (composition.mode !== 'TEMPORAL') {
       return;
     }
 
-    if (findGlobalVisualLayer(composition, elementId)) {
-      selectElement(elementId);
+    const globalLayer = findGlobalVisualLayer(composition, elementId);
+
+    if (globalLayer) {
+      if (globalLayer.trackId === ownerId) {
+        selectElement(elementId);
+      }
+
       return;
     }
 
     const scene = composition.scenes.find(
-      (candidate) => candidate.id === sceneId
+      (candidate) => candidate.id === ownerId
     );
 
     if (!scene?.layers.some((layer) => layer.element.id === elementId)) {
       return;
     }
 
-    if (sceneId !== state.activeContainerId) {
-      selectContainer(sceneId);
+    if (ownerId !== state.activeContainerId) {
+      selectContainer(ownerId);
     }
 
     selectElement(elementId);

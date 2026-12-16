@@ -13,6 +13,7 @@ import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
 import {
   clampLayerTimingValue,
+  getGlobalLayerMoveBounds,
   getSceneLayerTimingBounds,
   type LayerTimingBounds,
   type LayerTimingChange
@@ -27,7 +28,7 @@ interface EditorTimelineLayersProps {
   composition: TemporalCompositionDocument;
   canEdit: boolean;
   onChangeLayerTiming: (
-    sceneId: string,
+    ownerId: string,
     elementId: string,
     change: LayerTimingChange
   ) => void;
@@ -36,14 +37,24 @@ interface EditorTimelineLayersProps {
   selectedElementId: string | null;
   sceneDurationPreview: SceneDurationPreview | null;
   selectionDisabled: boolean;
-  onSelectLayer: (sceneId: string, elementId: string) => void;
+  onSelectLayer: (ownerId: string, elementId: string) => void;
 }
 
+type TimelineLayerScope = 'scene' | 'track';
+
 interface TimelineLayerBlock {
-  sceneId: string;
-  sceneIndex: number;
+  ownerId: string;
+  scope: TimelineLayerScope;
+  ownerLabel: string;
   layer: CompositionTemporalLayer;
   startMs: number;
+}
+
+interface TimelineRow {
+  key: string;
+  trackId?: string;
+  enabled: boolean;
+  blocks: TimelineLayerBlock[];
 }
 
 const layerIcons = {
@@ -67,11 +78,11 @@ const layerColors: Record<CompositionTemporalElementType, string> = {
   SHAPE: 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100'
 };
 
-function buildTimelineRows(
+function buildLocalRows(
   scenes: readonly CompositionScene[],
   preview: SceneDurationPreview | null
 ) {
-  const rows: TimelineLayerBlock[][] = [];
+  const rows: TimelineRow[] = [];
 
   let sceneStartMs = 0;
 
@@ -79,11 +90,16 @@ function buildTimelineRows(
     const orderedLayers = [...scene.layers].reverse();
 
     for (const [rowIndex, layer] of orderedLayers.entries()) {
-      const row = rows[rowIndex] ?? [];
+      const row = rows[rowIndex] ?? {
+        key: `local-${rowIndex}`,
+        enabled: true,
+        blocks: []
+      };
 
-      row.push({
-        sceneId: scene.id,
-        sceneIndex,
+      row.blocks.push({
+        ownerId: scene.id,
+        scope: 'scene',
+        ownerLabel: `Escena ${sceneIndex + 1}`,
         layer,
         startMs: sceneStartMs + layer.startMs
       });
@@ -101,11 +117,40 @@ function buildTimelineRows(
   };
 }
 
+function buildTimelineRows(
+  composition: TemporalCompositionDocument,
+  preview: SceneDurationPreview | null
+) {
+  const local = buildLocalRows(composition.scenes, preview);
+
+  const globalRows: TimelineRow[] = composition.tracks
+    .filter((track) => track.type === 'OVERLAY')
+    .reverse()
+    .map((track) => ({
+      key: track.id,
+      trackId: track.id,
+      enabled: track.enabled,
+      blocks: track.items.map((layer) => ({
+        ownerId: track.id,
+        scope: 'track',
+        ownerLabel: track.name,
+        layer,
+        startMs: layer.startMs
+      }))
+    }));
+
+  return {
+    rows: [...globalRows, ...local.rows],
+    totalDurationMs: local.totalDurationMs
+  };
+}
+
 const DRAG_THRESHOLD_PX = 3;
 
 interface TimelineDragSession {
   composition: TemporalCompositionDocument;
-  sceneId: string;
+  ownerId: string;
+  scope: TimelineLayerScope;
   elementId: string;
   pointerId: number;
   originX: number;
@@ -128,8 +173,6 @@ export function EditorTimelineLayers({
   selectionDisabled,
   onSelectLayer
 }: EditorTimelineLayersProps) {
-  const { scenes } = composition;
-
   const [drag, setDrag] = useState<TimelineDragSession | null>(null);
 
   const activeDrag =
@@ -138,7 +181,7 @@ export function EditorTimelineLayers({
     !selectionDisabled &&
     drag.composition === composition &&
     drag.pixelsPerSecond === pixelsPerSecond &&
-    drag.sceneId === activeSceneId &&
+    (drag.scope === 'track' || drag.ownerId === activeSceneId) &&
     drag.elementId === selectedElementId
       ? drag
       : null;
@@ -148,22 +191,30 @@ export function EditorTimelineLayers({
   }
 
   const { rows, totalDurationMs } = buildTimelineRows(
-    scenes,
+    composition,
     sceneDurationPreview
   );
 
-  const globalTracks = composition.tracks
-    .filter((track) => track.type === 'OVERLAY')
-    .reverse();
-
-  if (rows.length === 0 && globalTracks.length === 0) {
+  if (rows.length === 0) {
     return null;
+  }
+
+  function getMoveBounds(block: TimelineLayerBlock): LayerTimingBounds | null {
+    const elementId = block.layer.element.id;
+
+    return block.scope === 'track'
+      ? getGlobalLayerMoveBounds(composition, block.ownerId, elementId)
+      : getSceneLayerTimingBounds(
+          composition,
+          block.ownerId,
+          elementId,
+          'move'
+        );
   }
 
   function startDrag(
     event: ReactPointerEvent<HTMLButtonElement>,
-    sceneId: string,
-    elementId: string
+    block: TimelineLayerBlock
   ) {
     if (
       !canEdit ||
@@ -175,12 +226,7 @@ export function EditorTimelineLayers({
       return;
     }
 
-    const bounds = getSceneLayerTimingBounds(
-      composition,
-      sceneId,
-      elementId,
-      'move'
-    );
+    const bounds = getMoveBounds(block);
 
     const viewport = event.currentTarget.closest<HTMLElement>(
       '[data-timeline-viewport]'
@@ -193,12 +239,13 @@ export function EditorTimelineLayers({
     event.preventDefault();
     event.stopPropagation();
 
-    onSelectLayer(sceneId, elementId);
+    onSelectLayer(block.ownerId, block.layer.element.id);
 
     setDrag({
       composition,
-      sceneId,
-      elementId,
+      ownerId: block.ownerId,
+      scope: block.scope,
+      elementId: block.layer.element.id,
       pointerId: event.pointerId,
       originX: event.clientX,
       originScrollLeft: viewport.scrollLeft,
@@ -268,7 +315,7 @@ export function EditorTimelineLayers({
       return;
     }
 
-    onChangeLayerTiming(next.sceneId, next.elementId, {
+    onChangeLayerTiming(next.ownerId, next.elementId, {
       kind: 'move',
       valueMs: next.previewStartMs
     });
@@ -293,103 +340,30 @@ export function EditorTimelineLayers({
       className="space-y-0.5 px-0.5 pb-1"
       style={{ minWidth: toPixels(totalDurationMs) + 48 }}
     >
-      {globalTracks.map((track, trackIndex) => (
-        <div
-          key={track.id}
-          data-timeline-row={trackIndex}
-          data-timeline-track-id={track.id}
-          data-timeline-track-type="OVERLAY"
-          className={`relative h-7 shrink-0 rounded-sm bg-muted/60 ${
-            track.enabled ? '' : 'opacity-50'
-          }`}
-        >
-          {track.items.map((layer) => {
-            const { element, startMs, durationMs } = layer;
-
-            const selected = element.id === selectedElementId;
-
-            const Icon = layerIcons[element.type];
-
-            const endMs = startMs + durationMs;
-
-            const description =
-              `${element.name} · ${layerLabels[element.type]} · ` +
-              `${formatSceneDurationSeconds(startMs)}–` +
-              `${formatSceneDurationSeconds(endMs)} s`;
-
-            return (
-              <button
-                key={element.id}
-                type="button"
-                data-timeline-element-id={element.id}
-                data-timeline-element-type={element.type}
-                data-timeline-track-id={track.id}
-                data-start-ms={startMs}
-                data-duration-ms={durationMs}
-                aria-label={`Seleccionar en línea de tiempo: ${element.name}, ${track.name}`}
-                aria-pressed={selected}
-                title={
-                  description +
-                  (element.locked ? ' · Bloqueado' : '') +
-                  (!element.visible ? ' · Oculto' : '') +
-                  (!track.enabled ? ' · Pista desactivada' : '')
-                }
-                disabled={selectionDisabled || !track.enabled}
-                onClick={() => onSelectLayer(activeSceneId, element.id)}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === 'ArrowLeft' ||
-                    event.key === 'ArrowRight' ||
-                    event.key === 'ArrowUp' ||
-                    event.key === 'ArrowDown'
-                  ) {
-                    event.stopPropagation();
-                  }
-                }}
-                className={`absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  layerColors[element.type]
-                } ${selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'} ${
-                  element.visible ? '' : 'opacity-50'
-                }`}
-                style={{
-                  left: toPixels(startMs),
-                  width: toPixels(durationMs),
-                  paddingInline: toPixels(durationMs) < 12 ? 0 : undefined
-                }}
-              >
-                <Icon aria-hidden="true" className="size-3 shrink-0" />
-
-                <span className="min-w-0 flex-1 truncate">{element.name}</span>
-
-                {!element.visible && (
-                  <EyeOff aria-hidden="true" className="size-3 shrink-0" />
-                )}
-
-                {element.locked && (
-                  <Lock aria-hidden="true" className="size-3 shrink-0" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      ))}
-
       {rows.map((row, rowIndex) => (
         <div
-          key={rowIndex}
-          data-timeline-row={rowIndex + globalTracks.length}
-          className="relative h-7 shrink-0 rounded-sm bg-muted/60"
+          key={row.key}
+          data-timeline-row={rowIndex}
+          data-timeline-track-id={row.trackId}
+          data-timeline-track-type={row.trackId ? 'OVERLAY' : undefined}
+          className={`relative h-7 shrink-0 rounded-sm bg-muted/60 ${
+            row.enabled ? '' : 'opacity-50'
+          }`}
         >
-          {row.map(({ sceneId, sceneIndex, layer, startMs }) => {
+          {row.blocks.map((block) => {
+            const { ownerId, scope, ownerLabel, layer, startMs } = block;
+
             const { element, durationMs } = layer;
 
             const selected =
-              sceneId === activeSceneId && element.id === selectedElementId;
+              element.id === selectedElementId &&
+              (scope === 'track' || ownerId === activeSceneId);
 
             const Icon = layerIcons[element.type];
 
             const dragging =
-              activeDrag?.sceneId === sceneId &&
+              activeDrag?.ownerId === ownerId &&
+              activeDrag.scope === scope &&
               activeDrag.elementId === element.id;
 
             const displayStartMs =
@@ -399,11 +373,12 @@ export function EditorTimelineLayers({
 
             const endMs = displayStartMs + durationMs;
 
-            const movable =
-              canEdit &&
-              !selectionDisabled &&
-              !element.locked &&
-              durationMs < scenes[sceneIndex].durationMs;
+            const bounds =
+              canEdit && !selectionDisabled && row.enabled
+                ? getMoveBounds(block)
+                : null;
+
+            const movable = bounds !== null && bounds.minMs < bounds.maxMs;
 
             const description =
               `${element.name} · ${layerLabels[element.type]} · ` +
@@ -412,11 +387,12 @@ export function EditorTimelineLayers({
 
             return (
               <button
-                key={`${sceneId}:${element.id}`}
+                key={`${ownerId}:${element.id}`}
                 type="button"
                 data-timeline-element-id={element.id}
                 data-timeline-element-type={element.type}
-                data-timeline-scene-id={sceneId}
+                data-timeline-scene-id={scope === 'scene' ? ownerId : undefined}
+                data-timeline-track-id={scope === 'track' ? ownerId : undefined}
                 data-start-ms={displayStartMs}
                 data-timeline-dragging={
                   dragging && activeDrag?.started ? 'true' : undefined
@@ -424,17 +400,18 @@ export function EditorTimelineLayers({
                 data-duration-ms={durationMs}
                 aria-label={
                   `Seleccionar en línea de tiempo: ${element.name}, ` +
-                  `Escena ${sceneIndex + 1}`
+                  ownerLabel
                 }
                 aria-pressed={selected}
                 title={
                   description +
                   (element.locked ? ' · Bloqueado' : '') +
-                  (!element.visible ? ' · Oculto' : '')
+                  (!element.visible ? ' · Oculto' : '') +
+                  (!row.enabled ? ' · Pista desactivada' : '')
                 }
-                disabled={selectionDisabled}
-                onClick={() => onSelectLayer(sceneId, element.id)}
-                onPointerDown={(event) => startDrag(event, sceneId, element.id)}
+                disabled={selectionDisabled || !row.enabled}
+                onClick={() => onSelectLayer(ownerId, element.id)}
+                onPointerDown={(event) => startDrag(event, block)}
                 onPointerMove={moveDrag}
                 onPointerUp={finishDrag}
                 onPointerCancel={(event) => cancelDrag(event.pointerId)}
@@ -467,7 +444,9 @@ export function EditorTimelineLayers({
                     event.stopPropagation();
                   }
                 }}
-                className={`absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${layerColors[element.type]} ${
+                className={`absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  layerColors[element.type]
+                } ${
                   selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
                 } ${element.visible ? '' : 'opacity-50'} ${
                   dragging && activeDrag?.started

@@ -318,3 +318,158 @@ export function updateSceneLayerTiming(
     composition: result.data
   };
 }
+
+function getGlobalMoveContext(
+  composition: CompositionDocument,
+  trackId: string,
+  elementId: string
+) {
+  if (composition.mode !== 'TEMPORAL') {
+    return null;
+  }
+
+  const track = composition.tracks.find(
+    (candidate) => candidate.id.toLowerCase() === trackId.toLowerCase()
+  );
+
+  if (!track || track.type !== 'OVERLAY' || !track.enabled) {
+    return null;
+  }
+
+  const layer = track.items.find(
+    (item) => item.element.id.toLowerCase() === elementId.toLowerCase()
+  );
+
+  if (!layer || layer.element.locked) {
+    return null;
+  }
+
+  const totalDurationMs = composition.scenes.reduce(
+    (total, scene) => total + scene.durationMs,
+    0
+  );
+
+  return {
+    composition,
+    track,
+    layer,
+    totalDurationMs
+  };
+}
+
+export function getGlobalLayerMoveBounds(
+  composition: CompositionDocument,
+  trackId: string,
+  elementId: string
+): LayerTimingBounds | null {
+  const context = getGlobalMoveContext(composition, trackId, elementId);
+
+  if (!context) {
+    return null;
+  }
+
+  const { track, layer, totalDurationMs } = context;
+
+  const { startMs, durationMs } = layer;
+
+  const endMs = startMs + durationMs;
+
+  let minMs = 0;
+
+  let maxMs = totalDurationMs - durationMs;
+
+  for (const item of track.items) {
+    if (item.element.id === layer.element.id) {
+      continue;
+    }
+
+    const itemEndMs = item.startMs + item.durationMs;
+
+    if (itemEndMs <= startMs) {
+      minMs = Math.max(minMs, itemEndMs);
+    } else if (item.startMs >= endMs) {
+      maxMs = Math.min(maxMs, item.startMs - durationMs);
+    } else {
+      // Existing overlapping items require explicit
+      // track reorganization before horizontal movement.
+      return null;
+    }
+  }
+
+  if (minMs > maxMs) {
+    return null;
+  }
+
+  return {
+    minMs,
+    maxMs,
+    currentMs: startMs
+  };
+}
+
+export function moveGlobalLayer(
+  composition: CompositionDocument,
+  trackId: string,
+  elementId: string,
+  startMs: number
+): LayerTimingUpdateResult {
+  const context = getGlobalMoveContext(composition, trackId, elementId);
+
+  const bounds = getGlobalLayerMoveBounds(composition, trackId, elementId);
+
+  if (!context || !bounds) {
+    return {
+      ok: false,
+      message: 'El elemento no admite desplazamientos temporales.'
+    };
+  }
+
+  if (
+    !Number.isSafeInteger(startMs) ||
+    startMs < bounds.minMs ||
+    startMs > bounds.maxMs
+  ) {
+    return {
+      ok: false,
+      message: 'La posición supera los límites disponibles de la pista.'
+    };
+  }
+
+  if (startMs === context.layer.startMs) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  const result = temporalCompositionDocumentSchema.safeParse({
+    ...context.composition,
+    tracks: context.composition.tracks.map((track) =>
+      track.type === 'OVERLAY' && track.id === context.track.id
+        ? {
+            ...track,
+            items: track.items.map((item) =>
+              item.element.id === context.layer.element.id
+                ? {
+                    ...item,
+                    startMs
+                  }
+                : item
+            )
+          }
+        : track
+    )
+  });
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'La posición no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}
