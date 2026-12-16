@@ -648,3 +648,167 @@ export type TimelineLayerChange =
       destination: GlobalLayerDestination;
       startMs: number;
     };
+
+export type GlobalLayerTrimEdge = 'trim-start' | 'trim-end';
+
+export function getGlobalLayerTrimBounds(
+  composition: CompositionDocument,
+  trackId: string,
+  elementId: string,
+  edge: GlobalLayerTrimEdge
+): LayerTimingBounds | null {
+  const context = getGlobalMoveContext(composition, trackId, elementId);
+
+  const movementBounds = getGlobalLayerMoveBounds(
+    composition,
+    trackId,
+    elementId
+  );
+
+  if (!context || !movementBounds) {
+    return null;
+  }
+
+  const { layer } = context;
+
+  const startMs = layer.startMs;
+  const endMs = startMs + layer.durationMs;
+
+  const minDurationMs = Math.min(MIN_LAYER_EDIT_DURATION_MS, layer.durationMs);
+
+  let sourceStartMs = 0;
+
+  let sourceDurationMs = Number.MAX_SAFE_INTEGER;
+
+  if (layer.element.type === 'VIDEO') {
+    const element = layer.element;
+
+    const resource = context.composition.resources.find((candidate) =>
+      sameId(candidate.id, element.properties.resourceId)
+    );
+
+    if (!resource || resource.mediaType !== 'VIDEO') {
+      return null;
+    }
+
+    sourceStartMs = element.properties.sourceStartMs;
+
+    sourceDurationMs = resource.durationMs ?? Number.MAX_SAFE_INTEGER;
+  }
+
+  if (edge === 'trim-start') {
+    return {
+      minMs: Math.max(
+        movementBounds.minMs,
+        layer.element.type === 'VIDEO' ? startMs - sourceStartMs : 0
+      ),
+      maxMs: endMs - minDurationMs,
+      currentMs: startMs
+    };
+  }
+
+  return {
+    minMs: startMs + minDurationMs,
+    maxMs:
+      startMs +
+      Math.min(
+        movementBounds.maxMs + layer.durationMs - startMs,
+        sourceDurationMs - sourceStartMs
+      ),
+    currentMs: endMs
+  };
+}
+
+export function trimGlobalLayer(
+  composition: CompositionDocument,
+  trackId: string,
+  elementId: string,
+  edge: GlobalLayerTrimEdge,
+  valueMs: number
+): LayerTimingUpdateResult {
+  const context = getGlobalMoveContext(composition, trackId, elementId);
+
+  const bounds = getGlobalLayerTrimBounds(
+    composition,
+    trackId,
+    elementId,
+    edge
+  );
+
+  if (!context || !bounds) {
+    return {
+      ok: false,
+      message: 'El elemento no admite recortes temporales.'
+    };
+  }
+
+  if (
+    !Number.isSafeInteger(valueMs) ||
+    valueMs < bounds.minMs ||
+    valueMs > bounds.maxMs
+  ) {
+    return {
+      ok: false,
+      message: 'El recorte supera los límites disponibles.'
+    };
+  }
+
+  if (valueMs === bounds.currentMs) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  const { layer, track } = context;
+
+  const startMs = edge === 'trim-start' ? valueMs : layer.startMs;
+
+  const endMs =
+    edge === 'trim-end' ? valueMs : layer.startMs + layer.durationMs;
+
+  const durationMs = endMs - startMs;
+
+  const nextLayer: CompositionTemporalLayer = {
+    ...layer,
+    startMs,
+    durationMs,
+    element:
+      layer.element.type === 'VIDEO' && edge === 'trim-start'
+        ? {
+            ...layer.element,
+            properties: {
+              ...layer.element.properties,
+              sourceStartMs:
+                layer.element.properties.sourceStartMs + startMs - layer.startMs
+            }
+          }
+        : layer.element
+  };
+
+  const result = temporalCompositionDocumentSchema.safeParse({
+    ...context.composition,
+    tracks: context.composition.tracks.map((candidate) =>
+      candidate.type === 'OVERLAY' && sameId(candidate.id, track.id)
+        ? {
+            ...candidate,
+            items: candidate.items.map((item) =>
+              sameId(item.element.id, elementId) ? nextLayer : item
+            )
+          }
+        : candidate
+    )
+  });
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'El recorte no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}

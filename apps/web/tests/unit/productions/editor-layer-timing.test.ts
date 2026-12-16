@@ -14,6 +14,8 @@ import {
   getGlobalLayerMoveBounds,
   moveGlobalLayer,
   relocateGlobalLayer,
+  getGlobalLayerTrimBounds,
+  trimGlobalLayer,
   updateSceneLayerTiming,
   type LayerTimingChange,
   type LayerTimingUpdateResult
@@ -821,6 +823,279 @@ describe('Global visual layer movement', () => {
         4500
       )
     ).toEqual(moveGlobalLayer(composition, trackId, elementId, 4500));
+  });
+
+  describe('global visual trimming', () => {
+    it('calculates trim bounds using the complete composition duration', () => {
+      const composition = createGlobalComposition();
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-start')
+      ).toEqual({
+        minMs: 0,
+        maxMs: 2900,
+        currentMs: 1000
+      });
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-end')
+      ).toEqual({
+        minMs: 1100,
+        maxMs: 10000,
+        currentMs: 3000
+      });
+    });
+
+    it('extends a visual element across scene boundaries', () => {
+      const composition = createGlobalComposition();
+
+      const snapshot = structuredClone(composition);
+
+      const next = unwrap(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 8000)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 1000,
+            durationMs: 7000,
+            element: snapshot.tracks[0].items[0].element
+          }
+        ]
+      });
+
+      expect(next.scenes).toEqual(snapshot.scenes);
+      expect(composition).toEqual(snapshot);
+    });
+
+    it('keeps the trailing edge fixed when trimming the leading edge', () => {
+      const next = unwrap(
+        trimGlobalLayer(
+          createGlobalComposition(),
+          trackId,
+          elementId,
+          'trim-start',
+          2000
+        )
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 2000,
+            durationMs: 1000
+          }
+        ]
+      });
+    });
+
+    it('limits trimming using neighboring elements in the same track', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].items.push(
+        {
+          element: {
+            ...structuredClone(element),
+            id: previousElementId
+          },
+          startMs: 0,
+          durationMs: 500
+        },
+        {
+          element: {
+            ...structuredClone(element),
+            id: nextElementId
+          },
+          startMs: 7000,
+          durationMs: 1000
+        }
+      );
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-start')
+          ?.minMs
+      ).toBe(500);
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-end')
+          ?.maxMs
+      ).toBe(7000);
+
+      expect(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 7001).ok
+      ).toBe(false);
+
+      expect(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-start', 499).ok
+      ).toBe(false);
+    });
+
+    it('enforces the minimum editable duration', () => {
+      const composition = createGlobalComposition();
+
+      expect(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 1099).ok
+      ).toBe(false);
+
+      const next = unwrap(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 1100)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [{ durationMs: 100 }]
+      });
+    });
+
+    it('preserves existing intervals shorter than the editing minimum', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].items[0].durationMs = 50;
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-end')
+          ?.minMs
+      ).toBe(1050);
+
+      expect(
+        unwrap(
+          trimGlobalLayer(composition, trackId, elementId, 'trim-end', 1050)
+        )
+      ).toBe(composition);
+    });
+
+    it('calculates video trim bounds from the original source duration', () => {
+      const composition = createGlobalComposition(true);
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-start')
+      ).toEqual({
+        minMs: 500,
+        maxMs: 2900,
+        currentMs: 1000
+      });
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-end')
+      ).toEqual({
+        minMs: 1100,
+        maxMs: 4500,
+        currentMs: 3000
+      });
+    });
+
+    it('advances the video source when trimming the leading edge', () => {
+      const composition = createGlobalComposition(true);
+
+      const next = unwrap(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-start', 1500)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 1500,
+            durationMs: 1500,
+            element: {
+              properties: {
+                sourceStartMs: 1000
+              }
+            }
+          }
+        ]
+      });
+
+      expect(next.resources).toEqual(composition.resources);
+    });
+
+    it('restores trimmed video content without changing the source resource', () => {
+      const composition = createGlobalComposition(true);
+
+      const shortened = unwrap(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-start', 2000)
+      );
+
+      const restored = unwrap(
+        trimGlobalLayer(shortened, trackId, elementId, 'trim-start', 1000)
+      );
+
+      expect(restored).toEqual(composition);
+    });
+
+    it('extends a video trailing edge without changing its source start', () => {
+      const composition = createGlobalComposition(true);
+
+      const next = unwrap(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 4500)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 1000,
+            durationMs: 3500,
+            element: {
+              properties: {
+                sourceStartMs: 500
+              }
+            }
+          }
+        ]
+      });
+
+      expect(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 4501).ok
+      ).toBe(false);
+    });
+
+    it.each([-1, 10001, 1200.5, Number.NaN, Number.POSITIVE_INFINITY])(
+      'rejects invalid trim positions: %s',
+      (valueMs) => {
+        expect(
+          trimGlobalLayer(
+            createGlobalComposition(),
+            trackId,
+            elementId,
+            'trim-end',
+            valueMs
+          ).ok
+        ).toBe(false);
+      }
+    );
+
+    it('preserves composition identity for unchanged trim positions', () => {
+      const composition = createGlobalComposition();
+
+      expect(
+        unwrap(
+          trimGlobalLayer(composition, trackId, elementId, 'trim-end', 3000)
+        )
+      ).toBe(composition);
+    });
+
+    it('protects locked elements from trimming', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].items[0].element.locked = true;
+
+      expect(
+        getGlobalLayerTrimBounds(composition, trackId, elementId, 'trim-end')
+      ).toBeNull();
+
+      expect(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 5000).ok
+      ).toBe(false);
+    });
+
+    it('protects disabled tracks from trimming', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].enabled = false;
+
+      expect(
+        trimGlobalLayer(composition, trackId, elementId, 'trim-end', 5000).ok
+      ).toBe(false);
+    });
   });
 
   it('uses the complete composition duration as its movement boundary', () => {
