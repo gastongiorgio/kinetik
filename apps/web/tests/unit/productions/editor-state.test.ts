@@ -6,6 +6,8 @@ import type {
   TemporalCompositionDocument
 } from '@kinetik/contracts';
 
+import { convertSceneLayersToGlobalTracks } from '@kinetik/contracts';
+
 import { describe, expect, it } from 'vitest';
 
 import { createInitialComposition } from '@/features/productions/create-initial-composition';
@@ -14,6 +16,7 @@ import {
   createEditorState,
   createEditorStateFromDraft,
   editorReducer,
+  findGlobalVisualLayer,
   getActiveContainer,
   getSelectedElement,
   hasUnsavedChanges,
@@ -169,6 +172,254 @@ function changeBackground(
     }
   });
 }
+
+describe('Global visual layer selection', () => {
+  const trackId = '550e8400-e29b-41d4-a716-446655440090';
+
+  const globalElementId = '550e8400-e29b-41d4-a716-446655440091';
+
+  function createGlobalComposition(
+    startMs = 4000,
+    durationMs = 3000
+  ): TemporalCompositionDocument {
+    const composition = createTemporalComposition();
+
+    composition.tracks.push({
+      id: trackId,
+      name: 'Pista visual',
+      enabled: true,
+      type: 'OVERLAY',
+      items: [
+        {
+          element: {
+            ...structuredClone(firstElement),
+            id: globalElementId,
+            name: 'Forma global'
+          },
+          startMs,
+          durationMs
+        }
+      ]
+    });
+
+    return composition;
+  }
+
+  it('locates a visual element in a global track', () => {
+    const composition = createGlobalComposition();
+
+    expect(findGlobalVisualLayer(composition, globalElementId)).toMatchObject({
+      trackId,
+      layer: {
+        element: {
+          id: globalElementId
+        },
+        startMs: 4000,
+        durationMs: 3000
+      }
+    });
+  });
+
+  it('selects a global element without modifying the draft', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    expect(selected.selectedElementId).toBe(globalElementId);
+
+    expect(selected.activeContainerId).toBe(firstContainerId);
+
+    expect(getSelectedElement(selected)?.id).toBe(globalElementId);
+
+    expect(selected.composition).toBe(state.composition);
+
+    expect(hasUnsavedChanges(selected)).toBe(false);
+  });
+
+  it('selects the first intersecting scene when necessary', () => {
+    const state = createEditorState(
+      productionId,
+      createGlobalComposition(6000, 2000),
+      1
+    );
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    expect(selected.activeContainerId).toBe(secondContainerId);
+
+    expect(selected.selectedElementId).toBe(globalElementId);
+
+    expect(hasUnsavedChanges(selected)).toBe(false);
+  });
+
+  it('preserves an active scene intersecting the global element', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const secondScene = editorReducer(state, {
+      type: 'select-container',
+      containerId: secondContainerId
+    });
+
+    const selected = editorReducer(secondScene, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    expect(selected.activeContainerId).toBe(secondContainerId);
+
+    expect(getSelectedElement(selected)?.id).toBe(globalElementId);
+  });
+
+  it('preserves selection after converting local layers to global tracks', () => {
+    const state = createEditorState(
+      productionId,
+      createTemporalComposition(),
+      1
+    );
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: firstElementId
+    });
+
+    if (selected.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const result = convertSceneLayersToGlobalTracks(
+      selected.composition,
+      () => trackId
+    );
+
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+
+    const converted = editorReducer(selected, {
+      type: 'replace-composition',
+      composition: result.composition
+    });
+
+    expect(converted.selectedElementId).toBe(firstElementId);
+
+    expect(getSelectedElement(converted)?.id).toBe(firstElementId);
+
+    expect(
+      findGlobalVisualLayer(converted.composition, firstElementId)?.trackId
+    ).toBe(trackId);
+
+    expect(hasUnsavedChanges(converted)).toBe(true);
+  });
+
+  it('clears the selection when a global element is removed', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    if (selected.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const updated = editorReducer(selected, {
+      type: 'replace-composition',
+      composition: {
+        ...selected.composition,
+        tracks: []
+      }
+    });
+
+    expect(updated.selectedElementId).toBeNull();
+    expect(getSelectedElement(updated)).toBeNull();
+  });
+
+  it('preserves global selection during unrelated changes', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    const changed = changeBackground(selected, '#123456');
+
+    expect(changed.selectedElementId).toBe(globalElementId);
+
+    expect(getSelectedElement(changed)?.id).toBe(globalElementId);
+  });
+
+  it('preserves identity when selecting the same global element again', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    expect(
+      editorReducer(selected, {
+        type: 'select-element',
+        elementId: globalElementId
+      })
+    ).toBe(selected);
+  });
+
+  it('ignores nonexistent global elements', () => {
+    const state = createEditorState(
+      productionId,
+      createTemporalComposition(),
+      1
+    );
+
+    expect(
+      editorReducer(state, {
+        type: 'select-element',
+        elementId: globalElementId
+      })
+    ).toBe(state);
+  });
+
+  it('does not introduce global layer selection into static compositions', () => {
+    const state = createEditorState(productionId, createStaticComposition(), 1);
+
+    expect(findGlobalVisualLayer(state.composition, firstElementId)).toBeNull();
+
+    expect(
+      editorReducer(state, {
+        type: 'select-element',
+        elementId: globalElementId
+      })
+    ).toBe(state);
+  });
+
+  it('clears a global selection explicitly without modifying the draft', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    const cleared = editorReducer(selected, {
+      type: 'select-element',
+      elementId: null
+    });
+
+    expect(cleared.selectedElementId).toBeNull();
+    expect(getSelectedElement(cleared)).toBeNull();
+
+    expect(cleared.composition).toBe(state.composition);
+    expect(hasUnsavedChanges(cleared)).toBe(false);
+  });
+});
 
 describe('Production editor state', () => {
   describe('initialization', () => {

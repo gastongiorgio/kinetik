@@ -9,6 +9,8 @@ import {
   type CompositionPage,
   type CompositionScene,
   type CompositionTemporalElement,
+  type CompositionTemporalLayer,
+  type TemporalCompositionDocument,
   type ProductionDraft,
   type ProductionDraftRevision
 } from '@kinetik/contracts';
@@ -363,6 +365,69 @@ function duplicateLayer<T extends { element: CompositionTemporalElement }>(
   return [...layers.slice(0, index + 1), copy, ...layers.slice(index + 1)];
 }
 
+export interface GlobalVisualLayerLocation {
+  trackId: string;
+  layer: CompositionTemporalLayer;
+}
+
+export function findGlobalVisualLayer(
+  composition: CompositionDocument,
+  elementId: string
+): GlobalVisualLayerLocation | null {
+  if (composition.mode !== 'TEMPORAL') {
+    return null;
+  }
+
+  for (const track of composition.tracks) {
+    if (track.type !== 'OVERLAY') {
+      continue;
+    }
+
+    const layer = track.items.find((item) =>
+      sameId(item.element.id, elementId)
+    );
+
+    if (layer) {
+      return {
+        trackId: track.id,
+        layer
+      };
+    }
+  }
+
+  return null;
+}
+
+function resolveGlobalLayerScene(
+  composition: TemporalCompositionDocument,
+  layer: CompositionTemporalLayer,
+  preferredSceneId: string
+): CompositionScene {
+  let sceneStartMs = 0;
+
+  let firstMatchingScene: CompositionScene | undefined;
+
+  const layerEndMs = layer.startMs + layer.durationMs;
+
+  for (const scene of composition.scenes) {
+    const sceneEndMs = sceneStartMs + scene.durationMs;
+
+    const intersects = layer.startMs < sceneEndMs && layerEndMs > sceneStartMs;
+
+    if (intersects) {
+      firstMatchingScene ??= scene;
+
+      if (sameId(scene.id, preferredSceneId)) {
+        return scene;
+      }
+    }
+
+    sceneStartMs = sceneEndMs;
+  }
+
+  return firstMatchingScene ?? composition.scenes[0];
+}
+
 function reconcileSelection(
   state: EditorState,
   composition: CompositionDocument
@@ -382,6 +447,29 @@ function reconcileSelection(
       : activeContainer.layers.find((layer) =>
           sameId(layer.element.id, selectedElementId)
         )?.element;
+
+  if (
+    !selectedElement &&
+    selectedElementId !== null &&
+    composition.mode === 'TEMPORAL'
+  ) {
+    const globalLayer = findGlobalVisualLayer(composition, selectedElementId);
+
+    if (globalLayer) {
+      const scene = resolveGlobalLayerScene(
+        composition,
+        globalLayer.layer,
+        activeContainer.id
+      );
+
+      return {
+        ...state,
+        composition,
+        activeContainerId: scene.id,
+        selectedElementId: globalLayer.layer.element.id
+      };
+    }
+  }
 
   return {
     ...state,
@@ -454,10 +542,17 @@ export function getSelectedElement(
     return null;
   }
 
+  const localElement = getActiveContainer(state).layers.find((layer) =>
+    sameId(layer.element.id, selectedElementId)
+  )?.element;
+
+  if (localElement) {
+    return localElement;
+  }
+
   return (
-    getActiveContainer(state).layers.find((layer) =>
-      sameId(layer.element.id, selectedElementId)
-    )?.element ?? null
+    findGlobalVisualLayer(state.composition, selectedElementId)?.layer
+      .element ?? null
   );
 }
 
@@ -1130,13 +1225,44 @@ export function editorReducer(
         sameId(layer.element.id, elementId)
       )?.element;
 
-      if (!element || element.id === state.selectedElementId) {
+      if (element) {
+        if (element.id === state.selectedElementId) {
+          return state;
+        }
+
+        return {
+          ...state,
+          selectedElementId: element.id
+        };
+      }
+
+      if (state.composition.mode !== 'TEMPORAL') {
+        return state;
+      }
+
+      const globalLayer = findGlobalVisualLayer(state.composition, elementId);
+
+      if (!globalLayer) {
+        return state;
+      }
+
+      const scene = resolveGlobalLayerScene(
+        state.composition,
+        globalLayer.layer,
+        state.activeContainerId
+      );
+
+      if (
+        scene.id === state.activeContainerId &&
+        globalLayer.layer.element.id === state.selectedElementId
+      ) {
         return state;
       }
 
       return {
         ...state,
-        selectedElementId: element.id
+        activeContainerId: scene.id,
+        selectedElementId: globalLayer.layer.element.id
       };
     }
 
