@@ -5,6 +5,8 @@ import {
   type TemporalCompositionDocument
 } from '@kinetik/contracts';
 
+import { removeEmptyVisualTracks } from './editor-visual-tracks';
+
 export const MIN_LAYER_EDIT_DURATION_MS = 100;
 
 export type LayerTimingOperation = 'move' | 'trim-start' | 'trim-end';
@@ -465,6 +467,171 @@ export function moveGlobalLayer(
     return {
       ok: false,
       message: 'La posición no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}
+
+export type GlobalLayerDestination =
+  | {
+      kind: 'existing';
+      trackId: string;
+    }
+  | {
+      kind: 'new';
+      trackId: string;
+      referenceTrackId: string;
+      placement: 'above' | 'below';
+    };
+
+export function relocateGlobalLayer(
+  composition: CompositionDocument,
+  sourceTrackId: string,
+  elementId: string,
+  destination: GlobalLayerDestination,
+  startMs: number
+): LayerTimingUpdateResult {
+  const context = getGlobalMoveContext(composition, sourceTrackId, elementId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'El elemento no admite desplazamientos temporales.'
+    };
+  }
+
+  const { layer, track, totalDurationMs } = context;
+
+  if (
+    !Number.isSafeInteger(startMs) ||
+    startMs < 0 ||
+    startMs > totalDurationMs - layer.durationMs
+  ) {
+    return {
+      ok: false,
+      message: 'La posición debe permanecer dentro del contenido.'
+    };
+  }
+
+  if (
+    destination.kind === 'existing' &&
+    sameId(destination.trackId, track.id)
+  ) {
+    return moveGlobalLayer(composition, sourceTrackId, elementId, startMs);
+  }
+
+  const nextLayer: CompositionTemporalLayer = {
+    ...layer,
+    startMs
+  };
+
+  const endMs = startMs + layer.durationMs;
+
+  const currentTracks = context.composition.tracks;
+
+  if (destination.kind === 'existing') {
+    const target = currentTracks.find((candidate) =>
+      sameId(candidate.id, destination.trackId)
+    );
+
+    if (!target || target.type !== 'OVERLAY' || !target.enabled) {
+      return {
+        ok: false,
+        message: 'La pista de destino no está disponible.'
+      };
+    }
+
+    const overlaps = target.items.some(
+      (item) => item.startMs < endMs && item.startMs + item.durationMs > startMs
+    );
+
+    if (overlaps) {
+      return {
+        ok: false,
+        message: 'El intervalo está ocupado en la pista de destino.'
+      };
+    }
+  }
+
+  const tracks = currentTracks.map((candidate) => {
+    if (candidate.type !== 'OVERLAY') {
+      return candidate;
+    }
+
+    if (sameId(candidate.id, track.id)) {
+      return {
+        ...candidate,
+        items: candidate.items.filter(
+          (item) => !sameId(item.element.id, elementId)
+        )
+      };
+    }
+
+    if (
+      destination.kind === 'existing' &&
+      sameId(candidate.id, destination.trackId)
+    ) {
+      return {
+        ...candidate,
+        items: [...candidate.items, nextLayer]
+      };
+    }
+
+    return candidate;
+  });
+
+  if (destination.kind === 'new') {
+    if (
+      currentTracks.some((candidate) =>
+        sameId(candidate.id, destination.trackId)
+      )
+    ) {
+      return {
+        ok: false,
+        message: 'El identificador de la nueva pista ya existe.'
+      };
+    }
+
+    const referenceIndex = tracks.findIndex(
+      (candidate) =>
+        candidate.type === 'OVERLAY' &&
+        sameId(candidate.id, destination.referenceTrackId)
+    );
+
+    if (referenceIndex === -1) {
+      return {
+        ok: false,
+        message: 'La pista de referencia no existe.'
+      };
+    }
+
+    const insertionIndex =
+      destination.placement === 'above' ? referenceIndex + 1 : referenceIndex;
+
+    tracks.splice(insertionIndex, 0, {
+      id: destination.trackId,
+      name: 'Pista visual',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [nextLayer]
+    });
+  }
+
+  const result = temporalCompositionDocumentSchema.safeParse(
+    removeEmptyVisualTracks({
+      ...context.composition,
+      tracks
+    })
+  );
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'El traslado no es compatible con la composición.'
     };
   }
 

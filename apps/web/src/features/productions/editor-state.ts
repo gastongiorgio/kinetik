@@ -19,6 +19,7 @@ import {
 import { DEFAULT_SCENE_DURATION_MS } from './create-initial-composition';
 
 import { getTotalDurationMs } from './editor-time';
+import { removeEmptyVisualTracks } from './editor-visual-tracks';
 
 import { getElementDragPosition } from './editor/editor-element-drag';
 
@@ -512,31 +513,6 @@ export function normalizeDraftVisualTracks(
   composition = removeEmptyVisualTracks(composition);
 
   return composition === draft.composition ? draft : { ...draft, composition };
-}
-
-/**
- * Removes unused visual tracks without changing the
- * remaining track identities or stacking order.
- */
-export function removeEmptyVisualTracks(
-  composition: CompositionDocument
-): CompositionDocument {
-  if (composition.mode !== 'TEMPORAL') {
-    return composition;
-  }
-
-  const tracks = composition.tracks.filter(
-    (track) => track.type !== 'OVERLAY' || track.items.length > 0
-  );
-
-  if (tracks.length === composition.tracks.length) {
-    return composition;
-  }
-
-  return {
-    ...composition,
-    tracks
-  };
 }
 
 export function createEditorStateFromDraft(

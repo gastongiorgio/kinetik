@@ -13,6 +13,7 @@ import {
   getSceneLayerTimingBounds,
   getGlobalLayerMoveBounds,
   moveGlobalLayer,
+  relocateGlobalLayer,
   updateSceneLayerTiming,
   type LayerTimingChange,
   type LayerTimingUpdateResult
@@ -576,6 +577,251 @@ describe('Global visual layer movement', () => {
       ]
     };
   }
+
+  const targetTrackId = '550e8400-e29b-41d4-a716-446655440097';
+
+  const createdTrackId = '550e8400-e29b-41d4-a716-446655440098';
+
+  function createRelocationComposition() {
+    const composition = createGlobalComposition();
+
+    composition.tracks.push({
+      id: targetTrackId,
+      name: 'Pista de destino',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(element),
+            id: nextElementId
+          },
+          startMs: 6000,
+          durationMs: 2000
+        }
+      ]
+    });
+
+    return composition;
+  }
+
+  it('moves an element to an existing track and removes its empty origin', () => {
+    const composition = createRelocationComposition();
+
+    const snapshot = structuredClone(composition);
+
+    const next = unwrap(
+      relocateGlobalLayer(
+        composition,
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId: targetTrackId
+        },
+        2000
+      )
+    );
+
+    expect(next.tracks).toHaveLength(1);
+
+    expect(next.tracks[0]).toMatchObject({
+      id: targetTrackId,
+      items: [
+        snapshot.tracks[1].items[0],
+        {
+          ...snapshot.tracks[0].items[0],
+          startMs: 2000
+        }
+      ]
+    });
+
+    expect(next.scenes).toEqual(snapshot.scenes);
+    expect(next.resources).toEqual(snapshot.resources);
+    expect(composition).toEqual(snapshot);
+  });
+
+  it('preserves the source track when it still contains other elements', () => {
+    const composition = createRelocationComposition();
+
+    composition.tracks[0].items.push({
+      element: {
+        ...structuredClone(element),
+        id: previousElementId
+      },
+      startMs: 0,
+      durationMs: 500
+    });
+
+    const next = unwrap(
+      relocateGlobalLayer(
+        composition,
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId: targetTrackId
+        },
+        2000
+      )
+    );
+
+    expect(next.tracks).toHaveLength(2);
+
+    expect(next.tracks[0]).toMatchObject({
+      id: trackId,
+      items: [composition.tracks[0].items[1]]
+    });
+  });
+
+  it('rejects occupied destination intervals without changing the original document', () => {
+    const composition = createRelocationComposition();
+
+    const snapshot = structuredClone(composition);
+
+    expect(
+      relocateGlobalLayer(
+        composition,
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId: targetTrackId
+        },
+        5000
+      ).ok
+    ).toBe(false);
+
+    expect(composition).toEqual(snapshot);
+  });
+
+  it.each(['above', 'below'] as const)(
+    'creates a visual track %s an existing track',
+    (placement) => {
+      const composition = createRelocationComposition();
+
+      const next = unwrap(
+        relocateGlobalLayer(
+          composition,
+          trackId,
+          elementId,
+          {
+            kind: 'new',
+            trackId: createdTrackId,
+            referenceTrackId: targetTrackId,
+            placement
+          },
+          4500
+        )
+      );
+
+      expect(next.tracks.map((candidate) => candidate.id)).toEqual(
+        placement === 'above'
+          ? [targetTrackId, createdTrackId]
+          : [createdTrackId, targetTrackId]
+      );
+
+      expect(
+        next.tracks.find((candidate) => candidate.id === createdTrackId)
+      ).toMatchObject({
+        type: 'OVERLAY',
+        enabled: true,
+        items: [
+          {
+            ...composition.tracks[0].items[0],
+            startMs: 4500
+          }
+        ]
+      });
+    }
+  );
+
+  it('rejects a disabled destination track', () => {
+    const composition = createRelocationComposition();
+
+    composition.tracks[1].enabled = false;
+
+    expect(
+      relocateGlobalLayer(
+        composition,
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId: targetTrackId
+        },
+        2000
+      ).ok
+    ).toBe(false);
+  });
+
+  it('rejects relocation of a locked element', () => {
+    const composition = createRelocationComposition();
+
+    composition.tracks[0].items[0].element.locked = true;
+
+    expect(
+      relocateGlobalLayer(
+        composition,
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId: targetTrackId
+        },
+        2000
+      ).ok
+    ).toBe(false);
+  });
+
+  it('rejects conflicting identifiers for new tracks', () => {
+    expect(
+      relocateGlobalLayer(
+        createRelocationComposition(),
+        trackId,
+        elementId,
+        {
+          kind: 'new',
+          trackId: targetTrackId,
+          referenceTrackId: targetTrackId,
+          placement: 'above'
+        },
+        2000
+      ).ok
+    ).toBe(false);
+  });
+
+  it('rejects positions outside the composition duration', () => {
+    expect(
+      relocateGlobalLayer(
+        createRelocationComposition(),
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId: targetTrackId
+        },
+        8001
+      ).ok
+    ).toBe(false);
+  });
+
+  it('preserves the horizontal movement rules when remaining in the same track', () => {
+    const composition = createRelocationComposition();
+
+    expect(
+      relocateGlobalLayer(
+        composition,
+        trackId,
+        elementId,
+        {
+          kind: 'existing',
+          trackId
+        },
+        4500
+      )
+    ).toEqual(moveGlobalLayer(composition, trackId, elementId, 4500));
+  });
 
   it('uses the complete composition duration as its movement boundary', () => {
     const composition = createGlobalComposition();
