@@ -9,6 +9,7 @@ import { createInitialComposition } from '@/features/productions/create-initial-
 
 import {
   formatSceneDurationSeconds,
+  getSceneDurationBounds,
   parseSceneDurationSeconds,
   updateSceneDuration
 } from '@/features/productions/editor-scene-duration';
@@ -237,26 +238,122 @@ describe('updateSceneDuration', () => {
     ).toBe(false);
   });
 
-  it('protects global tracks against temporal displacement', () => {
+  function createCompositionWithGlobalTrack(
+    startMs = 5000,
+    durationMs = 1000,
+    enabled = true
+  ): TemporalCompositionDocument {
     const composition = createComposition();
 
     composition.tracks = [
       {
         id: id(4),
         name: 'Superposiciones',
-        enabled: true,
+        enabled,
         type: 'OVERLAY',
         items: [
           {
-            element: shape,
-            startMs: 5000,
-            durationMs: 1000
+            element: structuredClone(shape),
+            startMs,
+            durationMs
           }
         ]
       }
     ];
 
-    expect(updateSceneDuration(composition, firstSceneId, 7000).ok).toBe(false);
+    return composition;
+  }
+
+  it.each([7000, 2000, 1000])(
+    'changes an earlier scene to %s milliseconds without moving global tracks',
+    (durationMs) => {
+      const composition = createCompositionWithGlobalTrack();
+
+      const snapshot = structuredClone(composition);
+
+      const result = updateSceneDuration(composition, firstSceneId, durationMs);
+
+      if (!result.ok) {
+        throw new Error(result.message);
+      }
+
+      expect(result.composition.scenes[0].durationMs).toBe(durationMs);
+
+      expect(result.composition.scenes[1]).toEqual(snapshot.scenes[1]);
+
+      expect(result.composition.tracks).toEqual(snapshot.tracks);
+
+      expect(composition).toEqual(snapshot);
+    }
+  );
+
+  it('calculates scene bounds from the remaining composition duration', () => {
+    const composition = createCompositionWithGlobalTrack();
+
+    expect(getSceneDurationBounds(composition, firstSceneId)).toEqual({
+      minDurationMs: 1000,
+      maxDurationMs: Number.MAX_SAFE_INTEGER - 5000
+    });
+
+    expect(updateSceneDuration(composition, firstSceneId, 999)).toEqual({
+      ok: false,
+      message: 'Hay pistas que quedarían fuera del contenido.'
+    });
+
+    expect(updateSceneDuration(composition, firstSceneId, 1000).ok).toBe(true);
+  });
+
+  it('protects disabled global tracks when calculating duration bounds', () => {
+    const composition = createCompositionWithGlobalTrack(3000, 4000, false);
+
+    expect(
+      getSceneDurationBounds(composition, firstSceneId)?.minDurationMs
+    ).toBe(2000);
+
+    expect(updateSceneDuration(composition, firstSceneId, 1999).ok).toBe(false);
+
+    const result = updateSceneDuration(composition, firstSceneId, 2000);
+
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+
+    expect(result.composition.tracks).toEqual(composition.tracks);
+  });
+
+  it('preserves local layer bounds when they exceed the global duration requirement', () => {
+    const composition = createCompositionWithGlobalTrack(3000, 4000);
+
+    composition.scenes[0].layers = [
+      {
+        element: {
+          ...structuredClone(shape),
+          id: id(5)
+        },
+        startMs: 1000,
+        durationMs: 3000
+      }
+    ];
+
+    expect(
+      getSceneDurationBounds(composition, firstSceneId)?.minDurationMs
+    ).toBe(4000);
+
+    expect(updateSceneDuration(composition, firstSceneId, 3999).ok).toBe(false);
+
+    expect(updateSceneDuration(composition, firstSceneId, 4000).ok).toBe(true);
+  });
+
+  it('retains the minimum scene duration when global tracks fit within the remaining time', () => {
+    const composition = createCompositionWithGlobalTrack(0, 1000);
+
+    expect(
+      getSceneDurationBounds(composition, firstSceneId)?.minDurationMs
+    ).toBe(100);
+
+    expect(updateSceneDuration(composition, firstSceneId, 99).ok).toBe(false);
+
+    expect(updateSceneDuration(composition, firstSceneId, 100).ok).toBe(true);
   });
 
   it('allows extending the last scene without changing global tracks', () => {

@@ -6510,6 +6510,57 @@ describe('EditorWorkspace', () => {
     };
   }
 
+  it('resizes an earlier scene without moving global timeline blocks', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const scene = screen
+      .getByRole('button', { name: 'Escena 1' })
+      .closest('[data-scene-id]');
+
+    const handle = screen.getByRole('button', {
+      name: 'Ajustar duración de Escena 1'
+    });
+
+    const block = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    expect(scene).toHaveStyle({ width: '200px' });
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '160px'
+    });
+
+    elementPointer(handle, 'pointerdown', 200, 100);
+
+    // Request a duration shorter than the permitted limit.
+    elementPointer(handle, 'pointermove', 40, 100);
+
+    // The global element ends at 7000 ms. The second scene
+    // contributes 5000 ms, so the first scene requires 2000 ms.
+    expect(scene).toHaveStyle({ width: '80px' });
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '160px'
+    });
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(handle, 'pointerup', 40, 100);
+
+    expect(scene).toHaveStyle({ width: '80px' });
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('represents a global visual layer with its absolute temporal interval', () => {
     renderWorkspace(createGlobalWorkspaceComposition());
 

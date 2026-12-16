@@ -4,7 +4,7 @@ import {
   type TemporalCompositionDocument
 } from '@kinetik/contracts';
 
-import { getSceneTimeRanges, getTotalDurationMs } from './editor-time';
+import { getTotalDurationMs } from './editor-time';
 
 export const MIN_SCENE_EDIT_DURATION_MS = 100;
 
@@ -69,10 +69,6 @@ export function getSceneDurationBounds(
     return null;
   }
 
-  const ranges = getSceneTimeRanges(composition.scenes);
-
-  const range = ranges[index];
-
   const totalDurationMs = getTotalDurationMs(composition.scenes);
 
   const otherScenesDurationMs = totalDurationMs - scene.durationMs;
@@ -94,23 +90,10 @@ export function getSceneDurationBounds(
     }
   }
 
-  const isLastScene = index === composition.scenes.length - 1;
-
-  if (!isLastScene && latestTrackEndMs > range.endMs) {
-    return {
-      minDurationMs: scene.durationMs,
-      maxDurationMs: scene.durationMs
-    };
-  }
-
   minDurationMs = Math.max(
     minDurationMs,
     latestTrackEndMs - otherScenesDurationMs
   );
-
-  if (!isLastScene) {
-    minDurationMs = Math.max(minDurationMs, latestTrackEndMs - range.startMs);
-  }
 
   return {
     minDurationMs,
@@ -212,25 +195,6 @@ export function updateSceneDuration(
     return {
       ok: false,
       message: 'Hay pistas que quedarían fuera del contenido.'
-    };
-  }
-
-  const range = getSceneTimeRanges(composition.scenes)[index];
-
-  const affectedStartMs =
-    range.startMs + Math.min(scene.durationMs, durationMs);
-
-  if (
-    index < composition.scenes.length - 1 &&
-    composition.tracks.some((track) =>
-      track.items.some(
-        (item) => item.startMs + item.durationMs > affectedStartMs
-      )
-    )
-  ) {
-    return {
-      ok: false,
-      message: 'El cambio afectaría la posición de pistas existentes.'
     };
   }
 
