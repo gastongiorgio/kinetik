@@ -112,7 +112,7 @@ const audioIcons = {
 const audioColors: Record<CompositionAudioPurpose, string> = {
   NARRATION:
     'bg-violet-100 text-violet-950 dark:bg-violet-900 dark:text-violet-100',
-  MUSIC: 'bg-amber-100 text-amber-950 dark:bg-amber-900 dark:text-amber-100',
+  MUSIC: 'bg-green-100 text-green-950 dark:bg-[#166534] dark:text-[#DCFCE7]',
   SOUND_EFFECT: 'bg-rose-100 text-rose-950 dark:bg-rose-900 dark:text-rose-100'
 };
 

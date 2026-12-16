@@ -31,7 +31,7 @@ export const contextualMenuAudioClasses: Record<
 > = {
   NARRATION: `${interactionClasses} bg-violet-200/90 text-violet-950 opacity-80 hover:bg-violet-200 dark:bg-violet-800/90 dark:text-violet-100 dark:hover:bg-violet-700`,
 
-  MUSIC: `${interactionClasses} bg-amber-200/90 text-amber-950 opacity-80 hover:bg-amber-200 dark:bg-amber-800/90 dark:text-amber-100 dark:hover:bg-amber-700`,
+  MUSIC: `${interactionClasses} bg-green-200/90 text-green-950 opacity-80 hover:bg-green-200 dark:bg-green-700/90 dark:text-green-100 dark:hover:bg-green-600`,
 
   SOUND_EFFECT: `${interactionClasses} bg-rose-200/90 text-rose-950 opacity-80 hover:bg-rose-200 dark:bg-rose-800/90 dark:text-rose-100 dark:hover:bg-rose-700`
 };
