@@ -7041,6 +7041,274 @@ describe('EditorWorkspace', () => {
     ).toHaveLength(0);
   });
 
+  async function openGlobalTimingMenu() {
+    fireEvent.contextMenu(getGlobalTimelineBlock());
+
+    return screen.findByRole('dialog', {
+      name: 'Tiempo del elemento'
+    });
+  }
+
+  it('edits global timing through the selected element menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    await user.click(getGlobalTimelineBlock());
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Tiempo del elemento: Forma global'
+      })
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Tiempo del elemento'
+    });
+
+    const start = within(dialog).getByRole('textbox', {
+      name: 'Inicio (s)'
+    });
+
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    expect(start).toHaveValue('3');
+    expect(duration).toHaveValue('4');
+
+    await user.clear(start);
+    await user.type(start, '0');
+
+    await user.clear(duration);
+    await user.type(duration, '2,345');
+
+    expect(within(dialog).getByText('Final: 2.345 s')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '0');
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '2345'
+    );
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('opens numeric timing through the contextual mouse action', async () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const dialog = await openGlobalTimingMenu();
+
+    expect(dialog).toBeInTheDocument();
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: 'Inicio (s)'
+      })
+    ).toHaveValue('3');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('rejects invalid numeric timing without closing the menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const dialog = await openGlobalTimingMenu();
+
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(duration);
+    await user.type(duration, '0.05');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '4000'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.clear(duration);
+    await user.type(duration, '0.1');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-duration-ms', '100');
+  });
+
+  it('reports occupied numeric intervals without modifying the draft', async () => {
+    const user = userEvent.setup();
+
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Elemento siguiente'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const dialog = await openGlobalTimingMenu();
+
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
+    });
+
+    await user.clear(duration);
+    await user.type(duration, '6');
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Aplicar'
+      })
+    );
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'El intervalo está ocupado'
+    );
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '4000'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('discards unconfirmed numeric timing when closing with Escape', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const dialog = await openGlobalTimingMenu();
+
+    const start = within(dialog).getByRole('textbox', {
+      name: 'Inicio (s)'
+    });
+
+    await user.clear(start);
+    await user.type(start, '5');
+
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '3000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not expose numeric timing for locked elements', async () => {
+    const user = userEvent.setup();
+
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].element.locked = true;
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    await user.click(block);
+    fireEvent.contextMenu(block);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Tiempo del elemento: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not expose numeric timing in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    const block = getGlobalTimelineBlock();
+
+    await user.click(block);
+    fireEvent.contextMenu(block);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Tiempo del elemento: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Tiempo del elemento'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('moves global elements across scene boundaries', () => {
     renderWorkspace(createGlobalWorkspaceComposition());
 

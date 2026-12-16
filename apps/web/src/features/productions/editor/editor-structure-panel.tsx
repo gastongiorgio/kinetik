@@ -158,7 +158,7 @@ interface EditorStructurePanelProps {
     ownerId: string,
     elementId: string,
     change: TimelineLayerChange
-  ) => void;
+  ) => string | null;
   canChangeSceneDuration: boolean;
   onChangeSceneDuration: (id: string, durationMs: number) => string | null;
 }

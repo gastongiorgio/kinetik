@@ -18,7 +18,7 @@ export type SceneDurationUpdateResult =
       message: string;
     };
 
-export function parseSceneDurationSeconds(value: string): number | null {
+export function parseTimelineSeconds(value: string): number | null {
   const normalized = value.trim().replace(',', '.');
 
   const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(normalized);
@@ -33,7 +33,15 @@ export function parseSceneDurationSeconds(value: string): number | null {
 
   const durationMs = seconds * 1000 + milliseconds;
 
-  return Number.isSafeInteger(durationMs) && durationMs > 0 ? durationMs : null;
+  return Number.isSafeInteger(durationMs) && durationMs >= 0
+    ? durationMs
+    : null;
+}
+
+export function parseSceneDurationSeconds(value: string): number | null {
+  const milliseconds = parseTimelineSeconds(value);
+
+  return milliseconds !== null && milliseconds > 0 ? milliseconds : null;
 }
 
 export function formatSceneDurationSeconds(durationMs: number): string {

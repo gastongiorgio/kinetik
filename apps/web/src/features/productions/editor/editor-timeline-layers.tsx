@@ -7,7 +7,18 @@ import type {
   TemporalCompositionDocument
 } from '@kinetik/contracts';
 
-import { EyeOff, Image, Lock, Square, Type, Video } from 'lucide-react';
+import {
+  Ellipsis,
+  EyeOff,
+  Image,
+  Lock,
+  Square,
+  Type,
+  Video
+} from 'lucide-react';
+import { Popover } from 'radix-ui';
+
+import { EditorTimelineTimingForm } from './editor-timeline-timing-form';
 
 import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
@@ -35,7 +46,7 @@ interface EditorTimelineLayersProps {
     ownerId: string,
     elementId: string,
     change: TimelineLayerChange
-  ) => void;
+  ) => string | null;
   pixelsPerSecond: number;
   activeSceneId: string;
   selectedElementId: string | null;
@@ -191,6 +202,17 @@ export function EditorTimelineLayers({
   onSelectLayer
 }: EditorTimelineLayersProps) {
   const [drag, setDrag] = useState<TimelineDragSession | null>(null);
+
+  const [timingMenuElementId, setTimingMenuElementId] = useState<string | null>(
+    null
+  );
+
+  if (
+    timingMenuElementId !== null &&
+    (timingMenuElementId !== selectedElementId || !canEdit || selectionDisabled)
+  ) {
+    setTimingMenuElementId(null);
+  }
 
   const activeDrag =
     drag &&
@@ -726,140 +748,247 @@ export function EditorTimelineLayers({
               }
             }
 
+            const canOpenTimingMenu =
+              scope === 'track' &&
+              canEdit &&
+              !selectionDisabled &&
+              row.enabled &&
+              !element.locked;
+
             const description =
               `${element.name} · ${layerLabels[element.type]} · ` +
               `${formatSceneDurationSeconds(displayStartMs)}–` +
               `${formatSceneDurationSeconds(endMs)} s`;
 
             return (
-              <button
+              <Popover.Root
                 key={`${ownerId}:${element.id}`}
-                type="button"
-                data-timeline-element-id={element.id}
-                data-timeline-element-type={element.type}
-                data-timeline-scene-id={scope === 'scene' ? ownerId : undefined}
-                data-timeline-track-id={scope === 'track' ? ownerId : undefined}
-                data-start-ms={displayStartMs}
-                data-timeline-drop-valid={
-                  dragging && activeDrag?.started
-                    ? String(activeDrag.valid)
-                    : undefined
+                open={
+                  timingMenuElementId === element.id &&
+                  selected &&
+                  canOpenTimingMenu &&
+                  !activeDrag
                 }
-                data-timeline-dragging={
-                  dragging && activeDrag?.started ? 'true' : undefined
-                }
-                data-duration-ms={displayDurationMs}
-                aria-label={
-                  `Seleccionar en línea de tiempo: ${element.name}, ` +
-                  ownerLabel
-                }
-                aria-pressed={selected}
-                title={
-                  description +
-                  (element.locked ? ' · Bloqueado' : '') +
-                  (!element.visible ? ' · Oculto' : '') +
-                  (!row.enabled ? ' · Pista desactivada' : '')
-                }
-                disabled={selectionDisabled || !row.enabled}
-                onClick={() => onSelectLayer(ownerId, element.id)}
-                onPointerDown={(event) => startDrag(event, block)}
-                onPointerMove={moveDrag}
-                onPointerUp={finishDrag}
-                onPointerCancel={(event) => cancelDrag(event.pointerId)}
-                onLostPointerCapture={(event) => cancelDrag(event.pointerId)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && dragging) {
-                    event.preventDefault();
-                    event.stopPropagation();
-
-                    const pointerId = activeDrag?.pointerId;
-
-                    cancelDrag();
-
-                    if (
-                      pointerId !== undefined &&
-                      event.currentTarget.hasPointerCapture?.(pointerId)
-                    ) {
-                      event.currentTarget.releasePointerCapture(pointerId);
-                    }
-
-                    return;
-                  }
-
-                  if (
-                    event.key === 'ArrowLeft' ||
-                    event.key === 'ArrowRight' ||
-                    event.key === 'ArrowUp' ||
-                    event.key === 'ArrowDown'
-                  ) {
-                    event.stopPropagation();
-                  }
-                }}
-                className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  layerColors[element.type]
-                } ${
-                  selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
-                } ${element.visible ? '' : 'opacity-50'} ${
-                  dragging && activeDrag?.started
-                    ? activeDrag.valid
-                      ? 'z-10 cursor-grabbing'
-                      : 'z-10 cursor-not-allowed ring-2 ring-destructive'
-                    : movable
-                      ? 'cursor-grab'
-                      : 'cursor-pointer'
-                }`}
-                style={{
-                  left: toPixels(displayStartMs),
-                  cursor:
-                    dragging &&
-                    activeDrag?.started &&
-                    activeDrag.operation !== 'move'
-                      ? 'ew-resize'
-                      : undefined,
-                  transform:
-                    dragging && activeDrag?.started
-                      ? `translateY(${activeDrag.previewOffsetY}px)`
-                      : undefined,
-                  width: toPixels(displayDurationMs),
-                  paddingInline:
-                    toPixels(displayDurationMs) < 12 ? 0 : undefined
+                onOpenChange={(open) => {
+                  setTimingMenuElementId((current) =>
+                    open ? element.id : current === element.id ? null : current
+                  );
                 }}
               >
-                {trimEdges.map((edge) => (
-                  <span
-                    key={edge}
-                    aria-hidden="true"
-                    data-timeline-trim-edge={edge}
-                    title={
-                      edge === 'trim-start' ? 'Ajustar inicio' : 'Ajustar final'
+                <Popover.Anchor asChild>
+                  <button
+                    type="button"
+                    data-timeline-element-id={element.id}
+                    data-timeline-element-type={element.type}
+                    data-timeline-scene-id={
+                      scope === 'scene' ? ownerId : undefined
                     }
-                    className={`absolute inset-y-0 z-20 cursor-ew-resize border-x border-current/30 bg-background/40 transition-opacity ${
-                      edge === 'trim-start'
-                        ? 'left-0 rounded-l-sm'
-                        : 'right-0 rounded-r-sm'
+                    data-timeline-track-id={
+                      scope === 'track' ? ownerId : undefined
+                    }
+                    data-start-ms={displayStartMs}
+                    data-timeline-drop-valid={
+                      dragging && activeDrag?.started
+                        ? String(activeDrag.valid)
+                        : undefined
+                    }
+                    data-timeline-dragging={
+                      dragging && activeDrag?.started ? 'true' : undefined
+                    }
+                    data-duration-ms={displayDurationMs}
+                    aria-label={
+                      `Seleccionar en línea de tiempo: ${element.name}, ` +
+                      ownerLabel
+                    }
+                    aria-pressed={selected}
+                    title={
+                      description +
+                      (element.locked ? ' · Bloqueado' : '') +
+                      (!element.visible ? ' · Oculto' : '') +
+                      (!row.enabled ? ' · Pista desactivada' : '')
+                    }
+                    disabled={selectionDisabled || !row.enabled}
+                    onClick={() => onSelectLayer(ownerId, element.id)}
+                    onPointerDown={(event) => startDrag(event, block)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={finishDrag}
+                    onPointerCancel={(event) => cancelDrag(event.pointerId)}
+                    onLostPointerCapture={(event) =>
+                      cancelDrag(event.pointerId)
+                    }
+                    onContextMenu={(event) => {
+                      if (!canOpenTimingMenu || activeDrag) {
+                        return;
+                      }
+
+                      event.preventDefault();
+                      event.stopPropagation();
+
+                      onSelectLayer(ownerId, element.id);
+                      setTimingMenuElementId(element.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        canOpenTimingMenu &&
+                        !activeDrag &&
+                        (event.key === 'ContextMenu' ||
+                          (event.shiftKey && event.key === 'F10'))
+                      ) {
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        onSelectLayer(ownerId, element.id);
+                        setTimingMenuElementId(element.id);
+                        return;
+                      }
+
+                      if (event.key === 'Escape' && dragging) {
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        const pointerId = activeDrag?.pointerId;
+
+                        cancelDrag();
+
+                        if (
+                          pointerId !== undefined &&
+                          event.currentTarget.hasPointerCapture?.(pointerId)
+                        ) {
+                          event.currentTarget.releasePointerCapture(pointerId);
+                        }
+
+                        return;
+                      }
+
+                      if (
+                        event.key === 'ArrowLeft' ||
+                        event.key === 'ArrowRight' ||
+                        event.key === 'ArrowUp' ||
+                        event.key === 'ArrowDown'
+                      ) {
+                        event.stopPropagation();
+                      }
+                    }}
+                    className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      layerColors[element.type]
                     } ${
-                      selected
-                        ? 'opacity-100'
-                        : 'opacity-0 group-hover/clip:opacity-100 group-focus-visible/clip:opacity-100'
+                      selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
+                    } ${element.visible ? '' : 'opacity-50'} ${
+                      dragging && activeDrag?.started
+                        ? activeDrag.valid
+                          ? 'z-10 cursor-grabbing'
+                          : 'z-10 cursor-not-allowed ring-2 ring-destructive'
+                        : movable
+                          ? 'cursor-grab'
+                          : 'cursor-pointer'
                     }`}
                     style={{
-                      width: Math.min(7, toPixels(displayDurationMs) / 3)
+                      left: toPixels(displayStartMs),
+                      cursor:
+                        dragging &&
+                        activeDrag?.started &&
+                        activeDrag.operation !== 'move'
+                          ? 'ew-resize'
+                          : undefined,
+                      transform:
+                        dragging && activeDrag?.started
+                          ? `translateY(${activeDrag.previewOffsetY}px)`
+                          : undefined,
+                      width: toPixels(displayDurationMs),
+                      paddingInline:
+                        toPixels(displayDurationMs) < 12 ? 0 : undefined
                     }}
-                  />
-                ))}
+                  >
+                    {trimEdges.map((edge) => (
+                      <span
+                        key={edge}
+                        aria-hidden="true"
+                        data-timeline-trim-edge={edge}
+                        title={
+                          edge === 'trim-start'
+                            ? 'Ajustar inicio'
+                            : 'Ajustar final'
+                        }
+                        className={`absolute inset-y-0 z-20 cursor-ew-resize border-x border-current/30 bg-background/40 transition-opacity ${
+                          edge === 'trim-start'
+                            ? 'left-0 rounded-l-sm'
+                            : 'right-0 rounded-r-sm'
+                        } ${
+                          selected
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/clip:opacity-100 group-focus-visible/clip:opacity-100'
+                        }`}
+                        style={{
+                          width: Math.min(7, toPixels(displayDurationMs) / 3)
+                        }}
+                      />
+                    ))}
 
-                <Icon aria-hidden="true" className="size-3 shrink-0" />
+                    <Icon aria-hidden="true" className="size-3 shrink-0" />
 
-                <span className="min-w-0 flex-1 truncate">{element.name}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {element.name}
+                    </span>
 
-                {!element.visible && (
-                  <EyeOff aria-hidden="true" className="size-3 shrink-0" />
+                    {!element.visible && (
+                      <EyeOff aria-hidden="true" className="size-3 shrink-0" />
+                    )}
+
+                    {element.locked && (
+                      <Lock aria-hidden="true" className="size-3 shrink-0" />
+                    )}
+                  </button>
+                </Popover.Anchor>
+
+                {selected && canOpenTimingMenu && !activeDrag && (
+                  <Popover.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`Tiempo del elemento: ${element.name}`}
+                      title="Editar tiempo"
+                      className="absolute z-30 flex size-5 items-center justify-center rounded bg-background/90 text-foreground shadow-sm hover:bg-background focus-visible:ring-1 focus-visible:ring-ring"
+                      style={{
+                        top: toPixels(displayDurationMs) < 44 ? -22 : 4,
+                        left:
+                          toPixels(displayStartMs) +
+                          Math.max(0, toPixels(displayDurationMs) - 28)
+                      }}
+                    >
+                      <Ellipsis aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </Popover.Trigger>
                 )}
 
-                {element.locked && (
-                  <Lock aria-hidden="true" className="size-3 shrink-0" />
-                )}
-              </button>
+                <Popover.Portal>
+                  <Popover.Content
+                    aria-label="Tiempo del elemento"
+                    side="top"
+                    align="start"
+                    sideOffset={6}
+                    collisionPadding={8}
+                    className="z-50 w-56 max-w-[calc(100vw-24px)] rounded-lg border bg-card text-card-foreground shadow-lg outline-none"
+                  >
+                    <EditorTimelineTimingForm
+                      key={`${element.id}:${layer.startMs}:${layer.durationMs}`}
+                      startMs={layer.startMs}
+                      durationMs={layer.durationMs}
+                      onApply={(startMs, durationMs) => {
+                        const error = onChangeLayerTiming(ownerId, element.id, {
+                          kind: 'set-interval',
+                          startMs,
+                          durationMs
+                        });
+
+                        if (error === null) {
+                          setTimingMenuElementId(null);
+                        }
+
+                        return error;
+                      }}
+                    />
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
             );
           })}
         </div>

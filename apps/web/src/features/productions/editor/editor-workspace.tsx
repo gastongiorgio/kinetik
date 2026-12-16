@@ -94,6 +94,7 @@ import {
   moveGlobalLayer,
   relocateGlobalLayer,
   trimGlobalLayer,
+  setGlobalLayerInterval,
   updateSceneLayerTiming,
   type TimelineLayerChange
 } from '../editor-layer-timing';
@@ -1014,58 +1015,58 @@ export function EditorWorkspace({
     ownerId: string,
     elementId: string,
     change: TimelineLayerChange
-  ) {
+  ): string | null {
     if (!canModifyComposition || activeGeometryPreview) {
-      return;
-    }
-
-    if (change.kind === 'relocate') {
-      const result = relocateGlobalLayer(
-        composition,
-        ownerId,
-        elementId,
-        change.destination,
-        change.startMs
-      );
-
-      if (result.ok && result.composition !== composition) {
-        dispatch({
-          type: 'replace-composition',
-          composition: result.composition
-        });
-      }
-
-      return;
+      return 'La edición temporal no está disponible.';
     }
 
     const globalLayer = findGlobalVisualLayer(composition, elementId);
 
-    if (
-      globalLayer &&
-      (globalLayer.trackId !== ownerId || change.kind === 'set-interval')
-    ) {
-      return;
+    if (globalLayer && globalLayer.trackId !== ownerId) {
+      return 'La pista del elemento no está disponible.';
     }
 
     const result =
-      globalLayer && change.kind !== 'set-interval'
-        ? change.kind === 'move'
-          ? moveGlobalLayer(composition, ownerId, elementId, change.valueMs)
-          : trimGlobalLayer(
-              composition,
-              ownerId,
-              elementId,
-              change.kind,
-              change.valueMs
-            )
-        : updateSceneLayerTiming(composition, ownerId, elementId, change);
+      change.kind === 'relocate'
+        ? relocateGlobalLayer(
+            composition,
+            ownerId,
+            elementId,
+            change.destination,
+            change.startMs
+          )
+        : globalLayer
+          ? change.kind === 'set-interval'
+            ? setGlobalLayerInterval(
+                composition,
+                ownerId,
+                elementId,
+                change.startMs,
+                change.durationMs
+              )
+            : change.kind === 'move'
+              ? moveGlobalLayer(composition, ownerId, elementId, change.valueMs)
+              : trimGlobalLayer(
+                  composition,
+                  ownerId,
+                  elementId,
+                  change.kind,
+                  change.valueMs
+                )
+          : updateSceneLayerTiming(composition, ownerId, elementId, change);
 
-    if (result.ok && result.composition !== composition) {
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (result.composition !== composition) {
       dispatch({
         type: 'replace-composition',
         composition: result.composition
       });
     }
+
+    return null;
   }
 
   function selectTimelineLayer(ownerId: string, elementId: string) {
