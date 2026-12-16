@@ -21,19 +21,12 @@ function sameId(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
 }
 
-export function canInsertMediaAsset(
+export function canAccessMediaAsset(
   asset: MediaAsset,
-  mode: CompositionDocument['mode'],
   projectId: string,
   productionId: string
 ): boolean {
   if (asset.file.availability !== 'AVAILABLE') {
-    return false;
-  }
-
-  const mediaType = asset.file.metadata.mediaType;
-
-  if (mediaType === 'AUDIO' || (mediaType === 'VIDEO' && mode === 'STATIC')) {
     return false;
   }
 
@@ -48,6 +41,21 @@ export function canInsertMediaAsset(
   }
 
   return scope.type === 'PROJECT' || sameId(scope.productionId, productionId);
+}
+
+export function canInsertMediaAsset(
+  asset: MediaAsset,
+  mode: CompositionDocument['mode'],
+  projectId: string,
+  productionId: string
+): boolean {
+  const mediaType = asset.file.metadata.mediaType;
+
+  if (mediaType === 'AUDIO' || (mediaType === 'VIDEO' && mode === 'STATIC')) {
+    return false;
+  }
+
+  return canAccessMediaAsset(asset, projectId, productionId);
 }
 
 function getElementName(
