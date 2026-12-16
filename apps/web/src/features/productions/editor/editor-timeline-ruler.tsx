@@ -120,7 +120,7 @@ export function EditorTimelineRuler({
       ref={rulerRef}
       role="group"
       aria-label="Regla temporal"
-      className="relative mx-0.5 h-6 shrink-0 overflow-hidden border-b border-border/60 select-none"
+      className="sticky top-0 z-40 mx-0.5 h-6 shrink-0 overflow-hidden border-b border-border/60 bg-card select-none desktop:bg-background"
       style={{ width }}
     >
       {ticks.map((tick) => (

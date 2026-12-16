@@ -1128,6 +1128,137 @@ describe('EditorWorkspace', () => {
     return composition;
   }
 
+  it('places visual layers above the main scene row with a sticky ruler', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const viewport = screen.getByRole('group', {
+      name: 'Lista de escenas'
+    });
+
+    const ruler = screen.getByRole('group', {
+      name: 'Regla temporal'
+    });
+
+    const layers = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const mainRow = viewport.querySelector('[data-timeline-main-row]');
+
+    if (!mainRow) {
+      throw new Error('Expected main timeline row.');
+    }
+
+    expect(ruler.parentElement).toBe(viewport);
+    expect(layers.parentElement).toBe(viewport);
+    expect(mainRow.parentElement).toBe(viewport);
+
+    expect(ruler).toHaveClass('sticky', 'top-0');
+    expect(viewport).toHaveClass('overflow-auto');
+
+    expect(
+      ruler.compareDocumentPosition(layers) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      layers.compareDocumentPosition(mainRow) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(
+      within(mainRow as HTMLElement).getByRole('button', {
+        name: 'Escena 1'
+      })
+    ).toBeInTheDocument();
+
+    expect(viewport).not.toContainElement(
+      screen.getByRole('group', {
+        name: 'Controles temporales'
+      })
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps timeline rows extended beyond the composition interval', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layers = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const row = layers.querySelector('[data-timeline-row="0"]');
+
+    expect(row).toHaveClass('h-7');
+    expect(layers).toHaveStyle({ minWidth: '448px' });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cambiar zoom a línea de tiempo'
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole('slider', {
+        name: 'Zoom temporal'
+      }),
+      {
+        target: { value: '200' }
+      }
+    );
+
+    expect(layers).toHaveStyle({ minWidth: '848px' });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('supports mixed element types in the same visual timeline row', async () => {
+    const user = userEvent.setup();
+
+    const composition = createLayerTimelineComposition();
+
+    const text = createComposition().pages[0].layers.find(
+      (layer) => layer.element.type === 'TEXT'
+    )?.element;
+
+    if (!text || text.type !== 'TEXT') {
+      throw new Error('Expected a text fixture.');
+    }
+
+    composition.scenes[1].layers[0].element = {
+      ...structuredClone(text),
+      name: 'Texto temporal'
+    };
+
+    renderWorkspace(composition);
+
+    const shapeBlock = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    const textBlock = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Texto temporal, Escena 2'
+    });
+
+    expect(shapeBlock.parentElement).toBe(textBlock.parentElement);
+
+    expect(shapeBlock).toHaveAttribute('data-timeline-element-type', 'SHAPE');
+
+    expect(textBlock).toHaveAttribute('data-timeline-element-type', 'TEXT');
+
+    expect(shapeBlock).toHaveClass('bg-slate-200');
+    expect(textBlock).toHaveClass('bg-cyan-100');
+
+    await user.click(textBlock);
+
+    expect(textBlock).toHaveAttribute('aria-pressed', 'true');
+
+    expect(textBlock).toHaveClass('bg-cyan-100', 'ring-primary', 'ring-2');
+
+    expect(shapeBlock).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('represents scene layers using their absolute composition intervals', () => {
     renderWorkspace(createLayerTimelineComposition());
 

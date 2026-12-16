@@ -285,6 +285,17 @@ export function EditorStructurePanel({
       ? activeResize.durationMs - activeResize.originalDurationMs
       : 0);
 
+  const hasCompactScene =
+    composition.mode === 'TEMPORAL' &&
+    composition.scenes.some((scene) => {
+      const durationMs =
+        activeResize?.sceneId === scene.id
+          ? activeResize.durationMs
+          : scene.durationMs;
+
+      return (durationMs / 1000) * pixelsPerSecond < 40;
+    });
+
   function clearSceneResize(pointerId?: number) {
     const session = sceneResizeSession.current;
 
@@ -415,7 +426,9 @@ export function EditorStructurePanel({
       ) {
         list.scrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
       } else {
-        const selected = list.querySelector('button[aria-pressed="true"]');
+        const selected = list.querySelector(
+          'button[data-container-selector][aria-pressed="true"]'
+        );
 
         if (selected) {
           const listBounds = list.getBoundingClientRect();
@@ -482,9 +495,26 @@ export function EditorStructurePanel({
               pixelsPerSecond={pixelsPerSecond}
             />
           )}
+
+          {composition.mode === 'TEMPORAL' && (
+            <EditorTimelineLayers
+              scenes={composition.scenes}
+              pixelsPerSecond={pixelsPerSecond}
+              activeSceneId={state.activeContainerId}
+              selectedElementId={state.selectedElementId}
+              sceneDurationPreview={activeResize}
+              selectionDisabled={activeResize !== null}
+              onSelectLayer={onSelectLayer}
+            />
+          )}
           <div
-            className={`flex w-max min-w-full items-center px-0.5 pt-0.5 pb-2 ${
-              isStatic ? 'gap-2' : 'gap-0'
+            data-timeline-main-row={isStatic ? undefined : ''}
+            className={`flex w-max min-w-full items-center px-0.5 pb-2 ${
+              isStatic
+                ? 'gap-2 pt-0.5'
+                : hasCompactScene
+                  ? 'gap-0 pt-6'
+                  : 'gap-0 pt-0.5'
             }`}
           >
             {containers.map((container, index) => {
@@ -583,6 +613,7 @@ export function EditorStructurePanel({
                   <button
                     type="button"
                     aria-label={positionLabel}
+                    data-container-selector=""
                     aria-pressed={selected}
                     title={positionLabel}
                     onClick={() => onSelectContainer(container.id)}
@@ -833,7 +864,7 @@ export function EditorStructurePanel({
 
                           containerListRef.current
                             ?.querySelector<HTMLButtonElement>(
-                              'button[aria-pressed="true"]'
+                              'button[data-container-selector][aria-pressed="true"]'
                             )
                             ?.focus({
                               preventScroll: true
@@ -959,18 +990,6 @@ export function EditorStructurePanel({
               <Plus aria-hidden="true" className="size-4" />
             </Button>
           </div>
-
-          {composition.mode === 'TEMPORAL' && (
-            <EditorTimelineLayers
-              scenes={composition.scenes}
-              pixelsPerSecond={pixelsPerSecond}
-              activeSceneId={state.activeContainerId}
-              selectedElementId={state.selectedElementId}
-              sceneDurationPreview={activeResize}
-              selectionDisabled={activeResize !== null}
-              onSelectLayer={onSelectLayer}
-            />
-          )}
         </div>
 
         <div

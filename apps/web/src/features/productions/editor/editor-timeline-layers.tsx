@@ -44,6 +44,13 @@ const layerLabels: Record<CompositionTemporalElementType, string> = {
   SHAPE: 'Forma'
 };
 
+const layerColors: Record<CompositionTemporalElementType, string> = {
+  TEXT: 'bg-cyan-100 text-cyan-950 dark:bg-cyan-900 dark:text-cyan-100',
+  IMAGE: 'bg-teal-100 text-teal-950 dark:bg-teal-900 dark:text-teal-100',
+  VIDEO: 'bg-blue-100 text-blue-950 dark:bg-blue-900 dark:text-blue-100',
+  SHAPE: 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100'
+};
+
 function buildTimelineRows(
   scenes: readonly CompositionScene[],
   preview: SceneDurationPreview | null
@@ -105,13 +112,13 @@ export function EditorTimelineLayers({
       role="group"
       aria-label="Elementos de la línea de tiempo"
       className="space-y-0.5 px-0.5 pb-1"
+      style={{ minWidth: toPixels(totalDurationMs) + 48 }}
     >
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
           data-timeline-row={rowIndex}
-          className="relative h-6 shrink-0 rounded-sm bg-muted/20"
-          style={{ width: toPixels(totalDurationMs) }}
+          className="relative h-7 shrink-0 rounded-sm bg-muted/60"
         >
           {row.map(({ sceneId, sceneIndex, layer, startMs }) => {
             const { element, durationMs } = layer;
@@ -133,6 +140,7 @@ export function EditorTimelineLayers({
                 key={`${sceneId}:${element.id}`}
                 type="button"
                 data-timeline-element-id={element.id}
+                data-timeline-element-type={element.type}
                 data-timeline-scene-id={sceneId}
                 data-start-ms={startMs}
                 data-duration-ms={durationMs}
@@ -158,10 +166,8 @@ export function EditorTimelineLayers({
                     event.stopPropagation();
                   }
                 }}
-                className={`absolute inset-y-0 flex min-w-0 items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  selected
-                    ? 'bg-primary/20 text-foreground ring-primary'
-                    : 'bg-muted text-muted-foreground ring-border hover:bg-accent hover:text-foreground'
+                className={`absolute inset-y-0 flex min-w-0 items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${layerColors[element.type]} ${
+                  selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
                 } ${element.visible ? '' : 'opacity-50'}`}
                 style={{
                   left: toPixels(startMs),
