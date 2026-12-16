@@ -14,6 +14,8 @@ import { formatSceneDurationSeconds } from '../editor-scene-duration';
 import {
   clampLayerTimingValue,
   getGlobalLayerMoveBounds,
+  getGlobalLayerTrimBounds,
+  type GlobalLayerTrimEdge,
   relocateGlobalLayer,
   type GlobalLayerDestination,
   getSceneLayerTimingBounds,
@@ -153,6 +155,7 @@ const TRACK_INSERTION_EDGE_PX = 5;
 const TRACK_INSERTION_MARGIN_PX = 18;
 
 interface TimelineDragSession {
+  operation: 'move' | GlobalLayerTrimEdge;
   composition: TemporalCompositionDocument;
   ownerId: string;
   scope: TimelineLayerScope;
@@ -172,7 +175,7 @@ interface TimelineDragSession {
   pixelsPerSecond: number;
   viewport: HTMLElement;
   bounds: LayerTimingBounds;
-  previewStartMs: number;
+  previewValueMs: number;
   started: boolean;
 }
 
@@ -369,6 +372,16 @@ export function EditorTimelineLayers({
       return;
     }
 
+    const trimEdge =
+      event.target instanceof Element
+        ? event.target
+            .closest('[data-timeline-trim-edge]')
+            ?.getAttribute('data-timeline-trim-edge')
+        : null;
+
+    const operation: 'move' | GlobalLayerTrimEdge =
+      trimEdge === 'trim-start' || trimEdge === 'trim-end' ? trimEdge : 'move';
+
     const viewport = event.currentTarget.closest<HTMLElement>(
       '[data-timeline-viewport]'
     );
@@ -381,10 +394,20 @@ export function EditorTimelineLayers({
       return;
     }
 
-    const horizontalBounds = getMoveBounds(block);
+    const horizontalBounds =
+      operation === 'move'
+        ? getMoveBounds(block)
+        : block.scope === 'track'
+          ? getGlobalLayerTrimBounds(
+              composition,
+              block.ownerId,
+              block.layer.element.id,
+              operation
+            )
+          : null;
 
     if (
-      block.scope === 'scene' &&
+      (operation !== 'move' || block.scope === 'scene') &&
       (!horizontalBounds || horizontalBounds.minMs === horizontalBounds.maxMs)
     ) {
       return;
@@ -409,7 +432,7 @@ export function EditorTimelineLayers({
     };
 
     const fullBounds =
-      block.scope === 'track'
+      block.scope === 'track' && operation === 'move'
         ? {
             minMs: 0,
             maxMs: totalDurationMs - block.layer.durationMs,
@@ -425,6 +448,7 @@ export function EditorTimelineLayers({
     onSelectLayer(block.ownerId, block.layer.element.id);
 
     setDrag({
+      operation,
       composition,
       ownerId: block.ownerId,
       scope: block.scope,
@@ -436,14 +460,17 @@ export function EditorTimelineLayers({
       originScrollTop: viewport.scrollTop,
       sourceRow,
       rowCenterOffset: rowRect.top + rowRect.height / 2 - event.clientY,
-      newTrackId: block.scope === 'track' ? crypto.randomUUID() : null,
+      newTrackId:
+        block.scope === 'track' && operation === 'move'
+          ? crypto.randomUUID()
+          : null,
       pixelsPerSecond,
       viewport,
       bounds,
       fullBounds,
       destination: null,
       previewOffsetY: 0,
-      previewStartMs: bounds.currentMs,
+      previewValueMs: bounds.currentMs,
       started: false,
       valid: true
     });
@@ -477,11 +504,24 @@ export function EditorTimelineLayers({
     const started =
       activeDrag.started ||
       Math.abs(deltaX) >= DRAG_THRESHOLD_PX ||
-      (activeDrag.scope === 'track' &&
+      (activeDrag.operation === 'move' &&
+        activeDrag.scope === 'track' &&
         Math.abs(deltaY) >= VERTICAL_DRAG_THRESHOLD_PX);
 
     if (!started) {
       return activeDrag;
+    }
+
+    if (activeDrag.operation !== 'move') {
+      return {
+        ...activeDrag,
+        started,
+        previewValueMs: clampLayerTimingValue(
+          activeDrag.bounds.currentMs +
+            (deltaX / activeDrag.pixelsPerSecond) * 1000,
+          activeDrag.bounds
+        )
+      };
     }
 
     const target = getVerticalTarget(activeDrag, event.clientY);
@@ -491,7 +531,7 @@ export function EditorTimelineLayers({
         ? activeDrag.fullBounds
         : activeDrag.bounds;
 
-    const previewStartMs = clampLayerTimingValue(
+    const previewValueMs = clampLayerTimingValue(
       bounds.currentMs + (deltaX / activeDrag.pixelsPerSecond) * 1000,
       bounds
     );
@@ -504,7 +544,7 @@ export function EditorTimelineLayers({
           activeDrag.ownerId,
           activeDrag.elementId,
           target.destination,
-          previewStartMs
+          previewValueMs
         ).ok);
 
     return {
@@ -512,7 +552,7 @@ export function EditorTimelineLayers({
       started,
       destination: target.destination,
       previewOffsetY: target.offsetY,
-      previewStartMs,
+      previewValueMs,
       valid
     };
   }
@@ -543,19 +583,19 @@ export function EditorTimelineLayers({
       onChangeLayerTiming(next.ownerId, next.elementId, {
         kind: 'relocate',
         destination: next.destination,
-        startMs: next.previewStartMs
+        startMs: next.previewValueMs
       });
 
       return;
     }
 
-    if (next.previewStartMs === next.bounds.currentMs) {
+    if (next.previewValueMs === next.bounds.currentMs) {
       return;
     }
 
     onChangeLayerTiming(next.ownerId, next.elementId, {
-      kind: 'move',
-      valueMs: next.previewStartMs
+      kind: next.operation,
+      valueMs: next.previewValueMs
     });
   }
 
@@ -631,12 +671,24 @@ export function EditorTimelineLayers({
               activeDrag.scope === scope &&
               activeDrag.elementId === element.id;
 
-            const displayStartMs =
+            const previewDeltaMs =
               dragging && activeDrag
-                ? startMs + activeDrag.previewStartMs - layer.startMs
+                ? activeDrag.previewValueMs - activeDrag.bounds.currentMs
+                : 0;
+
+            const displayStartMs =
+              dragging && activeDrag?.operation !== 'trim-end'
+                ? startMs + previewDeltaMs
                 : startMs;
 
-            const endMs = displayStartMs + durationMs;
+            const displayDurationMs =
+              dragging && activeDrag?.operation === 'trim-start'
+                ? durationMs - previewDeltaMs
+                : dragging && activeDrag?.operation === 'trim-end'
+                  ? durationMs + previewDeltaMs
+                  : durationMs;
+
+            const endMs = displayStartMs + displayDurationMs;
 
             const bounds =
               canEdit && !selectionDisabled && row.enabled
@@ -650,6 +702,29 @@ export function EditorTimelineLayers({
                   row.enabled &&
                   !element.locked
                 : bounds !== null && bounds.minMs < bounds.maxMs;
+
+            const trimEdges: GlobalLayerTrimEdge[] = [];
+
+            if (
+              scope === 'track' &&
+              canEdit &&
+              !selectionDisabled &&
+              row.enabled &&
+              !element.locked
+            ) {
+              for (const edge of ['trim-start', 'trim-end'] as const) {
+                const edgeBounds = getGlobalLayerTrimBounds(
+                  composition,
+                  ownerId,
+                  element.id,
+                  edge
+                );
+
+                if (edgeBounds && edgeBounds.minMs < edgeBounds.maxMs) {
+                  trimEdges.push(edge);
+                }
+              }
+            }
 
             const description =
               `${element.name} · ${layerLabels[element.type]} · ` +
@@ -673,7 +748,7 @@ export function EditorTimelineLayers({
                 data-timeline-dragging={
                   dragging && activeDrag?.started ? 'true' : undefined
                 }
-                data-duration-ms={durationMs}
+                data-duration-ms={displayDurationMs}
                 aria-label={
                   `Seleccionar en línea de tiempo: ${element.name}, ` +
                   ownerLabel
@@ -720,7 +795,7 @@ export function EditorTimelineLayers({
                     event.stopPropagation();
                   }
                 }}
-                className={`absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   layerColors[element.type]
                 } ${
                   selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
@@ -735,14 +810,44 @@ export function EditorTimelineLayers({
                 }`}
                 style={{
                   left: toPixels(displayStartMs),
+                  cursor:
+                    dragging &&
+                    activeDrag?.started &&
+                    activeDrag.operation !== 'move'
+                      ? 'ew-resize'
+                      : undefined,
                   transform:
                     dragging && activeDrag?.started
                       ? `translateY(${activeDrag.previewOffsetY}px)`
                       : undefined,
-                  width: toPixels(durationMs),
-                  paddingInline: toPixels(durationMs) < 12 ? 0 : undefined
+                  width: toPixels(displayDurationMs),
+                  paddingInline:
+                    toPixels(displayDurationMs) < 12 ? 0 : undefined
                 }}
               >
+                {trimEdges.map((edge) => (
+                  <span
+                    key={edge}
+                    aria-hidden="true"
+                    data-timeline-trim-edge={edge}
+                    title={
+                      edge === 'trim-start' ? 'Ajustar inicio' : 'Ajustar final'
+                    }
+                    className={`absolute inset-y-0 z-20 cursor-ew-resize border-x border-current/30 bg-background/40 transition-opacity ${
+                      edge === 'trim-start'
+                        ? 'left-0 rounded-l-sm'
+                        : 'right-0 rounded-r-sm'
+                    } ${
+                      selected
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover/clip:opacity-100 group-focus-visible/clip:opacity-100'
+                    }`}
+                    style={{
+                      width: Math.min(7, toPixels(displayDurationMs) / 3)
+                    }}
+                  />
+                ))}
+
                 <Icon aria-hidden="true" className="size-3 shrink-0" />
 
                 <span className="min-w-0 flex-1 truncate">{element.name}</span>

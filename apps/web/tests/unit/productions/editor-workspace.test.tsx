@@ -6823,6 +6823,224 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function getGlobalTrimHandle(edge: 'trim-start' | 'trim-end'): HTMLElement {
+    const handle = getGlobalTimelineBlock().querySelector<HTMLElement>(
+      `[data-timeline-trim-edge="${edge}"]`
+    );
+
+    if (!handle) {
+      throw new Error('Expected global trim handle.');
+    }
+
+    return handle;
+  }
+
+  it('trims the leading edge while preserving the original end', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-start');
+
+    elementPointer(handle, 'pointerdown', 120, 100);
+    elementPointer(block, 'pointermove', 200, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '5000');
+    expect(block).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(block).toHaveStyle({
+      left: '200px',
+      width: '80px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 200, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '5000');
+    expect(block).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('extends the trailing edge across scene boundaries', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 100);
+    elementPointer(block, 'pointermove', 360, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '6000');
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '240px'
+    });
+
+    elementPointer(block, 'pointerup', 360, 100);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '6000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('limits visual trimming before another element in the same track', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Elemento siguiente'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 100);
+    elementPointer(block, 'pointermove', 400, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '4500');
+
+    elementPointer(block, 'pointerup', 400, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '4500');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Elemento siguiente, Pista visual'
+      })
+    ).toHaveAttribute('data-start-ms', '7500');
+  });
+
+  it('limits timeline trimming to the minimum editable duration', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 100);
+    elementPointer(block, 'pointermove', 0, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '100');
+
+    elementPointer(block, 'pointerup', 0, 100);
+
+    expect(block).toHaveAttribute('data-duration-ms', '100');
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels timeline trimming through %s',
+    (method) => {
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const block = getGlobalTimelineBlock();
+
+      const handle = getGlobalTrimHandle('trim-start');
+
+      elementPointer(handle, 'pointerdown', 120, 100);
+      elementPointer(block, 'pointermove', 160, 100);
+
+      expect(block).toHaveAttribute('data-duration-ms', '3000');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(block, { key: 'Escape' });
+      } else {
+        elementPointer(block, 'pointercancel', 160, 100);
+      }
+
+      elementPointer(block, 'pointerup', 160, 100);
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+      expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('does not change tracks during a trim gesture', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    const handle = getGlobalTrimHandle('trim-end');
+
+    elementPointer(handle, 'pointerdown', 280, 144);
+    elementPointer(block, 'pointermove', 320, 114);
+    elementPointer(block, 'pointerup', 320, 114);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+    expect(block).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(
+      timeline.querySelectorAll(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    ).toHaveLength(2);
+  });
+
+  it('does not expose trim handles for locked elements', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].element.locked = true;
+
+    renderWorkspace(composition);
+
+    expect(
+      getGlobalTimelineBlock().querySelectorAll('[data-timeline-trim-edge]')
+    ).toHaveLength(0);
+  });
+
+  it('does not expose trim handles in read-only mode', () => {
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    expect(
+      getGlobalTimelineBlock().querySelectorAll('[data-timeline-trim-edge]')
+    ).toHaveLength(0);
+  });
+
   it('moves global elements across scene boundaries', () => {
     renderWorkspace(createGlobalWorkspaceComposition());
 

@@ -93,6 +93,7 @@ import { updateSceneDuration } from '../editor-scene-duration';
 import {
   moveGlobalLayer,
   relocateGlobalLayer,
+  trimGlobalLayer,
   updateSceneLayerTiming,
   type TimelineLayerChange
 } from '../editor-layer-timing';
@@ -1041,14 +1042,22 @@ export function EditorWorkspace({
 
     if (
       globalLayer &&
-      (globalLayer.trackId !== ownerId || change.kind !== 'move')
+      (globalLayer.trackId !== ownerId || change.kind === 'set-interval')
     ) {
       return;
     }
 
     const result =
-      globalLayer && change.kind === 'move'
-        ? moveGlobalLayer(composition, ownerId, elementId, change.valueMs)
+      globalLayer && change.kind !== 'set-interval'
+        ? change.kind === 'move'
+          ? moveGlobalLayer(composition, ownerId, elementId, change.valueMs)
+          : trimGlobalLayer(
+              composition,
+              ownerId,
+              elementId,
+              change.kind,
+              change.valueMs
+            )
         : updateSceneLayerTiming(composition, ownerId, elementId, change);
 
     if (result.ok && result.composition !== composition) {
