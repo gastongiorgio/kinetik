@@ -32,6 +32,8 @@ import {
 import { EditorTimelineRuler } from './editor-timeline-ruler';
 import { EditorTimelineLayers } from './editor-timeline-layers';
 
+import type { LayerTimingChange } from '../editor-layer-timing';
+
 import { EditorZoomControl } from './editor-zoom-control';
 
 const DEFAULT_TIMELINE_PIXELS_PER_SECOND = 40;
@@ -151,6 +153,12 @@ interface EditorStructurePanelProps {
   onMoveContainer: (id: string, targetId: string) => void;
   onSelectContainer: (id: string) => void;
   onSelectLayer: (sceneId: string, elementId: string) => void;
+  canChangeLayerTiming: boolean;
+  onChangeLayerTiming: (
+    sceneId: string,
+    elementId: string,
+    change: LayerTimingChange
+  ) => void;
   canChangeSceneDuration: boolean;
   onChangeSceneDuration: (id: string, durationMs: number) => string | null;
 }
@@ -171,6 +179,8 @@ export function EditorStructurePanel({
   onMoveContainer,
   onSelectContainer,
   onSelectLayer,
+  canChangeLayerTiming,
+  onChangeLayerTiming,
   canChangeSceneDuration,
   onChangeSceneDuration
 }: EditorStructurePanelProps) {
@@ -462,6 +472,7 @@ export function EditorStructurePanel({
       <div className="relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
         <div
           ref={containerListRef}
+          data-timeline-viewport={isStatic ? undefined : ''}
           onDragOver={(event) => {
             if (!dragSourceRef.current) {
               return;
@@ -498,7 +509,9 @@ export function EditorStructurePanel({
 
           {composition.mode === 'TEMPORAL' && (
             <EditorTimelineLayers
-              scenes={composition.scenes}
+              composition={composition}
+              canEdit={canChangeLayerTiming}
+              onChangeLayerTiming={onChangeLayerTiming}
               pixelsPerSecond={pixelsPerSecond}
               activeSceneId={state.activeContainerId}
               selectedElementId={state.selectedElementId}

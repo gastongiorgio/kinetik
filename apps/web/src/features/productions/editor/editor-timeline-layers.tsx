@@ -1,12 +1,22 @@
+import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+
 import type {
   CompositionScene,
   CompositionTemporalElementType,
-  CompositionTemporalLayer
+  CompositionTemporalLayer,
+  TemporalCompositionDocument
 } from '@kinetik/contracts';
 
 import { EyeOff, Image, Lock, Square, Type, Video } from 'lucide-react';
 
 import { formatSceneDurationSeconds } from '../editor-scene-duration';
+
+import {
+  clampLayerTimingValue,
+  getSceneLayerTimingBounds,
+  type LayerTimingBounds,
+  type LayerTimingChange
+} from '../editor-layer-timing';
 
 interface SceneDurationPreview {
   sceneId: string;
@@ -14,7 +24,13 @@ interface SceneDurationPreview {
 }
 
 interface EditorTimelineLayersProps {
-  scenes: readonly CompositionScene[];
+  composition: TemporalCompositionDocument;
+  canEdit: boolean;
+  onChangeLayerTiming: (
+    sceneId: string,
+    elementId: string,
+    change: LayerTimingChange
+  ) => void;
   pixelsPerSecond: number;
   activeSceneId: string;
   selectedElementId: string | null;
@@ -85,8 +101,26 @@ function buildTimelineRows(
   };
 }
 
+const DRAG_THRESHOLD_PX = 3;
+
+interface TimelineDragSession {
+  composition: TemporalCompositionDocument;
+  sceneId: string;
+  elementId: string;
+  pointerId: number;
+  originX: number;
+  originScrollLeft: number;
+  pixelsPerSecond: number;
+  viewport: HTMLElement;
+  bounds: LayerTimingBounds;
+  previewStartMs: number;
+  started: boolean;
+}
+
 export function EditorTimelineLayers({
-  scenes,
+  composition,
+  canEdit,
+  onChangeLayerTiming,
   pixelsPerSecond,
   activeSceneId,
   selectedElementId,
@@ -94,6 +128,25 @@ export function EditorTimelineLayers({
   selectionDisabled,
   onSelectLayer
 }: EditorTimelineLayersProps) {
+  const { scenes } = composition;
+
+  const [drag, setDrag] = useState<TimelineDragSession | null>(null);
+
+  const activeDrag =
+    drag &&
+    canEdit &&
+    !selectionDisabled &&
+    drag.composition === composition &&
+    drag.pixelsPerSecond === pixelsPerSecond &&
+    drag.sceneId === activeSceneId &&
+    drag.elementId === selectedElementId
+      ? drag
+      : null;
+
+  if (drag && !activeDrag) {
+    setDrag(null);
+  }
+
   const { rows, totalDurationMs } = buildTimelineRows(
     scenes,
     sceneDurationPreview
@@ -101,6 +154,128 @@ export function EditorTimelineLayers({
 
   if (rows.length === 0) {
     return null;
+  }
+
+  function startDrag(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    sceneId: string,
+    elementId: string
+  ) {
+    if (
+      !canEdit ||
+      selectionDisabled ||
+      activeDrag ||
+      event.button !== 0 ||
+      !event.isPrimary
+    ) {
+      return;
+    }
+
+    const bounds = getSceneLayerTimingBounds(
+      composition,
+      sceneId,
+      elementId,
+      'move'
+    );
+
+    const viewport = event.currentTarget.closest<HTMLElement>(
+      '[data-timeline-viewport]'
+    );
+
+    if (!bounds || !viewport || bounds.minMs === bounds.maxMs) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    onSelectLayer(sceneId, elementId);
+
+    setDrag({
+      composition,
+      sceneId,
+      elementId,
+      pointerId: event.pointerId,
+      originX: event.clientX,
+      originScrollLeft: viewport.scrollLeft,
+      pixelsPerSecond,
+      viewport,
+      bounds,
+      previewStartMs: bounds.currentMs,
+      started: false
+    });
+
+    event.currentTarget.focus({
+      preventScroll: true
+    });
+
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function calculateDrag(
+    event: ReactPointerEvent<HTMLButtonElement>
+  ): TimelineDragSession | null {
+    if (!activeDrag || activeDrag.pointerId !== event.pointerId) {
+      return null;
+    }
+
+    const deltaX =
+      event.clientX -
+      activeDrag.originX +
+      activeDrag.viewport.scrollLeft -
+      activeDrag.originScrollLeft;
+
+    const started = activeDrag.started || Math.abs(deltaX) >= DRAG_THRESHOLD_PX;
+
+    const previewStartMs = started
+      ? clampLayerTimingValue(
+          activeDrag.bounds.currentMs +
+            (deltaX / activeDrag.pixelsPerSecond) * 1000,
+          activeDrag.bounds
+        )
+      : activeDrag.bounds.currentMs;
+
+    return {
+      ...activeDrag,
+      started,
+      previewStartMs
+    };
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const next = calculateDrag(event);
+
+    if (next) {
+      event.preventDefault();
+      setDrag(next);
+    }
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const next = calculateDrag(event);
+
+    if (!next) {
+      return;
+    }
+
+    setDrag(null);
+
+    if (!next.started || next.previewStartMs === next.bounds.currentMs) {
+      return;
+    }
+
+    onChangeLayerTiming(next.sceneId, next.elementId, {
+      kind: 'move',
+      valueMs: next.previewStartMs
+    });
+  }
+
+  function cancelDrag(pointerId?: number) {
+    setDrag((current) =>
+      current && (pointerId === undefined || current.pointerId === pointerId)
+        ? null
+        : current
+    );
   }
 
   function toPixels(milliseconds: number) {
@@ -128,11 +303,26 @@ export function EditorTimelineLayers({
 
             const Icon = layerIcons[element.type];
 
-            const endMs = startMs + durationMs;
+            const dragging =
+              activeDrag?.sceneId === sceneId &&
+              activeDrag.elementId === element.id;
+
+            const displayStartMs =
+              dragging && activeDrag
+                ? startMs + activeDrag.previewStartMs - layer.startMs
+                : startMs;
+
+            const endMs = displayStartMs + durationMs;
+
+            const movable =
+              canEdit &&
+              !selectionDisabled &&
+              !element.locked &&
+              durationMs < scenes[sceneIndex].durationMs;
 
             const description =
               `${element.name} · ${layerLabels[element.type]} · ` +
-              `${formatSceneDurationSeconds(startMs)}–` +
+              `${formatSceneDurationSeconds(displayStartMs)}–` +
               `${formatSceneDurationSeconds(endMs)} s`;
 
             return (
@@ -142,7 +332,10 @@ export function EditorTimelineLayers({
                 data-timeline-element-id={element.id}
                 data-timeline-element-type={element.type}
                 data-timeline-scene-id={sceneId}
-                data-start-ms={startMs}
+                data-start-ms={displayStartMs}
+                data-timeline-dragging={
+                  dragging && activeDrag?.started ? 'true' : undefined
+                }
                 data-duration-ms={durationMs}
                 aria-label={
                   `Seleccionar en línea de tiempo: ${element.name}, ` +
@@ -156,7 +349,30 @@ export function EditorTimelineLayers({
                 }
                 disabled={selectionDisabled}
                 onClick={() => onSelectLayer(sceneId, element.id)}
+                onPointerDown={(event) => startDrag(event, sceneId, element.id)}
+                onPointerMove={moveDrag}
+                onPointerUp={finishDrag}
+                onPointerCancel={(event) => cancelDrag(event.pointerId)}
+                onLostPointerCapture={(event) => cancelDrag(event.pointerId)}
                 onKeyDown={(event) => {
+                  if (event.key === 'Escape' && dragging) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    const pointerId = activeDrag?.pointerId;
+
+                    cancelDrag();
+
+                    if (
+                      pointerId !== undefined &&
+                      event.currentTarget.hasPointerCapture?.(pointerId)
+                    ) {
+                      event.currentTarget.releasePointerCapture(pointerId);
+                    }
+
+                    return;
+                  }
+
                   if (
                     event.key === 'ArrowLeft' ||
                     event.key === 'ArrowRight' ||
@@ -166,11 +382,17 @@ export function EditorTimelineLayers({
                     event.stopPropagation();
                   }
                 }}
-                className={`absolute inset-y-0 flex min-w-0 items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${layerColors[element.type]} ${
+                className={`absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${layerColors[element.type]} ${
                   selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
-                } ${element.visible ? '' : 'opacity-50'}`}
+                } ${element.visible ? '' : 'opacity-50'} ${
+                  dragging && activeDrag?.started
+                    ? 'z-10 cursor-grabbing'
+                    : movable
+                      ? 'cursor-grab'
+                      : 'cursor-pointer'
+                }`}
                 style={{
-                  left: toPixels(startMs),
+                  left: toPixels(displayStartMs),
                   width: toPixels(durationMs),
                   paddingInline: toPixels(durationMs) < 12 ? 0 : undefined
                 }}

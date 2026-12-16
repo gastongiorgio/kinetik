@@ -1259,6 +1259,212 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function getFirstTimelineLayer() {
+    return screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+  }
+
+  it.each([100, 200, 400])(
+    'moves a timeline layer precisely at %i percent temporal zoom',
+    (zoom) => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cambiar zoom a línea de tiempo'
+        })
+      );
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: String(zoom) }
+        }
+      );
+
+      const layer = getFirstTimelineLayer();
+      const pixelsPerSecond = (40 * zoom) / 100;
+
+      elementPointer(layer, 'pointerdown', 100, 100);
+
+      elementPointer(layer, 'pointermove', 100 + pixelsPerSecond, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '2000');
+      expect(layer).toHaveAttribute('data-duration-ms', '2000');
+      expect(layer).toHaveAttribute('data-timeline-dragging', 'true');
+
+      expect(layer).toHaveStyle({
+        left: `${pixelsPerSecond * 2}px`,
+        width: `${pixelsPerSecond * 2}px`
+      });
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(layer, 'pointerup', 100 + pixelsPerSecond, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '2000');
+      expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+      expect(layer).not.toHaveAttribute('data-timeline-dragging');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('limits horizontal layer movement to its owning scene', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = getFirstTimelineLayer();
+
+    elementPointer(layer, 'pointerdown', 100, 100);
+    elementPointer(layer, 'pointermove', 900, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '3000');
+    expect(layer).toHaveAttribute('data-duration-ms', '2000');
+
+    elementPointer(layer, 'pointermove', -500, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '0');
+
+    elementPointer(layer, 'pointerup', -500, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '0');
+    expect(layer).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it.each(['Escape', 'pointercancel'])(
+    'cancels provisional timeline movement using %s',
+    (method) => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const layer = getFirstTimelineLayer();
+
+      elementPointer(layer, 'pointerdown', 100, 100);
+      elementPointer(layer, 'pointermove', 140, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '2000');
+
+      if (method === 'Escape') {
+        fireEvent.keyDown(layer, { key: 'Escape' });
+      } else {
+        elementPointer(layer, 'pointercancel', 140, 100);
+      }
+
+      expect(layer).toHaveAttribute('data-start-ms', '1000');
+
+      elementPointer(layer, 'pointerup', 140, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '1000');
+
+      expect(layer).not.toHaveAttribute('data-timeline-dragging');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('selects timeline elements without moving them on a simple click', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = getFirstTimelineLayer();
+
+    elementPointer(layer, 'pointerdown', 100, 100);
+    elementPointer(layer, 'pointermove', 102, 100);
+    elementPointer(layer, 'pointerup', 102, 100);
+
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+    expect(layer).toHaveAttribute('data-start-ms', '1000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it.each(['locked', 'read-only'])(
+    'prevents timeline movement when the element is %s',
+    (restriction) => {
+      const composition = createLayerTimelineComposition();
+
+      if (restriction === 'locked') {
+        composition.scenes[0].layers[0].element.locked = true;
+      }
+
+      renderWorkspace(composition, restriction !== 'read-only');
+
+      const layer = getFirstTimelineLayer();
+
+      elementPointer(layer, 'pointerdown', 100, 100);
+      elementPointer(layer, 'pointermove', 140, 100);
+      elementPointer(layer, 'pointerup', 140, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '1000');
+      expect(layer).not.toHaveAttribute('data-timeline-dragging');
+
+      fireEvent.click(layer);
+
+      expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('accounts for horizontal scrolling during timeline movement', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = getFirstTimelineLayer();
+
+    const viewport = screen.getByRole('group', {
+      name: 'Lista de escenas'
+    });
+
+    viewport.scrollLeft = 0;
+
+    elementPointer(layer, 'pointerdown', 100, 100);
+
+    viewport.scrollLeft = 40;
+
+    elementPointer(layer, 'pointermove', 100, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '2000');
+
+    elementPointer(layer, 'pointerup', 100, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '2000');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('selects the owning scene when dragging a layer from another scene', () => {
+    renderWorkspace(createLayerTimelineComposition());
+
+    const layer = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+    });
+
+    elementPointer(layer, 'pointerdown', 220, 100);
+    elementPointer(layer, 'pointermove', 260, 100);
+    elementPointer(layer, 'pointerup', 260, 100);
+
+    expect(layer).toHaveAttribute('data-start-ms', '6500');
+    expect(layer).toHaveAttribute('data-duration-ms', '1500');
+    expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Segunda forma'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('represents scene layers using their absolute composition intervals', () => {
     renderWorkspace(createLayerTimelineComposition());
 

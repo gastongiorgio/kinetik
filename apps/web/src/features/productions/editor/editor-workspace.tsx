@@ -88,6 +88,11 @@ import { EditorStructurePanel } from './editor-structure-panel';
 
 import { updateSceneDuration } from '../editor-scene-duration';
 
+import {
+  updateSceneLayerTiming,
+  type LayerTimingChange
+} from '../editor-layer-timing';
+
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
 const MIN_STRUCTURE_HEIGHT = 144;
@@ -991,6 +996,30 @@ export function EditorWorkspace({
     });
   }
 
+  function changeLayerTiming(
+    sceneId: string,
+    elementId: string,
+    change: LayerTimingChange
+  ) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    const result = updateSceneLayerTiming(
+      composition,
+      sceneId,
+      elementId,
+      change
+    );
+
+    if (result.ok && result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+  }
+
   function selectTimelineLayer(sceneId: string, elementId: string) {
     if (composition.mode !== 'TEMPORAL') {
       return;
@@ -1390,6 +1419,10 @@ export function EditorWorkspace({
             onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
             onSelectLayer={selectTimelineLayer}
+            canChangeLayerTiming={
+              canModifyComposition && !activeGeometryPreview
+            }
+            onChangeLayerTiming={changeLayerTiming}
           />
         </div>
       </div>
