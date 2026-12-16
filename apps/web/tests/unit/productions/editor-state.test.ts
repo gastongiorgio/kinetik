@@ -18,6 +18,7 @@ import {
   editorReducer,
   findGlobalVisualLayer,
   getActiveContainer,
+  getActiveVisualLayers,
   getSelectedElement,
   hasUnsavedChanges,
   type EditorState
@@ -204,6 +205,193 @@ describe('Global visual layer selection', () => {
 
     return composition;
   }
+
+  it('projects global visual layers across intersecting scenes', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    expect(
+      getActiveVisualLayers(state).map((layer) => layer.element.id)
+    ).toEqual([firstElementId, globalElementId]);
+
+    const next = editorReducer(state, {
+      type: 'select-container',
+      containerId: secondContainerId
+    });
+
+    expect(
+      getActiveVisualLayers(next).map((layer) => layer.element.id)
+    ).toEqual([secondElementId, globalElementId]);
+
+    expect(next.composition).toBe(state.composition);
+    expect(hasUnsavedChanges(next)).toBe(false);
+  });
+
+  it('excludes global layers ending at the next scene boundary', () => {
+    const state = createEditorState(
+      productionId,
+      createGlobalComposition(3000, 2000),
+      1
+    );
+
+    const next = editorReducer(state, {
+      type: 'select-container',
+      containerId: secondContainerId
+    });
+
+    expect(
+      getActiveVisualLayers(next).map((layer) => layer.element.id)
+    ).toEqual([secondElementId]);
+  });
+
+  it('excludes disabled global tracks from the visual projection', () => {
+    const composition = createGlobalComposition();
+
+    composition.tracks[0].enabled = false;
+
+    const state = createEditorState(productionId, composition, 1);
+
+    expect(
+      getActiveVisualLayers(state).map((layer) => layer.element.id)
+    ).toEqual([firstElementId]);
+  });
+
+  it('updates global properties without changing temporal intervals', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const updated = editorReducer(state, {
+      type: 'update-element',
+      containerId: firstContainerId,
+      elementId: globalElementId,
+      changes: {
+        type: 'SHAPE',
+        name: 'Forma modificada',
+        opacity: 0.4
+      }
+    });
+
+    expect(
+      findGlobalVisualLayer(updated.composition, globalElementId)
+    ).toMatchObject({
+      trackId,
+      layer: {
+        startMs: 4000,
+        durationMs: 3000,
+        element: {
+          name: 'Forma modificada',
+          opacity: 0.4
+        }
+      }
+    });
+
+    expect(
+      findGlobalVisualLayer(state.composition, globalElementId)?.layer.element
+        .name
+    ).toBe('Forma global');
+
+    expect(hasUnsavedChanges(updated)).toBe(true);
+  });
+
+  it('deletes a global element without deleting its scenes', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const selected = editorReducer(state, {
+      type: 'select-element',
+      elementId: globalElementId
+    });
+
+    const updated = editorReducer(selected, {
+      type: 'delete-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId
+    });
+
+    expect(
+      findGlobalVisualLayer(updated.composition, globalElementId)
+    ).toBeNull();
+
+    expect(updated.selectedElementId).toBeNull();
+
+    if (
+      updated.composition.mode !== 'TEMPORAL' ||
+      state.composition.mode !== 'TEMPORAL'
+    ) {
+      throw new Error('Expected temporal compositions.');
+    }
+
+    expect(updated.composition.scenes).toEqual(state.composition.scenes);
+  });
+
+  it('duplicates a global layer into an independent overlay track', () => {
+    const state = createEditorState(productionId, createGlobalComposition(), 1);
+
+    const newElementId = '550e8400-e29b-41d4-a716-446655440092';
+
+    const newTrackId = '550e8400-e29b-41d4-a716-446655440093';
+
+    const duplicated = editorReducer(state, {
+      type: 'duplicate-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId,
+      newElementId,
+      newTrackId
+    });
+
+    expect(
+      findGlobalVisualLayer(duplicated.composition, newElementId)
+    ).toMatchObject({
+      trackId: newTrackId,
+      layer: {
+        startMs: 4000,
+        durationMs: 3000,
+        element: {
+          id: newElementId,
+          name: 'Forma global (copia)'
+        }
+      }
+    });
+
+    expect(
+      findGlobalVisualLayer(duplicated.composition, globalElementId)?.trackId
+    ).toBe(trackId);
+
+    expect(duplicated.selectedElementId).toBe(newElementId);
+
+    expect(hasUnsavedChanges(duplicated)).toBe(true);
+  });
+
+  it('protects locked global layers from modification and deletion', () => {
+    const composition = createGlobalComposition();
+
+    const location = findGlobalVisualLayer(composition, globalElementId);
+
+    if (!location) {
+      throw new Error('Expected global layer.');
+    }
+
+    location.layer.element.locked = true;
+
+    const state = createEditorState(productionId, composition, 1);
+
+    expect(
+      editorReducer(state, {
+        type: 'update-element',
+        containerId: firstContainerId,
+        elementId: globalElementId,
+        changes: {
+          type: 'SHAPE',
+          opacity: 0.5
+        }
+      })
+    ).toBe(state);
+
+    expect(
+      editorReducer(state, {
+        type: 'delete-layer',
+        containerId: firstContainerId,
+        elementId: globalElementId
+      })
+    ).toBe(state);
+  });
 
   it('locates a visual element in a global track', () => {
     const composition = createGlobalComposition();

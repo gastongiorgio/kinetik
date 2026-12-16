@@ -6439,6 +6439,147 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function createGlobalWorkspaceComposition(): CompositionDocument {
+    const composition = createInitialComposition(
+      {
+        contentType: 'REEL',
+        mode: 'TEMPORAL'
+      },
+      () => firstPageId
+    );
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    return {
+      ...composition,
+      scenes: [
+        ...composition.scenes,
+        {
+          id: secondPageId,
+          name: 'Escena 2',
+          durationMs: 5000,
+          layers: []
+        }
+      ],
+      tracks: [
+        {
+          id: id(90),
+          name: 'Pista visual',
+          type: 'OVERLAY',
+          enabled: true,
+          items: [
+            {
+              element: {
+                ...structuredClone(shape),
+                name: 'Forma global'
+              },
+              startMs: 3000,
+              durationMs: 4000
+            }
+          ]
+        }
+      ]
+    };
+  }
+
+  it('displays the same global layer across multiple scenes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Forma global'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+
+    expect(
+      screen.getAllByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveLength(1);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves global visibility changes across scenes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ocultar capa: Forma global'
+      })
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar capa: Forma global'
+      })
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('duplicates a global layer from the existing layer menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    await duplicateLayerFromMenu(user, 'Forma global');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global (copia)'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('hides and restores an unselected layer without changing its opacity', async () => {
     const user = userEvent.setup();
 

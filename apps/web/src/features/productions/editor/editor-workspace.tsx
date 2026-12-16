@@ -44,6 +44,8 @@ import {
   canDuplicateContainer,
   canMoveContainer,
   getActiveContainer,
+  getActiveVisualLayers,
+  findGlobalVisualLayer,
   getSelectedElement,
   hasUnsavedChanges,
   type EditorAction,
@@ -317,7 +319,7 @@ export function EditorWorkspace({
 
   const positionOpen = activeContextPanel?.kind === 'position';
 
-  const elements = activeContainer.layers.map((layer) => layer.element);
+  const elements = getActiveVisualLayers(state).map((layer) => layer.element);
 
   const activeFonts = useActiveEditorFonts(elements);
 
@@ -992,7 +994,10 @@ export function EditorWorkspace({
       type: 'duplicate-layer',
       containerId,
       elementId,
-      newElementId: crypto.randomUUID()
+      newElementId: crypto.randomUUID(),
+      ...(findGlobalVisualLayer(composition, elementId)
+        ? { newTrackId: crypto.randomUUID() }
+        : {})
     });
   }
 
