@@ -812,3 +812,119 @@ export function trimGlobalLayer(
     composition: result.data
   };
 }
+
+export function setGlobalLayerInterval(
+  composition: CompositionDocument,
+  trackId: string,
+  elementId: string,
+  startMs: number,
+  durationMs: number
+): LayerTimingUpdateResult {
+  const context = getGlobalMoveContext(composition, trackId, elementId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'El elemento no admite modificaciones temporales.'
+    };
+  }
+
+  const { layer, track, totalDurationMs } = context;
+
+  const minDurationMs = Math.min(MIN_LAYER_EDIT_DURATION_MS, layer.durationMs);
+
+  if (
+    !Number.isSafeInteger(startMs) ||
+    !Number.isSafeInteger(durationMs) ||
+    startMs < 0 ||
+    durationMs < minDurationMs ||
+    startMs >= totalDurationMs ||
+    durationMs > totalDurationMs - startMs
+  ) {
+    return {
+      ok: false,
+      message:
+        'El intervalo debe permanecer dentro de la duración del contenido.'
+    };
+  }
+
+  if (startMs === layer.startMs && durationMs === layer.durationMs) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  const endMs = startMs + durationMs;
+
+  const overlaps = track.items.some(
+    (item) =>
+      !sameId(item.element.id, elementId) &&
+      item.startMs < endMs &&
+      item.startMs + item.durationMs > startMs
+  );
+
+  if (overlaps) {
+    return {
+      ok: false,
+      message: 'El intervalo está ocupado por otro elemento de la pista.'
+    };
+  }
+
+  if (layer.element.type === 'VIDEO') {
+    const element = layer.element;
+
+    const resource = context.composition.resources.find((candidate) =>
+      sameId(candidate.id, element.properties.resourceId)
+    );
+
+    if (!resource || resource.mediaType !== 'VIDEO') {
+      return {
+        ok: false,
+        message: 'El video original no está disponible.'
+      };
+    }
+
+    const sourceDurationMs = resource.durationMs ?? Number.MAX_SAFE_INTEGER;
+
+    if (durationMs > sourceDurationMs - element.properties.sourceStartMs) {
+      return {
+        ok: false,
+        message:
+          'La duración supera el fragmento disponible del video original.'
+      };
+    }
+  }
+
+  const result = temporalCompositionDocumentSchema.safeParse({
+    ...context.composition,
+    tracks: context.composition.tracks.map((candidate) =>
+      candidate.type === 'OVERLAY' && sameId(candidate.id, track.id)
+        ? {
+            ...candidate,
+            items: candidate.items.map((item) =>
+              sameId(item.element.id, elementId)
+                ? {
+                    ...item,
+                    startMs,
+                    durationMs
+                  }
+                : item
+            )
+          }
+        : candidate
+    )
+  });
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'El intervalo no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}

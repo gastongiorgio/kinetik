@@ -16,6 +16,7 @@ import {
   relocateGlobalLayer,
   getGlobalLayerTrimBounds,
   trimGlobalLayer,
+  setGlobalLayerInterval,
   updateSceneLayerTiming,
   type LayerTimingChange,
   type LayerTimingUpdateResult
@@ -823,6 +824,214 @@ describe('Global visual layer movement', () => {
         4500
       )
     ).toEqual(moveGlobalLayer(composition, trackId, elementId, 4500));
+  });
+
+  describe('global numeric interval editing', () => {
+    it('changes the start and duration atomically across scenes', () => {
+      const composition = createGlobalComposition();
+
+      const snapshot = structuredClone(composition);
+
+      const next = unwrap(
+        setGlobalLayerInterval(composition, trackId, elementId, 4500, 3500)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 4500,
+            durationMs: 3500,
+            element: snapshot.tracks[0].items[0].element
+          }
+        ]
+      });
+
+      expect(next.scenes).toEqual(snapshot.scenes);
+      expect(next.resources).toEqual(snapshot.resources);
+      expect(composition).toEqual(snapshot);
+    });
+
+    it('supports positioning an element at zero seconds', () => {
+      const next = unwrap(
+        setGlobalLayerInterval(
+          createGlobalComposition(),
+          trackId,
+          elementId,
+          0,
+          5000
+        )
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 0,
+            durationMs: 5000
+          }
+        ]
+      });
+    });
+
+    it('supports millisecond precision', () => {
+      const next = unwrap(
+        setGlobalLayerInterval(
+          createGlobalComposition(),
+          trackId,
+          elementId,
+          1234,
+          2345
+        )
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 1234,
+            durationMs: 2345
+          }
+        ]
+      });
+    });
+
+    it('preserves the video source start during numeric editing', () => {
+      const composition = createGlobalComposition(true);
+
+      const next = unwrap(
+        setGlobalLayerInterval(composition, trackId, elementId, 6000, 3000)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 6000,
+            durationMs: 3000,
+            element: {
+              properties: {
+                sourceStartMs: 500
+              }
+            }
+          }
+        ]
+      });
+
+      expect(next.resources).toEqual(composition.resources);
+    });
+
+    it('rejects durations exceeding the available video source', () => {
+      expect(
+        setGlobalLayerInterval(
+          createGlobalComposition(true),
+          trackId,
+          elementId,
+          1000,
+          3501
+        ).ok
+      ).toBe(false);
+    });
+
+    it.each([
+      [-1, 1000],
+      [9500, 1000],
+      [1000, 99],
+      [1000, 0],
+      [1000.5, 1000],
+      [1000, 1000.5],
+      [Number.NaN, 1000],
+      [1000, Number.POSITIVE_INFINITY]
+    ])('rejects invalid numeric intervals: %s, %s', (startMs, durationMs) => {
+      const composition = createGlobalComposition();
+
+      const snapshot = structuredClone(composition);
+
+      expect(
+        setGlobalLayerInterval(
+          composition,
+          trackId,
+          elementId,
+          startMs,
+          durationMs
+        ).ok
+      ).toBe(false);
+
+      expect(composition).toEqual(snapshot);
+    });
+
+    it('rejects occupied intervals in the same track', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].items.push({
+        element: {
+          ...structuredClone(element),
+          id: nextElementId
+        },
+        startMs: 4000,
+        durationMs: 2000
+      });
+
+      expect(
+        setGlobalLayerInterval(composition, trackId, elementId, 3000, 2000).ok
+      ).toBe(false);
+    });
+
+    it('supports positioning an element after another item in the same track', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].items.push({
+        element: {
+          ...structuredClone(element),
+          id: nextElementId
+        },
+        startMs: 4000,
+        durationMs: 2000
+      });
+
+      const next = unwrap(
+        setGlobalLayerInterval(composition, trackId, elementId, 6000, 2000)
+      );
+
+      expect(next.tracks[0]).toMatchObject({
+        items: [
+          {
+            startMs: 6000,
+            durationMs: 2000
+          },
+          {
+            startMs: 4000,
+            durationMs: 2000
+          }
+        ]
+      });
+    });
+
+    it('preserves identity for unchanged intervals', () => {
+      const composition = createGlobalComposition();
+
+      expect(
+        unwrap(
+          setGlobalLayerInterval(composition, trackId, elementId, 1000, 2000)
+        )
+      ).toBe(composition);
+    });
+
+    it('protects locked elements', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].items[0].element.locked = true;
+
+      expect(
+        setGlobalLayerInterval(composition, trackId, elementId, 5000, 2000).ok
+      ).toBe(false);
+    });
+
+    it('protects disabled tracks', () => {
+      const composition = createGlobalComposition();
+
+      composition.tracks[0].enabled = false;
+
+      expect(
+        setGlobalLayerInterval(composition, trackId, elementId, 5000, 2000).ok
+      ).toBe(false);
+    });
   });
 
   describe('global visual trimming', () => {
