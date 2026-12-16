@@ -20,6 +20,7 @@ import {
   getActiveContainer,
   getActiveVisualLayers,
   getSelectedElement,
+  normalizeDraftVisualTracks,
   hasUnsavedChanges,
   type EditorState
 } from '@/features/productions/editor-state';
@@ -523,6 +524,111 @@ describe('Global visual layer selection', () => {
         durationMs: 5000
       }
     });
+  });
+
+  it('normalizes a legacy draft before initializing its editing session', () => {
+    const original = createDraft(createTemporalComposition(), 3);
+
+    const snapshot = structuredClone(original);
+
+    const normalized = normalizeDraftVisualTracks(original, () => trackId);
+
+    const state = createEditorStateFromDraft(normalized);
+
+    expect(original).toEqual(snapshot);
+
+    expect(state.revision).toBe(3);
+
+    expect(normalized.productionId).toBe(original.productionId);
+
+    expect(normalized.createdAt).toBe(original.createdAt);
+    expect(normalized.updatedAt).toBe(original.updatedAt);
+
+    expect(hasUnsavedChanges(state)).toBe(false);
+
+    if (state.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    expect(
+      state.composition.scenes.every((scene) => scene.layers.length === 0)
+    ).toBe(true);
+
+    expect(
+      findGlobalVisualLayer(state.composition, firstElementId)
+    ).toMatchObject({
+      trackId,
+      layer: {
+        startMs: 0,
+        durationMs: 5000
+      }
+    });
+
+    expect(
+      findGlobalVisualLayer(state.composition, secondElementId)
+    ).toMatchObject({
+      trackId,
+      layer: {
+        startMs: 5000,
+        durationMs: 5000
+      }
+    });
+  });
+
+  it('does not normalize already global or static drafts again', () => {
+    const globalDraft = normalizeDraftVisualTracks(
+      createDraft(createTemporalComposition(), 3),
+      () => trackId
+    );
+
+    const staticDraft = createDraft(createStaticComposition(), 3);
+
+    function unexpectedTrackId(): string {
+      throw new Error('Track creation was not expected.');
+    }
+
+    expect(normalizeDraftVisualTracks(globalDraft, unexpectedTrackId)).toBe(
+      globalDraft
+    );
+
+    expect(normalizeDraftVisualTracks(staticDraft, unexpectedTrackId)).toBe(
+      staticDraft
+    );
+  });
+
+  it('preserves normalized tracks through saving and reopening', () => {
+    const normalized = normalizeDraftVisualTracks(
+      createDraft(createTemporalComposition(), 3),
+      () => trackId
+    );
+
+    const initial = createEditorStateFromDraft(normalized);
+
+    const changed = changeBackground(initial, '#123456');
+
+    expect(hasUnsavedChanges(changed)).toBe(true);
+
+    const savedDraft = createDraft(changed.composition, 4);
+
+    const saved = editorReducer(changed, {
+      type: 'confirm-save',
+      draft: savedDraft,
+      expectedRevision: 3,
+      submittedComposition: changed.composition
+    });
+
+    const reopened = createEditorStateFromDraft(
+      normalizeDraftVisualTracks(savedDraft, () => {
+        throw new Error('Unexpected repeated conversion.');
+      })
+    );
+
+    expect(saved.revision).toBe(4);
+    expect(hasUnsavedChanges(saved)).toBe(false);
+
+    expect(reopened.composition).toEqual(saved.composition);
+
+    expect(hasUnsavedChanges(reopened)).toBe(false);
   });
 
   it('locates a visual element in a global track', () => {

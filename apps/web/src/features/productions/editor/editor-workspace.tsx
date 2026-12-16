@@ -9,7 +9,6 @@ import {
 } from 'react';
 import {
   compositionCanvasSchema,
-  convertSceneLayersToGlobalTracks,
   type CompositionTransform,
   type MediaAsset
 } from '@kinetik/contracts';
@@ -386,43 +385,6 @@ export function EditorWorkspace({
           }
         }
       : composition;
-
-  const hasLocalVisualLayers =
-    composition.mode === 'TEMPORAL' &&
-    composition.scenes.some((scene) => scene.layers.length > 0);
-
-  const [conversionError, setConversionError] = useState<string | null>(null);
-
-  function convertLocalVisualLayers() {
-    if (
-      !canModifyComposition ||
-      activeGeometryPreview ||
-      !hasLocalVisualLayers ||
-      composition.mode !== 'TEMPORAL'
-    ) {
-      return;
-    }
-
-    setConversionError(null);
-
-    const result = convertSceneLayersToGlobalTracks(composition, () =>
-      crypto.randomUUID()
-    );
-
-    if (!result.ok) {
-      setConversionError(result.message);
-      return;
-    }
-
-    if (result.composition === composition) {
-      return;
-    }
-
-    dispatch({
-      type: 'replace-composition',
-      composition: result.composition
-    });
-  }
 
   function changeBackground(color: string) {
     if (!canModifyComposition) {
@@ -1170,28 +1132,6 @@ export function EditorWorkspace({
             <span aria-hidden="true">·</span>
             <span>Cambios sin guardar</span>
           </span>
-        )}
-
-        {hasLocalVisualLayers && canEdit && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 shrink-0 text-xs"
-              disabled={!canModifyComposition || activeGeometryPreview !== null}
-              title="Convierte las capas de las escenas en pistas independientes. Guardá el borrador para conservar el cambio."
-              onClick={convertLocalVisualLayers}
-            >
-              Convertir a pistas globales
-            </Button>
-
-            {conversionError && (
-              <span role="alert" className="text-xs text-destructive">
-                {conversionError}
-              </span>
-            )}
-          </>
         )}
 
         {activeFonts.pending && (

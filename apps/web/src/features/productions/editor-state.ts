@@ -1,5 +1,6 @@
 import {
   compositionDocumentSchema,
+  convertSceneLayersToGlobalTracks,
   mediaAssetSchema,
   type CompositionResourceReference,
   type MediaAsset,
@@ -479,6 +480,38 @@ export function createEditorState(
     revision: validRevision,
     activeContainerId: getContainers(validComposition)[0].id,
     selectedElementId: null
+  };
+}
+
+/**
+ * Normalizes legacy temporal visual layers before a draft
+ * enters an editing session.
+ *
+ * The original persisted draft is never modified.
+ * Static and already normalized drafts are returned unchanged.
+ */
+export function normalizeDraftVisualTracks(
+  draft: ProductionDraft,
+  createTrackId: () => string
+): ProductionDraft {
+  const { composition } = draft;
+
+  if (
+    composition.mode !== 'TEMPORAL' ||
+    !composition.scenes.some((scene) => scene.layers.length > 0)
+  ) {
+    return draft;
+  }
+
+  const result = convertSceneLayersToGlobalTracks(composition, createTrackId);
+
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
+
+  return {
+    ...draft,
+    composition: result.composition
   };
 }
 

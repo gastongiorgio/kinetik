@@ -24,7 +24,8 @@ import {
   createEditorState,
   createEditorStateFromDraft,
   editorReducer,
-  hasUnsavedChanges
+  hasUnsavedChanges,
+  normalizeDraftVisualTracks
 } from '@/features/productions/editor-state';
 
 import { ProductionRenameForm } from '@/features/productions/components/production-rename-form';
@@ -70,7 +71,9 @@ interface EditorSessionProps {
 
 function initializeEditor(source: EditorSource) {
   if (source.kind === 'persisted') {
-    return createEditorStateFromDraft(source.draft);
+    return createEditorStateFromDraft(
+      normalizeDraftVisualTracks(source.draft, () => crypto.randomUUID())
+    );
   }
 
   return createEditorState(
@@ -296,7 +299,7 @@ function EditorSession({
 
     dispatch({
       type: 'resolve-revision',
-      draft: remoteDraft,
+      draft: normalizeDraftVisualTracks(remoteDraft, () => crypto.randomUUID()),
       strategy
     });
 
