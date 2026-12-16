@@ -1,0 +1,183 @@
+import {
+  temporalCompositionDocumentSchema,
+  type CompositionAudioPurpose,
+  type CompositionDocument,
+  type CompositionTrack,
+  type TemporalCompositionDocument
+} from '@kinetik/contracts';
+
+export type TrackManagementChange =
+  | {
+      kind: 'rename';
+      name: string;
+    }
+  | {
+      kind: 'set-enabled';
+      enabled: boolean;
+    }
+  | {
+      kind: 'set-purpose';
+      purpose: CompositionAudioPurpose;
+    };
+
+export type TrackManagementResult =
+  | {
+      ok: true;
+      composition: TemporalCompositionDocument;
+    }
+  | {
+      ok: false;
+      message: string;
+    };
+
+function sameId(first: string, second: string): boolean {
+  return first.toLowerCase() === second.toLowerCase();
+}
+
+function getTrackContext(composition: CompositionDocument, trackId: string) {
+  if (composition.mode !== 'TEMPORAL') {
+    return null;
+  }
+
+  const track = composition.tracks.find((candidate) =>
+    sameId(candidate.id, trackId)
+  );
+
+  return track ? { composition, track } : null;
+}
+
+function replaceTracks(
+  composition: TemporalCompositionDocument,
+  tracks: CompositionTrack[]
+): TrackManagementResult {
+  const result = temporalCompositionDocumentSchema.safeParse({
+    ...composition,
+    tracks
+  });
+
+  if (!result.success) {
+    return {
+      ok: false,
+      message: 'El cambio no es compatible con la composición.'
+    };
+  }
+
+  return {
+    ok: true,
+    composition: result.data
+  };
+}
+
+export function updateCompositionTrack(
+  composition: CompositionDocument,
+  trackId: string,
+  change: TrackManagementChange
+): TrackManagementResult {
+  const context = getTrackContext(composition, trackId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'La pista no está disponible.'
+    };
+  }
+
+  const { track } = context;
+
+  let updated: CompositionTrack;
+
+  switch (change.kind) {
+    case 'rename': {
+      const name = change.name.trim();
+
+      if (name.length === 0 || name.length > 120) {
+        return {
+          ok: false,
+          message: 'Ingresá un nombre de entre 1 y 120 caracteres.'
+        };
+      }
+
+      updated = name === track.name ? track : { ...track, name };
+
+      break;
+    }
+
+    case 'set-enabled': {
+      updated =
+        change.enabled === track.enabled
+          ? track
+          : {
+              ...track,
+              enabled: change.enabled
+            };
+
+      break;
+    }
+
+    case 'set-purpose': {
+      if (track.type !== 'AUDIO') {
+        return {
+          ok: false,
+          message: 'Solo las pistas de audio admiten esta clasificación.'
+        };
+      }
+
+      updated =
+        change.purpose === track.purpose
+          ? track
+          : {
+              ...track,
+              purpose: change.purpose
+            };
+
+      break;
+    }
+  }
+
+  if (updated === track) {
+    return {
+      ok: true,
+      composition: context.composition
+    };
+  }
+
+  return replaceTracks(
+    context.composition,
+    context.composition.tracks.map((candidate) =>
+      sameId(candidate.id, trackId) ? updated : candidate
+    )
+  );
+}
+
+export function removeCompositionTrack(
+  composition: CompositionDocument,
+  trackId: string
+): TrackManagementResult {
+  const context = getTrackContext(composition, trackId);
+
+  if (!context) {
+    return {
+      ok: false,
+      message: 'La pista no está disponible.'
+    };
+  }
+
+  const { track } = context;
+
+  if (
+    track.type === 'OVERLAY' &&
+    track.items.some((item) => item.element.locked)
+  ) {
+    return {
+      ok: false,
+      message: 'La pista contiene elementos bloqueados.'
+    };
+  }
+
+  return replaceTracks(
+    context.composition,
+    context.composition.tracks.filter(
+      (candidate) => !sameId(candidate.id, trackId)
+    )
+  );
+}
