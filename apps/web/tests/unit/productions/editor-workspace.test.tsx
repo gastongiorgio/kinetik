@@ -12273,6 +12273,253 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
   });
 
+  function getAudioTimeline() {
+    return screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+  }
+
+  function getAudioTimelineBlocks() {
+    return within(getAudioTimeline()).getAllByRole('button', {
+      name: `Seleccionar audio en línea de tiempo: ${audioAsset.name}`
+    });
+  }
+
+  async function insertTimelineAudio(
+    user: ReturnType<typeof userEvent.setup>,
+    count = 1
+  ) {
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    for (let index = 0; index < count; index += 1) {
+      await user.click(insert);
+    }
+
+    return getAudioTimelineBlocks();
+  }
+
+  function mockAudioTrackGeometry() {
+    const rows = getAudioTimeline().querySelectorAll<HTMLElement>(
+      '[data-timeline-audio-row]'
+    );
+
+    expect(rows).toHaveLength(2);
+
+    rows.forEach((row, index) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 100 + index * 30, 448, 28)
+      );
+    });
+
+    return rows;
+  }
+
+  it('selects audio independently from visual elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [audio] = await insertTimelineAudio(user);
+
+    await user.click(getGlobalTimelineBlock());
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(audio);
+
+    expect(audio).toHaveAttribute('aria-pressed', 'true');
+
+    expect(getGlobalTimelineBlock()).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(getGlobalTimelineBlock());
+
+    expect(audio).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('moves audio horizontally across scene boundaries', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [audio] = await insertTimelineAudio(user);
+
+    elementPointer(audio, 'pointerdown', 40, 114);
+    elementPointer(audio, 'pointermove', 240, 114);
+
+    expect(audio).toHaveAttribute('data-start-ms', '5000');
+
+    expect(audio).toHaveAttribute('data-timeline-dragging', 'true');
+
+    elementPointer(audio, 'pointerup', 240, 114);
+
+    expect(audio).toHaveAttribute('data-start-ms', '5000');
+
+    expect(audio).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(audio).not.toHaveAttribute('data-timeline-dragging');
+
+    expect(audio).toHaveStyle({
+      left: '200px',
+      width: '200px'
+    });
+  });
+
+  it('moves audio into an existing track and removes the empty source', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [target, source] = await insertTimelineAudio(user, 2);
+
+    const rows = mockAudioTrackGeometry();
+
+    const targetTrackId = target.getAttribute('data-timeline-track-id');
+
+    const clipId = source.getAttribute('data-timeline-audio-clip-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 240, 114);
+
+    expect(source).toHaveAttribute('data-timeline-drop-valid', 'true');
+
+    expect(rows[0]).toHaveAttribute('data-timeline-drop', 'valid');
+
+    elementPointer(source, 'pointerup', 240, 114);
+
+    const moved = getAudioTimelineBlocks().find(
+      (block) => block.getAttribute('data-timeline-audio-clip-id') === clipId
+    );
+
+    expect(moved).toHaveAttribute('data-timeline-track-id', targetTrackId);
+
+    expect(moved).toHaveAttribute('data-start-ms', '5000');
+
+    expect(moved).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      getAudioTimeline().querySelectorAll('[data-timeline-audio-row]')
+    ).toHaveLength(1);
+  });
+
+  it('rejects audio relocation to an occupied interval', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [, source] = await insertTimelineAudio(user, 2);
+
+    const rows = mockAudioTrackGeometry();
+
+    const originalTrackId = source.getAttribute('data-timeline-track-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 40, 114);
+
+    expect(rows[0]).toHaveAttribute('data-timeline-drop', 'invalid');
+
+    expect(source).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    elementPointer(source, 'pointerup', 40, 114);
+
+    expect(source).toHaveAttribute('data-timeline-track-id', originalTrackId);
+
+    expect(source).toHaveAttribute('data-start-ms', '0');
+
+    expect(
+      getAudioTimeline().querySelectorAll('[data-timeline-audio-row]')
+    ).toHaveLength(2);
+  });
+
+  it('creates an audio track above an existing audio track', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [, source] = await insertTimelineAudio(user, 2);
+
+    mockAudioTrackGeometry();
+
+    const clipId = source.getAttribute('data-timeline-audio-clip-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 40, 98);
+
+    expect(
+      getAudioTimeline().querySelector(
+        '[data-timeline-insertion-marker="above"]'
+      )
+    ).toBeInTheDocument();
+
+    elementPointer(source, 'pointerup', 40, 98);
+
+    const rows = getAudioTimeline().querySelectorAll(
+      '[data-timeline-audio-row]'
+    );
+
+    const firstClip = rows[0].querySelector('[data-timeline-audio-clip-id]');
+
+    expect(rows).toHaveLength(2);
+
+    expect(firstClip).toHaveAttribute('data-timeline-audio-clip-id', clipId);
+
+    expect(firstClip).toHaveAttribute('data-start-ms', '0');
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels audio movement through %s',
+    async (method) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(audio, 'pointerdown', 40, 114);
+      elementPointer(audio, 'pointermove', 120, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '2000');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(audio, {
+          key: 'Escape'
+        });
+      } else {
+        elementPointer(audio, 'pointercancel', 120, 114);
+      }
+
+      elementPointer(audio, 'pointerup', 120, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+
+      expect(audio).not.toHaveAttribute('data-timeline-dragging');
+    }
+  );
+
+  it('keeps audio tracks separate from visual tracks during dragging', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const [, source] = await insertTimelineAudio(user, 2);
+
+    mockAudioTrackGeometry();
+
+    const originalTrackId = source.getAttribute('data-timeline-track-id');
+
+    elementPointer(source, 'pointerdown', 40, 144);
+    elementPointer(source, 'pointermove', 120, 20);
+
+    expect(source).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    elementPointer(source, 'pointerup', 120, 20);
+
+    expect(source).toHaveAttribute('data-timeline-track-id', originalTrackId);
+
+    expect(source).toHaveAttribute('data-start-ms', '0');
+  });
+
   it('inserts an audio resource into a temporal composition', async () => {
     const user = userEvent.setup();
 

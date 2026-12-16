@@ -31,6 +31,8 @@ import {
 
 import { EditorTimelineRuler } from './editor-timeline-ruler';
 import { EditorTimelineLayers } from './editor-timeline-layers';
+import type { AudioClipDestination } from '../editor-audio-tracks';
+
 import { EditorTimelineAudio } from './editor-timeline-audio';
 import { EditorTimelineSubtitles } from './editor-timeline-subtitles';
 
@@ -156,6 +158,14 @@ interface EditorStructurePanelProps {
   onSelectContainer: (id: string) => void;
   onSelectLayer: (ownerId: string, elementId: string) => void;
   canChangeLayerTiming: boolean;
+  selectedAudioClipId: string | null;
+  onSelectAudioClip: (id: string | null) => void;
+  onRelocateAudioClip: (
+    trackId: string,
+    clipId: string,
+    destination: AudioClipDestination,
+    startMs: number
+  ) => void;
   onChangeLayerTiming: (
     ownerId: string,
     elementId: string,
@@ -183,6 +193,9 @@ export function EditorStructurePanel({
   onSelectLayer,
   canChangeLayerTiming,
   onChangeLayerTiming,
+  selectedAudioClipId,
+  onSelectAudioClip,
+  onRelocateAudioClip,
   canChangeSceneDuration,
   onChangeSceneDuration
 }: EditorStructurePanelProps) {
@@ -1020,6 +1033,11 @@ export function EditorStructurePanel({
 
           {composition.mode === 'TEMPORAL' && (
             <EditorTimelineAudio
+              canEdit={canChangeLayerTiming}
+              selectionDisabled={activeResize !== null}
+              selectedClipId={selectedAudioClipId}
+              onSelectClip={onSelectAudioClip}
+              onRelocateClip={onRelocateAudioClip}
               composition={composition}
               durationMs={previewTotalDurationMs}
               pixelsPerSecond={pixelsPerSecond}

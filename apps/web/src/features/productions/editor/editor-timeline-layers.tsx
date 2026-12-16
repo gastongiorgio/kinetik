@@ -160,10 +160,12 @@ function buildTimelineRows(
   };
 }
 
+import {
+  resolveTimelineTrackTarget,
+  VERTICAL_DRAG_THRESHOLD_PX
+} from './editor-timeline-drop-target';
+
 const DRAG_THRESHOLD_PX = 3;
-const VERTICAL_DRAG_THRESHOLD_PX = 5;
-const TRACK_INSERTION_EDGE_PX = 5;
-const TRACK_INSERTION_MARGIN_PX = 18;
 
 interface TimelineDragSession {
   operation: 'move' | GlobalLayerTrimEdge;
@@ -251,132 +253,17 @@ export function EditorTimelineLayers({
         );
   }
 
-  function getVerticalTarget(
-    session: TimelineDragSession,
-    clientY: number
-  ): {
-    destination: GlobalLayerDestination | null;
-    offsetY: number;
-    valid: boolean;
-  } {
-    const unchanged = {
-      destination: null,
-      offsetY: 0,
-      valid: true
-    };
+  function getVerticalTarget(session: TimelineDragSession, clientY: number) {
+    const sourceTrack = session.composition.tracks.find(
+      (track) => track.id === session.ownerId
+    );
 
-    if (session.scope !== 'track' || !session.newTrackId) {
-      return unchanged;
-    }
-
-    const deltaY =
-      clientY -
-      session.originY +
-      session.viewport.scrollTop -
-      session.originScrollTop;
-
-    if (Math.abs(deltaY) < VERTICAL_DRAG_THRESHOLD_PX) {
-      return unchanged;
-    }
-
-    const group = session.sourceRow.parentElement;
-
-    if (!group) {
-      return {
-        destination: null,
-        offsetY: deltaY,
-        valid: false
-      };
-    }
-
-    const trackRows = Array.from(
-      group.querySelectorAll<HTMLElement>(
-        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
-      )
-    )
-      .map((row) => ({
-        row,
-        rect: row.getBoundingClientRect(),
-        trackId: row.dataset.timelineTrackId
-      }))
-      .filter((candidate) => candidate.trackId && candidate.rect.height > 0);
-
-    const sourceRect = session.sourceRow.getBoundingClientRect();
-
-    const targetY = clientY + session.rowCenterOffset;
-
-    const first = trackRows[0];
-
-    const last = trackRows[trackRows.length - 1];
-
-    if (
-      !first ||
-      !last ||
-      targetY < first.rect.top - TRACK_INSERTION_MARGIN_PX ||
-      targetY > last.rect.bottom + TRACK_INSERTION_MARGIN_PX
-    ) {
-      return {
-        destination: null,
-        offsetY: deltaY,
-        valid: false
-      };
-    }
-
-    const candidate =
-      trackRows.find((entry) => targetY <= entry.rect.bottom) ?? last;
-
-    if (!candidate.trackId) {
-      return unchanged;
-    }
-
-    const above = targetY <= candidate.rect.top + TRACK_INSERTION_EDGE_PX;
-
-    const below = targetY >= candidate.rect.bottom - TRACK_INSERTION_EDGE_PX;
-
-    if (above || below) {
-      const placement = above ? 'above' : 'below';
-
-      const sourceTrack = session.composition.tracks.find(
-        (track) => track.id === session.ownerId
-      );
-
-      // Creating a track immediately beside its own
-      // single element would not change visual ordering.
-      if (
-        candidate.trackId === session.ownerId &&
-        sourceTrack?.items.length === 1
-      ) {
-        return unchanged;
-      }
-
-      const targetTop = above
-        ? candidate.rect.top - sourceRect.height / 2
-        : candidate.rect.bottom - sourceRect.height / 2;
-
-      return {
-        destination: {
-          kind: 'new',
-          trackId: session.newTrackId,
-          referenceTrackId: candidate.trackId,
-          placement
-        },
-        offsetY: targetTop - sourceRect.top,
-        valid: true
-      };
-    }
-
-    if (candidate.trackId === session.ownerId) {
-      return unchanged;
-    }
-
-    return {
-      destination: {
-        kind: 'existing',
-        trackId: candidate.trackId
-      },
-      offsetY: candidate.rect.top - sourceRect.top,
-      valid: true
-    };
+    return resolveTimelineTrackTarget(
+      session,
+      clientY,
+      'OVERLAY',
+      sourceTrack?.items.length ?? 0
+    );
   }
 
   function startDrag(

@@ -90,7 +90,12 @@ import { EditorStructurePanel } from './editor-structure-panel';
 
 import { updateSceneDuration } from '../editor-scene-duration';
 
-import { canInsertAudioAsset, insertAudioClip } from '../editor-audio-tracks';
+import {
+  canInsertAudioAsset,
+  insertAudioClip,
+  relocateAudioClip,
+  type AudioClipDestination
+} from '../editor-audio-tracks';
 
 import { getSceneTimeRanges } from '../editor-time';
 
@@ -219,6 +224,25 @@ export function EditorWorkspace({
   }
 
   const { composition, revision } = state;
+
+  const [audioSelection, setAudioSelection] = useState<string | null>(null);
+
+  const selectedAudioClipId =
+    audioSelection &&
+    !state.selectedElementId &&
+    composition.mode === 'TEMPORAL' &&
+    composition.tracks.some(
+      (track) =>
+        track.type === 'AUDIO' &&
+        track.enabled &&
+        track.items.some((clip) => clip.id === audioSelection)
+    )
+      ? audioSelection
+      : null;
+
+  if (audioSelection && !selectedAudioClipId) {
+    setAudioSelection(null);
+  }
 
   const [canvasZoom, setCanvasZoom] = useState(100);
 
@@ -713,6 +737,7 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
+    setAudioSelection(null);
     setContextPanel(null);
     endMediaDrag();
     dispatch({
@@ -1163,7 +1188,39 @@ export function EditorWorkspace({
     selectElement(elementId);
   }
 
+  function selectAudioClip(id: string | null) {
+    selectElement(null);
+    setAudioSelection(id);
+  }
+
+  function changeAudioClipLocation(
+    trackId: string,
+    clipId: string,
+    destination: AudioClipDestination,
+    startMs: number
+  ) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    const result = relocateAudioClip(
+      composition,
+      trackId,
+      clipId,
+      destination,
+      startMs
+    );
+
+    if (result.ok && result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+  }
+
   function selectElement(id: string | null) {
+    setAudioSelection(null);
     if (id !== state.selectedElementId) {
       setContextPanel(null);
     }
@@ -1546,6 +1603,9 @@ export function EditorWorkspace({
               canModifyComposition && !activeGeometryPreview
             }
             onChangeLayerTiming={changeLayerTiming}
+            selectedAudioClipId={selectedAudioClipId}
+            onSelectAudioClip={selectAudioClip}
+            onRelocateAudioClip={changeAudioClipLocation}
           />
         </div>
       </div>
