@@ -12821,6 +12821,344 @@ describe('EditorWorkspace', () => {
     });
   });
 
+  describe('interactive audio trimming and settings', () => {
+    function getAudioTrimHandle(
+      audio: HTMLElement,
+      edge: 'trim-start' | 'trim-end'
+    ): HTMLElement {
+      const handle = audio.querySelector<HTMLElement>(
+        `[data-timeline-trim-edge="${edge}"]`
+      );
+
+      if (!handle) {
+        throw new Error('Expected audio trim handle.');
+      }
+
+      return handle;
+    }
+
+    async function openAudioSettings(
+      user: ReturnType<typeof userEvent.setup>,
+      audio: HTMLElement
+    ) {
+      await user.click(audio);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Ajustes del audio: ${audioAsset.name}`
+        })
+      );
+
+      return screen.findByRole('dialog', {
+        name: 'Ajustes del audio'
+      });
+    }
+
+    it('trims the leading edge and preserves the original end', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const handle = getAudioTrimHandle(audio, 'trim-start');
+
+      elementPointer(handle, 'pointerdown', 0, 114);
+      elementPointer(audio, 'pointermove', 40, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '1000');
+      expect(audio).toHaveAttribute('data-duration-ms', '4000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '1000');
+
+      elementPointer(audio, 'pointerup', 40, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '1000');
+      expect(audio).toHaveAttribute('data-duration-ms', '4000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '1000');
+    });
+
+    it('recovers previously trimmed audio through the leading edge', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-start'),
+        'pointerdown',
+        0,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 40, 114);
+      elementPointer(audio, 'pointerup', 40, 114);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-start'),
+        'pointerdown',
+        40,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 0, 114);
+      elementPointer(audio, 'pointerup', 0, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '0');
+    });
+
+    it('trims the trailing edge without moving the source start', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-end'),
+        'pointerdown',
+        200,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 120, 114);
+      elementPointer(audio, 'pointerup', 120, 114);
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+      expect(audio).toHaveAttribute('data-source-start-ms', '0');
+
+      expect(audio).toHaveStyle({
+        width: '120px'
+      });
+    });
+
+    it('cancels audio trimming through Escape', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-end'),
+        'pointerdown',
+        200,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 120, 114);
+
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+
+      fireEvent.keyDown(audio, {
+        key: 'Escape'
+      });
+
+      elementPointer(audio, 'pointerup', 120, 114);
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+    });
+
+    it('does not relocate audio vertically during trimming', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user, 2);
+
+      mockAudioTrackGeometry();
+
+      const originalTrackId = audio.getAttribute('data-timeline-track-id');
+
+      elementPointer(
+        getAudioTrimHandle(audio, 'trim-end'),
+        'pointerdown',
+        200,
+        114
+      );
+
+      elementPointer(audio, 'pointermove', 120, 144);
+      elementPointer(audio, 'pointerup', 120, 144);
+
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+
+      expect(audio).toHaveAttribute('data-timeline-track-id', originalTrackId);
+
+      expect(
+        getAudioTimeline().querySelectorAll('[data-timeline-audio-row]')
+      ).toHaveLength(2);
+    });
+
+    it('edits audio position, duration and volume together', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openAudioSettings(user, audio);
+
+      const start = within(dialog).getByRole('textbox', {
+        name: 'Inicio (s)'
+      });
+
+      const duration = within(dialog).getByRole('textbox', {
+        name: 'Duración (s)'
+      });
+
+      const volume = within(dialog).getByRole('textbox', {
+        name: 'Volumen (%)'
+      });
+
+      expect(volume).toHaveValue('100');
+
+      await user.clear(start);
+      await user.type(start, '2.5');
+
+      await user.clear(duration);
+      await user.type(duration, '3');
+
+      await user.clear(volume);
+      await user.type(volume, '75');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar'
+        })
+      );
+
+      expect(audio).toHaveAttribute('data-start-ms', '2500');
+      expect(audio).toHaveAttribute('data-duration-ms', '3000');
+      expect(audio).toHaveAttribute('data-audio-gain', '0.75');
+      expect(audio).toHaveAttribute('data-source-start-ms', '0');
+
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Ajustes del audio'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    it('rejects invalid volume without applying timing changes', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openAudioSettings(user, audio);
+
+      const duration = within(dialog).getByRole('textbox', {
+        name: 'Duración (s)'
+      });
+
+      const volume = within(dialog).getByRole('textbox', {
+        name: 'Volumen (%)'
+      });
+
+      await user.clear(duration);
+      await user.type(duration, '3');
+
+      await user.clear(volume);
+      await user.type(volume, '401');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar'
+        })
+      );
+
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(
+        'entre 0 y 400 %'
+      );
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+      expect(audio).toHaveAttribute('data-audio-gain', '1');
+    });
+
+    it('rejects invalid timing without applying volume changes', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openAudioSettings(user, audio);
+
+      const duration = within(dialog).getByRole('textbox', {
+        name: 'Duración (s)'
+      });
+
+      const volume = within(dialog).getByRole('textbox', {
+        name: 'Volumen (%)'
+      });
+
+      await user.clear(duration);
+      await user.type(duration, '20');
+
+      await user.clear(volume);
+      await user.type(volume, '50');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar'
+        })
+      );
+
+      expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+      expect(audio).toHaveAttribute('data-audio-gain', '1');
+    });
+
+    it('removes audio editing controls when the track is disabled', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      await user.click(audio);
+
+      expect(
+        screen.getByRole('button', {
+          name: `Ajustes del audio: ${audioAsset.name}`
+        })
+      ).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Acciones de pista: Música'
+        })
+      );
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Administrar pista'
+      });
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Silenciar pista'
+        })
+      );
+
+      expect(audio).toBeDisabled();
+
+      expect(audio.querySelectorAll('[data-timeline-trim-edge]')).toHaveLength(
+        0
+      );
+
+      expect(
+        screen.queryByRole('button', {
+          name: `Ajustes del audio: ${audioAsset.name}`
+        })
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('inserts an audio resource into a temporal composition', async () => {
     const user = userEvent.setup();
 

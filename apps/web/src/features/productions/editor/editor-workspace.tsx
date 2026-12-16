@@ -1,3 +1,5 @@
+import type { AudioClipEditHandler } from './editor-timeline-audio';
+
 import {
   removeCompositionTrack,
   updateCompositionTrack,
@@ -100,6 +102,9 @@ import {
   canInsertAudioAsset,
   insertAudioClip,
   relocateAudioClip,
+  trimAudioClip,
+  setAudioClipInterval,
+  setAudioClipGain,
   removeAudioClip,
   type AudioClipDestination
 } from '../editor-audio-tracks';
@@ -1285,6 +1290,55 @@ export function EditorWorkspace({
     return null;
   }
 
+  const editAudioClip: AudioClipEditHandler = (trackId, clipId, change) => {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de audio no está disponible.';
+    }
+
+    let result =
+      change.kind === 'settings'
+        ? setAudioClipInterval(
+            composition,
+            trackId,
+            clipId,
+            change.startMs,
+            change.durationMs
+          )
+        : trimAudioClip(
+            composition,
+            trackId,
+            clipId,
+            change.kind,
+            change.valueMs
+          );
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (change.kind === 'settings') {
+      result = setAudioClipGain(
+        result.composition,
+        trackId,
+        clipId,
+        change.gain
+      );
+
+      if (!result.ok) {
+        return result.message;
+      }
+    }
+
+    if (result.composition !== composition) {
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
+  };
+
   function changeAudioClipLocation(
     trackId: string,
     clipId: string,
@@ -1698,6 +1752,7 @@ export function EditorWorkspace({
             selectedAudioClipId={selectedAudioClipId}
             onSelectAudioClip={selectAudioClip}
             onRelocateAudioClip={changeAudioClipLocation}
+            onEditAudioClip={editAudioClip}
             trackActions={{
               onUpdateTrack: changeTrack,
               onDeleteTrack: deleteTrack,

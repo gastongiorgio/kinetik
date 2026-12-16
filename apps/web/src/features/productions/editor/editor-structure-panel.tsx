@@ -40,7 +40,10 @@ import { EditorTimelineRuler } from './editor-timeline-ruler';
 import { EditorTimelineLayers } from './editor-timeline-layers';
 import type { AudioClipDestination } from '../editor-audio-tracks';
 
-import { EditorTimelineAudio } from './editor-timeline-audio';
+import {
+  EditorTimelineAudio,
+  type AudioClipEditHandler
+} from './editor-timeline-audio';
 import { EditorTimelineSubtitles } from './editor-timeline-subtitles';
 
 import type { TimelineLayerChange } from '../editor-layer-timing';
@@ -149,6 +152,7 @@ function SceneDurationForm({
 }
 
 interface EditorStructurePanelProps {
+  onEditAudioClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
   canvasZoom: number;
   onCanvasZoomChange: (value: number) => void;
@@ -184,6 +188,7 @@ interface EditorStructurePanelProps {
 }
 
 export function EditorStructurePanel({
+  onEditAudioClip,
   trackActions = null,
   canvasZoom,
   onCanvasZoomChange,
@@ -1058,6 +1063,7 @@ export function EditorStructurePanel({
               selectedClipId={selectedAudioClipId}
               onSelectClip={onSelectAudioClip}
               onRelocateClip={onRelocateAudioClip}
+              onEditClip={onEditAudioClip}
               composition={composition}
               durationMs={previewTotalDurationMs}
               pixelsPerSecond={pixelsPerSecond}

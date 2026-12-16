@@ -1,3 +1,9 @@
+import { contextualMenuAudioClasses } from '@/components/ui/contextual-menu-trigger';
+
+import { Popover } from 'radix-ui';
+
+import { EditorTimelineTimingForm } from './editor-timeline-timing-form';
+
 import {
   EditorTimelineTrackRow,
   type TimelineTrackActions
@@ -12,10 +18,12 @@ import type {
   TemporalCompositionDocument
 } from '@kinetik/contracts';
 
-import { AudioLines, Mic, Music } from 'lucide-react';
+import { AudioLines, Ellipsis, Mic, Music } from 'lucide-react';
 
 import {
   getAudioClipMoveBounds,
+  getAudioClipTrimBounds,
+  type AudioClipTrimEdge,
   relocateAudioClip,
   type AudioClipDestination
 } from '../editor-audio-tracks';
@@ -32,7 +40,26 @@ import {
   VERTICAL_DRAG_THRESHOLD_PX
 } from './editor-timeline-drop-target';
 
+export type AudioClipChange =
+  | {
+      kind: AudioClipTrimEdge;
+      valueMs: number;
+    }
+  | {
+      kind: 'settings';
+      startMs: number;
+      durationMs: number;
+      gain: number;
+    };
+
+export type AudioClipEditHandler = (
+  trackId: string,
+  clipId: string,
+  change: AudioClipChange
+) => string | null;
+
 interface EditorTimelineAudioProps {
+  onEditClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
   durationMs: number;
@@ -50,6 +77,7 @@ interface EditorTimelineAudioProps {
 }
 
 interface AudioDragSession {
+  operation: 'move' | AudioClipTrimEdge;
   composition: TemporalCompositionDocument;
   ownerId: string;
   clipId: string;
@@ -67,7 +95,7 @@ interface AudioDragSession {
   fullBounds: LayerTimingBounds;
   sourceItemCount: number;
   destination: AudioClipDestination | null;
-  previewStartMs: number;
+  previewValueMs: number;
   previewOffsetY: number;
   started: boolean;
   valid: boolean;
@@ -89,6 +117,7 @@ const audioColors: Record<CompositionAudioPurpose, string> = {
 };
 
 export function EditorTimelineAudio({
+  onEditClip,
   trackActions = null,
   composition,
   durationMs,
@@ -100,6 +129,15 @@ export function EditorTimelineAudio({
   onRelocateClip
 }: EditorTimelineAudioProps) {
   const [drag, setDrag] = useState<AudioDragSession | null>(null);
+
+  const [settingsClipId, setSettingsClipId] = useState<string | null>(null);
+
+  if (
+    settingsClipId !== null &&
+    (settingsClipId !== selectedClipId || !canEdit || selectionDisabled)
+  ) {
+    setSettingsClipId(null);
+  }
 
   const activeDrag =
     drag &&
@@ -158,7 +196,29 @@ export function EditorTimelineAudio({
       return;
     }
 
-    const bounds = getAudioClipMoveBounds(composition, track.id, clip.id) ?? {
+    const edge =
+      event.target instanceof Element
+        ? event.target
+            .closest('[data-timeline-trim-edge]')
+            ?.getAttribute('data-timeline-trim-edge')
+        : null;
+
+    const operation: 'move' | AudioClipTrimEdge =
+      edge === 'trim-start' || edge === 'trim-end' ? edge : 'move';
+
+    const availableBounds =
+      operation === 'move'
+        ? getAudioClipMoveBounds(composition, track.id, clip.id)
+        : getAudioClipTrimBounds(composition, track.id, clip.id, operation);
+
+    if (
+      operation !== 'move' &&
+      (!availableBounds || availableBounds.minMs >= availableBounds.maxMs)
+    ) {
+      return;
+    }
+
+    const bounds = availableBounds ?? {
       minMs: clip.startMs,
       maxMs: clip.startMs,
       currentMs: clip.startMs
@@ -169,9 +229,11 @@ export function EditorTimelineAudio({
     event.preventDefault();
     event.stopPropagation();
 
+    setSettingsClipId(null);
     onSelectClip(clip.id);
 
     setDrag({
+      operation,
       composition,
       ownerId: track.id,
       clipId: clip.id,
@@ -193,7 +255,7 @@ export function EditorTimelineAudio({
       },
       sourceItemCount: track.items.length,
       destination: null,
-      previewStartMs: clip.startMs,
+      previewValueMs: bounds.currentMs,
       previewOffsetY: 0,
       started: false,
       valid: true
@@ -228,10 +290,23 @@ export function EditorTimelineAudio({
     const started =
       activeDrag.started ||
       Math.abs(deltaX) >= DRAG_THRESHOLD_PX ||
-      Math.abs(deltaY) >= VERTICAL_DRAG_THRESHOLD_PX;
+      (activeDrag.operation === 'move' &&
+        Math.abs(deltaY) >= VERTICAL_DRAG_THRESHOLD_PX);
 
     if (!started) {
       return activeDrag;
+    }
+
+    if (activeDrag.operation !== 'move') {
+      return {
+        ...activeDrag,
+        started,
+        previewValueMs: clampLayerTimingValue(
+          activeDrag.bounds.currentMs +
+            (deltaX / activeDrag.pixelsPerSecond) * 1000,
+          activeDrag.bounds
+        )
+      };
     }
 
     const target = resolveTimelineTrackTarget(
@@ -246,7 +321,7 @@ export function EditorTimelineAudio({
         ? activeDrag.fullBounds
         : activeDrag.bounds;
 
-    const previewStartMs = clampLayerTimingValue(
+    const previewValueMs = clampLayerTimingValue(
       bounds.currentMs + (deltaX / activeDrag.pixelsPerSecond) * 1000,
       bounds
     );
@@ -259,7 +334,7 @@ export function EditorTimelineAudio({
           activeDrag.ownerId,
           activeDrag.clipId,
           target.destination,
-          previewStartMs
+          previewValueMs
         ).ok);
 
     return {
@@ -267,7 +342,7 @@ export function EditorTimelineAudio({
       started,
       valid,
       destination: target.destination,
-      previewStartMs,
+      previewValueMs,
       previewOffsetY: target.offsetY
     };
   }
@@ -293,8 +368,17 @@ export function EditorTimelineAudio({
     if (
       !next.started ||
       !next.valid ||
-      (!next.destination && next.previewStartMs === next.bounds.currentMs)
+      (!next.destination && next.previewValueMs === next.bounds.currentMs)
     ) {
+      return;
+    }
+
+    if (next.operation !== 'move') {
+      onEditClip(next.ownerId, next.clipId, {
+        kind: next.operation,
+        valueMs: next.previewValueMs
+      });
+
       return;
     }
 
@@ -305,7 +389,7 @@ export function EditorTimelineAudio({
         kind: 'existing',
         trackId: next.ownerId
       },
-      next.previewStartMs
+      next.previewValueMs
     );
   }
 
@@ -388,97 +472,238 @@ export function EditorTimelineAudio({
                 activeDrag?.clipId === clip.id &&
                 activeDrag.ownerId === track.id;
 
-              const startMs = dragging
-                ? activeDrag.previewStartMs
-                : clip.startMs;
+              const previewDeltaMs =
+                dragging && activeDrag
+                  ? activeDrag.previewValueMs - activeDrag.bounds.currentMs
+                  : 0;
 
-              const endMs = startMs + clip.durationMs;
+              const startMs =
+                dragging && activeDrag.operation !== 'trim-end'
+                  ? clip.startMs + previewDeltaMs
+                  : clip.startMs;
+
+              const displayDurationMs =
+                dragging && activeDrag.operation === 'trim-start'
+                  ? clip.durationMs - previewDeltaMs
+                  : dragging && activeDrag.operation === 'trim-end'
+                    ? clip.durationMs + previewDeltaMs
+                    : clip.durationMs;
+
+              const sourceStartMs =
+                dragging && activeDrag.operation === 'trim-start'
+                  ? clip.sourceStartMs + previewDeltaMs
+                  : clip.sourceStartMs;
+
+              const endMs = startMs + displayDurationMs;
+
+              const editable = canEdit && !selectionDisabled && track.enabled;
+
+              const trimEdges: AudioClipTrimEdge[] = [];
+
+              if (editable) {
+                for (const edge of ['trim-start', 'trim-end'] as const) {
+                  const bounds = getAudioClipTrimBounds(
+                    composition,
+                    track.id,
+                    clip.id,
+                    edge
+                  );
+
+                  if (bounds && bounds.minMs < bounds.maxMs) {
+                    trimEdges.push(edge);
+                  }
+                }
+              }
 
               return (
-                <button
+                <Popover.Root
                   key={clip.id}
-                  type="button"
-                  data-timeline-audio-clip-id={clip.id}
-                  data-timeline-track-id={track.id}
-                  data-start-ms={startMs}
-                  data-duration-ms={clip.durationMs}
-                  data-timeline-dragging={
-                    dragging && activeDrag.started ? 'true' : undefined
+                  open={
+                    settingsClipId === clip.id &&
+                    selected &&
+                    editable &&
+                    !activeDrag
                   }
-                  data-timeline-drop-valid={
-                    dragging && activeDrag.started
-                      ? String(activeDrag.valid)
-                      : undefined
-                  }
-                  aria-label={`Seleccionar audio en línea de tiempo: ${name}`}
-                  aria-pressed={selected}
-                  disabled={selectionDisabled || !track.enabled}
-                  title={
-                    `${name} · ${track.name} · ` +
-                    `${formatSceneDurationSeconds(startMs)}–` +
-                    `${formatSceneDurationSeconds(endMs)} s` +
-                    (track.enabled ? '' : ' · Pista desactivada')
-                  }
-                  onClick={() => onSelectClip(clip.id)}
-                  onPointerDown={(event) => startDrag(event, track, clip)}
-                  onPointerMove={moveDrag}
-                  onPointerUp={finishDrag}
-                  onPointerCancel={(event) => cancelDrag(event.pointerId)}
-                  onLostPointerCapture={(event) => cancelDrag(event.pointerId)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      event.stopPropagation();
-
-                      if (dragging) {
-                        const pointerId = activeDrag.pointerId;
-
-                        cancelDrag();
-
-                        if (
-                          event.currentTarget.hasPointerCapture?.(pointerId)
-                        ) {
-                          event.currentTarget.releasePointerCapture(pointerId);
-                        }
-                      } else {
-                        onSelectClip(null);
-                      }
-
-                      return;
-                    }
-
-                    if (event.key.startsWith('Arrow')) {
-                      event.stopPropagation();
-                    }
-                  }}
-                  className={`absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    audioColors[track.purpose]
-                  } ${
-                    selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
-                  } ${
-                    dragging && activeDrag.started
-                      ? activeDrag.valid
-                        ? 'z-10 cursor-grabbing'
-                        : 'z-10 cursor-not-allowed ring-2 ring-destructive'
-                      : canEdit && track.enabled
-                        ? 'cursor-grab'
-                        : 'cursor-pointer'
-                  }`}
-                  style={{
-                    left: toPixels(startMs),
-                    width: toPixels(clip.durationMs),
-                    transform:
-                      dragging && activeDrag.started
-                        ? `translateY(${activeDrag.previewOffsetY}px)`
-                        : undefined,
-                    paddingInline:
-                      toPixels(clip.durationMs) < 12 ? 0 : undefined
+                  onOpenChange={(open) => {
+                    setSettingsClipId(open ? clip.id : null);
                   }}
                 >
-                  <Icon aria-hidden="true" className="size-3 shrink-0" />
+                  <button
+                    type="button"
+                    data-timeline-audio-clip-id={clip.id}
+                    data-timeline-track-id={track.id}
+                    data-start-ms={startMs}
+                    data-duration-ms={displayDurationMs}
+                    data-source-start-ms={sourceStartMs}
+                    data-audio-gain={clip.gain}
+                    data-timeline-dragging={
+                      dragging && activeDrag.started ? 'true' : undefined
+                    }
+                    data-timeline-drop-valid={
+                      dragging && activeDrag.started
+                        ? String(activeDrag.valid)
+                        : undefined
+                    }
+                    aria-label={`Seleccionar audio en línea de tiempo: ${name}`}
+                    aria-pressed={selected}
+                    disabled={selectionDisabled || !track.enabled}
+                    title={
+                      `${name} · ${track.name} · ` +
+                      `${formatSceneDurationSeconds(startMs)}–` +
+                      `${formatSceneDurationSeconds(endMs)} s` +
+                      (track.enabled ? '' : ' · Pista desactivada')
+                    }
+                    onClick={() => onSelectClip(clip.id)}
+                    onPointerDown={(event) => startDrag(event, track, clip)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={finishDrag}
+                    onPointerCancel={(event) => cancelDrag(event.pointerId)}
+                    onLostPointerCapture={(event) =>
+                      cancelDrag(event.pointerId)
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
 
-                  <span className="min-w-0 flex-1 truncate">{name}</span>
-                </button>
+                        if (dragging) {
+                          const pointerId = activeDrag.pointerId;
+
+                          cancelDrag();
+
+                          if (
+                            event.currentTarget.hasPointerCapture?.(pointerId)
+                          ) {
+                            event.currentTarget.releasePointerCapture(
+                              pointerId
+                            );
+                          }
+                        } else {
+                          onSelectClip(null);
+                        }
+
+                        return;
+                      }
+
+                      if (event.key.startsWith('Arrow')) {
+                        event.stopPropagation();
+                      }
+                    }}
+                    className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      audioColors[track.purpose]
+                    } ${
+                      selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
+                    } ${
+                      dragging && activeDrag.started
+                        ? activeDrag.valid
+                          ? 'z-10 cursor-grabbing'
+                          : 'z-10 cursor-not-allowed ring-2 ring-destructive'
+                        : canEdit && track.enabled
+                          ? 'cursor-grab'
+                          : 'cursor-pointer'
+                    }`}
+                    style={{
+                      left: toPixels(startMs),
+                      width: toPixels(displayDurationMs),
+                      cursor:
+                        dragging && activeDrag.operation !== 'move'
+                          ? 'ew-resize'
+                          : undefined,
+                      transform:
+                        dragging && activeDrag.started
+                          ? `translateY(${activeDrag.previewOffsetY}px)`
+                          : undefined,
+                      paddingInline:
+                        toPixels(displayDurationMs) < 12 ? 0 : undefined
+                    }}
+                  >
+                    {trimEdges.map((edge) => (
+                      <span
+                        key={edge}
+                        aria-hidden="true"
+                        data-timeline-trim-edge={edge}
+                        title={
+                          edge === 'trim-start'
+                            ? 'Ajustar inicio'
+                            : 'Ajustar final'
+                        }
+                        className={`absolute inset-y-0 z-20 cursor-ew-resize border-x border-current/30 bg-background/40 transition-opacity ${
+                          edge === 'trim-start'
+                            ? 'left-0 rounded-l-sm'
+                            : 'right-0 rounded-r-sm'
+                        } ${
+                          selected
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/clip:opacity-100 group-focus-visible/clip:opacity-100'
+                        }`}
+                        style={{
+                          width: Math.min(7, toPixels(displayDurationMs) / 3)
+                        }}
+                      />
+                    ))}
+
+                    <Icon aria-hidden="true" className="size-3 shrink-0" />
+
+                    <span className="min-w-0 flex-1 truncate">{name}</span>
+                  </button>
+
+                  {selected && editable && !activeDrag && (
+                    <>
+                      <Popover.Trigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`Ajustes del audio: ${name}`}
+                          title="Editar tiempo y volumen"
+                          className={`absolute z-30 flex size-5 items-center justify-center rounded ${contextualMenuAudioClasses[track.purpose]}`}
+                          style={{
+                            top: toPixels(displayDurationMs) < 44 ? -22 : 4,
+                            left:
+                              toPixels(startMs) +
+                              Math.max(0, toPixels(displayDurationMs) - 34)
+                          }}
+                        >
+                          <Ellipsis aria-hidden="true" className="size-3.5" />
+                        </button>
+                      </Popover.Trigger>
+
+                      <Popover.Portal>
+                        <Popover.Content
+                          aria-label="Ajustes del audio"
+                          side="top"
+                          align="end"
+                          sideOffset={6}
+                          collisionPadding={8}
+                          className="z-50 w-56 max-w-[calc(100vw-24px)] rounded-lg border bg-card text-card-foreground shadow-lg outline-none"
+                        >
+                          <EditorTimelineTimingForm
+                            key={`${clip.id}:${clip.startMs}:${clip.durationMs}:${clip.gain}`}
+                            startMs={clip.startMs}
+                            durationMs={clip.durationMs}
+                            gain={clip.gain}
+                            onApply={(startMs, durationMs, gain) => {
+                              if (gain === undefined) {
+                                return 'El volumen no está disponible.';
+                              }
+
+                              const error = onEditClip(track.id, clip.id, {
+                                kind: 'settings',
+                                startMs,
+                                durationMs,
+                                gain
+                              });
+
+                              if (error === null) {
+                                setSettingsClipId(null);
+                              }
+
+                              return error;
+                            }}
+                          />
+                        </Popover.Content>
+                      </Popover.Portal>
+                    </>
+                  )}
+                </Popover.Root>
               );
             })}
           </EditorTimelineTrackRow>
