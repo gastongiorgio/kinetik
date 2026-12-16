@@ -6561,6 +6561,94 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  it('converts legacy scene layers without changing their absolute intervals', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createLayerTimelineComposition());
+
+    const conversionButton = screen.getByRole('button', {
+      name: 'Convertir a pistas globales'
+    });
+
+    const originalBlock = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Escena 1'
+    });
+
+    expect(originalBlock).toHaveAttribute('data-start-ms', '1000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(originalBlock);
+
+    await user.click(conversionButton);
+
+    const first = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Rectángulo, Pista visual 1'
+    });
+
+    const second = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Segunda forma, Pista visual 1'
+    });
+
+    expect(first).toHaveAttribute('data-start-ms', '1000');
+    expect(first).toHaveAttribute('data-duration-ms', '2000');
+
+    expect(second).toHaveAttribute('data-start-ms', '5500');
+    expect(second).toHaveAttribute('data-duration-ms', '1500');
+
+    expect(first.parentElement).toBe(second.parentElement);
+
+    expect(first).toHaveAttribute('data-timeline-track-id');
+
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Convertir a pistas globales'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('does not expose legacy conversion in read-only mode', () => {
+    renderWorkspace(createLayerTimelineComposition(), false);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Convertir a pistas globales'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('does not expose legacy conversion for global compositions', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Convertir a pistas globales'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not expose legacy conversion for static compositions', () => {
+    renderWorkspace(createComposition());
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Convertir a pistas globales'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('represents a global visual layer with its absolute temporal interval', () => {
     renderWorkspace(createGlobalWorkspaceComposition());
 

@@ -427,6 +427,104 @@ describe('Global visual layer selection', () => {
     ).toBe(state);
   });
 
+  function createConvertedDraftState() {
+    const original = createTemporalComposition();
+
+    const initial = createEditorStateFromDraft(createDraft(original, 3));
+
+    if (initial.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const result = convertSceneLayersToGlobalTracks(
+      initial.composition,
+      () => trackId
+    );
+
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+
+    const converted = editorReducer(initial, {
+      type: 'replace-composition',
+      composition: result.composition
+    });
+
+    return { original, initial, converted };
+  }
+
+  it('preserves a legacy draft until its conversion is saved', () => {
+    const { original, initial, converted } = createConvertedDraftState();
+
+    expect(initial.composition).toEqual(original);
+    expect(hasUnsavedChanges(initial)).toBe(false);
+
+    expect(converted.savedComposition).toEqual(original);
+    expect(converted.revision).toBe(3);
+    expect(hasUnsavedChanges(converted)).toBe(true);
+
+    if (converted.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    expect(
+      converted.composition.scenes.every((scene) => scene.layers.length === 0)
+    ).toBe(true);
+
+    expect(
+      findGlobalVisualLayer(converted.composition, firstElementId)?.trackId
+    ).toBe(trackId);
+  });
+
+  it('restores the legacy representation when discarding a conversion', () => {
+    const { original, converted } = createConvertedDraftState();
+
+    const restored = editorReducer(converted, {
+      type: 'discard-changes'
+    });
+
+    expect(restored.composition).toEqual(original);
+    expect(restored.revision).toBe(3);
+    expect(hasUnsavedChanges(restored)).toBe(false);
+
+    expect(
+      findGlobalVisualLayer(restored.composition, firstElementId)
+    ).toBeNull();
+  });
+
+  it('reopens a saved converted draft without losing its global tracks', () => {
+    const { converted } = createConvertedDraftState();
+
+    const draft = createDraft(converted.composition, 4);
+
+    const saved = editorReducer(converted, {
+      type: 'confirm-save',
+      draft,
+      expectedRevision: 3,
+      submittedComposition: converted.composition
+    });
+
+    expect(saved.revision).toBe(4);
+    expect(hasUnsavedChanges(saved)).toBe(false);
+
+    const reopened = createEditorStateFromDraft(draft);
+
+    expect(reopened.composition).toEqual(converted.composition);
+
+    expect(reopened.revision).toBe(4);
+    expect(hasUnsavedChanges(reopened)).toBe(false);
+
+    expect(
+      findGlobalVisualLayer(reopened.composition, secondElementId)
+    ).toMatchObject({
+      trackId,
+      layer: {
+        startMs: 5000,
+        durationMs: 5000
+      }
+    });
+  });
+
   it('locates a visual element in a global track', () => {
     const composition = createGlobalComposition();
 
