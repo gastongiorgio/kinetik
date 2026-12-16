@@ -6,38 +6,36 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 15/12/2026 |
+| Última actualización | 16/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #17 — Implementar los controles temporales y las pistas multimedia |
+| Issue activa | #17 — Controles temporales y pistas multimedia |
 | Rama base integrada | main |
 | Rama activa | feature/temporal-track-editing |
-| Último commit funcional verificado | 53bb688 |
-| Última unidad funcional implementada | 8.10 — Tipografías locales y selector básico |
-| Última unidad validada | 8.11 — Validación integral |
-| Unidad actual | 9.1 — Utilidades y operaciones temporales |
-| Próxima acción | Implementar las utilidades temporales y sus pruebas |
+| Último commit funcional verificado | f58bcb2 |
+| Última unidad funcional implementada | 9.3.7.2 — Controles visuales de audio |
+| Última unidad funcional validada | 9.3.8 — Validación integral |
+| Unidad actual | 9.4 — Consolidación documental |
+| Próxima acción | Revisión documental final y preparación del Pull Request |
 | Siguiente issue funcional | #18 — Herramientas de zonas seguras |
-| Pruebas web verificadas | 724/724, en 26 archivos |
-| Inventario acumulado de pruebas de aplicación | 2282 |
-| Última validación integral de aplicación | 15/12/2026, aprobada |
-| Último commit funcional validado | 53bb688 |
+| Pruebas web verificadas | 1140/1140, en 31 archivos |
+| Inventario acumulado de pruebas de aplicación | 2708 |
+| Última validación integral de aplicación | 16/12/2026, aprobada |
+| Último commit funcional validado | f58bcb2 |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua de la issue #16 | Aprobada en PR #30 y main |
-| Última integración verificada en main | 327222e |
-| Última issue integrada y cerrada | #16 |
-| Estado del MVP | En desarrollo; editor visual operativo, sin flujo completo de renderizado y exportación |
+| Integración continua de la issue #17 | Pendiente |
+| Commit base local de main | 327222e |
+| Última issue integrada | #16 |
+| Estado del MVP | En desarrollo; editor visual y temporal operativo, sin reproducción sincronizada ni flujo completo de renderizado |
 
-Issue completada anteriormente: https://github.com/gastongiorgio/kinetik/issues/16
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/16
 
 Issue activa: https://github.com/gastongiorgio/kinetik/issues/17
 
-La issue #16 está cerrada e integrada mediante PR #30, commit 327222e. CI del PR y de main aprobadas. La rama remota anterior fue eliminada.
+La implementación funcional de la issue #17 está completada y validada localmente. Resta finalizar la revisión documental, aprobar el Pull Request y verificar su integración.
 
-La issue #15 fue integrada mediante el PR #29 el 11 de diciembre de 2026, commit `8b2c498`. Su validación integral aprobó 2120 pruebas, incluyendo la POC.
-
-Continuar con la issue #17, aprovechando los contratos temporales y la persistencia existentes.
+No iniciar nuevas funcionalidades hasta completar el cierre de esta issue.
 
 ## 2. Visión del producto
 
@@ -170,7 +168,7 @@ El guardado automático y el historial de versiones siguen pendientes.
 - Guardado manual, estados de persistencia e información técnica bajo demanda.
 - Biblioteca contextual y panel persistente de recursos seleccionados.
 - Lienzo central proporcional con dimensiones configurables.
-- Zoom continuo de 75 % a 300 %, con ajuste automático al espacio disponible al 100 %.
+- Zoom del lienzo y de la línea temporal, con restablecimiento a la escala de referencia del 100 %.
 - Herramientas flotantes según el elemento seleccionado.
 - Panel de posición y propiedades disponible bajo demanda.
 - Panel compacto de capas y panel inferior redimensionable.
@@ -224,7 +222,21 @@ El guardado automático y el historial de versiones siguen pendientes.
 - Protección contra resultados asíncronos obsoletos.
 - Ajuste automático de las dimensiones del texto y conservación del estado persistido al reabrir borradores.
 
-El panel inferior actual representa estructura y selección. No constituye todavía una línea de tiempo audiovisual operativa.
+#### Edición temporal multipista
+
+- Regla temporal graduada y controles de escala.
+- Duración de escenas mediante edición numérica y arrastre.
+- Intervalos globales independientes de las escenas.
+- Desplazamiento horizontal y vertical de elementos visuales y audio.
+- Creación automática de pistas y retirada de pistas vacías.
+- Recortes no destructivos y controles numéricos.
+- Administración contextual de pistas multimedia.
+- Clasificación de audio y volumen individual.
+- Representación de bloques de subtítulos existentes.
+- Validación de límites temporales y compatibilidad con borradores anteriores.
+- Colores e iconos diferenciados y menús contextuales compartidos.
+
+La línea temporal es editable, pero todavía no incorpora un cabezal de reproducción ni reproducción audiovisual sincronizada.
 
 Las miniaturas reales de escenas, páginas y videos permanecen pendientes. La fidelidad entre las fuentes del editor y el motor de renderizado deberá comprobarse durante la integración audiovisual.
 
@@ -314,7 +326,18 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | `apps/web/src/features/productions/editor/editor-canvas.tsx` | Representación proporcional del lienzo |
 | `apps/web/src/features/productions/editor/editor-resource-panel.tsx` | Catálogo contextual del editor |
 | `apps/web/src/features/productions/editor/editor-properties-panel.tsx` | Inspector y dimensiones |
-| `apps/web/src/features/productions/editor/editor-structure-panel.tsx` | Creación, duplicación, eliminación y reordenamiento de escenas y páginas |
+| `apps/web/src/features/productions/editor/editor-structure-panel.tsx` | Escenas, páginas, escala temporal y coordinación de pistas |
+| `apps/web/src/features/productions/editor-time.ts` | Utilidades temporales y rangos de escenas |
+| `apps/web/src/features/productions/editor-scene-duration.ts` | Validación y edición de duración |
+| `apps/web/src/features/productions/editor-layer-timing.ts` | Operaciones temporales de elementos visuales |
+| `apps/web/src/features/productions/editor-audio-tracks.ts` | Inserción, desplazamiento, recortes y volumen de audio |
+| `apps/web/src/features/productions/editor-track-management.ts` | Administración de pistas |
+| `apps/web/src/features/productions/editor/editor-timeline-layers.tsx` | Edición interactiva de pistas visuales |
+| `apps/web/src/features/productions/editor/editor-timeline-audio.tsx` | Edición interactiva de audio |
+| `apps/web/src/features/productions/editor/editor-timeline-subtitles.tsx` | Representación de subtítulos |
+| `apps/web/src/features/productions/editor/editor-timeline-track-row.tsx` | Administración contextual compartida |
+| `apps/web/src/features/productions/editor/editor-timeline-drop-target.ts` | Detección de destinos verticales |
+| `apps/web/src/components/ui/contextual-menu-trigger.ts` | Estilos compartidos de controles contextuales |
 | `apps/web/src/features/productions/editor/editor-layers-panel.tsx` | Selección y representación de capas del contenedor activo |
 | `apps/web/src/features/productions/editor/editor-navigation-guard.tsx` | Protección de cambios pendientes |
 | `apps/web/src/features/productions/editor/editor-revision-conflict.tsx` | Recuperación de conflictos |
@@ -377,31 +400,17 @@ La navegación plegable, la altura del panel inferior, el tema y los colores rec
 
 No incorporarlas al documento multimedia ni a los resultados exportados.
 
-### 7.6. Línea de tiempo audiovisual futura
+### 7.6. Línea de tiempo audiovisual
 
-El objetivo de evolución es una línea de tiempo compacta, intuitiva y horizontal, inspirada en la facilidad de uso de editores audiovisuales modernos.
+La edición multipista global está implementada.
 
-Permitir visualizar separadamente, según las capacidades implementadas:
+Las escenas determinan la duración total. Los intervalos globales conservan sus posiciones absolutas cuando se modifica la estructura de escenas, siempre que el documento siga siendo válido.
 
-- Escenas.
-- Imágenes.
-- Textos y títulos.
-- Subtítulos.
-- Formas.
-- Videos.
-- Narración.
-- Audios y efectos sonoros.
-- Música.
+Los elementos visuales y audios pueden desplazarse entre pistas compatibles. El editor evita solapamientos dentro de una misma pista y retira las pistas visuales y de audio que quedan vacías.
 
-Incorporar transiciones entre escenas accesibles desde la propia línea de tiempo, con selección y ajuste manual cuando resulte necesario.
+La reproducción sincronizada, el cabezal de reproducción, el ajuste durante la previsualización y las transiciones se incorporarán conforme al roadmap vigente.
 
-Contemplar selección, desplazamiento, duración, recorte, orden de superposición, reproducción sincronizada y controles de audio.
-
-La distribución deberá crecer progresivamente, sin imponer la complejidad de un editor profesional completo durante las primeras entregas.
-
-La definición exacta de interacciones, transiciones, duraciones y solapamientos se resolverá en las unidades correspondientes.
-
-Estas capacidades son requisitos y objetivos de evolución, no funcionalidades disponibles actualmente ni una ampliación automática del alcance de la issue #15.
+La edición manual y los futuros procesos automatizados compartirán el mismo documento de composición.
 
 ## 8. Roadmap funcional pendiente
 
@@ -424,7 +433,7 @@ Cierre verificado el 11 de diciembre de 2026:
 
 ### Issue #16 — Edición de escenas, páginas y capas
 
-Implementación completada, documentada, validada e integrada en main mediante PR #30, commit 327222e.
+Implementación completada, documentada e integrada en main mediante el PR #30.
 
 Criterios de aceptación:
 
@@ -466,13 +475,37 @@ No incorporar nuevas funcionalidades durante el cierre documental.
 
 ### Issue #17 — Controles temporales y pistas multimedia
 
-- Duración y orden temporal de escenas.
-- Intervalos de elementos multimedia.
-- Pistas de audio, subtítulos y superposiciones.
-- Recortes y niveles de audio.
-- Validación de límites temporales.
+Implementación funcional completada y validada localmente.
 
-La evolución multipista y las transiciones deberán coordinarse con este bloque y las capacidades posteriores de previsualización y renderizado.
+Criterios de aceptación:
+
+- [x] Duración y orden temporal de escenas.
+- [x] Intervalos de elementos multimedia.
+- [x] Pistas de audio, subtítulos y superposiciones.
+- [x] Recortes y niveles de audio.
+- [x] Validación de límites temporales.
+
+Plan interno ejecutado:
+
+- [x] 9.1 — Utilidades temporales.
+- [x] 9.2 — Controles temporales de escenas.
+- [x] 9.3.1 — Operaciones temporales.
+- [x] 9.3.2 — Representación multipista.
+- [x] 9.3.3 — Desplazamiento horizontal y vertical.
+- [x] 9.3.4 — Ajuste mediante extremos.
+- [x] 9.3.5 — Edición numérica contextual.
+- [x] 9.3.6 — Gestión de pistas multimedia.
+- [x] 9.3.7 — Recortes y niveles de audio.
+- [x] 9.3.8 — Validación integral.
+- [x] 9.4.1 — Arquitectura, contratos y aprendizajes.
+- [x] 9.4.2 — Especificación y diagramas.
+- [x] 9.4.3 — README y continuidad.
+- [ ] 9.4.4 — Revisión documental final.
+- [ ] 9.5 — Pull Request, CI, merge y cierre.
+
+La representación de subtítulos existentes está validada mediante pruebas automatizadas. Su comprobación visual con recursos reales permanece pendiente.
+
+La reproducción sincronizada y la comprobación sonora del volumen corresponden a la issue #19.
 
 ### Issue #18 — Herramientas de zonas seguras
 
@@ -539,18 +572,39 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ### Última validación web registrada
 
-Validación ejecutada el 15 de diciembre de 2026.
+Validación ejecutada el 16 de diciembre de 2026.
 
-- 724 pruebas aprobadas de 724.
-- 26 archivos de pruebas aprobados.
-- 232 pruebas de EditorWorkspace.
-- Seis pruebas nuevas de integración tipográfica.
+- 1140 pruebas aprobadas de 1140.
+- 31 archivos de pruebas aprobados.
+- 356 pruebas de EditorWorkspace.
 - Formato, análisis estático, tipado y compilación aprobados.
-- Comprobaciones Git correctas.
 
-Se comprobaron manualmente las operaciones de edición visual, la integración multimedia, la búsqueda y selección de tipografías, las variantes disponibles, el ajuste de textos y la recuperación de composiciones guardadas.
+Las comprobaciones manuales confirmaron inserción, desplazamientos temporales, reorganización de pistas y diferenciación de categorías de audio.
 
-La comprobación visual detallada del reordenamiento con miniaturas reales continúa pendiente.
+### Validación integral de la issue #17
+
+Ejecutada el 16 de diciembre de 2026 sobre el commit `f58bcb2`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 900 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1140 |
+| Total de la aplicación | 2708 |
+
+- `validate:contracts`: aprobado.
+- `validate:api`: aprobado.
+- `validate:web`: aprobado.
+- `git:check:poc`: aprobado.
+- Integridad del diff de la rama: aprobada.
+- Directorio de trabajo limpio al finalizar.
+
+El registro final confirma directamente las 1140 pruebas web. Los demás recuentos corresponden al inventario acumulado.
+
+La POC permanece intacta respecto de v0.1.0. Sus pruebas no se ejecutaron nuevamente.
+
+La integración continua de la issue #17 se verificará mediante su Pull Request.
 
 ### Validación integral de la issue #16
 
@@ -612,17 +666,19 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - La optimización mediante división de código se evaluará en una unidad apropiada, sin ocultar la advertencia.
 - Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
 - La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
-- La selección y edición temporal de pistas multimedia se implementarán en la issue #17.
+- La evaluación del lienzo en un instante temporal exacto permanece pendiente.
 - No existe todavía reproducción sincronizada de composiciones.
 - No existe todavía renderizado ni exportación desde el flujo web.
-- No existe todavía una línea de tiempo audiovisual operativa.
+- La línea temporal editable todavía no dispone de cabezal de reproducción.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
 - Repetir la comprobación visual del arrastre con escenas y páginas que tengan contenido distinguible.
-- La protección de pistas globales restringe provisionalmente ciertas operaciones de duplicación, eliminación y reordenamiento; revisar durante la issue #17.
+- La reducción de la duración total se restringe cuando dejaría elementos globales fuera de los límites del contenido.
 - La interacción táctil de reordenamiento y el historial de deshacer y rehacer quedan pendientes.
 - Las operaciones de actualización de proyectos y recursos están pendientes.
 - La validación móvil integral está pendiente.
+- La comprobación sonora del volumen y la visualización con subtítulos reales están pendientes.
+- El rediseño de la paleta del tema claro está registrado en el Product Backlog.
 - El origen exacto de una regresión anterior en los clics de edición de dimensiones no quedó determinado. La interacción se corrigió y validó utilizando controles nativos y manejo de eventos en captura. Evitar modificar este comportamiento sin pruebas y comprobación real en el navegador.
 
 No presentar capacidades de la POC como funcionalidades integradas en la aplicación web.
@@ -663,32 +719,22 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Continuar con la issue #17 en la rama feature/temporal-track-editing.
+Completar el cierre de la issue #17 en la rama feature/temporal-track-editing.
 
-Commit base: 327222e.
+1. Leer AGENTS.md y este documento.
+2. Verificar la rama, los commits y el estado local.
+3. Completar la unidad 9.4.4 de revisión documental.
+4. Comprobar coherencia, enlaces, formato, privacidad e integridad Git.
+5. Publicar la rama existente.
+6. Preparar el Pull Request con título en inglés y descripción en español.
+7. Verificar CI del Pull Request.
+8. Integrar en main y comprobar CI y cierre de la issue.
+9. Actualizar el punto de continuidad con la evidencia de integración.
+10. Iniciar la issue #18 mediante su correspondiente rama.
 
-Plan interno:
+No repetir pruebas funcionales únicamente por modificaciones documentales, salvo que una comprobación de integración lo requiera.
 
-- [ ] 9.1 — Utilidades y operaciones temporales.
-- [ ] 9.2 — Edición de duración de escenas.
-- [ ] 9.3 — Edición de intervalos de elementos.
-- [ ] 9.4 — Línea de tiempo y escala temporal.
-- [ ] 9.5 — Cabezal y posicionamiento temporal.
-- [ ] 9.6 — Gestión de pistas multimedia.
-- [ ] 9.7 — Narración, música y efectos sonoros.
-- [ ] 9.8 — Recorte de audio y video.
-- [ ] 9.9 — Control de volumen.
-- [ ] 9.10 — Pistas de subtítulos y superposiciones.
-- [ ] 9.11 — Manipulación temporal directa.
-- [ ] 9.12 — Persistencia y recuperación.
-- [ ] 9.13 — Validación integral.
-- [ ] 9.14 — Documentación y bitácora.
-
-Reutilizar los contratos de composición existentes. Mantener los tiempos en milisegundos enteros y distinguir los intervalos relativos a escenas de los intervalos globales.
-
-No adelantar reproducción audiovisual sincronizada, generación automática de subtítulos ni renderizado.
-
-Registrar propuestas adicionales en el Product Backlog.
+Mantener como prioridad el primer flujo completo de producción multimedia utilizable.
 
 ### Historial de cierre de la issue #15
 

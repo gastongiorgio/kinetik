@@ -27,6 +27,7 @@ Las decisiones técnicas se respaldan mediante código, pruebas, mediciones y do
 | Geometría del editor | Coordenadas reales independientes del zoom, transformación y pruebas de interacción. [Editor](apps/web/src/features/productions/editor/). |
 | Selección multimedia | Persistencia independiente de biblioteca, espacio de trabajo y composición. |
 | Tipografías y medición | Carga asíncrona, normalización de variantes y protección contra resultados obsoletos. [Catálogo](apps/web/src/features/productions/editor/fonts/). |
+| Arquitectura temporal multipista | Separación de escenas e intervalos globales, compatibilidad con borradores anteriores y recortes no destructivos. [ADR-004](docs/decisions/004-composition-model.md). |
 
 Consultar la [bitácora de desarrollo y aprendizajes técnicos](docs/development-journal.md) para conocer las dificultades encontradas, alternativas evaluadas, soluciones, resultados y limitaciones.
 
@@ -150,7 +151,7 @@ La biblioteca no modifica los archivos originales. El editor mantiene una selecc
 
 ### Editor visual compartido
 
-El editor común para reels, historias y carruseles admite operaciones de edición visual estática y temporal. La issue #16 está validada localmente, pendiente de integración en main.
+El editor común para reels, historias y carruseles admite operaciones de edición visual estática y temporal. La issue #16 está integrada en main. La edición temporal multipista de la issue #17 está implementada y validada localmente.
 
 - Creación de composiciones iniciales según el formato.
 - Modalidades estática y temporal.
@@ -173,9 +174,26 @@ El editor común para reels, historias y carruseles admite operaciones de edici�
 - Guardado manual y recuperación de conflictos.
 - Protección contra pérdida de cambios durante la navegación.
 
-El editor visual no constituye todavía un flujo audiovisual completo. Los controles temporales, la reproducción sincronizada, las miniaturas reales, las transiciones, la fidelidad de render y la exportación se incorporarán conforme al roadmap vigente.
+### Edición temporal multipista
 
-La validación web del 15/12/2026 aprobó 724 pruebas distribuidas en 26 archivos, incluidas 232 de EditorWorkspace.
+- Línea de tiempo horizontal con regla graduada y zoom.
+- Escenas proporcionales a su duración.
+- Pistas visuales globales independientes de las escenas.
+- Desplazamiento horizontal y reorganización vertical.
+- Creación de pistas según necesidad y retirada de pistas vacías.
+- Recortes no destructivos y ajustes numéricos de intervalos.
+- Inserción y edición temporal de clips de audio.
+- Clasificación de audio en narración, música y efectos sonoros.
+- Control individual del volumen y activación de pistas.
+- Representación de bloques de subtítulos existentes.
+- Menús contextuales y diferenciación visual por tipo de elemento.
+- Compatibilidad con borradores anteriores.
+
+El documento de composición permanece independiente del renderizador. Los archivos originales no se modifican durante la edición temporal.
+
+La reproducción sincronizada, el cabezal de reproducción, la generación de narraciones y subtítulos, las miniaturas reales, las transiciones, el renderizado y la exportación permanecen pendientes.
+
+La validación web del 16/12/2026 aprobó 1140 pruebas distribuidas en 31 archivos, incluidas 356 de EditorWorkspace.
 
 Consultar [la documentación del frontend](apps/web/README.md) y [el estado de continuidad](docs/development-status.md).
 
@@ -211,19 +229,19 @@ La migración de borradores se encuentra aplicada en las bases de desarrollo y p
 
 | Suite | Inventario acumulado |
 | --- | ---: |
-| Contratos compartidos | 890 |
+| Contratos compartidos | 900 |
 | API unitarias | 397 |
 | API E2E | 271 |
-| Web | 724 |
-| Total | 2282 |
+| Web | 1140 |
+| Total | 2708 |
 
-La validación integral de aplicación del 15/12/2026 sobre `53bb688` concluyó correctamente en 2 minutos y 4 segundos.
+La validación integral local de la issue #17 concluyó correctamente el 16/12/2026 sobre el commit `f58bcb2`.
 
-El registro final confirma las 724 pruebas web y la finalización satisfactoria del procedimiento completo. Los recuentos individuales de Contracts y API se conservan como inventario incremental.
+El registro final confirma las 1140 pruebas web y la finalización satisfactoria de las validaciones. Los recuentos individuales de contratos y API se conservan como inventario incremental.
 
-La POC permanece intacta respecto de v0.1.0; sus pruebas no se repitieron en esta validación.
+La POC permanece intacta respecto de v0.1.0; sus pruebas no se repitieron durante esta validación.
 
-CI y merge de la issue #16 permanecen pendientes.
+El Pull Request, CI y merge de la issue #17 permanecen pendientes.
 
 La advertencia de Vite por tamaño del bundle JavaScript se conserva como deuda técnica.
 

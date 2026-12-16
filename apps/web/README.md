@@ -6,7 +6,7 @@ Su objetivo es proporcionar una interfaz de trabajo común para edición visual,
 
 ## Estado de implementación
 
-La infraestructura, los workspaces de Projects y Contenido, la biblioteca multimedia y las operaciones de edición visual compartida están implementados. La issue #16 está validada localmente, pendiente de integración.
+La infraestructura, los workspaces de Projects y Contenido, la biblioteca multimedia, la edición visual compartida y la edición temporal multipista están implementados. La issue #16 está integrada y la issue #17 está validada localmente, pendiente de integración.
 
 Consultar las [instrucciones generales](../../AGENTS.md) y el [estado de continuidad](../../docs/development-status.md) antes de retomar una unidad de desarrollo.
 
@@ -333,7 +333,7 @@ Las revisiones de concurrencia no constituyen un historial de versiones inmutabl
 
 #### Lienzo y propiedades
 
-El lienzo mantiene las dimensiones reales del documento independientemente del viewport. El zoom admite valores entre 75 % y 300 %, con ajuste al espacio disponible como referencia del 100 %.
+El lienzo mantiene las dimensiones reales del documento independientemente del viewport. Los controles de zoom del lienzo y de la línea temporal permiten restablecer la escala de referencia al 100 %.
 
 El inspector permite modificar el formato, las dimensiones y el color de fondo del lienzo. El nombre del contenido, el ancho y el alto utilizan edición en línea.
 
@@ -383,13 +383,37 @@ Se descartan solicitudes asíncronas obsoletas y se conserva la tipografía ante
 
 La equivalencia tipográfica con el motor de renderizado permanece pendiente.
 
+#### Edición temporal multipista
+
+Las escenas determinan la estructura y duración total del contenido temporal. Los elementos visuales utilizan pistas globales con intervalos absolutos, independientes de las escenas.
+
+La línea temporal presenta regla graduada, escenas proporcionales, pistas de subtítulos, pistas visuales y pistas de audio. La cantidad de pistas se adapta al contenido.
+
+Las operaciones de edición incluyen:
+
+- Duración de escenas mediante controles numéricos y arrastre.
+- Desplazamiento horizontal y vertical de elementos visuales y audio.
+- Reorganización entre pistas compatibles.
+- Creación y eliminación automática de pistas según necesidad.
+- Recortes no destructivos con validación del fragmento original.
+- Ajustes numéricos de inicio y duración.
+- Renombrado, activación y eliminación contextual de pistas.
+- Clasificación de audio y volumen individual de clips.
+- Representación de intervalos de subtítulos existentes.
+
+La conversión de capas locales permite normalizar borradores temporales anteriores. No modifica directamente la revisión persistida.
+
+Los componentes de la línea temporal utilizan operaciones de edición independientes de la interfaz, validan el documento resultante y conservan los archivos multimedia originales.
+
+La selección visual del lienzo continúa vinculada a la escena activa hasta incorporar una evaluación temporal sincronizada.
+
 #### Capacidades pendientes
 
 Las miniaturas reales de escenas, páginas y videos, los estilos predeterminados, las fuentes personalizadas, el historial de deshacer y rehacer y la validación táctil integral permanecen pendientes.
 
-Los controles temporales y pistas multimedia corresponden a la issue #17. La reproducción sincronizada y la fidelidad frente al render definitivo se abordarán en las unidades posteriores.
+La edición temporal multipista de la issue #17 está implementada. La reproducción sincronizada, el cabezal de reproducción y la fidelidad frente al render definitivo se abordarán en las unidades posteriores.
 
-El panel inferior actual no constituye una línea de tiempo audiovisual operativa. La evolución multipista incorporará progresivamente imágenes, textos, subtítulos, formas, videos, narración, audio, música y transiciones entre escenas, conservando la simplicidad del flujo habitual.
+La generación e importación de subtítulos, la generación de narraciones y las transiciones entre escenas permanecen pendientes. El rediseño de la paleta del tema claro está registrado en el Product Backlog.
 
 El guardado automático, el historial de versiones, la generación y la exportación permanecen pendientes.
 
@@ -487,15 +511,15 @@ La importación y reproducción de imágenes, audio WAV y videos MP4 se verifica
 
 ### Inventario de pruebas
 
-Última validación web: 15/12/2026, commit funcional `53bb688`.
+Última validación web: 16/12/2026, commit funcional `f58bcb2`.
 
-Se aprobaron 724 pruebas en 26 archivos, incluidas 232 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación.
+Se aprobaron 1140 pruebas en 31 archivos, incluidas 356 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación.
 
-Las seis pruebas nuevas de tipografía simulan carga de fuentes y mediciones. El funcionamiento se comprobó adicionalmente en el navegador. Estas pruebas no equivalen a validar la salida renderizada.
+Las pruebas de edición temporal comprueban intervalos, desplazamientos, recortes, administración de pistas, compatibilidad de borradores y controles de audio. Estas pruebas no equivalen a validar la reproducción audiovisual ni la salida renderizada.
 
 La cobertura funcional incluye consultas de borradores, composiciones iniciales, estado del editor, navegación, guardado, conflictos de revisión, selección, zoom, dimensiones, selector cromático, panel inferior redimensionable, navegación plegable y los workspaces de gestión.
 
-El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 724 pruebas.
+El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 1140 pruebas.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |
