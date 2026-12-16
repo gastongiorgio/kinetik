@@ -92,8 +92,9 @@ import { updateSceneDuration } from '../editor-scene-duration';
 
 import {
   moveGlobalLayer,
+  relocateGlobalLayer,
   updateSceneLayerTiming,
-  type LayerTimingChange
+  type TimelineLayerChange
 } from '../editor-layer-timing';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
@@ -1011,9 +1012,28 @@ export function EditorWorkspace({
   function changeLayerTiming(
     ownerId: string,
     elementId: string,
-    change: LayerTimingChange
+    change: TimelineLayerChange
   ) {
     if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    if (change.kind === 'relocate') {
+      const result = relocateGlobalLayer(
+        composition,
+        ownerId,
+        elementId,
+        change.destination,
+        change.startMs
+      );
+
+      if (result.ok && result.composition !== composition) {
+        dispatch({
+          type: 'replace-composition',
+          composition: result.composition
+        });
+      }
+
       return;
     }
 

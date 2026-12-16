@@ -6567,6 +6567,262 @@ describe('EditorWorkspace', () => {
     });
   }
 
+  function createVerticalMovementComposition(fullDuration = false) {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const source = composition.tracks[0];
+
+    if (source.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    if (fullDuration) {
+      source.items[0].startMs = 0;
+      source.items[0].durationMs = 10000;
+    }
+
+    composition.tracks.push({
+      id: id(95),
+      name: 'Pista de destino',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(shape),
+            id: id(96),
+            name: 'Forma de destino'
+          },
+          startMs: 0,
+          durationMs: 2000
+        }
+      ]
+    });
+
+    return composition;
+  }
+
+  function mockVisualTrackGeometry() {
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const rows = timeline.querySelectorAll<HTMLElement>(
+      '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+    );
+
+    expect(rows).toHaveLength(2);
+
+    rows.forEach((row, index) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 100 + index * 30, 448, 28)
+      );
+    });
+
+    return {
+      timeline,
+      target: rows[0],
+      source: rows[1]
+    };
+  }
+
+  it('moves global elements diagonally into an existing track', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { timeline, target } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 160, 114);
+
+    expect(block).toHaveAttribute('data-start-ms', '4000');
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'true');
+
+    expect(target).toHaveAttribute('data-timeline-drop', 'valid');
+
+    expect(block).toHaveStyle({
+      transform: 'translateY(-30px)'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 160, 114);
+
+    const moved = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista de destino'
+    });
+
+    expect(moved).toHaveAttribute('data-timeline-track-id', id(95));
+
+    expect(moved).toHaveAttribute('data-start-ms', '4000');
+
+    expect(moved).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(moved).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      timeline.querySelectorAll(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    ).toHaveLength(1);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('rejects an occupied destination without modifying the original track', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { target, timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 0, 114);
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    expect(target).toHaveAttribute('data-timeline-drop', 'invalid');
+
+    elementPointer(block, 'pointerup', 0, 114);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(
+      timeline.querySelectorAll(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    ).toHaveLength(2);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('creates a higher visual track when dropping above an existing track', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    const { timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 120, 98);
+
+    expect(
+      timeline.querySelector('[data-timeline-insertion-marker="above"]')
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(block, 'pointerup', 120, 98);
+
+    const moved = getGlobalTimelineBlock();
+
+    const rows = timeline.querySelectorAll(
+      '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+    );
+
+    expect(rows).toHaveLength(2);
+
+    expect(rows[0].contains(moved)).toBe(true);
+
+    expect(rows[1]).toHaveAttribute('data-timeline-track-id', id(95));
+
+    expect(moved).not.toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(moved).toHaveAttribute('data-start-ms', '3000');
+  });
+
+  it('supports vertical movement of elements spanning the entire composition', () => {
+    renderWorkspace(createVerticalMovementComposition(true));
+
+    const { timeline } = mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 0, 144);
+    elementPointer(block, 'pointermove', 0, 98);
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'true');
+
+    elementPointer(block, 'pointerup', 0, 98);
+
+    const moved = getGlobalTimelineBlock();
+
+    expect(moved).toHaveAttribute('data-duration-ms', '10000');
+
+    expect(moved).toHaveAttribute('data-start-ms', '0');
+
+    expect(
+      timeline
+        .querySelector(
+          '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+        )
+        ?.contains(moved)
+    ).toBe(true);
+  });
+
+  it.each(['escape', 'pointercancel'])(
+    'cancels vertical timeline movement through %s',
+    (method) => {
+      renderWorkspace(createVerticalMovementComposition());
+
+      const { timeline } = mockVisualTrackGeometry();
+
+      const block = getGlobalTimelineBlock();
+
+      elementPointer(block, 'pointerdown', 120, 144);
+      elementPointer(block, 'pointermove', 160, 114);
+
+      expect(block).toHaveAttribute('data-timeline-dragging', 'true');
+
+      if (method === 'escape') {
+        fireEvent.keyDown(block, { key: 'Escape' });
+      } else {
+        elementPointer(block, 'pointercancel', 160, 114);
+      }
+
+      elementPointer(block, 'pointerup', 160, 114);
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+
+      expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+      expect(
+        timeline.querySelectorAll(
+          '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+        )
+      ).toHaveLength(2);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('cancels global movement when dropping outside visual tracks', () => {
+    renderWorkspace(createVerticalMovementComposition());
+
+    mockVisualTrackGeometry();
+
+    const block = getGlobalTimelineBlock();
+
+    elementPointer(block, 'pointerdown', 120, 144);
+    elementPointer(block, 'pointermove', 160, 500);
+
+    expect(block).toHaveAttribute('data-timeline-drop-valid', 'false');
+
+    elementPointer(block, 'pointerup', 160, 500);
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('moves global elements across scene boundaries', () => {
     renderWorkspace(createGlobalWorkspaceComposition());
 

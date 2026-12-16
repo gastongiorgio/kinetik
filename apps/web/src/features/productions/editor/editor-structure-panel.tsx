@@ -32,7 +32,7 @@ import {
 import { EditorTimelineRuler } from './editor-timeline-ruler';
 import { EditorTimelineLayers } from './editor-timeline-layers';
 
-import type { LayerTimingChange } from '../editor-layer-timing';
+import type { TimelineLayerChange } from '../editor-layer-timing';
 
 import { EditorZoomControl } from './editor-zoom-control';
 
@@ -157,7 +157,7 @@ interface EditorStructurePanelProps {
   onChangeLayerTiming: (
     ownerId: string,
     elementId: string,
-    change: LayerTimingChange
+    change: TimelineLayerChange
   ) => void;
   canChangeSceneDuration: boolean;
   onChangeSceneDuration: (id: string, durationMs: number) => string | null;

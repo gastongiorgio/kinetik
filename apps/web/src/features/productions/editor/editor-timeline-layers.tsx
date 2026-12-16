@@ -14,9 +14,11 @@ import { formatSceneDurationSeconds } from '../editor-scene-duration';
 import {
   clampLayerTimingValue,
   getGlobalLayerMoveBounds,
+  relocateGlobalLayer,
+  type GlobalLayerDestination,
   getSceneLayerTimingBounds,
   type LayerTimingBounds,
-  type LayerTimingChange
+  type TimelineLayerChange
 } from '../editor-layer-timing';
 
 interface SceneDurationPreview {
@@ -30,7 +32,7 @@ interface EditorTimelineLayersProps {
   onChangeLayerTiming: (
     ownerId: string,
     elementId: string,
-    change: LayerTimingChange
+    change: TimelineLayerChange
   ) => void;
   pixelsPerSecond: number;
   activeSceneId: string;
@@ -146,6 +148,9 @@ function buildTimelineRows(
 }
 
 const DRAG_THRESHOLD_PX = 3;
+const VERTICAL_DRAG_THRESHOLD_PX = 5;
+const TRACK_INSERTION_EDGE_PX = 5;
+const TRACK_INSERTION_MARGIN_PX = 18;
 
 interface TimelineDragSession {
   composition: TemporalCompositionDocument;
@@ -154,6 +159,15 @@ interface TimelineDragSession {
   elementId: string;
   pointerId: number;
   originX: number;
+  originY: number;
+  originScrollTop: number;
+  sourceRow: HTMLElement;
+  rowCenterOffset: number;
+  newTrackId: string | null;
+  fullBounds: LayerTimingBounds;
+  destination: GlobalLayerDestination | null;
+  previewOffsetY: number;
+  valid: boolean;
   originScrollLeft: number;
   pixelsPerSecond: number;
   viewport: HTMLElement;
@@ -212,6 +226,134 @@ export function EditorTimelineLayers({
         );
   }
 
+  function getVerticalTarget(
+    session: TimelineDragSession,
+    clientY: number
+  ): {
+    destination: GlobalLayerDestination | null;
+    offsetY: number;
+    valid: boolean;
+  } {
+    const unchanged = {
+      destination: null,
+      offsetY: 0,
+      valid: true
+    };
+
+    if (session.scope !== 'track' || !session.newTrackId) {
+      return unchanged;
+    }
+
+    const deltaY =
+      clientY -
+      session.originY +
+      session.viewport.scrollTop -
+      session.originScrollTop;
+
+    if (Math.abs(deltaY) < VERTICAL_DRAG_THRESHOLD_PX) {
+      return unchanged;
+    }
+
+    const group = session.sourceRow.parentElement;
+
+    if (!group) {
+      return {
+        destination: null,
+        offsetY: deltaY,
+        valid: false
+      };
+    }
+
+    const trackRows = Array.from(
+      group.querySelectorAll<HTMLElement>(
+        '[data-timeline-row][data-timeline-track-type="OVERLAY"]'
+      )
+    )
+      .map((row) => ({
+        row,
+        rect: row.getBoundingClientRect(),
+        trackId: row.dataset.timelineTrackId
+      }))
+      .filter((candidate) => candidate.trackId && candidate.rect.height > 0);
+
+    const sourceRect = session.sourceRow.getBoundingClientRect();
+
+    const targetY = clientY + session.rowCenterOffset;
+
+    const first = trackRows[0];
+
+    const last = trackRows[trackRows.length - 1];
+
+    if (
+      !first ||
+      !last ||
+      targetY < first.rect.top - TRACK_INSERTION_MARGIN_PX ||
+      targetY > last.rect.bottom + TRACK_INSERTION_MARGIN_PX
+    ) {
+      return {
+        destination: null,
+        offsetY: deltaY,
+        valid: false
+      };
+    }
+
+    const candidate =
+      trackRows.find((entry) => targetY <= entry.rect.bottom) ?? last;
+
+    if (!candidate.trackId) {
+      return unchanged;
+    }
+
+    const above = targetY <= candidate.rect.top + TRACK_INSERTION_EDGE_PX;
+
+    const below = targetY >= candidate.rect.bottom - TRACK_INSERTION_EDGE_PX;
+
+    if (above || below) {
+      const placement = above ? 'above' : 'below';
+
+      const sourceTrack = session.composition.tracks.find(
+        (track) => track.id === session.ownerId
+      );
+
+      // Creating a track immediately beside its own
+      // single element would not change visual ordering.
+      if (
+        candidate.trackId === session.ownerId &&
+        sourceTrack?.items.length === 1
+      ) {
+        return unchanged;
+      }
+
+      const targetTop = above
+        ? candidate.rect.top - sourceRect.height / 2
+        : candidate.rect.bottom - sourceRect.height / 2;
+
+      return {
+        destination: {
+          kind: 'new',
+          trackId: session.newTrackId,
+          referenceTrackId: candidate.trackId,
+          placement
+        },
+        offsetY: targetTop - sourceRect.top,
+        valid: true
+      };
+    }
+
+    if (candidate.trackId === session.ownerId) {
+      return unchanged;
+    }
+
+    return {
+      destination: {
+        kind: 'existing',
+        trackId: candidate.trackId
+      },
+      offsetY: candidate.rect.top - sourceRect.top,
+      valid: true
+    };
+  }
+
   function startDrag(
     event: ReactPointerEvent<HTMLButtonElement>,
     block: TimelineLayerBlock
@@ -221,20 +363,61 @@ export function EditorTimelineLayers({
       selectionDisabled ||
       activeDrag ||
       event.button !== 0 ||
-      !event.isPrimary
+      !event.isPrimary ||
+      block.layer.element.locked
     ) {
       return;
     }
-
-    const bounds = getMoveBounds(block);
 
     const viewport = event.currentTarget.closest<HTMLElement>(
       '[data-timeline-viewport]'
     );
 
-    if (!bounds || !viewport || bounds.minMs === bounds.maxMs) {
+    const sourceRow = event.currentTarget.closest<HTMLElement>(
+      '[data-timeline-row]'
+    );
+
+    if (!viewport || !sourceRow) {
       return;
     }
+
+    const horizontalBounds = getMoveBounds(block);
+
+    if (
+      block.scope === 'scene' &&
+      (!horizontalBounds || horizontalBounds.minMs === horizontalBounds.maxMs)
+    ) {
+      return;
+    }
+
+    if (
+      block.scope === 'track' &&
+      !composition.tracks.some(
+        (track) =>
+          track.type === 'OVERLAY' &&
+          track.id === block.ownerId &&
+          track.enabled
+      )
+    ) {
+      return;
+    }
+
+    const bounds = horizontalBounds ?? {
+      minMs: block.layer.startMs,
+      maxMs: block.layer.startMs,
+      currentMs: block.layer.startMs
+    };
+
+    const fullBounds =
+      block.scope === 'track'
+        ? {
+            minMs: 0,
+            maxMs: totalDurationMs - block.layer.durationMs,
+            currentMs: block.layer.startMs
+          }
+        : bounds;
+
+    const rowRect = sourceRow.getBoundingClientRect();
 
     event.preventDefault();
     event.stopPropagation();
@@ -248,12 +431,21 @@ export function EditorTimelineLayers({
       elementId: block.layer.element.id,
       pointerId: event.pointerId,
       originX: event.clientX,
+      originY: event.clientY,
       originScrollLeft: viewport.scrollLeft,
+      originScrollTop: viewport.scrollTop,
+      sourceRow,
+      rowCenterOffset: rowRect.top + rowRect.height / 2 - event.clientY,
+      newTrackId: block.scope === 'track' ? crypto.randomUUID() : null,
       pixelsPerSecond,
       viewport,
       bounds,
+      fullBounds,
+      destination: null,
+      previewOffsetY: 0,
       previewStartMs: bounds.currentMs,
-      started: false
+      started: false,
+      valid: true
     });
 
     event.currentTarget.focus({
@@ -276,20 +468,52 @@ export function EditorTimelineLayers({
       activeDrag.viewport.scrollLeft -
       activeDrag.originScrollLeft;
 
-    const started = activeDrag.started || Math.abs(deltaX) >= DRAG_THRESHOLD_PX;
+    const deltaY =
+      event.clientY -
+      activeDrag.originY +
+      activeDrag.viewport.scrollTop -
+      activeDrag.originScrollTop;
 
-    const previewStartMs = started
-      ? clampLayerTimingValue(
-          activeDrag.bounds.currentMs +
-            (deltaX / activeDrag.pixelsPerSecond) * 1000,
-          activeDrag.bounds
-        )
-      : activeDrag.bounds.currentMs;
+    const started =
+      activeDrag.started ||
+      Math.abs(deltaX) >= DRAG_THRESHOLD_PX ||
+      (activeDrag.scope === 'track' &&
+        Math.abs(deltaY) >= VERTICAL_DRAG_THRESHOLD_PX);
+
+    if (!started) {
+      return activeDrag;
+    }
+
+    const target = getVerticalTarget(activeDrag, event.clientY);
+
+    const bounds =
+      target.destination || !target.valid
+        ? activeDrag.fullBounds
+        : activeDrag.bounds;
+
+    const previewStartMs = clampLayerTimingValue(
+      bounds.currentMs + (deltaX / activeDrag.pixelsPerSecond) * 1000,
+      bounds
+    );
+
+    const valid =
+      target.valid &&
+      (!target.destination ||
+        relocateGlobalLayer(
+          composition,
+          activeDrag.ownerId,
+          activeDrag.elementId,
+          target.destination,
+          previewStartMs
+        ).ok);
 
     return {
       ...activeDrag,
       started,
-      previewStartMs
+      destination: target.destination,
+      previewOffsetY: target.offsetY,
+      previewStartMs,
+      valid
     };
   }
 
@@ -311,7 +535,21 @@ export function EditorTimelineLayers({
 
     setDrag(null);
 
-    if (!next.started || next.previewStartMs === next.bounds.currentMs) {
+    if (!next.started || !next.valid) {
+      return;
+    }
+
+    if (next.destination) {
+      onChangeLayerTiming(next.ownerId, next.elementId, {
+        kind: 'relocate',
+        destination: next.destination,
+        startMs: next.previewStartMs
+      });
+
+      return;
+    }
+
+    if (next.previewStartMs === next.bounds.currentMs) {
       return;
     }
 
@@ -344,12 +582,39 @@ export function EditorTimelineLayers({
         <div
           key={row.key}
           data-timeline-row={rowIndex}
+          data-timeline-drop={
+            activeDrag?.started &&
+            activeDrag.destination?.kind === 'existing' &&
+            activeDrag.destination.trackId === row.trackId
+              ? activeDrag.valid
+                ? 'valid'
+                : 'invalid'
+              : undefined
+          }
           data-timeline-track-id={row.trackId}
           data-timeline-track-type={row.trackId ? 'OVERLAY' : undefined}
-          className={`relative h-7 shrink-0 rounded-sm bg-muted/60 ${
+          className={`relative h-7 shrink-0 rounded-sm bg-muted/60 data-[timeline-drop=valid]:ring-1 data-[timeline-drop=valid]:ring-primary data-[timeline-drop=invalid]:ring-1 data-[timeline-drop=invalid]:ring-destructive ${
             row.enabled ? '' : 'opacity-50'
           }`}
         >
+          {activeDrag?.started &&
+            activeDrag.destination?.kind === 'new' &&
+            activeDrag.destination.referenceTrackId === row.trackId && (
+              <div
+                aria-hidden="true"
+                data-timeline-insertion-marker={
+                  activeDrag.destination.placement
+                }
+                className={`pointer-events-none absolute inset-x-0 z-20 h-0.5 rounded-full ${
+                  activeDrag.valid ? 'bg-primary' : 'bg-destructive'
+                } ${
+                  activeDrag.destination.placement === 'above'
+                    ? '-top-px'
+                    : '-bottom-px'
+                }`}
+              />
+            )}
+
           {row.blocks.map((block) => {
             const { ownerId, scope, ownerLabel, layer, startMs } = block;
 
@@ -378,7 +643,13 @@ export function EditorTimelineLayers({
                 ? getMoveBounds(block)
                 : null;
 
-            const movable = bounds !== null && bounds.minMs < bounds.maxMs;
+            const movable =
+              scope === 'track'
+                ? canEdit &&
+                  !selectionDisabled &&
+                  row.enabled &&
+                  !element.locked
+                : bounds !== null && bounds.minMs < bounds.maxMs;
 
             const description =
               `${element.name} · ${layerLabels[element.type]} · ` +
@@ -394,6 +665,11 @@ export function EditorTimelineLayers({
                 data-timeline-scene-id={scope === 'scene' ? ownerId : undefined}
                 data-timeline-track-id={scope === 'track' ? ownerId : undefined}
                 data-start-ms={displayStartMs}
+                data-timeline-drop-valid={
+                  dragging && activeDrag?.started
+                    ? String(activeDrag.valid)
+                    : undefined
+                }
                 data-timeline-dragging={
                   dragging && activeDrag?.started ? 'true' : undefined
                 }
@@ -450,13 +726,19 @@ export function EditorTimelineLayers({
                   selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
                 } ${element.visible ? '' : 'opacity-50'} ${
                   dragging && activeDrag?.started
-                    ? 'z-10 cursor-grabbing'
+                    ? activeDrag.valid
+                      ? 'z-10 cursor-grabbing'
+                      : 'z-10 cursor-not-allowed ring-2 ring-destructive'
                     : movable
                       ? 'cursor-grab'
                       : 'cursor-pointer'
                 }`}
                 style={{
                   left: toPixels(displayStartMs),
+                  transform:
+                    dragging && activeDrag?.started
+                      ? `translateY(${activeDrag.previewOffsetY}px)`
+                      : undefined,
                   width: toPixels(durationMs),
                   paddingInline: toPixels(durationMs) < 12 ? 0 : undefined
                 }}

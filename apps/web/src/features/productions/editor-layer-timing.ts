@@ -640,3 +640,11 @@ export function relocateGlobalLayer(
     composition: result.data
   };
 }
+
+export type TimelineLayerChange =
+  | LayerTimingChange
+  | {
+      kind: 'relocate';
+      destination: GlobalLayerDestination;
+      startMs: number;
+    };
