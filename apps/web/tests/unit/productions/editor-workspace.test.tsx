@@ -6484,6 +6484,233 @@ describe('EditorWorkspace', () => {
     };
   }
 
+  it('represents a global visual layer with its absolute temporal interval', () => {
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const block = within(timeline).getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    expect(block).toHaveAttribute('data-timeline-track-id', id(90));
+
+    expect(block).toHaveAttribute('data-start-ms', '3000');
+
+    expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+    expect(block).toHaveStyle({
+      left: '120px',
+      width: '160px'
+    });
+  });
+
+  it('synchronizes global timeline selection with canvas and layers', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const block = within(timeline).getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    await user.click(block);
+
+    expect(block).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('activates an intersecting scene when selecting a distant global element', async () => {
+    const user = userEvent.setup();
+
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].startMs = 6000;
+    track.items[0].durationMs = 2000;
+
+    renderWorkspace(composition);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+      })
+    );
+
+    expect(screen.getByRole('button', { name: 'Escena 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('represents multiple independent elements in the same global track', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items.push({
+      element: {
+        ...structuredClone(shape),
+        id: id(94),
+        name: 'Segunda forma global'
+      },
+      startMs: 7500,
+      durationMs: 2000
+    });
+
+    renderWorkspace(composition);
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const row = timeline.querySelector(
+      '[data-timeline-row][data-timeline-track-id="' + id(90) + '"]'
+    );
+
+    expect(row).not.toBeNull();
+
+    expect(
+      row?.querySelectorAll('button[data-timeline-element-id]')
+    ).toHaveLength(2);
+
+    expect(
+      within(timeline).getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Segunda forma global, Pista visual'
+      })
+    ).toHaveAttribute('data-start-ms', '7500');
+  });
+
+  it('orders global overlay tracks from front to back in the timeline', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.tracks.push({
+      id: id(95),
+      name: 'Pista superior',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(shape),
+            id: id(96),
+            name: 'Forma superior'
+          },
+          startMs: 1000,
+          durationMs: 2000
+        }
+      ]
+    });
+
+    renderWorkspace(composition);
+
+    const timeline = screen.getByRole('group', {
+      name: 'Elementos de la línea de tiempo'
+    });
+
+    const rows = timeline.querySelectorAll(
+      '[data-timeline-row][data-timeline-track-id]'
+    );
+
+    expect(
+      Array.from(rows, (row) => row.getAttribute('data-timeline-track-id'))
+    ).toEqual([id(95), id(90)]);
+  });
+
+  it('retains disabled global tracks without allowing their selection', () => {
+    const composition = createGlobalWorkspaceComposition();
+
+    if (composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    composition.tracks[0].enabled = false;
+
+    renderWorkspace(composition);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Seleccionar en lienzo: Forma global'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows inspecting global timeline elements in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    const block = screen.getByRole('button', {
+      name: 'Seleccionar en línea de tiempo: Forma global, Pista visual'
+    });
+
+    expect(block).toBeEnabled();
+
+    await user.click(block);
+
+    expect(block).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('displays the same global layer across multiple scenes', async () => {
     const user = userEvent.setup();
 

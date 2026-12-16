@@ -1030,6 +1030,11 @@ export function EditorWorkspace({
       return;
     }
 
+    if (findGlobalVisualLayer(composition, elementId)) {
+      selectElement(elementId);
+      return;
+    }
+
     const scene = composition.scenes.find(
       (candidate) => candidate.id === sceneId
     );

@@ -152,7 +152,11 @@ export function EditorTimelineLayers({
     sceneDurationPreview
   );
 
-  if (rows.length === 0) {
+  const globalTracks = composition.tracks
+    .filter((track) => track.type === 'OVERLAY')
+    .reverse();
+
+  if (rows.length === 0 && globalTracks.length === 0) {
     return null;
   }
 
@@ -289,10 +293,91 @@ export function EditorTimelineLayers({
       className="space-y-0.5 px-0.5 pb-1"
       style={{ minWidth: toPixels(totalDurationMs) + 48 }}
     >
+      {globalTracks.map((track, trackIndex) => (
+        <div
+          key={track.id}
+          data-timeline-row={trackIndex}
+          data-timeline-track-id={track.id}
+          data-timeline-track-type="OVERLAY"
+          className={`relative h-7 shrink-0 rounded-sm bg-muted/60 ${
+            track.enabled ? '' : 'opacity-50'
+          }`}
+        >
+          {track.items.map((layer) => {
+            const { element, startMs, durationMs } = layer;
+
+            const selected = element.id === selectedElementId;
+
+            const Icon = layerIcons[element.type];
+
+            const endMs = startMs + durationMs;
+
+            const description =
+              `${element.name} · ${layerLabels[element.type]} · ` +
+              `${formatSceneDurationSeconds(startMs)}–` +
+              `${formatSceneDurationSeconds(endMs)} s`;
+
+            return (
+              <button
+                key={element.id}
+                type="button"
+                data-timeline-element-id={element.id}
+                data-timeline-element-type={element.type}
+                data-timeline-track-id={track.id}
+                data-start-ms={startMs}
+                data-duration-ms={durationMs}
+                aria-label={`Seleccionar en línea de tiempo: ${element.name}, ${track.name}`}
+                aria-pressed={selected}
+                title={
+                  description +
+                  (element.locked ? ' · Bloqueado' : '') +
+                  (!element.visible ? ' · Oculto' : '') +
+                  (!track.enabled ? ' · Pista desactivada' : '')
+                }
+                disabled={selectionDisabled || !track.enabled}
+                onClick={() => onSelectLayer(activeSceneId, element.id)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'ArrowLeft' ||
+                    event.key === 'ArrowRight' ||
+                    event.key === 'ArrowUp' ||
+                    event.key === 'ArrowDown'
+                  ) {
+                    event.stopPropagation();
+                  }
+                }}
+                className={`absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  layerColors[element.type]
+                } ${selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'} ${
+                  element.visible ? '' : 'opacity-50'
+                }`}
+                style={{
+                  left: toPixels(startMs),
+                  width: toPixels(durationMs),
+                  paddingInline: toPixels(durationMs) < 12 ? 0 : undefined
+                }}
+              >
+                <Icon aria-hidden="true" className="size-3 shrink-0" />
+
+                <span className="min-w-0 flex-1 truncate">{element.name}</span>
+
+                {!element.visible && (
+                  <EyeOff aria-hidden="true" className="size-3 shrink-0" />
+                )}
+
+                {element.locked && (
+                  <Lock aria-hidden="true" className="size-3 shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
-          data-timeline-row={rowIndex}
+          data-timeline-row={rowIndex + globalTracks.length}
           className="relative h-7 shrink-0 rounded-sm bg-muted/60"
         >
           {row.map(({ sceneId, sceneIndex, layer, startMs }) => {
