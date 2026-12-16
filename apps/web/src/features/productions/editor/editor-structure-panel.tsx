@@ -31,6 +31,7 @@ import {
 
 import { EditorTimelineRuler } from './editor-timeline-ruler';
 import { EditorTimelineLayers } from './editor-timeline-layers';
+import { EditorTimelineAudio } from './editor-timeline-audio';
 
 import type { TimelineLayerChange } from '../editor-layer-timing';
 
@@ -1007,6 +1008,14 @@ export function EditorStructurePanel({
               <Plus aria-hidden="true" className="size-4" />
             </Button>
           </div>
+
+          {composition.mode === 'TEMPORAL' && (
+            <EditorTimelineAudio
+              composition={composition}
+              durationMs={previewTotalDurationMs}
+              pixelsPerSecond={pixelsPerSecond}
+            />
+          )}
         </div>
 
         <div

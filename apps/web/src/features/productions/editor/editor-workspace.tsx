@@ -90,6 +90,10 @@ import { EditorStructurePanel } from './editor-structure-panel';
 
 import { updateSceneDuration } from '../editor-scene-duration';
 
+import { canInsertAudioAsset, insertAudioClip } from '../editor-audio-tracks';
+
+import { getSceneTimeRanges } from '../editor-time';
+
 import {
   moveGlobalLayer,
   relocateGlobalLayer,
@@ -484,7 +488,20 @@ export function EditorWorkspace({
     const mediaType = asset.file.metadata.mediaType;
 
     if (mediaType === 'AUDIO') {
-      return 'Audio: próxima etapa';
+      if (composition.mode === 'STATIC') {
+        return 'Audio: solo en contenido temporal';
+      }
+
+      const metadata = asset.file.metadata;
+
+      if (
+        metadata.mediaType !== 'AUDIO' ||
+        typeof metadata.durationMs !== 'number' ||
+        !Number.isSafeInteger(metadata.durationMs) ||
+        metadata.durationMs <= 0
+      ) {
+        return 'Duración de audio no disponible';
+      }
     }
 
     if (mediaType === 'VIDEO' && composition.mode === 'STATIC') {
@@ -499,14 +516,22 @@ export function EditorWorkspace({
       return 'Recursos sin actualizar';
     }
 
-    if (
-      !canInsertMediaAsset(
-        asset,
-        composition.mode,
-        projectId,
-        state.productionId
-      )
-    ) {
+    const canInsert =
+      mediaType === 'AUDIO'
+        ? canInsertAudioAsset(
+            asset,
+            composition.mode,
+            projectId,
+            state.productionId
+          )
+        : canInsertMediaAsset(
+            asset,
+            composition.mode,
+            projectId,
+            state.productionId
+          );
+
+    if (!canInsert) {
       return 'Fuera del ámbito';
     }
 
@@ -521,6 +546,7 @@ export function EditorWorkspace({
     mediaDrag &&
     mediaDrag.containerId === activeContainer.id &&
     draggedAsset &&
+    draggedAsset.file.metadata.mediaType !== 'AUDIO' &&
     getInsertionBlockReason(draggedAsset) === null
       ? draggedAsset.id
       : null;
@@ -528,7 +554,11 @@ export function EditorWorkspace({
   function startMediaDrag(assetId: string) {
     const asset = selectedAssets.find((item) => item.id === assetId);
 
-    if (!asset || getInsertionBlockReason(asset) !== null) {
+    if (
+      !asset ||
+      asset.file.metadata.mediaType === 'AUDIO' ||
+      getInsertionBlockReason(asset) !== null
+    ) {
       return;
     }
 
@@ -555,6 +585,40 @@ export function EditorWorkspace({
     const asset = selectedAssets.find((item) => item.id === assetId);
 
     if (!asset || getInsertionBlockReason(asset) !== null) {
+      return;
+    }
+
+    if (asset.file.metadata.mediaType === 'AUDIO') {
+      if (composition.mode !== 'TEMPORAL' || point || activeGeometryPreview) {
+        return;
+      }
+
+      const range = getSceneTimeRanges(composition.scenes).find(
+        (candidate) => candidate.sceneId === activeContainer.id
+      );
+
+      if (!range) {
+        return;
+      }
+
+      const result = insertAudioClip(composition, {
+        asset,
+        projectId,
+        productionId: state.productionId,
+        trackId: crypto.randomUUID(),
+        clipId: crypto.randomUUID(),
+        resourceId: crypto.randomUUID(),
+        purpose: 'MUSIC',
+        startMs: range.startMs
+      });
+
+      if (result.ok) {
+        dispatch({
+          type: 'replace-composition',
+          composition: result.composition
+        });
+      }
+
       return;
     }
 

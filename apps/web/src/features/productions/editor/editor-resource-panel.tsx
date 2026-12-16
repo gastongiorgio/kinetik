@@ -97,14 +97,18 @@ function ResourceItem({
   const available = asset.file.availability === 'AVAILABLE';
   const canInsert = blockReason === null;
 
+  const isAudio = mediaType === 'AUDIO';
+
+  const canDrag = canInsert && !isAudio;
+
   return (
     <li className="relative min-w-0 overflow-hidden rounded-lg border bg-field-surface">
       <button
         type="button"
         disabled={!canInsert}
-        draggable={canInsert}
+        draggable={canDrag}
         onDragStart={(event) => {
-          if (!canInsert) {
+          if (!canDrag) {
             event.preventDefault();
             return;
           }
@@ -115,10 +119,22 @@ function ResourceItem({
           onStartDrag();
         }}
         onDragEnd={onEndDrag}
-        aria-label={`Agregar al lienzo: ${asset.name}`}
-        title={blockReason ?? `Hacé clic o arrastrá al lienzo: ${asset.name}`}
+        aria-label={
+          isAudio
+            ? `Agregar a la línea de tiempo: ${asset.name}`
+            : `Agregar al lienzo: ${asset.name}`
+        }
+        title={
+          blockReason ??
+          (isAudio
+            ? `Agregar a la línea de tiempo: ${asset.name}`
+            : `Hacé clic o arrastrá al lienzo: ${asset.name}`)
+        }
+        style={{
+          cursor: canInsert ? (isAudio ? 'pointer' : 'grab') : undefined
+        }}
         onClick={onInsert}
-        className="peer flex h-full w-full min-w-0 flex-col items-stretch justify-start rounded-lg text-left transition-colors enabled:cursor-grab enabled:active:cursor-grabbing enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+        className="peer flex h-full w-full min-w-0 flex-col items-stretch justify-start rounded-lg text-left transition-colors enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
       >
         <span className="relative flex aspect-4/3 w-full shrink-0 items-center justify-center overflow-hidden bg-canvas">
           {available && mediaType === 'IMAGE' && !previewFailed ? (

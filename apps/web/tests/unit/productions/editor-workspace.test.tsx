@@ -12086,13 +12086,145 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  it('inserts an audio resource into a temporal composition', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    expect(insert).toBeEnabled();
+
+    expect(insert).toHaveAttribute('draggable', 'false');
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de audio'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(insert);
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const clip = within(audio)
+      .getByText(audioAsset.name)
+      .closest('[data-timeline-audio-clip-id]');
+
+    expect(clip).toHaveAttribute('data-start-ms', '0');
+    expect(clip).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(clip).toHaveStyle({
+      left: '0px',
+      width: '200px'
+    });
+
+    expect(audio.querySelector('[data-timeline-audio-row]')).toHaveAttribute(
+      'data-timeline-audio-purpose',
+      'MUSIC'
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Seleccionar en lienzo: ${audioAsset.name}`
+      })
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('inserts audio at the absolute start of the selected scene', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Escena 2'
+      })
+    );
+
+    await user.click(insert);
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const clip = within(audio)
+      .getByText(audioAsset.name)
+      .closest('[data-timeline-audio-clip-id]');
+
+    expect(clip).toHaveAttribute('data-start-ms', '5000');
+    expect(clip).toHaveAttribute('data-duration-ms', '5000');
+
+    expect(clip).toHaveStyle({
+      left: '200px',
+      width: '200px'
+    });
+  });
+
+  it('creates additional audio tracks for simultaneous clips', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createGlobalWorkspaceComposition());
+
+    const insert = await screen.findByRole('button', {
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+    });
+
+    await user.click(insert);
+    await user.click(insert);
+
+    const audio = screen.getByRole('group', {
+      name: 'Pistas de audio'
+    });
+
+    const rows = audio.querySelectorAll('[data-timeline-audio-row]');
+
+    const clips = audio.querySelectorAll('[data-timeline-audio-clip-id]');
+
+    expect(rows).toHaveLength(2);
+    expect(clips).toHaveLength(2);
+
+    expect(clips[0].getAttribute('data-timeline-audio-clip-id')).not.toBe(
+      clips[1].getAttribute('data-timeline-audio-clip-id')
+    );
+
+    expect(clips[0]).toHaveAttribute('data-start-ms', '0');
+    expect(clips[1]).toHaveAttribute('data-start-ms', '0');
+  });
+
+  it('prevents audio insertion in read-only temporal content', async () => {
+    renderWorkspace(createGlobalWorkspaceComposition(), false);
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+      })
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Pistas de audio'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps incompatible media visible without allowing insertion', async () => {
     const user = userEvent.setup();
 
     renderWorkspace();
 
     const audio = await screen.findByRole('button', {
-      name: `Agregar al lienzo: ${audioAsset.name}`
+      name: `Agregar a la línea de tiempo: ${audioAsset.name}`
     });
 
     const video = screen.getByRole('button', {
@@ -12105,7 +12237,9 @@ describe('EditorWorkspace', () => {
     expect(audio).toHaveAttribute('draggable', 'false');
     expect(video).toHaveAttribute('draggable', 'false');
 
-    expect(screen.getByText('Audio: próxima etapa')).toBeInTheDocument();
+    expect(
+      screen.getByText('Audio: solo en contenido temporal')
+    ).toBeInTheDocument();
 
     expect(screen.getByText('Solo en contenido temporal')).toBeInTheDocument();
 
