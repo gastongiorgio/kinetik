@@ -12520,6 +12520,307 @@ describe('EditorWorkspace', () => {
     expect(source).toHaveAttribute('data-start-ms', '0');
   });
 
+  describe('timeline track administration', () => {
+    async function openTrackMenu(
+      user: ReturnType<typeof userEvent.setup>,
+      name: string
+    ) {
+      await user.click(
+        screen.getByRole('button', {
+          name: `Acciones de pista: ${name}`
+        })
+      );
+
+      return screen.findByRole('dialog', {
+        name: 'Administrar pista'
+      });
+    }
+
+    it('renames visual tracks without modifying their timing', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      const name = within(dialog).getByRole('textbox', {
+        name: 'Nombre de la pista'
+      });
+
+      await user.clear(name);
+      await user.type(name, 'Imágenes principales');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Aplicar nombre'
+        })
+      );
+
+      const block = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Forma global, Imágenes principales'
+      });
+
+      expect(block).toHaveAttribute('data-start-ms', '3000');
+
+      expect(block).toHaveAttribute('data-duration-ms', '4000');
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    });
+
+    it('disables and restores a visual track without removing its elements', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      await user.click(getGlobalTimelineBlock());
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Desactivar pista'
+        })
+      );
+
+      expect(getGlobalTimelineBlock()).toBeDisabled();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Seleccionar en lienzo: Forma global'
+        })
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Activar pista'
+        })
+      );
+
+      expect(getGlobalTimelineBlock()).toBeEnabled();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Forma global'
+        })
+      ).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('changes audio classification without changing the clip interval', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openTrackMenu(user, 'Música');
+
+      await user.selectOptions(
+        within(dialog).getByRole('combobox', {
+          name: 'Tipo de audio'
+        }),
+        'NARRATION'
+      );
+
+      expect(
+        getAudioTimeline().querySelector('[data-timeline-audio-row]')
+      ).toHaveAttribute('data-timeline-audio-purpose', 'NARRATION');
+
+      expect(audio).toHaveAttribute('data-start-ms', '0');
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+    });
+
+    it('silences and restores audio tracks without removing their clips', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      const dialog = await openTrackMenu(user, 'Música');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Silenciar pista'
+        })
+      );
+
+      expect(audio).toBeDisabled();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Activar sonido'
+        })
+      );
+
+      expect(audio).toBeEnabled();
+
+      expect(audio).toHaveAttribute('data-duration-ms', '5000');
+    });
+
+    it('removes a selected audio clip and its empty track after confirmation', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      await user.click(audio);
+
+      const dialog = await openTrackMenu(user, 'Música');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar audio'
+        })
+      );
+
+      expect(audio).toBeInTheDocument();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Confirmar eliminación'
+        })
+      );
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Pistas de audio'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: `Agregar a la línea de tiempo: ${audioAsset.name}`
+        })
+      ).toBeEnabled();
+    });
+
+    it('opens audio administration through the contextual mouse action', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const [audio] = await insertTimelineAudio(user);
+
+      fireEvent.contextMenu(audio);
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Administrar pista'
+      });
+
+      expect(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar audio'
+        })
+      ).toBeInTheDocument();
+    });
+
+    it('removes subtitle tracks only after confirmation', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSubtitleWorkspaceComposition());
+
+      const dialog = await openTrackMenu(user, 'Subtítulos');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar pista'
+        })
+      );
+
+      expect(
+        screen.getByRole('group', {
+          name: 'Pistas de subtítulos'
+        })
+      ).toBeInTheDocument();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Confirmar eliminación'
+        })
+      );
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Pistas de subtítulos'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(getGlobalTimelineBlock()).toBeInTheDocument();
+    });
+
+    it('preserves a track when its deletion is cancelled', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createGlobalWorkspaceComposition());
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar pista'
+        })
+      );
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Cancelar'
+        })
+      );
+
+      expect(getGlobalTimelineBlock()).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('protects tracks containing locked visual elements', async () => {
+      const user = userEvent.setup();
+
+      const composition = createGlobalWorkspaceComposition();
+
+      if (composition.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      const track = composition.tracks[0];
+
+      if (track.type !== 'OVERLAY') {
+        throw new Error('Expected overlay track.');
+      }
+
+      track.items[0].element.locked = true;
+
+      renderWorkspace(composition);
+
+      const dialog = await openTrackMenu(user, 'Pista visual');
+
+      expect(
+        within(dialog).getByRole('button', {
+          name: 'Eliminar pista'
+        })
+      ).toBeDisabled();
+    });
+
+    it('does not expose track administration in read-only mode', () => {
+      renderWorkspace(createSubtitleWorkspaceComposition(), false);
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Acciones de pista: Pista visual'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Acciones de pista: Subtítulos'
+        })
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('inserts an audio resource into a temporal composition', async () => {
     const user = userEvent.setup();
 

@@ -1,4 +1,10 @@
 import {
+  removeCompositionTrack,
+  updateCompositionTrack,
+  type TrackManagementChange
+} from '../editor-track-management';
+
+import {
   useEffect,
   useRef,
   useState,
@@ -94,6 +100,7 @@ import {
   canInsertAudioAsset,
   insertAudioClip,
   relocateAudioClip,
+  removeAudioClip,
   type AudioClipDestination
 } from '../editor-audio-tracks';
 
@@ -1193,6 +1200,91 @@ export function EditorWorkspace({
     setAudioSelection(id);
   }
 
+  function clearTrackVisualSelection(trackId: string) {
+    if (composition.mode !== 'TEMPORAL') {
+      return;
+    }
+
+    const track = composition.tracks.find(
+      (candidate) => candidate.id === trackId
+    );
+
+    if (
+      track?.type === 'OVERLAY' &&
+      track.items.some((item) => item.element.id === state.selectedElementId)
+    ) {
+      selectElement(null);
+    }
+  }
+
+  function changeTrack(
+    trackId: string,
+    change: TrackManagementChange
+  ): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de pistas no está disponible.';
+    }
+
+    const result = updateCompositionTrack(composition, trackId, change);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    if (result.composition !== composition) {
+      if (change.kind === 'set-enabled' && !change.enabled) {
+        clearTrackVisualSelection(trackId);
+      }
+
+      dispatch({
+        type: 'replace-composition',
+        composition: result.composition
+      });
+    }
+
+    return null;
+  }
+
+  function deleteTrack(trackId: string): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de pistas no está disponible.';
+    }
+
+    const result = removeCompositionTrack(composition, trackId);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    clearTrackVisualSelection(trackId);
+
+    dispatch({
+      type: 'replace-composition',
+      composition: result.composition
+    });
+
+    return null;
+  }
+
+  function deleteAudioClip(trackId: string, clipId: string): string | null {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return 'La edición de audio no está disponible.';
+    }
+
+    const result = removeAudioClip(composition, trackId, clipId);
+
+    if (!result.ok) {
+      return result.message;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: result.composition
+    });
+
+    return null;
+  }
+
   function changeAudioClipLocation(
     trackId: string,
     clipId: string,
@@ -1606,6 +1698,11 @@ export function EditorWorkspace({
             selectedAudioClipId={selectedAudioClipId}
             onSelectAudioClip={selectAudioClip}
             onRelocateAudioClip={changeAudioClipLocation}
+            trackActions={{
+              onUpdateTrack: changeTrack,
+              onDeleteTrack: deleteTrack,
+              onDeleteAudioClip: deleteAudioClip
+            }}
           />
         </div>
       </div>

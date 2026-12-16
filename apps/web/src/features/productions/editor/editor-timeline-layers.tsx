@@ -1,3 +1,8 @@
+import {
+  EditorTimelineTrackRow,
+  type TimelineTrackActions
+} from './editor-timeline-track-row';
+
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import type {
@@ -40,6 +45,7 @@ interface SceneDurationPreview {
 }
 
 interface EditorTimelineLayersProps {
+  trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
   canEdit: boolean;
   onChangeLayerTiming: (
@@ -193,6 +199,7 @@ interface TimelineDragSession {
 }
 
 export function EditorTimelineLayers({
+  trackActions = null,
   composition,
   canEdit,
   onChangeLayerTiming,
@@ -528,8 +535,11 @@ export function EditorTimelineLayers({
       style={{ minWidth: toPixels(totalDurationMs) + 48 }}
     >
       {rows.map((row, rowIndex) => (
-        <div
+        <EditorTimelineTrackRow
           key={row.key}
+          track={composition.tracks.find((track) => track.id === row.trackId)}
+          actions={canEdit && !selectionDisabled ? trackActions : null}
+          menuLeft={toPixels(totalDurationMs) + 12}
           data-timeline-row={rowIndex}
           data-timeline-drop={
             activeDrag?.started &&
@@ -878,7 +888,7 @@ export function EditorTimelineLayers({
               </Popover.Root>
             );
           })}
-        </div>
+        </EditorTimelineTrackRow>
       ))}
     </div>
   );

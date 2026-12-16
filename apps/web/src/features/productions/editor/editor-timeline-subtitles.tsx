@@ -1,3 +1,8 @@
+import {
+  EditorTimelineTrackRow,
+  type TimelineTrackActions
+} from './editor-timeline-track-row';
+
 import type { TemporalCompositionDocument } from '@kinetik/contracts';
 
 import { Captions } from 'lucide-react';
@@ -5,12 +10,14 @@ import { Captions } from 'lucide-react';
 import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
 interface EditorTimelineSubtitlesProps {
+  trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
   durationMs: number;
   pixelsPerSecond: number;
 }
 
 export function EditorTimelineSubtitles({
+  trackActions = null,
   composition,
   durationMs,
   pixelsPerSecond
@@ -42,8 +49,11 @@ export function EditorTimelineSubtitles({
         }
 
         return (
-          <div
+          <EditorTimelineTrackRow
             key={track.id}
+            track={track}
+            actions={trackActions}
+            menuLeft={toPixels(durationMs) + 12}
             data-timeline-subtitle-row=""
             data-timeline-track-id={track.id}
             data-timeline-track-type="SUBTITLE"
@@ -81,7 +91,7 @@ export function EditorTimelineSubtitles({
                 </div>
               );
             })}
-          </div>
+          </EditorTimelineTrackRow>
         );
       })}
     </div>

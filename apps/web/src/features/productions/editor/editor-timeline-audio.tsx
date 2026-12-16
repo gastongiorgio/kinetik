@@ -1,3 +1,8 @@
+import {
+  EditorTimelineTrackRow,
+  type TimelineTrackActions
+} from './editor-timeline-track-row';
+
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import type {
@@ -28,6 +33,7 @@ import {
 } from './editor-timeline-drop-target';
 
 interface EditorTimelineAudioProps {
+  trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
   durationMs: number;
   pixelsPerSecond: number;
@@ -83,6 +89,7 @@ const audioColors: Record<CompositionAudioPurpose, string> = {
 };
 
 export function EditorTimelineAudio({
+  trackActions = null,
   composition,
   durationMs,
   pixelsPerSecond,
@@ -327,8 +334,12 @@ export function EditorTimelineAudio({
         const Icon = audioIcons[track.purpose];
 
         return (
-          <div
+          <EditorTimelineTrackRow
             key={track.id}
+            track={track}
+            actions={canEdit && !selectionDisabled ? trackActions : null}
+            menuLeft={toPixels(durationMs) + 12}
+            selectedClipId={selectedClipId}
             data-timeline-audio-row=""
             data-timeline-track-id={track.id}
             data-timeline-track-type="AUDIO"
@@ -471,7 +482,7 @@ export function EditorTimelineAudio({
                 </button>
               );
             })}
-          </div>
+          </EditorTimelineTrackRow>
         );
       })}
     </div>

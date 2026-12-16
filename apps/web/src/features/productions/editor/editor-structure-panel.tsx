@@ -1,3 +1,5 @@
+import type { TimelineTrackActions } from './editor-timeline-track-row';
+
 import {
   useEffect,
   useRef,
@@ -142,6 +144,7 @@ function SceneDurationForm({
 }
 
 interface EditorStructurePanelProps {
+  trackActions?: TimelineTrackActions | null;
   canvasZoom: number;
   onCanvasZoomChange: (value: number) => void;
   requestedTimelineZoom: number;
@@ -176,6 +179,7 @@ interface EditorStructurePanelProps {
 }
 
 export function EditorStructurePanel({
+  trackActions = null,
   canvasZoom,
   onCanvasZoomChange,
   requestedTimelineZoom,
@@ -524,6 +528,11 @@ export function EditorStructurePanel({
 
           {composition.mode === 'TEMPORAL' && (
             <EditorTimelineSubtitles
+              trackActions={
+                canChangeLayerTiming && activeResize === null
+                  ? trackActions
+                  : null
+              }
               composition={composition}
               durationMs={previewTotalDurationMs}
               pixelsPerSecond={pixelsPerSecond}
@@ -532,6 +541,11 @@ export function EditorStructurePanel({
 
           {composition.mode === 'TEMPORAL' && (
             <EditorTimelineLayers
+              trackActions={
+                canChangeLayerTiming && activeResize === null
+                  ? trackActions
+                  : null
+              }
               composition={composition}
               canEdit={canChangeLayerTiming}
               onChangeLayerTiming={onChangeLayerTiming}
@@ -1033,6 +1047,11 @@ export function EditorStructurePanel({
 
           {composition.mode === 'TEMPORAL' && (
             <EditorTimelineAudio
+              trackActions={
+                canChangeLayerTiming && activeResize === null
+                  ? trackActions
+                  : null
+              }
               canEdit={canChangeLayerTiming}
               selectionDisabled={activeResize !== null}
               selectedClipId={selectedAudioClipId}
