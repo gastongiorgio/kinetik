@@ -66,7 +66,7 @@ export function EditorContextToolbar({
   const Icon = appearance.icon;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex min-w-0 justify-center px-2">
+    <div className="pointer-events-none relative flex min-w-0 max-w-full justify-center px-2">
       <div
         role="group"
         aria-label="Herramientas del elemento seleccionado"

@@ -881,12 +881,13 @@ export function EditorCanvas({
         />
 
         <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
-          {selectedElement && (
-            <div
-              className={`pointer-events-none absolute inset-0 z-20 ${
-                rulersVisible ? 'top-6 left-6' : ''
-              }`}
-            >
+          <div
+            data-testid="editor-context-toolbar-slot"
+            className={`pointer-events-none relative z-20 flex min-h-14 min-w-0 shrink-0 items-center justify-center py-1.5 ${
+              rulersVisible ? 'mt-6 ml-6' : ''
+            }`}
+          >
+            {selectedElement && (
               <EditorContextToolbar
                 element={
                   elementTransform?.elementId === selectedElement.id &&
@@ -919,13 +920,13 @@ export function EditorCanvas({
                 onToggleProperties={onToggleProperties}
                 onClearSelection={() => onSelectElement(null)}
               />
-            </div>
-          )}
+            )}
+          </div>
           <div
             ref={stageRef}
             data-testid="composition-stage"
             className={`kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:p-2 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh] ${
-              rulersVisible ? 'mt-6 ml-6' : ''
+              rulersVisible ? 'ml-6' : ''
             }`}
             onClick={(event) => {
               if (event.target === event.currentTarget) {

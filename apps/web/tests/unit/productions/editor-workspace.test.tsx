@@ -7121,6 +7121,117 @@ describe('EditorWorkspace', () => {
     ).toBeInTheDocument();
   });
 
+  it('reserves contextual toolbar space outside the scrollable canvas', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const slot = screen.getByTestId('editor-context-toolbar-slot');
+
+    const stage = screen.getByTestId('composition-stage');
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(slot).toHaveClass('min-h-14', 'shrink-0');
+    expect(slot).not.toHaveClass('absolute');
+
+    expect(stage.previousElementSibling).toBe(slot);
+
+    expect(
+      within(slot).queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const toolbar = within(slot).getByRole('group', {
+      name: 'Herramientas del elemento seleccionado'
+    });
+
+    expect(slot).toContainElement(toolbar);
+    expect(stage).not.toContainElement(toolbar);
+    expect(canvas).not.toContainElement(toolbar);
+
+    expect(stage.previousElementSibling).toBe(slot);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    expect(slot).toHaveClass('mt-6', 'ml-6');
+
+    expect(stage).toHaveClass('ml-6');
+    expect(stage).not.toHaveClass('mt-6');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      within(slot).queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(slot).toHaveClass('min-h-14', 'shrink-0');
+
+    expect(stage.previousElementSibling).toBe(slot);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps vertical ruler coordinates aligned below the reserved toolbar space', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const stage = screen.getByTestId('composition-stage');
+    const canvas = screen.getByTestId('composition-canvas');
+    const overlay = screen.getByTestId('canvas-workspace-overlay');
+
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 106, 800, 544)
+    );
+
+    vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(76, 26, 824, 624)
+    );
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(300, 156, 270, 337.5)
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    fireEvent.scroll(stage);
+
+    const vertical = screen.getByTestId('canvas-ruler-vertical');
+
+    expect(vertical).toHaveStyle({
+      top: '24px',
+      height: '600px'
+    });
+
+    expect(vertical.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      top: '106px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('shows contextual tools only while an element is selected', async () => {
     const user = userEvent.setup();
 

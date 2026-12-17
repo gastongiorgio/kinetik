@@ -202,6 +202,10 @@ export function EditorCanvasRulers({
     ? createTicks(canvas.height, layout.canvasHeight, layout.canvasTop)
     : [];
 
+  const rulerTop = visible ? RULER_SIZE : 0;
+
+  const verticalOffset = Math.max(0, layout.stageTop - rulerTop);
+
   const horizontalGuide =
     activeGuide?.side === 'top' || activeGuide?.side === 'bottom';
 
@@ -234,9 +238,9 @@ export function EditorCanvasRulers({
           className="absolute overflow-hidden"
           style={{
             left: layout.stageLeft,
-            top: layout.stageTop,
+            top: rulerTop,
             width: layout.stageWidth,
-            height: layout.stageHeight
+            height: layout.stageHeight + verticalOffset
           }}
         >
           <div
@@ -247,7 +251,9 @@ export function EditorCanvasRulers({
               horizontalGuide ? 'inset-x-0 border-t' : 'inset-y-0 border-l'
             }`}
             style={
-              horizontalGuide ? { top: guidePosition } : { left: guidePosition }
+              horizontalGuide
+                ? { top: guidePosition + verticalOffset }
+                : { left: guidePosition }
             }
           />
         </div>
@@ -314,8 +320,8 @@ export function EditorCanvasRulers({
             data-testid="canvas-ruler-vertical"
             className="absolute left-0 w-6 overflow-hidden border-r bg-background"
             style={{
-              top: layout.stageTop,
-              height: layout.stageHeight
+              top: rulerTop,
+              height: layout.stageHeight + verticalOffset
             }}
           >
             {verticalTicks
@@ -329,7 +335,7 @@ export function EditorCanvasRulers({
                   data-ruler-value={tick.value}
                   data-major-tick={tick.major}
                   className="absolute inset-x-0"
-                  style={{ top: tick.position }}
+                  style={{ top: tick.position + verticalOffset }}
                 >
                   {tick.major && (
                     <span className="absolute top-1 left-0.5 whitespace-nowrap text-[0.625rem] leading-none tabular-nums text-muted-foreground [writing-mode:vertical-rl]">
@@ -351,7 +357,7 @@ export function EditorCanvasRulers({
               <span
                 data-testid="canvas-ruler-guide-marker"
                 className="absolute left-0 z-10 rounded-sm bg-primary py-1 text-[0.625rem] leading-4 font-medium whitespace-nowrap text-primary-foreground [writing-mode:vertical-rl]"
-                style={{ top: guidePosition }}
+                style={{ top: guidePosition + verticalOffset }}
               >
                 {guideCoordinate}
               </span>
