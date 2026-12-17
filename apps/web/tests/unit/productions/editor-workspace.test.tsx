@@ -1991,19 +1991,51 @@ describe('EditorWorkspace', () => {
         expect(parseFloat(line.style.left)).toBeCloseTo((250 / 1080) * 100);
 
         expect(line).toHaveClass('border-emerald-500');
+
+        const spacing = screen.getByTestId('element-spacing-y');
+
+        expect(spacing).toHaveTextContent('100 px');
+        expect(spacing).toHaveClass('border-emerald-500');
+
+        expect(
+          screen.getByTestId('composition-content-clip')
+        ).not.toContainElement(spacing);
       } else {
         expect(
           screen.queryByTestId('element-snap-line-x')
         ).not.toBeInTheDocument();
       }
 
+      if (!visible) {
+        expect(
+          screen.queryByTestId('element-spacing-overlay')
+        ).not.toBeInTheDocument();
+      }
+
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointercancel', 191, 180);
+
+      expect(
+        screen.queryByTestId('element-spacing-overlay')
+      ).not.toBeInTheDocument();
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(0);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointerdown', 130, 180);
+      elementPointer(image, 'pointermove', 191, 180);
 
       elementPointer(image, 'pointerup', 191, 180);
 
       expect(parseFloat(image.style.left)).toBeCloseTo(
         (expectedX / 1080) * 100
       );
+
+      expect(
+        screen.queryByTestId('element-spacing-overlay')
+      ).not.toBeInTheDocument();
 
       expect(
         screen.queryByTestId('element-snap-overlay')

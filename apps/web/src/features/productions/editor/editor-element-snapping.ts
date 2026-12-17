@@ -70,6 +70,35 @@ function findAxisMatch(
   return match;
 }
 
+function getVisibleReferenceBounds(
+  canvas: CanvasDimensions,
+  movingElementId: string | undefined,
+  referenceElements: NonNullable<ElementSnapOptions['referenceElements']>
+) {
+  return referenceElements.flatMap((reference) => {
+    if (
+      reference.id === movingElementId ||
+      !reference.visible ||
+      reference.opacity <= 0
+    ) {
+      return [];
+    }
+
+    const bounds = getRotatedTransformBounds(reference.transform);
+
+    if (
+      bounds.right <= 0 ||
+      bounds.bottom <= 0 ||
+      bounds.left >= canvas.width ||
+      bounds.top >= canvas.height
+    ) {
+      return [];
+    }
+
+    return [bounds];
+  });
+}
+
 export function snapElementPosition({
   transform,
   position,
@@ -126,26 +155,11 @@ export function snapElementPosition({
     safeBounds.bottom
   ];
 
-  for (const reference of referenceElements) {
-    if (
-      reference.id === movingElementId ||
-      !reference.visible ||
-      reference.opacity <= 0
-    ) {
-      continue;
-    }
-
-    const referenceBounds = getRotatedTransformBounds(reference.transform);
-
-    if (
-      referenceBounds.right <= 0 ||
-      referenceBounds.bottom <= 0 ||
-      referenceBounds.left >= canvas.width ||
-      referenceBounds.top >= canvas.height
-    ) {
-      continue;
-    }
-
+  for (const referenceBounds of getVisibleReferenceBounds(
+    canvas,
+    movingElementId,
+    referenceElements
+  )) {
     xTargets.push(
       referenceBounds.left,
       (referenceBounds.left + referenceBounds.right) / 2,
@@ -216,4 +230,160 @@ export function snapElementPosition({
     trySnap(null, matchY) ??
     unsnapped
   );
+}
+
+export interface ElementSpacing {
+  axis: 'x' | 'y';
+  start: number;
+  end: number;
+  cross: number;
+  distance: number;
+}
+
+const MIN_SPACING_SCREEN_PX = 12;
+const MAX_SPACING_SCREEN_PX = 120;
+
+export function measureElementSpacing({
+  transform,
+  position,
+  canvas,
+  displayedWidth,
+  displayedHeight,
+  movingElementId,
+  referenceElements = []
+}: ElementSnapOptions): ElementSpacing[] {
+  if (
+    !Number.isFinite(displayedWidth) ||
+    !Number.isFinite(displayedHeight) ||
+    displayedWidth <= 0 ||
+    displayedHeight <= 0
+  ) {
+    return [];
+  }
+
+  const moving = getRotatedTransformBounds({
+    ...transform,
+    ...position
+  });
+
+  const nearest = new Map<string, ElementSpacing>();
+
+  function consider(
+    axis: 'x' | 'y',
+    side: 'before' | 'after',
+    start: number,
+    end: number,
+    crossStart: number,
+    crossEnd: number
+  ) {
+    const distance = end - start;
+
+    const extent = axis === 'x' ? canvas.width : canvas.height;
+
+    const displayedExtent = axis === 'x' ? displayedWidth : displayedHeight;
+
+    const screenDistance = (distance / extent) * displayedExtent;
+
+    if (
+      distance < 1 ||
+      crossEnd - crossStart <= EPSILON ||
+      start < 0 ||
+      end > extent ||
+      screenDistance < MIN_SPACING_SCREEN_PX ||
+      screenDistance > MAX_SPACING_SCREEN_PX
+    ) {
+      return;
+    }
+
+    const key = `${axis}:${side}`;
+
+    const previous = nearest.get(key);
+
+    if (previous && distance >= previous.distance - EPSILON) {
+      return;
+    }
+
+    nearest.set(key, {
+      axis,
+      start,
+      end,
+      cross: (crossStart + crossEnd) / 2,
+      distance
+    });
+  }
+
+  for (const reference of getVisibleReferenceBounds(
+    canvas,
+    movingElementId,
+    referenceElements
+  )) {
+    const verticalStart = Math.max(0, moving.top, reference.top);
+
+    const verticalEnd = Math.min(
+      canvas.height,
+      moving.bottom,
+      reference.bottom
+    );
+
+    const horizontalStart = Math.max(0, moving.left, reference.left);
+
+    const horizontalEnd = Math.min(canvas.width, moving.right, reference.right);
+
+    consider(
+      'x',
+      'before',
+      reference.right,
+      moving.left,
+      verticalStart,
+      verticalEnd
+    );
+
+    consider(
+      'x',
+      'after',
+      moving.right,
+      reference.left,
+      verticalStart,
+      verticalEnd
+    );
+
+    consider(
+      'y',
+      'before',
+      reference.bottom,
+      moving.top,
+      horizontalStart,
+      horizontalEnd
+    );
+
+    consider(
+      'y',
+      'after',
+      moving.bottom,
+      reference.top,
+      horizontalStart,
+      horizontalEnd
+    );
+  }
+
+  const result: ElementSpacing[] = [];
+
+  for (const axis of ['x', 'y'] as const) {
+    const before = nearest.get(`${axis}:before`);
+    const after = nearest.get(`${axis}:after`);
+
+    if (before && after) {
+      if (Math.round(before.distance) === Math.round(after.distance)) {
+        result.push(before, after);
+      } else {
+        result.push(before.distance <= after.distance ? before : after);
+      }
+    } else if (before) {
+      result.push(before);
+    } else if (after) {
+      result.push(after);
+    }
+  }
+
+  return result;
 }

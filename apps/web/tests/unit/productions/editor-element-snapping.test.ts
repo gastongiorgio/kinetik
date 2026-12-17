@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { snapElementPosition } from '@/features/productions/editor/editor-element-snapping';
+import {
+  measureElementSpacing,
+  snapElementPosition
+} from '@/features/productions/editor/editor-element-snapping';
 
 const options = {
   transform: {
@@ -349,5 +352,188 @@ describe('Element snapping', () => {
     expect(result.position).toEqual(options.position);
     expect(result.lines.x).toBeNull();
     expect(result.lines.y).toBeNull();
+  });
+});
+
+describe('Element spacing measurements', () => {
+  const spacingOptions = {
+    ...options,
+    movingElementId: 'moving-element',
+    position: { x: 350, y: 400 },
+    referenceElements: [referenceElement]
+  };
+
+  it('measures a vertical gap using composition pixels', () => {
+    expect(measureElementSpacing(spacingOptions)).toEqual([
+      {
+        axis: 'y',
+        start: 500,
+        end: 620,
+        cross: 430,
+        distance: 120
+      }
+    ]);
+  });
+
+  it('measures horizontal separation between elements', () => {
+    expect(
+      measureElementSpacing({
+        ...spacingOptions,
+        referenceElements: [
+          {
+            ...referenceElement,
+            transform: {
+              x: 200,
+              y: 400,
+              width: 100,
+              height: 100,
+              rotation: 0
+            }
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        axis: 'x',
+        start: 300,
+        end: 350,
+        cross: 450,
+        distance: 50
+      }
+    ]);
+  });
+
+  it('shows both equally spaced vertical gaps', () => {
+    const result = measureElementSpacing({
+      ...spacingOptions,
+      referenceElements: [
+        referenceElement,
+        {
+          ...referenceElement,
+          id: 'upper-reference',
+          transform: {
+            x: 350,
+            y: 240,
+            width: 160,
+            height: 40,
+            rotation: 0
+          }
+        }
+      ]
+    });
+
+    expect(result).toHaveLength(2);
+
+    expect(result.map((gap) => gap.distance)).toEqual([120, 120]);
+  });
+
+  it('shows only the nearest gap when opposite distances differ', () => {
+    const result = measureElementSpacing({
+      ...spacingOptions,
+      referenceElements: [
+        referenceElement,
+        {
+          ...referenceElement,
+          id: 'upper-reference',
+          transform: {
+            x: 350,
+            y: 300,
+            width: 160,
+            height: 50,
+            rotation: 0
+          }
+        }
+      ]
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.distance).toBe(50);
+  });
+
+  it('preserves the measured distance at different zoom levels', () => {
+    const result = measureElementSpacing({
+      ...spacingOptions,
+      displayedWidth: 750,
+      displayedHeight: 750
+    });
+
+    expect(result[0]?.distance).toBe(120);
+  });
+
+  it.each([50, 1500])(
+    'omits visually unsuitable gaps at displayed size %i',
+    (displayedSize) => {
+      expect(
+        measureElementSpacing({
+          ...spacingOptions,
+          displayedWidth: displayedSize,
+          displayedHeight: displayedSize
+        })
+      ).toEqual([]);
+    }
+  );
+
+  it('ignores diagonal elements without a shared projection', () => {
+    expect(
+      measureElementSpacing({
+        ...spacingOptions,
+        referenceElements: [
+          {
+            ...referenceElement,
+            transform: {
+              ...referenceElement.transform,
+              x: 600
+            }
+          }
+        ]
+      })
+    ).toEqual([]);
+  });
+
+  it('ignores overlapping elements', () => {
+    expect(
+      measureElementSpacing({
+        ...spacingOptions,
+        referenceElements: [
+          {
+            ...referenceElement,
+            transform: {
+              ...referenceElement.transform,
+              y: 450
+            }
+          }
+        ]
+      })
+    ).toEqual([]);
+  });
+
+  it('ignores hidden and fully transparent references', () => {
+    expect(
+      measureElementSpacing({
+        ...spacingOptions,
+        referenceElements: [
+          { ...referenceElement, visible: false },
+          { ...referenceElement, opacity: 0 }
+        ]
+      })
+    ).toEqual([]);
+  });
+
+  it('ignores the moving element itself', () => {
+    expect(
+      measureElementSpacing({
+        ...spacingOptions,
+        movingElementId: referenceElement.id
+      })
+    ).toEqual([]);
+  });
+
+  it('omits measurements when the canvas cannot be measured', () => {
+    expect(
+      measureElementSpacing({
+        ...spacingOptions,
+        displayedWidth: 0
+      })
+    ).toEqual([]);
   });
 });

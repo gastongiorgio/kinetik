@@ -18,7 +18,9 @@ import { EditorCanvasRulers } from './editor-canvas-rulers';
 import { EditorContextToolbar } from './editor-context-toolbar';
 
 import {
+  measureElementSpacing,
   snapElementPosition,
+  type ElementSpacing,
   type ElementSnapResult,
   type SnapLines
 } from './editor-element-snapping';
@@ -69,6 +71,7 @@ const FIT_ZOOM = 100;
 
 interface ElementDrag {
   snapLines?: SnapLines;
+  spacing?: ElementSpacing[];
   elementId: string;
   pointerId: number;
   zoom: number;
@@ -745,7 +748,7 @@ export function EditorCanvas({
   function resolveDragPosition(
     event: PointerEvent<HTMLButtonElement>,
     drag: ElementDrag
-  ): ElementSnapResult | null {
+  ): (ElementSnapResult & { spacing?: ElementSpacing[] }) | null {
     if (!canvasRef.current) {
       return null;
     }
@@ -799,7 +802,7 @@ export function EditorCanvas({
 
     const bounds = canvasRef.current.getBoundingClientRect();
 
-    return snapElementPosition({
+    const options = {
       transform: drag.initialTransform,
       position,
       canvas: composition.canvas,
@@ -809,7 +812,17 @@ export function EditorCanvas({
       displayedWidth: bounds.width,
       displayedHeight: bounds.height,
       ellipse
-    });
+    };
+
+    const result = snapElementPosition(options);
+
+    return {
+      ...result,
+      spacing: measureElementSpacing({
+        ...options,
+        position: result.position
+      })
+    };
   }
 
   function moveElementDrag(
@@ -834,7 +847,8 @@ export function EditorCanvas({
     setElementDrag({
       ...elementDrag,
       position: result.position,
-      snapLines: result.lines
+      snapLines: result.lines,
+      spacing: result.spacing ?? []
     });
   }
 
@@ -1259,6 +1273,62 @@ export function EditorCanvas({
                   data-testid="element-snap-overlay"
                   className="pointer-events-none absolute inset-0 z-10"
                 >
+                  {elementDrag.spacing && elementDrag.spacing.length > 0 && (
+                    <div
+                      data-testid="element-spacing-overlay"
+                      className="pointer-events-none absolute inset-0"
+                    >
+                      {elementDrag.spacing.map((gap) => (
+                        <div
+                          key={`${gap.axis}:${gap.start}:${gap.end}:${gap.cross}`}
+                          data-testid={`element-spacing-${gap.axis}`}
+                          className={`absolute border-emerald-500 ${
+                            gap.axis === 'x' ? 'border-t' : 'border-l'
+                          }`}
+                          style={
+                            gap.axis === 'x'
+                              ? {
+                                  left: `${(gap.start / width) * 100}%`,
+                                  top: `${(gap.cross / height) * 100}%`,
+                                  width: `${(gap.distance / width) * 100}%`
+                                }
+                              : {
+                                  left: `${(gap.cross / width) * 100}%`,
+                                  top: `${(gap.start / height) * 100}%`,
+                                  height: `${(gap.distance / height) * 100}%`
+                                }
+                          }
+                        >
+                          <span
+                            className={`absolute ${
+                              gap.axis === 'x'
+                                ? 'left-0 -top-1 h-2 border-l'
+                                : 'top-0 -left-1 w-2 border-t'
+                            } border-emerald-500`}
+                          />
+
+                          <span
+                            className={`absolute ${
+                              gap.axis === 'x'
+                                ? 'right-0 -top-1 h-2 border-l'
+                                : 'bottom-0 -left-1 w-2 border-t'
+                            } border-emerald-500`}
+                          />
+
+                          <span
+                            className={`absolute rounded-sm bg-emerald-600 px-1 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap tabular-nums text-white ${
+                              gap.axis === 'x'
+                                ? 'bottom-1 left-1/2 -translate-x-1/2'
+                                : 'top-1/2 left-1 -translate-y-1/2'
+                            }`}
+                          >
+                            {Math.round(gap.distance)} px
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {elementDrag.snapLines.x !== null && (
                     <div
                       data-testid="element-snap-line-x"
