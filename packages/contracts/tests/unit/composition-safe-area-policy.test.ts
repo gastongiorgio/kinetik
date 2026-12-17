@@ -1,0 +1,344 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  evaluateSafeArea,
+  resolveSafeAreaPolicy,
+  type SafeAreaEvaluationOptions
+} from '../../src/index.js';
+
+const options: SafeAreaEvaluationOptions = {
+  canvas: {
+    width: 1000,
+    height: 1000
+  },
+  safeArea: {
+    enabled: true,
+    margins: {
+      top: 0.1,
+      bottom: 0.1,
+      left: 0.1,
+      right: 0.1
+    }
+  },
+  transform: {
+    x: 200,
+    y: 200,
+    width: 300,
+    height: 200,
+    rotation: 0
+  },
+  policy: 'ENFORCE'
+};
+
+describe('Safe area policy resolution', () => {
+  it.each(['TEXT', 'SUBTITLE'] as const)(
+    'defaults %s elements to warning',
+    (kind) => {
+      expect(resolveSafeAreaPolicy(kind)).toBe('WARN');
+    }
+  );
+
+  it.each(['IMAGE', 'VIDEO', 'SHAPE'] as const)(
+    'defaults %s elements to free positioning',
+    (kind) => {
+      expect(resolveSafeAreaPolicy(kind)).toBe('FREE');
+    }
+  );
+
+  it.each(['ENFORCE', 'WARN', 'FREE'] as const)(
+    'preserves the explicit %s policy',
+    (policy) => {
+      expect(resolveSafeAreaPolicy('TEXT', policy)).toBe(policy);
+
+      expect(resolveSafeAreaPolicy('IMAGE', policy)).toBe(policy);
+    }
+  );
+});
+
+describe('Safe area policy evaluation', () => {
+  it('ignores restrictions when the safe area is disabled', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      safeArea: {
+        ...options.safeArea,
+        enabled: false
+      },
+      transform: {
+        ...options.transform,
+        x: -200
+      }
+    });
+
+    expect(result.status).toBe('INACTIVE');
+    expect(result.suggestedTransform).toBeNull();
+  });
+
+  it('allows free elements to cover the entire canvas', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      policy: 'FREE',
+      transform: {
+        x: 0,
+        y: 0,
+        width: 1000,
+        height: 1000,
+        rotation: 0
+      }
+    });
+
+    expect(result.status).toBe('FREE');
+
+    expect(result.overflow).toEqual({
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0
+    });
+  });
+
+  it.each(['WARN', 'ENFORCE'] as const)(
+    'accepts contained elements using policy %s',
+    (policy) => {
+      const result = evaluateSafeArea({
+        ...options,
+        policy
+      });
+
+      expect(result.status).toBe('WITHIN');
+      expect(result.suggestedTransform).toBeNull();
+    }
+  );
+
+  it('accepts elements touching the safe area boundaries', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      transform: {
+        x: 100,
+        y: 100,
+        width: 800,
+        height: 800,
+        rotation: 0
+      }
+    });
+
+    expect(result.status).toBe('WITHIN');
+  });
+
+  it('reports overflow without correcting warning elements', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      policy: 'WARN',
+      transform: {
+        ...options.transform,
+        x: 40,
+        y: 70
+      }
+    });
+
+    expect(result.status).toBe('WARNING');
+
+    expect(result.overflow).toEqual({
+      top: 30,
+      bottom: 0,
+      left: 60,
+      right: 0
+    });
+
+    expect(result.suggestedTransform).toBeNull();
+  });
+
+  it('measures overflow on all four sides', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      policy: 'WARN',
+      transform: {
+        x: 20,
+        y: 30,
+        width: 950,
+        height: 960,
+        rotation: 0
+      }
+    });
+
+    expect(result.overflow).toEqual({
+      top: 70,
+      bottom: 90,
+      left: 80,
+      right: 70
+    });
+  });
+
+  it.each([
+    [40, 200, 100, 200],
+    [700, 200, 600, 200],
+    [200, 60, 200, 100],
+    [200, 800, 200, 700],
+    [40, 60, 100, 100],
+    [700, 800, 600, 700]
+  ])(
+    'suggests the minimum translation from (%i, %i)',
+    (x, y, expectedX, expectedY) => {
+      const result = evaluateSafeArea({
+        ...options,
+        transform: {
+          ...options.transform,
+          x,
+          y
+        }
+      });
+
+      expect(result.status).toBe('ADJUSTABLE');
+
+      expect(result.suggestedTransform).toEqual({
+        ...options.transform,
+        x: expectedX,
+        y: expectedY
+      });
+    }
+  );
+
+  it('recovers an element completely outside the safe area', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      transform: {
+        ...options.transform,
+        x: -500,
+        y: -500
+      }
+    });
+
+    expect(result.status).toBe('ADJUSTABLE');
+
+    expect(result.suggestedTransform).toMatchObject({
+      x: 100,
+      y: 100
+    });
+  });
+
+  it.each([
+    [801, 200],
+    [300, 801],
+    [900, 900]
+  ])('reports a conflict for dimensions %i by %i', (width, height) => {
+    const result = evaluateSafeArea({
+      ...options,
+      transform: {
+        ...options.transform,
+        width,
+        height
+      }
+    });
+
+    expect(result.status).toBe('CONFLICT');
+    expect(result.suggestedTransform).toBeNull();
+  });
+
+  it('does not treat an oversized warning element as a conflict', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      policy: 'WARN',
+      transform: {
+        ...options.transform,
+        width: 900
+      }
+    });
+
+    expect(result.status).toBe('WARNING');
+    expect(result.suggestedTransform).toBeNull();
+  });
+
+  it('uses the bounding box of a rotated element', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      transform: {
+        x: 100,
+        y: 100,
+        width: 300,
+        height: 100,
+        rotation: 90
+      }
+    });
+
+    expect(result.status).toBe('ADJUSTABLE');
+
+    expect(result.overflow.top).toBeCloseTo(100);
+
+    expect(result.suggestedTransform?.x).toBeCloseTo(100);
+    expect(result.suggestedTransform?.y).toBeCloseTo(200);
+    expect(result.suggestedTransform?.rotation).toBe(90);
+    expect(result.suggestedTransform?.width).toBe(300);
+    expect(result.suggestedTransform?.height).toBe(100);
+  });
+
+  it('reports a conflict when rotation prevents containment', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      transform: {
+        x: 100,
+        y: 100,
+        width: 600,
+        height: 600,
+        rotation: 45
+      }
+    });
+
+    expect(result.status).toBe('CONFLICT');
+    expect(result.suggestedTransform).toBeNull();
+  });
+
+  it('accepts the suggested correction on a second evaluation', () => {
+    const first = evaluateSafeArea({
+      ...options,
+      transform: {
+        ...options.transform,
+        x: 20,
+        y: 50,
+        rotation: 30
+      }
+    });
+
+    expect(first.status).toBe('ADJUSTABLE');
+    expect(first.suggestedTransform).not.toBeNull();
+
+    if (!first.suggestedTransform) {
+      throw new Error('Expected a suggested transformation.');
+    }
+
+    const second = evaluateSafeArea({
+      ...options,
+      transform: first.suggestedTransform
+    });
+
+    expect(second.status).toBe('WITHIN');
+    expect(second.suggestedTransform).toBeNull();
+  });
+
+  it('supports complete composition canvas objects', () => {
+    const canvas = {
+      ...options.canvas,
+      backgroundColor: '#FFFFFF'
+    };
+
+    expect(
+      evaluateSafeArea({
+        ...options,
+        canvas
+      })
+    ).toEqual(evaluateSafeArea(options));
+  });
+
+  it('does not mutate the original transformation', () => {
+    const transform = Object.freeze({
+      ...options.transform,
+      x: 30
+    });
+
+    const result = evaluateSafeArea({
+      ...options,
+      transform
+    });
+
+    expect(transform.x).toBe(30);
+    expect(result.suggestedTransform?.x).toBe(100);
+  });
+});
