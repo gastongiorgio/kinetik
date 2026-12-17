@@ -16,6 +16,12 @@ import {
 import { EditorCanvasRulers } from './editor-canvas-rulers';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
+
+import {
+  snapElementPosition,
+  type ElementSnapResult,
+  type SnapLines
+} from './editor-element-snapping';
 import {
   EditorSelectionOutline,
   EditorResizeHandles,
@@ -62,6 +68,7 @@ import { getMediaAssetContentUrl } from '@/lib/api/resources';
 const FIT_ZOOM = 100;
 
 interface ElementDrag {
+  snapLines?: SnapLines;
   elementId: string;
   pointerId: number;
   zoom: number;
@@ -94,6 +101,7 @@ interface ElementTransformSession {
 interface EditorCanvasProps {
   safeAreaGuidesVisible: boolean;
   rulersVisible: boolean;
+  snappingEnabled: boolean;
   onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
   zoom: number;
   onGeometryPreview: (
@@ -319,6 +327,7 @@ function ElementContent({
 export function EditorCanvas({
   safeAreaGuidesVisible,
   rulersVisible,
+  snappingEnabled,
   onChangeSafeArea,
   zoom,
   onGeometryPreview,
@@ -736,7 +745,7 @@ export function EditorCanvas({
   function resolveDragPosition(
     event: PointerEvent<HTMLButtonElement>,
     drag: ElementDrag
-  ): DragPoint | null {
+  ): ElementSnapResult | null {
     if (!canvasRef.current) {
       return null;
     }
@@ -765,15 +774,40 @@ export function EditorCanvas({
       (candidate) => candidate.id === drag.elementId
     );
 
-    return getElementDragPosition(
+    const ellipse =
+      element?.type === 'SHAPE' && element.properties.shape === 'ELLIPSE';
+
+    const position = getElementDragPosition(
       drag.initialTransform,
       composition.canvas,
       {
         x: pointer.x - drag.initialPointer.x,
         y: pointer.y - drag.initialPointer.y
       },
-      element?.type === 'SHAPE' && element.properties.shape === 'ELLIPSE'
+      ellipse
     );
+
+    if (!snappingEnabled || event.altKey) {
+      return {
+        position,
+        lines: {
+          x: null,
+          y: null
+        }
+      };
+    }
+
+    const bounds = canvasRef.current.getBoundingClientRect();
+
+    return snapElementPosition({
+      transform: drag.initialTransform,
+      position,
+      canvas: composition.canvas,
+      margins: composition.safeArea.margins,
+      displayedWidth: bounds.width,
+      displayedHeight: bounds.height,
+      ellipse
+    });
   }
 
   function moveElementDrag(
@@ -789,15 +823,16 @@ export function EditorCanvas({
       return;
     }
 
-    const position = resolveDragPosition(event, elementDrag);
+    const result = resolveDragPosition(event, elementDrag);
 
-    if (!position) {
+    if (!result) {
       return;
     }
 
     setElementDrag({
       ...elementDrag,
-      position
+      position: result.position,
+      snapLines: result.lines
     });
   }
 
@@ -813,7 +848,7 @@ export function EditorCanvas({
       return;
     }
 
-    const position = resolveDragPosition(event, elementDrag);
+    const position = resolveDragPosition(event, elementDrag)?.position;
 
     setElementDrag(null);
 
@@ -1214,6 +1249,34 @@ export function EditorCanvas({
                     })
                   }
                 />
+              )}
+
+              {snappingEnabled && elementDrag?.snapLines && (
+                <div
+                  aria-hidden="true"
+                  data-testid="element-snap-overlay"
+                  className="pointer-events-none absolute inset-0 z-10"
+                >
+                  {elementDrag.snapLines.x !== null && (
+                    <div
+                      data-testid="element-snap-line-x"
+                      className="absolute inset-y-0 border-l border-emerald-500"
+                      style={{
+                        left: `${(elementDrag.snapLines.x / width) * 100}%`
+                      }}
+                    />
+                  )}
+
+                  {elementDrag.snapLines.y !== null && (
+                    <div
+                      data-testid="element-snap-line-y"
+                      className="absolute inset-x-0 border-t border-emerald-500"
+                      style={{
+                        top: `${(elementDrag.snapLines.y / height) * 100}%`
+                      }}
+                    />
+                  )}
+                </div>
               )}
 
               {selectedElement?.visible && (

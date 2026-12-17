@@ -323,6 +323,7 @@ describe('EditorWorkspace', () => {
   beforeEach(() => {
     localStorage.removeItem('kinetik.editor.guidesVisible.v1');
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
+    localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -372,6 +373,7 @@ describe('EditorWorkspace', () => {
 
     localStorage.removeItem('kinetik.editor.guidesVisible.v1');
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
+    localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
     restoreFontSet?.();
     restoreFontSet = undefined;
     queryClient.clear();
@@ -1710,6 +1712,209 @@ describe('EditorWorkspace', () => {
     expect(
       screen.queryByTestId('canvas-ruler-guide-marker')
     ).not.toBeInTheDocument();
+  });
+
+  it('persists magnetic alignment independently of rulers and guides', async () => {
+    const user = userEvent.setup();
+
+    const first = renderWorkspace();
+
+    const toggle = screen.getByRole('button', {
+      name: 'Alineación magnética'
+    });
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem('kinetik.editor.snappingEnabled.v1')).toBe(
+      'true'
+    );
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    first.unmount();
+
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('snaps a dragged element and removes the indicator after release', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((140 / 1080) * 100);
+
+    expect(screen.getByTestId('element-snap-line-x')).toHaveStyle({
+      left: '50%'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(image, 'pointerup', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((140 / 1080) * 100);
+
+    expect(
+      screen.queryByTestId('element-snap-overlay')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('releases magnetic alignment when dragging away without releasing the pointer', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((140 / 1080) * 100);
+
+    const line = screen.getByTestId('element-snap-line-x');
+
+    expect(line).toHaveStyle({ left: '50%' });
+    expect(line).toHaveClass('border-emerald-500');
+
+    elementPointer(image, 'pointermove', 190, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((240 / 1080) * 100);
+
+    expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(image, 'pointerup', 190, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((240 / 1080) * 100);
+
+    expect(
+      screen.queryByTestId('element-snap-overlay')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves free movement when magnetic alignment is disabled', () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 163.5, 180);
+    elementPointer(image, 'pointerup', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((134 / 1080) * 100);
+
+    expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
+  });
+
+  it('temporarily bypasses magnetic alignment using Alt', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+
+    for (const type of ['pointermove', 'pointerup']) {
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: 163.5,
+        clientY: 180,
+        button: 0,
+        altKey: true
+      });
+
+      Object.defineProperties(event, {
+        pointerId: { value: 1 },
+        isPrimary: { value: true }
+      });
+
+      fireEvent(image, event);
+    }
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((134 / 1080) * 100);
+
+    expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('dismisses insertion tools without modifying the composition', async () => {

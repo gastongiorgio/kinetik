@@ -32,6 +32,7 @@ import {
   Ruler,
   LoaderCircle,
   Lock,
+  Magnet,
   Save
 } from 'lucide-react';
 
@@ -129,6 +130,7 @@ const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
 const GUIDES_VISIBILITY_KEY = 'kinetik.editor.guidesVisible.v1';
 const RULERS_VISIBILITY_KEY = 'kinetik.editor.rulersVisible.v1';
+const SNAPPING_ENABLED_KEY = 'kinetik.editor.snappingEnabled.v1';
 
 function readVisualPreference(key: string): boolean {
   try {
@@ -289,6 +291,17 @@ export function EditorWorkspace({
   const [rulersVisible, setRulersVisible] = useState(() =>
     readVisualPreference(RULERS_VISIBILITY_KEY)
   );
+
+  const [snappingEnabled, setSnappingEnabled] = useState(() =>
+    readVisualPreference(SNAPPING_ENABLED_KEY)
+  );
+
+  function toggleSnapping() {
+    const enabled = !snappingEnabled;
+
+    setSnappingEnabled(enabled);
+    writeVisualPreference(SNAPPING_ENABLED_KEY, enabled);
+  }
 
   function toggleGuidesVisibility() {
     const visible = !safeAreaGuidesVisible;
@@ -1566,6 +1579,25 @@ export function EditorWorkspace({
           >
             <Ruler aria-hidden="true" className="size-4" />
           </button>
+
+          <button
+            type="button"
+            aria-label="Alineación magnética"
+            aria-pressed={snappingEnabled}
+            title={
+              snappingEnabled
+                ? 'Desactivar alineación magnética'
+                : 'Activar alineación magnética'
+            }
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              snappingEnabled
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleSnapping}
+          >
+            <Magnet aria-hidden="true" className="size-4" />
+          </button>
         </div>
 
         <details className="relative shrink-0">
@@ -1678,6 +1710,7 @@ export function EditorWorkspace({
           <EditorCanvas
             safeAreaGuidesVisible={safeAreaGuidesVisible}
             rulersVisible={rulersVisible}
+            snappingEnabled={snappingEnabled}
             onChangeSafeArea={changeSafeArea}
             zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
