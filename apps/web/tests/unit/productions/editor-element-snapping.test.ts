@@ -28,7 +28,170 @@ const options = {
   displayedHeight: 500
 };
 
+const referenceElement = {
+  id: 'reference-element',
+  visible: true,
+  opacity: 1,
+  transform: {
+    x: 350,
+    y: 620,
+    width: 160,
+    height: 120,
+    rotation: 0
+  }
+};
+
 describe('Element snapping', () => {
+  it('aligns the left and top edges with another element', () => {
+    const result = snapElementPosition({
+      ...options,
+      movingElementId: 'moving-element',
+      referenceElements: [referenceElement],
+      position: { x: 344, y: 615 }
+    });
+
+    expect(result.position).toEqual({
+      x: 350,
+      y: 620
+    });
+
+    expect(result.lines).toEqual({
+      x: 350,
+      y: 620
+    });
+  });
+
+  it('aligns the horizontal centers of elements with different widths', () => {
+    const result = snapElementPosition({
+      ...options,
+      movingElementId: 'moving-element',
+      referenceElements: [referenceElement],
+      position: { x: 333, y: 220 }
+    });
+
+    expect(result.position.x).toBeCloseTo(330);
+    expect(result.lines.x).toBeCloseTo(430);
+  });
+
+  it('aligns the right edge with the left edge of another element', () => {
+    const result = snapElementPosition({
+      ...options,
+      movingElementId: 'moving-element',
+      referenceElements: [referenceElement],
+      position: { x: 146, y: 220 }
+    });
+
+    expect(result.position.x).toBeCloseTo(150);
+    expect(result.lines.x).toBeCloseTo(350);
+  });
+
+  it('uses the rotated bounds of reference elements', () => {
+    const result = snapElementPosition({
+      ...options,
+      movingElementId: 'moving-element',
+      referenceElements: [
+        {
+          ...referenceElement,
+          transform: {
+            ...referenceElement.transform,
+            rotation: 90
+          }
+        }
+      ],
+      position: { x: 366, y: 220 }
+    });
+
+    expect(result.position.x).toBeCloseTo(370);
+    expect(result.lines.x).toBeCloseTo(370);
+  });
+
+  it('ignores the moving element as its own alignment reference', () => {
+    const position = { x: 344, y: 615 };
+
+    const result = snapElementPosition({
+      ...options,
+      movingElementId: referenceElement.id,
+      referenceElements: [referenceElement],
+      position
+    });
+
+    expect(result.position).toEqual(position);
+
+    expect(result.lines).toEqual({
+      x: null,
+      y: null
+    });
+  });
+
+  it('ignores hidden reference elements', () => {
+    const position = { x: 344, y: 615 };
+
+    const result = snapElementPosition({
+      ...options,
+      referenceElements: [
+        {
+          ...referenceElement,
+          visible: false
+        }
+      ],
+      position
+    });
+
+    expect(result.position).toEqual(position);
+
+    expect(result.lines).toEqual({
+      x: null,
+      y: null
+    });
+  });
+
+  it('ignores fully transparent reference elements', () => {
+    const position = { x: 344, y: 615 };
+
+    const result = snapElementPosition({
+      ...options,
+      referenceElements: [
+        {
+          ...referenceElement,
+          opacity: 0
+        }
+      ],
+      position
+    });
+
+    expect(result.position).toEqual(position);
+
+    expect(result.lines).toEqual({
+      x: null,
+      y: null
+    });
+  });
+
+  it('ignores references completely outside the canvas', () => {
+    const position = { x: 344, y: 615 };
+
+    const result = snapElementPosition({
+      ...options,
+      referenceElements: [
+        {
+          ...referenceElement,
+          transform: {
+            ...referenceElement.transform,
+            y: -200
+          }
+        }
+      ],
+      position
+    });
+
+    expect(result.position).toEqual(position);
+
+    expect(result.lines).toEqual({
+      x: null,
+      y: null
+    });
+  });
+
   it('aligns an element with the left canvas edge', () => {
     const result = snapElementPosition({
       ...options,

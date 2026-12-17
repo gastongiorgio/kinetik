@@ -804,6 +804,8 @@ export function EditorCanvas({
       position,
       canvas: composition.canvas,
       margins: composition.safeArea.margins,
+      movingElementId: drag.elementId,
+      referenceElements: elements,
       displayedWidth: bounds.width,
       displayedHeight: bounds.height,
       ellipse

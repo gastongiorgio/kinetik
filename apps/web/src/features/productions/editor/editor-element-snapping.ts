@@ -3,6 +3,7 @@ import {
   getSafeAreaBounds,
   type CanvasDimensions,
   type CompositionSafeAreaMargins,
+  type CompositionTemporalElement,
   type CompositionTransform
 } from '@kinetik/contracts';
 
@@ -30,6 +31,11 @@ interface ElementSnapOptions {
   displayedWidth: number;
   displayedHeight: number;
   ellipse?: boolean;
+  movingElementId?: string;
+  referenceElements?: readonly Pick<
+    CompositionTemporalElement,
+    'id' | 'visible' | 'opacity' | 'transform'
+  >[];
 }
 
 interface AxisMatch {
@@ -71,7 +77,9 @@ export function snapElementPosition({
   margins,
   displayedWidth,
   displayedHeight,
-  ellipse = false
+  ellipse = false,
+  movingElementId,
+  referenceElements = []
 }: ElementSnapOptions): ElementSnapResult {
   const unsnapped: ElementSnapResult = {
     position,
@@ -117,6 +125,39 @@ export function snapElementPosition({
     safeBounds.top,
     safeBounds.bottom
   ];
+
+  for (const reference of referenceElements) {
+    if (
+      reference.id === movingElementId ||
+      !reference.visible ||
+      reference.opacity <= 0
+    ) {
+      continue;
+    }
+
+    const referenceBounds = getRotatedTransformBounds(reference.transform);
+
+    if (
+      referenceBounds.right <= 0 ||
+      referenceBounds.bottom <= 0 ||
+      referenceBounds.left >= canvas.width ||
+      referenceBounds.top >= canvas.height
+    ) {
+      continue;
+    }
+
+    xTargets.push(
+      referenceBounds.left,
+      (referenceBounds.left + referenceBounds.right) / 2,
+      referenceBounds.right
+    );
+
+    yTargets.push(
+      referenceBounds.top,
+      (referenceBounds.top + referenceBounds.bottom) / 2,
+      referenceBounds.bottom
+    );
+  }
 
   const matchX = findAxisMatch(
     [bounds.left, (bounds.left + bounds.right) / 2, bounds.right],

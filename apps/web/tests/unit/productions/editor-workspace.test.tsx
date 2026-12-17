@@ -1824,17 +1824,17 @@ describe('EditorWorkspace', () => {
     expect(line).toHaveStyle({ left: '50%' });
     expect(line).toHaveClass('border-emerald-500');
 
-    elementPointer(image, 'pointermove', 190, 180);
+    elementPointer(image, 'pointermove', 200, 180);
 
-    expect(parseFloat(image.style.left)).toBeCloseTo((240 / 1080) * 100);
+    expect(parseFloat(image.style.left)).toBeCloseTo((280 / 1080) * 100);
 
     expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
-    elementPointer(image, 'pointerup', 190, 180);
+    elementPointer(image, 'pointerup', 200, 180);
 
-    expect(parseFloat(image.style.left)).toBeCloseTo((240 / 1080) * 100);
+    expect(parseFloat(image.style.left)).toBeCloseTo((280 / 1080) * 100);
 
     expect(
       screen.queryByTestId('element-snap-overlay')
@@ -1916,6 +1916,102 @@ describe('EditorWorkspace', () => {
       })
     ).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it.each([true, false])(
+    'aligns a dragged element only with a visible reference: %s',
+    async (visible) => {
+      const user = userEvent.setup();
+
+      const composition = createComposition();
+
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page, index) =>
+          index === 0
+            ? {
+                ...page,
+                layers: page.layers
+                  .filter(
+                    (layer) =>
+                      layer.element.id === shapeId ||
+                      layer.element.id === imageElementId
+                  )
+                  .map((layer) =>
+                    layer.element.id === shapeId
+                      ? {
+                          ...layer,
+                          element: {
+                            ...layer.element,
+                            visible,
+                            locked: true,
+                            transform: {
+                              x: 250,
+                              y: 800,
+                              width: 150,
+                              height: 100,
+                              rotation: 0
+                            }
+                          }
+                        }
+                      : layer
+                  )
+              }
+            : page
+        )
+      });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Alineación magnética'
+        })
+      );
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const image = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      elementPointer(image, 'pointerdown', 130, 180);
+      elementPointer(image, 'pointermove', 191, 180);
+
+      const expectedX = visible ? 250 : 244;
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      if (visible) {
+        const line = screen.getByTestId('element-snap-line-x');
+
+        expect(parseFloat(line.style.left)).toBeCloseTo((250 / 1080) * 100);
+
+        expect(line).toHaveClass('border-emerald-500');
+      } else {
+        expect(
+          screen.queryByTestId('element-snap-line-x')
+        ).not.toBeInTheDocument();
+      }
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointerup', 191, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(
+        screen.queryByTestId('element-snap-overlay')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
 
   it('dismisses insertion tools without modifying the composition', async () => {
     const user = userEvent.setup();
