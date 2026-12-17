@@ -11128,7 +11128,7 @@ describe('EditorWorkspace', () => {
     };
   }
 
-  async function openTextSafeAreaProperties(
+  async function openTextSafeAreaMenu(
     user: ReturnType<typeof userEvent.setup>
   ) {
     await user.click(
@@ -11143,11 +11143,7 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: 'Propiedades del elemento'
-      })
-    );
+    return within(await screen.findByTestId('contextual-safe-area-controls'));
   }
 
   it('shows safe area policy warnings only for restricted elements', () => {
@@ -11164,16 +11160,46 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
-  it('changes the safe area policy without moving the element', async () => {
+  it('exposes safe area policy choices directly in the contextual menu', async () => {
     const user = userEvent.setup();
 
     renderWorkspace(createSafeAreaPolicyComposition());
 
-    await openTextSafeAreaProperties(user);
+    const menu = await openTextSafeAreaMenu(user);
 
-    const selector = screen.getByRole('combobox', {
-      name: 'Comportamiento de zona segura'
-    });
+    expect(
+      menu.getByRole('radio', {
+        name: 'Advertir si excede los límites'
+      })
+    ).toBeChecked();
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Respetar los márgenes'
+      })
+    ).toBeVisible();
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByTestId('contextual-safe-area-warning')).toBeVisible();
+
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toHaveTextContent(
+      'El elemento está fuera de los márgenes.'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('changes the safe area policy without moving the element or closing the menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const menu = await openTextSafeAreaMenu(user);
 
     const element = screen.getByRole('button', {
       name: 'Seleccionar en lienzo: Título'
@@ -11181,15 +11207,17 @@ describe('EditorWorkspace', () => {
 
     const before = element.getAttribute('style');
 
-    expect(selector).toHaveValue('WARN');
+    await user.click(
+      menu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    );
 
     expect(
-      screen.getByTestId('element-safe-area-diagnostic')
-    ).toHaveTextContent('El elemento excede los límites de la zona segura.');
-
-    await user.selectOptions(selector, 'FREE');
-
-    expect(selector).toHaveValue('FREE');
+      menu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    ).toBeChecked();
 
     expect(element.getAttribute('style')).toBe(before);
 
@@ -11198,14 +11226,26 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
 
     expect(
-      screen.queryByTestId('element-safe-area-diagnostic')
+      screen.queryByTestId('contextual-safe-area-warning')
+    ).not.toBeInTheDocument();
+
+    expect(
+      menu.queryByTestId('element-safe-area-diagnostic')
     ).not.toBeInTheDocument();
 
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
 
-    await user.selectOptions(selector, 'ENFORCE');
+    await user.click(
+      menu.getByRole('radio', {
+        name: 'Respetar los márgenes'
+      })
+    );
 
-    expect(selector).toHaveValue('ENFORCE');
+    expect(
+      menu.getByRole('radio', {
+        name: 'Respetar los márgenes'
+      })
+    ).toBeChecked();
 
     expect(
       screen.getByRole('img', {
@@ -11213,12 +11253,14 @@ describe('EditorWorkspace', () => {
       })
     ).toBeVisible();
 
-    expect(
-      screen.getByTestId('element-safe-area-diagnostic')
-    ).toBeInTheDocument();
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByTestId('contextual-safe-area-warning')).toHaveClass(
+      'text-destructive'
+    );
   });
 
-  it('suppresses safe area policy warnings when the safe area is disabled', async () => {
+  it('activates the safe area from the contextual menu', async () => {
     const user = userEvent.setup();
 
     const composition = createSafeAreaPolicyComposition();
@@ -11231,23 +11273,53 @@ describe('EditorWorkspace', () => {
       }
     });
 
+    const menu = await openTextSafeAreaMenu(user);
+
     expect(
       screen.queryByTestId('layer-safe-area-warning')
     ).not.toBeInTheDocument();
 
-    await openTextSafeAreaProperties(user);
+    expect(menu.queryByRole('radio')).not.toBeInTheDocument();
 
-    expect(
-      screen.getByRole('combobox', {
-        name: 'Comportamiento de zona segura'
+    expect(menu.getByText('La zona segura está desactivada.')).toBeVisible();
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Activar para toda la producción'
       })
-    ).toHaveValue('WARN');
+    );
 
     expect(
-      screen.queryByTestId('element-safe-area-diagnostic')
-    ).not.toBeInTheDocument();
+      menu.getByRole('radio', {
+        name: 'Advertir si excede los límites'
+      })
+    ).toBeChecked();
 
-    expect(screen.getByText('La zona segura está desactivada.')).toBeVisible();
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByTestId('layer-safe-area-warning')).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('explains missing safe area margins after contextual activation', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Activar para toda la producción'
+      })
+    );
+
+    expect(
+      menu.getByText(
+        'Los márgenes están en 0. Podés ajustarlos desde los ajustes del lienzo.'
+      )
+    ).toBeVisible();
   });
 
   it('allows safe area policy inspection in read-only mode', async () => {
@@ -11255,15 +11327,29 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace(createSafeAreaPolicyComposition(), false);
 
-    await openTextSafeAreaProperties(user);
+    const menu = await openTextSafeAreaMenu(user);
+
+    for (const option of menu.getAllByRole('radio')) {
+      expect(option).toBeDisabled();
+    }
+
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents contextual safe area activation in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const menu = await openTextSafeAreaMenu(user);
 
     expect(
-      screen.getByRole('combobox', {
-        name: 'Comportamiento de zona segura'
+      menu.getByRole('button', {
+        name: 'Activar para toda la producción'
       })
     ).toBeDisabled();
-
-    expect(screen.getByTestId('element-safe-area-diagnostic')).toBeVisible();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -11294,7 +11380,9 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('reports safe area policy conflicts for oversized elements', () => {
+  it('reports safe area policy conflicts for oversized elements', async () => {
+    const user = userEvent.setup();
+
     const composition = createSafeAreaPolicyComposition();
 
     renderWorkspace({
@@ -11324,6 +11412,22 @@ describe('EditorWorkspace', () => {
         name: 'No cabe en la zona segura: Imagen de producto'
       })
     ).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    expect(
+      screen.getByTestId('element-safe-area-diagnostic')
+    ).toHaveTextContent('El elemento es demasiado grande para entrar');
   });
 
   it('opens element details on demand without hiding layers', async () => {

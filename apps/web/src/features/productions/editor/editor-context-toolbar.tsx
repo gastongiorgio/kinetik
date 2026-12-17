@@ -1,6 +1,14 @@
 import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
 
-import type { CompositionTemporalElement } from '@kinetik/contracts';
+import {
+  evaluateSafeArea,
+  resolveSafeAreaPolicy,
+  type CompositionCanvas,
+  type CompositionSafeArea,
+  type CompositionSafeAreaPolicy,
+  type CompositionTemporalElement,
+  type CompositionTransform
+} from '@kinetik/contracts';
 
 import {
   Circle,
@@ -8,6 +16,7 @@ import {
   Ellipsis,
   Image,
   SlidersHorizontal,
+  TriangleAlert,
   Square,
   Type,
   Video,
@@ -27,6 +36,11 @@ import type { ElementUpdate } from '../editor-element-update';
 
 interface EditorContextToolbarProps {
   element: CompositionTemporalElement;
+  canvas: CompositionCanvas;
+  safeArea: CompositionSafeArea;
+  safeAreaTransform: CompositionTransform;
+  canActivateSafeArea: boolean;
+  onActivateSafeArea: () => void;
   canEdit: boolean;
   editingText: boolean;
   onEditText: () => void;
@@ -39,8 +53,31 @@ interface EditorContextToolbarProps {
   onClearSelection: () => void;
 }
 
+const safeAreaOptions: readonly {
+  value: CompositionSafeAreaPolicy;
+  label: string;
+}[] = [
+  {
+    value: 'ENFORCE',
+    label: 'Respetar los márgenes'
+  },
+  {
+    value: 'WARN',
+    label: 'Advertir si excede los límites'
+  },
+  {
+    value: 'FREE',
+    label: 'Posicionamiento libre'
+  }
+];
+
 export function EditorContextToolbar({
   element,
+  canvas,
+  safeArea,
+  safeAreaTransform,
+  canActivateSafeArea,
+  onActivateSafeArea,
   canEdit,
   editingText,
   onEditText,
@@ -64,6 +101,37 @@ export function EditorContextToolbar({
         }[element.type];
 
   const Icon = appearance.icon;
+
+  const safeAreaPolicy = resolveSafeAreaPolicy(
+    element.type,
+    element.safeAreaPolicy
+  );
+
+  const safeAreaEvaluation = evaluateSafeArea({
+    canvas,
+    safeArea,
+    transform: safeAreaTransform,
+    policy: safeAreaPolicy
+  });
+
+  const safeAreaMessage =
+    !element.visible || element.opacity <= 0
+      ? null
+      : safeAreaEvaluation.status === 'CONFLICT'
+        ? 'El elemento es demasiado grande para entrar con su tamaño y orientación actuales.'
+        : safeAreaEvaluation.status === 'WARNING' ||
+            safeAreaEvaluation.status === 'ADJUSTABLE'
+          ? 'El elemento está fuera de los márgenes.'
+          : null;
+
+  const warningColor =
+    safeAreaEvaluation.status === 'WARNING'
+      ? 'text-amber-600 dark:text-amber-400'
+      : 'text-destructive';
+
+  const hasMargins = Object.values(safeArea.margins).some(
+    (margin) => margin > 0
+  );
 
   return (
     <div className="pointer-events-none relative flex min-w-0 max-w-full justify-center px-2">
@@ -157,10 +225,20 @@ export function EditorContextToolbar({
               variant="ghost"
               size="icon-sm"
               aria-label="Más opciones del elemento"
-              title="Más opciones del elemento"
-              className={contextualMenuTriggerClassName}
+              title={safeAreaMessage ?? 'Más opciones del elemento'}
+              className={`${contextualMenuTriggerClassName} relative`}
             >
               <Ellipsis aria-hidden="true" />
+
+              {safeAreaMessage && (
+                <span
+                  aria-hidden="true"
+                  data-testid="contextual-safe-area-warning"
+                  className={`pointer-events-none absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-card ${warningColor}`}
+                >
+                  <TriangleAlert className="size-3" />
+                </span>
+              )}
             </Button>
           </Popover.Trigger>
 
@@ -171,7 +249,7 @@ export function EditorContextToolbar({
               align="end"
               sideOffset={8}
               collisionPadding={12}
-              className="z-50 w-56 max-w-[calc(100vw-24px)] rounded-lg border bg-card p-1.5 text-card-foreground shadow-xl outline-none"
+              className="kinetik-editor-scroll z-50 max-h-(--radix-popover-content-available-height) w-64 max-w-[calc(100vw-24px)] overflow-y-auto rounded-lg border bg-card p-1.5 text-card-foreground shadow-xl outline-none"
             >
               <Popover.Close asChild>
                 <Button
@@ -187,6 +265,95 @@ export function EditorContextToolbar({
                   Propiedades del elemento
                 </Button>
               </Popover.Close>
+
+              <div className="my-1 border-t" />
+
+              <div
+                data-testid="contextual-safe-area-controls"
+                className="space-y-2 px-2 py-1.5"
+              >
+                <p className="text-xs font-medium">Zona segura</p>
+
+                {!safeArea.enabled ? (
+                  <div className="space-y-2">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      La zona segura está desactivada.
+                    </p>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canActivateSafeArea}
+                      className="h-auto w-full whitespace-normal"
+                      onClick={onActivateSafeArea}
+                    >
+                      Activar para toda la producción
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <fieldset
+                      aria-label="Zona segura del elemento"
+                      disabled={!canEdit || element.locked}
+                      className="space-y-0.5 disabled:opacity-60"
+                    >
+                      {safeAreaOptions.map((option) => (
+                        <label
+                          key={option.value}
+                          className="flex min-h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs hover:bg-muted"
+                        >
+                          <input
+                            type="radio"
+                            name="editor-element-safe-area-policy"
+                            value={option.value}
+                            checked={safeAreaPolicy === option.value}
+                            className="size-3.5 shrink-0 accent-primary"
+                            onChange={() => {
+                              if (
+                                !canEdit ||
+                                element.locked ||
+                                option.value === safeAreaPolicy
+                              ) {
+                                return;
+                              }
+
+                              onUpdateElement({
+                                type: element.type,
+                                safeAreaPolicy: option.value
+                              });
+                            }}
+                          />
+
+                          <span>{option.label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+
+                    {!hasMargins && (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Los márgenes están en 0. Podés ajustarlos desde los
+                        ajustes del lienzo.
+                      </p>
+                    )}
+
+                    {safeAreaMessage && (
+                      <div
+                        role="status"
+                        data-testid="element-safe-area-diagnostic"
+                        className={`flex items-start gap-1.5 rounded-md border bg-muted/40 p-2 text-xs leading-relaxed ${warningColor}`}
+                      >
+                        <TriangleAlert
+                          aria-hidden="true"
+                          className="mt-0.5 size-3.5 shrink-0"
+                        />
+
+                        <span>{safeAreaMessage}</span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>

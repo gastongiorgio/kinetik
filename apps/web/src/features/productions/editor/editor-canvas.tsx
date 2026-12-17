@@ -940,6 +940,28 @@ export function EditorCanvas({
           >
             {selectedElement && (
               <EditorContextToolbar
+                canvas={composition.canvas}
+                safeArea={composition.safeArea}
+                safeAreaTransform={getDisplayedTransform(selectedElement)}
+                canActivateSafeArea={
+                  canEdit && !elementDrag && !elementTransform && !textEdit
+                }
+                onActivateSafeArea={() => {
+                  if (
+                    !canEdit ||
+                    elementDrag ||
+                    elementTransform ||
+                    textEdit ||
+                    composition.safeArea.enabled
+                  ) {
+                    return;
+                  }
+
+                  onChangeSafeArea({
+                    ...composition.safeArea,
+                    enabled: true
+                  });
+                }}
                 element={
                   elementTransform?.elementId === selectedElement.id &&
                   elementTransform.preview
