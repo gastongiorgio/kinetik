@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  compositionSafeAreaSchema,
   evaluateSafeArea,
   resolveSafeAreaPolicy,
   type SafeAreaEvaluationOptions
@@ -340,5 +341,91 @@ describe('Safe area policy evaluation', () => {
 
     expect(transform.x).toBe(30);
     expect(result.suggestedTransform?.x).toBe(100);
+  });
+});
+
+describe('General safe area policies', () => {
+  const kinds = ['TEXT', 'SUBTITLE', 'IMAGE', 'VIDEO', 'SHAPE'] as const;
+
+  const policies = ['ENFORCE', 'WARN', 'FREE'] as const;
+
+  it('preserves legacy safe area configurations', () => {
+    const result = compositionSafeAreaSchema.parse(options.safeArea);
+
+    expect(result).toEqual(options.safeArea);
+    expect(result).not.toHaveProperty('defaultPolicy');
+  });
+
+  it.each(policies)('accepts the general policy %s', (defaultPolicy) => {
+    const result = compositionSafeAreaSchema.parse({
+      ...options.safeArea,
+      defaultPolicy
+    });
+
+    expect(result.defaultPolicy).toBe(defaultPolicy);
+  });
+
+  it.each(['UNKNOWN', 'INHERIT', null, 1])(
+    'rejects invalid persisted policies: %s',
+    (defaultPolicy) => {
+      expect(
+        compositionSafeAreaSchema.safeParse({
+          ...options.safeArea,
+          defaultPolicy
+        }).success
+      ).toBe(false);
+    }
+  );
+
+  it.each(kinds)('inherits the general policy for %s elements', (kind) => {
+    for (const policy of policies) {
+      expect(resolveSafeAreaPolicy(kind, undefined, policy)).toBe(policy);
+    }
+  });
+
+  it.each(kinds)('preserves individual exceptions for %s elements', (kind) => {
+    for (const explicitPolicy of policies) {
+      for (const defaultPolicy of policies) {
+        expect(resolveSafeAreaPolicy(kind, explicitPolicy, defaultPolicy)).toBe(
+          explicitPolicy
+        );
+      }
+    }
+  });
+
+  it('reevaluates inherited elements when the general policy changes', () => {
+    const transform = {
+      ...options.transform,
+      x: 0
+    };
+
+    const statuses = policies.map(
+      (defaultPolicy) =>
+        evaluateSafeArea({
+          ...options,
+          transform,
+          policy: resolveSafeAreaPolicy('IMAGE', undefined, defaultPolicy)
+        }).status
+    );
+
+    expect(statuses).toEqual(['ADJUSTABLE', 'WARNING', 'FREE']);
+  });
+
+  it('keeps the general rule inactive when the safe area is disabled', () => {
+    const result = evaluateSafeArea({
+      ...options,
+      safeArea: {
+        ...options.safeArea,
+        enabled: false,
+        defaultPolicy: 'ENFORCE'
+      },
+      transform: {
+        ...options.transform,
+        x: -100
+      },
+      policy: resolveSafeAreaPolicy('IMAGE', undefined, 'ENFORCE')
+    });
+
+    expect(result.status).toBe('INACTIVE');
   });
 });

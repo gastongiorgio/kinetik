@@ -1,3 +1,7 @@
+import type { CompositionDocument } from './composition-document.schema.js';
+
+import type { CompositionTemporalElement } from './composition-temporal-elements.schema.js';
+
 import type {
   CompositionSafeArea,
   CompositionSafeAreaPolicy
@@ -56,10 +60,15 @@ function positiveOverflow(value: number): number {
 
 export function resolveSafeAreaPolicy(
   kind: SafeAreaElementKind,
-  explicitPolicy?: CompositionSafeAreaPolicy
+  explicitPolicy?: CompositionSafeAreaPolicy,
+  defaultPolicy?: CompositionSafeAreaPolicy
 ): CompositionSafeAreaPolicy {
   if (explicitPolicy !== undefined) {
     return explicitPolicy;
+  }
+
+  if (defaultPolicy !== undefined) {
+    return defaultPolicy;
   }
 
   return kind === 'TEXT' || kind === 'SUBTITLE' ? 'WARN' : 'FREE';
@@ -140,5 +149,73 @@ export function evaluateSafeArea({
     status: 'ADJUSTABLE',
     overflow,
     suggestedTransform
+  };
+}
+
+function removePolicyOverride<
+  T extends { safeAreaPolicy?: CompositionSafeAreaPolicy }
+>(value: T): T {
+  if (value.safeAreaPolicy === undefined) {
+    return value;
+  }
+
+  const result = { ...value };
+
+  delete result.safeAreaPolicy;
+
+  return result;
+}
+
+function resetVisualPolicy<T extends CompositionTemporalElement>(
+  element: T
+): T {
+  return element.locked ? element : removePolicyOverride(element);
+}
+
+export function clearSafeAreaPolicyOverrides(
+  composition: CompositionDocument
+): CompositionDocument {
+  if (composition.mode === 'STATIC') {
+    return {
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) => ({
+          ...layer,
+          element: resetVisualPolicy(layer.element)
+        }))
+      }))
+    };
+  }
+
+  return {
+    ...composition,
+    scenes: composition.scenes.map((scene) => ({
+      ...scene,
+      layers: scene.layers.map((layer) => ({
+        ...layer,
+        element: resetVisualPolicy(layer.element)
+      }))
+    })),
+    tracks: composition.tracks.map((track) => {
+      if (track.type === 'OVERLAY') {
+        return {
+          ...track,
+          items: track.items.map((item) => ({
+            ...item,
+            element: resetVisualPolicy(item.element)
+          }))
+        };
+      }
+
+      if (track.type === 'SUBTITLE') {
+        return {
+          ...track,
+          style: removePolicyOverride(track.style)
+        };
+      }
+
+      return track;
+    })
   };
 }
