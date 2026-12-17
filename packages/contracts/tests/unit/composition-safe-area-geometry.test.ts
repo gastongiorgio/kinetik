@@ -157,6 +157,25 @@ describe('Safe area margin conversions', () => {
 });
 
 describe('Safe area bounds', () => {
+  it('accepts a complete composition canvas in geometry utilities', () => {
+    const fullCanvas = {
+      ...canvas,
+      backgroundColor: '#FFFFFF'
+    };
+
+    const margins = safeAreaMarginsFromUnits(pixels, fullCanvas, 'PX');
+
+    expect(margins).toEqual(safeAreaMarginsFromUnits(pixels, canvas, 'PX'));
+
+    expect(safeAreaMarginsToUnits(margins, fullCanvas, 'PX')).toEqual(
+      safeAreaMarginsToUnits(margins, canvas, 'PX')
+    );
+
+    expect(getSafeAreaBounds(margins, fullCanvas)).toEqual(
+      getSafeAreaBounds(margins, canvas)
+    );
+  });
+
   it('calculates the conservative reference area', () => {
     const margins = safeAreaMarginsFromUnits(pixels, canvas, 'PX');
 

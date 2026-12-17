@@ -37,7 +37,10 @@ export function safeAreaMarginsToUnits(
   unit: SafeAreaUnit
 ): CompositionSafeAreaMargins {
   const validMargins = compositionSafeAreaMarginsSchema.parse(margins);
-  const dimensions = canvasDimensionsSchema.parse(canvas);
+  const dimensions = canvasDimensionsSchema.parse({
+    width: canvas.width,
+    height: canvas.height
+  });
 
   const horizontal = unit === 'PX' ? dimensions.width : 100;
   const vertical = unit === 'PX' ? dimensions.height : 100;
@@ -55,7 +58,10 @@ export function safeAreaMarginsFromUnits(
   canvas: CanvasDimensions,
   unit: SafeAreaUnit
 ): CompositionSafeAreaMargins {
-  const dimensions = canvasDimensionsSchema.parse(canvas);
+  const dimensions = canvasDimensionsSchema.parse({
+    width: canvas.width,
+    height: canvas.height
+  });
 
   const horizontal = unit === 'PX' ? dimensions.width : 100;
   const vertical = unit === 'PX' ? dimensions.height : 100;
