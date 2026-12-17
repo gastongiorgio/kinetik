@@ -3,6 +3,9 @@ import { Check, Pencil, X } from 'lucide-react';
 
 import {
   compositionCanvasSchema,
+  compositionSafeAreaPolicySchema,
+  evaluateSafeArea,
+  resolveSafeAreaPolicy,
   type CompositionDocument,
   type CompositionSafeArea,
   type CompositionTemporalElement
@@ -365,6 +368,95 @@ function CanvasDimensionsForm({
   );
 }
 
+function ElementSafeAreaPolicyField({
+  composition,
+  element,
+  canEdit,
+  onUpdate
+}: {
+  composition: CompositionDocument;
+  element: CompositionTemporalElement;
+  canEdit: boolean;
+  onUpdate: (changes: ElementUpdate) => boolean;
+}) {
+  const policy = resolveSafeAreaPolicy(element.type, element.safeAreaPolicy);
+
+  const evaluation = evaluateSafeArea({
+    canvas: composition.canvas,
+    safeArea: composition.safeArea,
+    transform: element.transform,
+    policy
+  });
+
+  const message =
+    evaluation.status === 'WARNING'
+      ? 'El elemento excede los límites de la zona segura.'
+      : evaluation.status === 'ADJUSTABLE'
+        ? 'El elemento debe regresar al interior de la zona segura.'
+        : evaluation.status === 'CONFLICT'
+          ? 'El elemento no cabe dentro de la zona segura con su tamaño y rotación actuales.'
+          : null;
+
+  return (
+    <div className="space-y-1.5 border-t pt-2">
+      <dt className="text-xs text-muted-foreground">
+        Comportamiento de zona segura
+      </dt>
+
+      <dd className="space-y-1">
+        <select
+          aria-label="Comportamiento de zona segura"
+          value={policy}
+          disabled={!canEdit || element.locked}
+          className={dimensionFieldClassName}
+          onChange={(event) => {
+            const result = compositionSafeAreaPolicySchema.safeParse(
+              event.target.value
+            );
+
+            if (
+              !canEdit ||
+              element.locked ||
+              !result.success ||
+              result.data === policy
+            ) {
+              return;
+            }
+
+            onUpdate({
+              type: element.type,
+              safeAreaPolicy: result.data
+            });
+          }}
+        >
+          <option value="ENFORCE">Respetar zona segura</option>
+          <option value="WARN">Advertir</option>
+          <option value="FREE">Posicionamiento libre</option>
+        </select>
+
+        {!composition.safeArea.enabled && (
+          <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+            La zona segura está desactivada.
+          </p>
+        )}
+
+        {message && (
+          <p
+            data-testid="element-safe-area-diagnostic"
+            className={`text-[0.6875rem] leading-snug ${
+              evaluation.status === 'WARNING'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-destructive'
+            }`}
+          >
+            {message}
+          </p>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 export function EditorPropertiesPanel({
   children,
   composition,
@@ -488,6 +580,13 @@ export function EditorPropertiesPanel({
 
                 <dd>{selectedElement.visible ? 'Visible' : 'Oculto'}</dd>
               </div>
+
+              <ElementSafeAreaPolicyField
+                composition={composition}
+                element={selectedElement}
+                canEdit={canEdit}
+                onUpdate={onUpdateElement}
+              />
             </dl>
           ) : (
             <>

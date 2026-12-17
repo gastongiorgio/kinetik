@@ -11111,6 +11111,221 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function createSafeAreaPolicyComposition() {
+    const composition = createComposition();
+
+    return {
+      ...composition,
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    };
+  }
+
+  async function openTextSafeAreaProperties(
+    user: ReturnType<typeof userEvent.setup>
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Propiedades del elemento'
+      })
+    );
+  }
+
+  it('shows safe area policy warnings only for restricted elements', () => {
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Fuera de la zona segura: Título'
+      })
+    ).toBeVisible();
+
+    expect(screen.getAllByTestId('layer-safe-area-warning')).toHaveLength(1);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('changes the safe area policy without moving the element', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    await openTextSafeAreaProperties(user);
+
+    const selector = screen.getByRole('combobox', {
+      name: 'Comportamiento de zona segura'
+    });
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    const before = element.getAttribute('style');
+
+    expect(selector).toHaveValue('WARN');
+
+    expect(
+      screen.getByTestId('element-safe-area-diagnostic')
+    ).toHaveTextContent('El elemento excede los límites de la zona segura.');
+
+    await user.selectOptions(selector, 'FREE');
+
+    expect(selector).toHaveValue('FREE');
+
+    expect(element.getAttribute('style')).toBe(before);
+
+    expect(
+      screen.queryByTestId('layer-safe-area-warning')
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.selectOptions(selector, 'ENFORCE');
+
+    expect(selector).toHaveValue('ENFORCE');
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Debe respetar la zona segura: Título'
+      })
+    ).toBeVisible();
+
+    expect(
+      screen.getByTestId('element-safe-area-diagnostic')
+    ).toBeInTheDocument();
+  });
+
+  it('suppresses safe area policy warnings when the safe area is disabled', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      safeArea: {
+        ...composition.safeArea,
+        enabled: false
+      }
+    });
+
+    expect(
+      screen.queryByTestId('layer-safe-area-warning')
+    ).not.toBeInTheDocument();
+
+    await openTextSafeAreaProperties(user);
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Comportamiento de zona segura'
+      })
+    ).toHaveValue('WARN');
+
+    expect(
+      screen.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('La zona segura está desactivada.')).toBeVisible();
+  });
+
+  it('allows safe area policy inspection in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition(), false);
+
+    await openTextSafeAreaProperties(user);
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Comportamiento de zona segura'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('ignores hidden elements in safe area policy warnings', () => {
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === textElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  visible: false
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    expect(
+      screen.queryByTestId('layer-safe-area-warning')
+    ).not.toBeInTheDocument();
+  });
+
+  it('reports safe area policy conflicts for oversized elements', () => {
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === imageElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'ENFORCE',
+                  transform: {
+                    ...layer.element.transform,
+                    width: 1080
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    expect(
+      screen.getByRole('img', {
+        name: 'No cabe en la zona segura: Imagen de producto'
+      })
+    ).toBeVisible();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 

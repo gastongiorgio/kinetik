@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import {
   Check,
+  TriangleAlert,
   Circle,
   Copy,
   Ellipsis,
@@ -22,7 +23,10 @@ import {
 
 import { Popover } from 'radix-ui';
 
-import type { CompositionTemporalElement } from '@kinetik/contracts';
+import type {
+  CompositionTemporalElement,
+  SafeAreaEvaluationStatus
+} from '@kinetik/contracts';
 
 import { Button } from '@/components/ui/button';
 
@@ -31,6 +35,7 @@ import { ContextualDeleteConfirmation } from '@/components/ui/contextual-delete-
 import type { ElementUpdate } from '../editor-element-update';
 
 interface EditorLayerRowProps {
+  safeAreaStatus?: SafeAreaEvaluationStatus;
   element: CompositionTemporalElement;
   selected: boolean;
   canEdit: boolean;
@@ -50,6 +55,7 @@ const elementIcons = {
 
 export function EditorLayerRow({
   element,
+  safeAreaStatus = 'INACTIVE',
   selected,
   canEdit,
   onSelect,
@@ -59,6 +65,15 @@ export function EditorLayerRow({
   onUpdate
 }: EditorLayerRowProps) {
   const errorId = useId();
+
+  const safeAreaMessage =
+    safeAreaStatus === 'WARNING'
+      ? 'Fuera de la zona segura'
+      : safeAreaStatus === 'ADJUSTABLE'
+        ? 'Debe respetar la zona segura'
+        : safeAreaStatus === 'CONFLICT'
+          ? 'No cabe en la zona segura'
+          : null;
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(element.name);
@@ -209,6 +224,22 @@ export function EditorLayerRow({
 
             <span className="min-w-0 truncate">{name}</span>
           </Button>
+
+          {safeAreaMessage && (
+            <span
+              role="img"
+              aria-label={`${safeAreaMessage}: ${element.name}`}
+              title={safeAreaMessage}
+              data-testid="layer-safe-area-warning"
+              className={`inline-flex size-4 shrink-0 items-center justify-center ${
+                safeAreaStatus === 'WARNING'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-destructive'
+              }`}
+            >
+              <TriangleAlert aria-hidden="true" className="size-3.5" />
+            </span>
+          )}
 
           <Button
             ref={editButtonRef}

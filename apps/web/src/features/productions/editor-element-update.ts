@@ -16,7 +16,8 @@ const commonUpdateSchema = compositionVisualElementBaseSchema
     name: true,
     opacity: true,
     visible: true,
-    locked: true
+    locked: true,
+    safeAreaPolicy: true
   })
   .partial()
   .extend({
@@ -76,7 +77,8 @@ export function applyElementUpdate(
     (transform !== undefined ||
       properties !== undefined ||
       commonChanges.name !== undefined ||
-      commonChanges.opacity !== undefined)
+      commonChanges.opacity !== undefined ||
+      commonChanges.safeAreaPolicy !== undefined)
   ) {
     return null;
   }

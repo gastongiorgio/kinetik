@@ -4,6 +4,8 @@ import { ChevronDown, GripVertical, Layers } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
+import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
+
 import { EditorLayerRow } from './editor-layer-row';
 
 import type { ElementUpdate } from '../editor-element-update';
@@ -398,6 +400,19 @@ export function EditorLayersPanel({
                       <div className="min-w-0 flex-1">
                         <EditorLayerRow
                           element={element}
+                          safeAreaStatus={
+                            element.visible && element.opacity > 0
+                              ? evaluateSafeArea({
+                                  canvas: state.composition.canvas,
+                                  safeArea: state.composition.safeArea,
+                                  transform: element.transform,
+                                  policy: resolveSafeAreaPolicy(
+                                    element.type,
+                                    element.safeAreaPolicy
+                                  )
+                                }).status
+                              : 'INACTIVE'
+                          }
                           selected={state.selectedElementId === element.id}
                           canEdit={canEdit}
                           onRestoreActionFocus={restoreLayerActionFocus}
