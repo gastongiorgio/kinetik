@@ -118,11 +118,12 @@ export function EditorContextToolbar({
     !element.visible || element.opacity <= 0
       ? null
       : safeAreaEvaluation.status === 'CONFLICT'
-        ? 'El elemento es demasiado grande para entrar con su tamaño y orientación actuales.'
-        : safeAreaEvaluation.status === 'WARNING' ||
-            safeAreaEvaluation.status === 'ADJUSTABLE'
-          ? 'El elemento está fuera de los márgenes.'
-          : null;
+        ? 'El elemento es demasiado grande para entrar en la zona segura. Reducí su tamaño o cambiá la opción de zona segura.'
+        : safeAreaEvaluation.status === 'WARNING'
+          ? 'El elemento está fuera de los márgenes. Podría quedar parcialmente oculto al publicarlo.'
+          : safeAreaEvaluation.status === 'ADJUSTABLE'
+            ? 'Ajustá la posición del elemento para respetar la zona segura.'
+            : null;
 
   const warningColor =
     safeAreaEvaluation.status === 'WARNING'

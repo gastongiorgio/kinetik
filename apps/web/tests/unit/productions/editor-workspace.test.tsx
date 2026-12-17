@@ -11430,6 +11430,121 @@ describe('EditorWorkspace', () => {
     ).toHaveTextContent('El elemento es demasiado grande para entrar');
   });
 
+  it.each([
+    ['ENFORCE', 108, 572],
+    ['WARN', 0, 800],
+    ['FREE', 0, 800]
+  ] as const)(
+    'applies the safe area drag policy %s',
+    (policy, expectedLeft, expectedRight) => {
+      const composition = createSafeAreaPolicyComposition();
+
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.element.id === imageElementId
+              ? {
+                  ...layer,
+                  element: {
+                    ...layer.element,
+                    safeAreaPolicy: policy,
+                    transform: {
+                      ...layer.element.transform,
+                      x: 200
+                    }
+                  }
+                }
+              : layer
+          )
+        }))
+      });
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const image = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      elementPointer(image, 'pointerdown', 170, 180);
+
+      elementPointer(image, 'pointermove', 120, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedLeft / 1080) * 100
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointermove', 320, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedRight / 1080) * 100
+      );
+
+      elementPointer(image, 'pointerup', 320, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedRight / 1080) * 100
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('allows moving an oversized restricted element to resolve its conflict', () => {
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === imageElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'ENFORCE',
+                  transform: {
+                    ...layer.element.transform,
+                    width: 1080
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 155, 180);
+    elementPointer(image, 'pointerup', 155, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((100 / 1080) * 100);
+
+    expect(
+      screen.getByRole('img', {
+        name: 'No cabe en la zona segura: Imagen de producto'
+      })
+    ).toBeVisible();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 

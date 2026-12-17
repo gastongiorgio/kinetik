@@ -65,6 +65,8 @@ import type {
   MediaAsset
 } from '@kinetik/contracts';
 
+import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
+
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
 const FIT_ZOOM = 100;
@@ -790,9 +792,46 @@ export function EditorCanvas({
       ellipse
     );
 
+    function constrainPosition(candidate: DragPoint): DragPoint {
+      if (!element || !composition.safeArea.enabled) {
+        return candidate;
+      }
+
+      const policy = resolveSafeAreaPolicy(
+        element.type,
+        element.safeAreaPolicy
+      );
+
+      if (policy !== 'ENFORCE') {
+        return candidate;
+      }
+
+      const evaluation = evaluateSafeArea({
+        canvas: composition.canvas,
+        safeArea: composition.safeArea,
+        transform: {
+          ...drag.initialTransform,
+          ...candidate
+        },
+        policy
+      });
+
+      if (
+        evaluation.status !== 'ADJUSTABLE' ||
+        !evaluation.suggestedTransform
+      ) {
+        return candidate;
+      }
+
+      return {
+        x: evaluation.suggestedTransform.x,
+        y: evaluation.suggestedTransform.y
+      };
+    }
+
     if (!snappingEnabled || event.altKey) {
       return {
-        position,
+        position: constrainPosition(position),
         lines: {
           x: null,
           y: null
@@ -816,11 +855,17 @@ export function EditorCanvas({
 
     const result = snapElementPosition(options);
 
+    const constrained = constrainPosition(result.position);
+
     return {
-      ...result,
+      position: constrained,
+      lines: {
+        x: constrained.x === result.position.x ? result.lines.x : null,
+        y: constrained.y === result.position.y ? result.lines.y : null
+      },
       spacing: measureElementSpacing({
         ...options,
-        position: result.position
+        position: constrained
       })
     };
   }
