@@ -510,6 +510,10 @@ Las pruebas unitarias no requieren una conexión con PostgreSQL.
 
 Las pruebas E2E requieren que el servidor PostgreSQL esté disponible y que la base de datos de pruebas esté correctamente configurada.
 
+Los archivos de pruebas E2E se ejecutan secuencialmente porque comparten una misma base de datos PostgreSQL. Esto evita que las modificaciones temporales de una suite interfieran con las consultas de otra.
+
+Las pruebas unitarias conservan su ejecución paralela.
+
 Las pruebas automatizadas no deben utilizar ni modificar los datos reales de Kinetik.
 
 El comando `pnpm check` no ejecuta ni revierte migraciones sobre la base de desarrollo.
@@ -563,7 +567,15 @@ La validación de aplicación del 15/12/2026 sobre `53bb688` completó correctam
 
 Las ampliaciones comprueban composiciones, integridad relacional, persistencia, ámbitos, incorporación múltiple y retirada de asociaciones.
 
-El extracto final de validación no contiene los resúmenes individuales de API. CI y merge permanecen pendientes.
+El extracto final de aquella validación no contiene los resúmenes individuales de API. La issue #16 se integró posteriormente mediante el PR #30.
+
+#### Estabilización de las pruebas E2E
+
+Después de integrar la issue #17 se detectó una interferencia potencial entre suites E2E que compartían PostgreSQL.
+
+La configuración secuencial de Vitest aprobó dos ejecuciones locales consecutivas de 271 pruebas en 10 archivos.
+
+El inventario de pruebas permanece sin cambios.
 
 ## Arquitectura
 

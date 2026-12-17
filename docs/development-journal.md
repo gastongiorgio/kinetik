@@ -404,7 +404,25 @@ La validación local aprobó 1140 pruebas web en 31 archivos. La reproducción a
 
 Evidencia: [ADR-004](decisions/004-composition-model.md), [contratos compartidos](../packages/contracts/README.md) y commit `f58bcb2`.
 
-## 12. Seguimiento del aprendizaje
+## 12. Aislamiento de pruebas de integración
+
+### Problema
+
+El CI posterior al merge del PR #31 presentó un fallo intermitente en las pruebas E2E. Distintas suites compartían la misma base de datos PostgreSQL y podían consultar datos inválidos introducidos temporalmente por otras pruebas.
+
+### Solución
+
+Se configuró la ejecución secuencial de los archivos de pruebas E2E para evitar interferencias sobre la base de datos compartida. Las pruebas unitarias conservaron su ejecución paralela.
+
+### Resultado
+
+Dos ejecuciones locales consecutivas aprobaron las 271 pruebas E2E sin modificar los casos de prueba ni reducir las validaciones del dominio.
+
+La confirmación mediante integración continua permanece pendiente.
+
+Evidencia: `apps/api/vitest.config.e2e.ts` y [ejecución de CI](https://github.com/gastongiorgio/kinetik/actions/runs/49837846381).
+
+## 13. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 
