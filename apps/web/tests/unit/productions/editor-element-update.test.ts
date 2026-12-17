@@ -1,4 +1,8 @@
-import type { MediaAsset } from '@kinetik/contracts';
+import {
+  clearSafeAreaPolicyOverrides,
+  resolveSafeAreaPolicy,
+  type MediaAsset
+} from '@kinetik/contracts';
 
 import { describe, expect, it } from 'vitest';
 
@@ -134,6 +138,123 @@ function createVideoAsset(): MediaAsset {
 }
 
 describe('editor element updates', () => {
+  it.each(['STATIC', 'TEMPORAL'] as const)(
+    'supports inherited safe area policies in %s mode',
+    (mode) => {
+      const state = persisted(addElement(createState(mode), 'RECTANGLE'));
+
+      const configured = editorReducer(state, {
+        type: 'replace-composition',
+        composition: {
+          ...state.composition,
+          safeArea: {
+            ...state.composition.safeArea,
+            enabled: true,
+            defaultPolicy: 'ENFORCE'
+          }
+        }
+      });
+
+      expect(getElement(configured).safeAreaPolicy).toBeUndefined();
+
+      expect(
+        resolveSafeAreaPolicy(
+          'SHAPE',
+          getElement(configured).safeAreaPolicy,
+          configured.composition.safeArea.defaultPolicy
+        )
+      ).toBe('ENFORCE');
+
+      const overridden = update(configured, {
+        type: 'SHAPE',
+        safeAreaPolicy: 'FREE'
+      });
+
+      expect(getElement(overridden).safeAreaPolicy).toBe('FREE');
+
+      const restored = update(overridden, {
+        type: 'SHAPE',
+        safeAreaPolicy: null
+      });
+
+      expect(getElement(restored)).not.toHaveProperty('safeAreaPolicy');
+
+      expect(getElement(restored).transform).toEqual(
+        getElement(configured).transform
+      );
+
+      expect(getElement(persisted(restored)).safeAreaPolicy).toBeUndefined();
+    }
+  );
+
+  it.each(['STATIC', 'TEMPORAL'] as const)(
+    'clears editable safe area exceptions collectively in %s mode',
+    (mode) => {
+      const first = addElement(createState(mode), 'RECTANGLE');
+
+      const overriddenFirst = update(first, {
+        type: 'SHAPE',
+        safeAreaPolicy: 'FREE'
+      });
+
+      const lockedFirst = update(overriddenFirst, {
+        type: 'SHAPE',
+        locked: true
+      });
+
+      const second = addElement(lockedFirst, 'RECTANGLE', secondElementId);
+
+      const overriddenSecond = update(
+        second,
+        {
+          type: 'SHAPE',
+          safeAreaPolicy: 'WARN'
+        },
+        secondElementId
+      );
+
+      const snapshot = structuredClone(overriddenSecond.composition);
+
+      const result = editorReducer(overriddenSecond, {
+        type: 'replace-composition',
+        composition: clearSafeAreaPolicyOverrides(overriddenSecond.composition)
+      });
+
+      const firstElement = getElement(selectElement(result, firstElementId));
+
+      const secondElement = getElement(selectElement(result, secondElementId));
+
+      expect(firstElement.safeAreaPolicy).toBe('FREE');
+      expect(firstElement.locked).toBe(true);
+
+      expect(secondElement.safeAreaPolicy).toBeUndefined();
+
+      expect(overriddenSecond.composition).toEqual(snapshot);
+    }
+  );
+
+  it('protects a locked element from clearing its safe area exception', () => {
+    const state = addElement(createState('STATIC'), 'RECTANGLE');
+
+    const overridden = update(state, {
+      type: 'SHAPE',
+      safeAreaPolicy: 'FREE'
+    });
+
+    const locked = update(overridden, {
+      type: 'SHAPE',
+      locked: true
+    });
+
+    const result = update(locked, {
+      type: 'SHAPE',
+      safeAreaPolicy: null
+    });
+
+    expect(result).toBe(locked);
+    expect(getElement(result).safeAreaPolicy).toBe('FREE');
+  });
+
   it.each(['STATIC', 'TEMPORAL'] as const)(
     'protects locked elements from modifications in %s mode',
     (mode) => {

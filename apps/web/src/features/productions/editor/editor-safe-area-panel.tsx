@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { Check, Pencil, X } from 'lucide-react';
 
@@ -18,6 +18,7 @@ interface EditorSafeAreaPanelProps {
   canEdit: boolean;
   onChange: (safeArea: CompositionSafeArea) => void;
   guidesVisible: boolean;
+  children?: ReactNode;
 }
 
 type MarginSide = keyof CompositionSafeAreaMargins;
@@ -45,8 +46,10 @@ export function EditorSafeAreaPanel({
   safeArea,
   canEdit,
   onChange,
-  guidesVisible
+  guidesVisible,
+  children
 }: EditorSafeAreaPanelProps) {
+  const unitId = useId();
   const [unit, setUnit] = useState<SafeAreaUnit>('PX');
   const [editing, setEditing] = useState<MarginSide | null>(null);
   const [draft, setDraft] = useState('');
@@ -153,16 +156,15 @@ export function EditorSafeAreaPanel({
         </label>
       </div>
 
+      {children}
+
       <div className="flex items-center justify-between gap-2">
-        <label
-          htmlFor="editor-safe-area-unit"
-          className="text-muted-foreground"
-        >
+        <label htmlFor={unitId} className="text-muted-foreground">
           Unidad
         </label>
 
         <select
-          id="editor-safe-area-unit"
+          id={unitId}
           className={fieldClassName}
           value={unit}
           onChange={(event) => {

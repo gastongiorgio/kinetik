@@ -408,7 +408,8 @@ export function EditorLayersPanel({
                                   transform: element.transform,
                                   policy: resolveSafeAreaPolicy(
                                     element.type,
-                                    element.safeAreaPolicy
+                                    element.safeAreaPolicy,
+                                    state.composition.safeArea.defaultPolicy
                                   )
                                 }).status
                               : 'INACTIVE'

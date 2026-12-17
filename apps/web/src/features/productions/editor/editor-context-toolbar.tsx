@@ -54,9 +54,13 @@ interface EditorContextToolbarProps {
 }
 
 const safeAreaOptions: readonly {
-  value: CompositionSafeAreaPolicy;
+  value: CompositionSafeAreaPolicy | 'INHERIT';
   label: string;
 }[] = [
+  {
+    value: 'INHERIT',
+    label: 'Usar regla general'
+  },
   {
     value: 'ENFORCE',
     label: 'Respetar los márgenes'
@@ -104,8 +108,15 @@ export function EditorContextToolbar({
 
   const safeAreaPolicy = resolveSafeAreaPolicy(
     element.type,
-    element.safeAreaPolicy
+    element.safeAreaPolicy,
+    safeArea.defaultPolicy
   );
+
+  const selectedPolicy = element.safeAreaPolicy ?? 'INHERIT';
+
+  const appliedPolicyLabel = safeAreaOptions.find(
+    (option) => option.value === safeAreaPolicy
+  )?.label;
 
   const safeAreaEvaluation = evaluateSafeArea({
     canvas,
@@ -308,20 +319,23 @@ export function EditorContextToolbar({
                             type="radio"
                             name="editor-element-safe-area-policy"
                             value={option.value}
-                            checked={safeAreaPolicy === option.value}
+                            checked={selectedPolicy === option.value}
                             className="size-3.5 shrink-0 accent-primary"
                             onChange={() => {
                               if (
                                 !canEdit ||
                                 element.locked ||
-                                option.value === safeAreaPolicy
+                                option.value === selectedPolicy
                               ) {
                                 return;
                               }
 
                               onUpdateElement({
                                 type: element.type,
-                                safeAreaPolicy: option.value
+                                safeAreaPolicy:
+                                  option.value === 'INHERIT'
+                                    ? null
+                                    : option.value
                               });
                             }}
                           />
@@ -330,6 +344,15 @@ export function EditorContextToolbar({
                         </label>
                       ))}
                     </fieldset>
+
+                    {selectedPolicy === 'INHERIT' && (
+                      <p
+                        data-testid="effective-safe-area-policy"
+                        className="text-[0.6875rem] leading-relaxed text-muted-foreground"
+                      >
+                        Regla aplicada: {appliedPolicyLabel}
+                      </p>
+                    )}
 
                     {!hasMargins && (
                       <p className="text-xs leading-relaxed text-muted-foreground">

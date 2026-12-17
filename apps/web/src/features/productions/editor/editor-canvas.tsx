@@ -799,7 +799,8 @@ export function EditorCanvas({
 
       const policy = resolveSafeAreaPolicy(
         element.type,
-        element.safeAreaPolicy
+        element.safeAreaPolicy,
+        composition.safeArea.defaultPolicy
       );
 
       if (policy !== 'ENFORCE') {

@@ -11169,7 +11169,7 @@ describe('EditorWorkspace', () => {
 
     expect(
       menu.getByRole('radio', {
-        name: 'Advertir si excede los límites'
+        name: 'Usar regla general'
       })
     ).toBeChecked();
 
@@ -11291,7 +11291,7 @@ describe('EditorWorkspace', () => {
 
     expect(
       menu.getByRole('radio', {
-        name: 'Advertir si excede los límites'
+        name: 'Usar regla general'
       })
     ).toBeChecked();
 
@@ -11543,6 +11543,223 @@ describe('EditorWorkspace', () => {
         name: 'No cabe en la zona segura: Imagen de producto'
       })
     ).toBeVisible();
+  });
+
+  async function openGeneralSafeAreaMenu(
+    user: ReturnType<typeof userEvent.setup>
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Configurar zona segura'
+      })
+    );
+
+    return within(
+      await screen.findByRole('dialog', {
+        name: 'Configuración general de zona segura'
+      })
+    );
+  }
+
+  it('applies the general safe area rule to inherited elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    const rule = menu.getByRole('combobox', {
+      name: 'Regla general de zona segura'
+    });
+
+    expect(rule).toHaveValue('BY_TYPE');
+
+    await user.selectOptions(rule, 'ENFORCE');
+
+    expect(rule).toHaveValue('ENFORCE');
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Debe respetar la zona segura: Imagen de producto'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 140, 180);
+    elementPointer(image, 'pointerup', 140, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo(10);
+  });
+
+  it('preserves individual safe area exceptions when the general rule changes', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === textElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'FREE'
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    await user.selectOptions(
+      menu.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      }),
+      'ENFORCE'
+    );
+
+    await user.keyboard('{Escape}');
+
+    const contextualMenu = await openTextSafeAreaMenu(user);
+
+    expect(
+      contextualMenu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    ).toBeChecked();
+
+    expect(
+      contextualMenu.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      contextualMenu.getByRole('radio', {
+        name: 'Usar regla general'
+      })
+    );
+
+    expect(
+      contextualMenu.getByRole('radio', {
+        name: 'Usar regla general'
+      })
+    ).toBeChecked();
+
+    expect(
+      contextualMenu.getByTestId('effective-safe-area-policy')
+    ).toHaveTextContent('Respetar los márgenes');
+
+    expect(
+      contextualMenu.getByTestId('element-safe-area-diagnostic')
+    ).toBeVisible();
+  });
+
+  it('requires confirmation before clearing all editable safe area exceptions', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      safeArea: {
+        ...composition.safeArea,
+        defaultPolicy: 'ENFORCE'
+      },
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === textElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'FREE'
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Aplicar regla general a todos'
+      })
+    );
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Aplicar regla general a todos'
+      })
+    );
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Confirmar'
+      })
+    );
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Debe respetar la zona segura: Título'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('prevents general safe area changes in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition(), false);
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    expect(
+      menu.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      })
+    ).toBeDisabled();
+
+    expect(
+      menu.getByRole('button', {
+        name: 'Aplicar regla general a todos'
+      })
+    ).toBeDisabled();
+
+    expect(
+      menu.getByRole('checkbox', {
+        name: 'Activar zona segura'
+      })
+    ).toBeDisabled();
   });
 
   it('opens element details on demand without hiding layers', async () => {

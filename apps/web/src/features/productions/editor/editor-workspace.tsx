@@ -16,6 +16,7 @@ import {
   type ReactNode
 } from 'react';
 import {
+  clearSafeAreaPolicyOverrides,
   compositionCanvasSchema,
   compositionSafeAreaSchema,
   type CompositionSafeArea,
@@ -82,6 +83,7 @@ import {
 } from '../editor-element-update';
 
 import { EditorCanvas } from './editor-canvas';
+import { EditorSafeAreaMenu } from './editor-safe-area-menu';
 
 import { useActiveEditorFonts } from './fonts/editor-font-loading';
 
@@ -536,6 +538,17 @@ export function EditorWorkspace({
         ...composition,
         safeArea: result.data
       }
+    });
+  }
+
+  function resetSafeAreaOverrides() {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: clearSafeAreaPolicyOverrides(composition)
     });
   }
 
@@ -1598,6 +1611,15 @@ export function EditorWorkspace({
           >
             <Magnet aria-hidden="true" className="size-4" />
           </button>
+
+          <EditorSafeAreaMenu
+            canvas={composition.canvas}
+            safeArea={composition.safeArea}
+            guidesVisible={safeAreaGuidesVisible}
+            canEdit={canModifyComposition && !activeGeometryPreview}
+            onChange={changeSafeArea}
+            onResetOverrides={resetSafeAreaOverrides}
+          />
         </div>
 
         <details className="relative shrink-0">
