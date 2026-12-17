@@ -1678,6 +1678,7 @@ export function EditorWorkspace({
           <EditorCanvas
             safeAreaGuidesVisible={safeAreaGuidesVisible}
             rulersVisible={rulersVisible}
+            onChangeSafeArea={changeSafeArea}
             zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
             composition={previewComposition}

@@ -47,6 +47,7 @@ import {
 
 import type {
   CompositionDocument,
+  CompositionSafeArea,
   CompositionTemporalElement,
   CompositionTextElement,
   CompositionTransform,
@@ -90,6 +91,7 @@ interface ElementTransformSession {
 interface EditorCanvasProps {
   safeAreaGuidesVisible: boolean;
   rulersVisible: boolean;
+  onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
   zoom: number;
   onGeometryPreview: (
     preview: {
@@ -314,6 +316,7 @@ function ElementContent({
 export function EditorCanvas({
   safeAreaGuidesVisible,
   rulersVisible,
+  onChangeSafeArea,
   zoom,
   onGeometryPreview,
   composition,
@@ -1183,7 +1186,20 @@ export function EditorCanvas({
               )}
 
               {safeAreaGuidesVisible && (
-                <EditorSafeAreaGuides margins={composition.safeArea.margins} />
+                <EditorSafeAreaGuides
+                  key={`${width}:${height}:${zoom}:${rulersVisible}`}
+                  canvas={composition.canvas}
+                  margins={composition.safeArea.margins}
+                  canEdit={
+                    canEdit && !elementDrag && !elementTransform && !textEdit
+                  }
+                  onChange={(margins) =>
+                    onChangeSafeArea({
+                      ...composition.safeArea,
+                      margins
+                    })
+                  }
+                />
               )}
 
               {selectedElement?.visible && (

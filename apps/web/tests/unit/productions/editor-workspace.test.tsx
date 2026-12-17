@@ -861,7 +861,7 @@ describe('EditorWorkspace', () => {
 
     const guides = screen.getByTestId('safe-area-guides');
 
-    expect(guides).toHaveAttribute('aria-hidden', 'true');
+    expect(guides).not.toHaveAttribute('aria-hidden', 'true');
     expect(guides).toHaveClass('pointer-events-none');
 
     expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
@@ -1260,6 +1260,246 @@ describe('EditorWorkspace', () => {
 
     expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it.each([
+    { side: 'top', label: 'superior', dx: 0, dy: 33.75 },
+    { side: 'bottom', label: 'inferior', dx: 0, dy: -33.75 },
+    { side: 'left', label: 'izquierdo', dx: 27, dy: 0 },
+    { side: 'right', label: 'derecho', dx: -27, dy: 0 }
+  ])(
+    'drags the $side safe area guide and commits its margin on release',
+    async ({ side, label, dx, dy }) => {
+      const user = userEvent.setup();
+
+      renderWorkspace({
+        ...createComposition(),
+        safeArea: {
+          enabled: false,
+          margins: {
+            top: 0.1,
+            bottom: 0.1,
+            left: 0.1,
+            right: 0.1
+          }
+        }
+      });
+
+      vi.spyOn(
+        screen.getByTestId('composition-canvas'),
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(100, 50, 270, 337.5));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      const handle = screen.getByRole('button', {
+        name: `Mover guía de margen ${label}`
+      });
+
+      const guide = screen.getByTestId(`safe-area-guide-${side}`);
+
+      elementPointer(handle, 'pointerdown', 180, 150);
+      elementPointer(handle, 'pointermove', 180 + dx, 150 + dy);
+
+      expect(parseFloat(guide.style.getPropertyValue(side))).toBeCloseTo(20);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(handle, 'pointerup', 180 + dx, 150 + dy);
+
+      expect(parseFloat(guide.style.getPropertyValue(side))).toBeCloseTo(20);
+
+      expect(screen.getByTestId(`safe-area-margin-${side}`)).toHaveTextContent(
+        side === 'top' || side === 'bottom' ? '270 px' : '216 px'
+      );
+
+      expect(
+        screen.getByRole('checkbox', { name: 'Activar zona segura' })
+      ).not.toBeChecked();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it.each([75, 300])(
+    'drags a safe area guide accurately at %i percent zoom',
+    async (zoom) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', { name: 'Zoom del lienzo' }),
+        { target: { value: String(zoom) } }
+      );
+
+      const scale = zoom / 100;
+
+      vi.spyOn(
+        screen.getByTestId('composition-canvas'),
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(100, 50, 270 * scale, 337.5 * scale));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      const handle = screen.getByRole('button', {
+        name: 'Mover guía de margen superior'
+      });
+
+      elementPointer(handle, 'pointerdown', 180, 50);
+      elementPointer(handle, 'pointerup', 180, 50 + 33.75 * scale);
+
+      expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
+        '135 px'
+      );
+    }
+  );
+
+  it.each(['Escape', 'pointercancel'])(
+    'cancels a safe area guide drag using %s',
+    async (cancellation) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      vi.spyOn(
+        screen.getByTestId('composition-canvas'),
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(100, 50, 270, 337.5));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      const handle = screen.getByRole('button', {
+        name: 'Mover guía de margen superior'
+      });
+
+      elementPointer(handle, 'pointerdown', 180, 50);
+      elementPointer(handle, 'pointermove', 180, 100);
+
+      expect(
+        parseFloat(screen.getByTestId('safe-area-guide-top').style.top)
+      ).toBeGreaterThan(0);
+
+      if (cancellation === 'Escape') {
+        fireEvent.keyDown(handle, { key: 'Escape' });
+      } else {
+        elementPointer(handle, 'pointercancel', 180, 100);
+      }
+
+      elementPointer(handle, 'pointerup', 180, 100);
+
+      expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+        top: '0%'
+      });
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('limits a safe area guide before the opposite margin', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0,
+          right: 0
+        }
+      }
+    });
+
+    vi.spyOn(
+      screen.getByTestId('composition-canvas'),
+      'getBoundingClientRect'
+    ).mockReturnValue(new DOMRect(100, 50, 270, 337.5));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Mover guía de margen superior'
+    });
+
+    elementPointer(handle, 'pointerdown', 180, 80);
+    elementPointer(handle, 'pointerup', 180, 900);
+
+    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '1079 px'
+    );
+
+    expect(screen.getByTestId('safe-area-margin-bottom')).toHaveTextContent(
+      '270 px'
+    );
+  });
+
+  it('moves a safe area guide using keyboard increments', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Mover guía de margen superior'
+    });
+
+    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+
+    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '1 px'
+    );
+
+    fireEvent.keyDown(handle, {
+      key: 'ArrowDown',
+      shiftKey: true
+    });
+
+    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '11 px'
+    );
+  });
+
+  it('does not expose draggable safe area guides in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Mover guía de margen superior'
+      })
+    ).not.toBeInTheDocument();
   });
 
   it('dismisses insertion tools without modifying the composition', async () => {
