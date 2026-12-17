@@ -260,7 +260,7 @@ export function EditorWorkspace({
 
   const [canvasZoom, setCanvasZoom] = useState(100);
 
-  const [safeAreaGuidesVisible, setSafeAreaGuidesVisible] = useState(true);
+  const [safeAreaGuidesVisible, setSafeAreaGuidesVisible] = useState(false);
 
   const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(100);
 

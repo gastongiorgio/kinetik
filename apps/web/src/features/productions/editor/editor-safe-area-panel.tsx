@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Check, Pencil, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Pencil, X } from 'lucide-react';
 
 import {
   compositionSafeAreaMarginsSchema,
@@ -177,17 +177,26 @@ export function EditorSafeAreaPanel({
         </select>
       </div>
 
-      <label className="flex cursor-pointer items-center justify-between gap-2">
-        <span className="text-muted-foreground">Mostrar guías</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">Guías</span>
 
-        <input
-          type="checkbox"
+        <button
+          type="button"
           aria-label="Mostrar guías de zona segura"
-          checked={guidesVisible}
-          className="size-3.5 accent-primary"
-          onChange={(event) => onGuidesVisibilityChange(event.target.checked)}
-        />
-      </label>
+          aria-pressed={guidesVisible}
+          title={guidesVisible ? 'Ocultar guías' : 'Mostrar guías'}
+          className={`${iconButtonClassName} ${
+            guidesVisible ? 'bg-primary/15 text-primary' : ''
+          }`}
+          onClick={() => onGuidesVisibilityChange(!guidesVisible)}
+        >
+          {guidesVisible ? (
+            <Eye aria-hidden="true" className="size-4" />
+          ) : (
+            <EyeOff aria-hidden="true" className="size-4" />
+          )}
+        </button>
+      </div>
 
       <div className="space-y-1">
         {sides.map(({ id, label }) => (
@@ -269,6 +278,12 @@ export function EditorSafeAreaPanel({
           </div>
         ))}
       </div>
+
+      {guidesVisible && sides.every(({ id }) => safeArea.margins[id] === 0) && (
+        <p className="text-[0.6875rem] text-muted-foreground">
+          Los márgenes de 0 px coinciden con los bordes del lienzo.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="text-xs text-destructive">

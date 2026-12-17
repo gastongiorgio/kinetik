@@ -1173,7 +1173,7 @@ export function EditorCanvas({
                 )}
               </div>
 
-              {composition.safeArea.enabled && safeAreaGuidesVisible && (
+              {safeAreaGuidesVisible && (
                 <EditorSafeAreaGuides margins={composition.safeArea.margins} />
               )}
 
