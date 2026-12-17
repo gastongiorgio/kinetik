@@ -356,8 +356,8 @@ export function EditorContextToolbar({
 
                     {!hasMargins && (
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        Los márgenes están en 0. Podés ajustarlos desde los
-                        ajustes del lienzo.
+                        Los márgenes están en 0. Ajustalos desde Configurar zona
+                        segura, en la barra superior.
                       </p>
                     )}
 

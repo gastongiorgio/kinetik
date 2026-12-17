@@ -4,14 +4,12 @@ import { Check, Pencil, X } from 'lucide-react';
 import {
   compositionCanvasSchema,
   type CompositionDocument,
-  type CompositionSafeArea,
   type CompositionTemporalElement
 } from '@kinetik/contracts';
 
 import { ColorPicker } from '@/components/ui/color-picker';
 
 import { EditorPositionPanel } from './editor-position-panel';
-import { EditorSafeAreaPanel } from './editor-safe-area-panel';
 
 import type { ElementUpdate } from '../editor-element-update';
 
@@ -27,8 +25,6 @@ interface EditorPropertiesPanelProps {
   onResizeCanvas: (width: number, height: number) => void;
   onPreviewBackground: (color: string | null) => void;
   onChangeBackground: (color: string) => void;
-  onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
-  safeAreaGuidesVisible: boolean;
 }
 
 const propertyNumberFormatter = new Intl.NumberFormat('es-AR', {
@@ -376,9 +372,7 @@ export function EditorPropertiesPanel({
   canEdit,
   onResizeCanvas,
   onPreviewBackground,
-  onChangeBackground,
-  onChangeSafeArea,
-  safeAreaGuidesVisible
+  onChangeBackground
 }: EditorPropertiesPanelProps) {
   const panelTitle = selectedElement
     ? {
@@ -531,14 +525,6 @@ export function EditorPropertiesPanel({
                   </div>
                 )}
               </dl>
-
-              <EditorSafeAreaPanel
-                canvas={composition.canvas}
-                safeArea={composition.safeArea}
-                canEdit={canEdit}
-                onChange={onChangeSafeArea}
-                guidesVisible={safeAreaGuidesVisible}
-              />
             </>
           )}
         </div>

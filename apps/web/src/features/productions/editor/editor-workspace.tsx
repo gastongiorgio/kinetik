@@ -1770,8 +1770,6 @@ export function EditorWorkspace({
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
-            onChangeSafeArea={changeSafeArea}
-            safeAreaGuidesVisible={safeAreaGuidesVisible}
           >
             <EditorLayersPanel
               state={state}

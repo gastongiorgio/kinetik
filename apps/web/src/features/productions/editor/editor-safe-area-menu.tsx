@@ -84,6 +84,14 @@ export function EditorSafeAreaMenu({
       <Popover.Portal>
         <Popover.Content
           aria-label="Configuración general de zona segura"
+          onEscapeKeyDown={(event) => {
+            if (
+              event.target instanceof HTMLInputElement &&
+              event.target.inputMode === 'decimal'
+            ) {
+              event.preventDefault();
+            }
+          }}
           align="end"
           side="bottom"
           sideOffset={8}

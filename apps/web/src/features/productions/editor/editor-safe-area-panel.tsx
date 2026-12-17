@@ -128,10 +128,7 @@ export function EditorSafeAreaPanel({
   }
 
   return (
-    <section
-      aria-label="Zona segura"
-      className="mt-1.5 space-y-2 border-t pt-2 text-xs"
-    >
+    <section aria-label="Zona segura" className="space-y-2 text-xs">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">Zona segura</h3>
 

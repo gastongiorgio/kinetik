@@ -654,7 +654,7 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     const toggle = panel.getByRole('checkbox', {
       name: 'Activar zona segura'
@@ -678,7 +678,7 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     await user.click(
       panel.getByRole('button', { name: 'Editar margen superior' })
@@ -710,7 +710,7 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     await user.selectOptions(
       panel.getByRole('combobox', { name: 'Unidad' }),
@@ -751,7 +751,7 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     await user.click(
       panel.getByRole('button', { name: 'Editar margen superior' })
@@ -780,7 +780,7 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     await user.selectOptions(
       panel.getByRole('combobox', { name: 'Unidad' }),
@@ -808,7 +808,7 @@ describe('EditorWorkspace', () => {
       }
     });
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     await user.click(
       panel.getByRole('checkbox', { name: 'Activar zona segura' })
@@ -823,10 +823,12 @@ describe('EditorWorkspace', () => {
     );
   });
 
-  it('prevents safe area modifications in read-only mode', () => {
+  it('prevents safe area modifications in read-only mode', async () => {
+    const user = userEvent.setup();
+
     renderWorkspace(createComposition(), false);
 
-    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+    const panel = await openGeneralSafeAreaMenu(user);
 
     expect(
       panel.getByRole('checkbox', { name: 'Activar zona segura' })
@@ -894,20 +896,22 @@ describe('EditorWorkspace', () => {
 
     renderWorkspace();
 
-    const toggle = screen.getByRole('checkbox', {
-      name: 'Activar zona segura'
-    });
-
     const visibility = screen.getByRole('button', {
       name: 'Mostrar guías de zona segura'
     });
 
-    expect(toggle).not.toBeChecked();
     expect(visibility).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(visibility);
 
     expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    const toggle = menu.getByRole('checkbox', {
+      name: 'Activar zona segura'
+    });
+
     expect(toggle).not.toBeChecked();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
@@ -958,8 +962,10 @@ describe('EditorWorkspace', () => {
 
     expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
 
+    const menu = await openGeneralSafeAreaMenu(user);
+
     expect(
-      screen.getByRole('checkbox', { name: 'Activar zona segura' })
+      menu.getByRole('checkbox', { name: 'Activar zona segura' })
     ).toBeChecked();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
@@ -976,8 +982,10 @@ describe('EditorWorkspace', () => {
       })
     );
 
+    const menu = await openGeneralSafeAreaMenu(user);
+
     await user.click(
-      screen.getByRole('button', { name: 'Editar margen superior' })
+      menu.getByRole('button', { name: 'Editar margen superior' })
     );
 
     const input = screen.getByRole('textbox', {
@@ -1075,9 +1083,9 @@ describe('EditorWorkspace', () => {
 
     expect(content).not.toHaveClass('desktop:flex');
 
-    expect(content).toContainElement(
-      screen.getByRole('region', { name: 'Zona segura' })
-    );
+    expect(
+      within(content).queryByRole('region', { name: 'Zona segura' })
+    ).not.toBeInTheDocument();
 
     expect(content).toContainElement(
       screen.getByRole('region', { name: 'Capas' })
@@ -1315,13 +1323,30 @@ describe('EditorWorkspace', () => {
 
       expect(parseFloat(guide.style.getPropertyValue(side))).toBeCloseTo(20);
 
-      expect(screen.getByTestId(`safe-area-margin-${side}`)).toHaveTextContent(
+      expectSafeAreaMargin(
+        `safe-area-margin-${side}`,
         side === 'top' || side === 'bottom' ? '270 px' : '216 px'
       );
 
+      const safeAreaTrigger = screen.getByRole('button', {
+        name: 'Configurar zona segura'
+      });
+
+      fireEvent.click(safeAreaTrigger);
+
+      const safeAreaMenu = within(
+        screen.getByRole('dialog', {
+          name: 'Configuración general de zona segura'
+        })
+      );
+
       expect(
-        screen.getByRole('checkbox', { name: 'Activar zona segura' })
+        safeAreaMenu.getByRole('checkbox', {
+          name: 'Activar zona segura'
+        })
       ).not.toBeChecked();
+
+      fireEvent.click(safeAreaTrigger);
 
       expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
     }
@@ -1359,9 +1384,7 @@ describe('EditorWorkspace', () => {
       elementPointer(handle, 'pointerdown', 180, 50);
       elementPointer(handle, 'pointerup', 180, 50 + 33.75 * scale);
 
-      expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
-        '135 px'
-      );
+      expectSafeAreaMargin('safe-area-margin-top', '135 px');
     }
   );
 
@@ -1444,13 +1467,9 @@ describe('EditorWorkspace', () => {
     elementPointer(handle, 'pointerdown', 180, 80);
     elementPointer(handle, 'pointerup', 180, 900);
 
-    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
-      '1079 px'
-    );
+    expectSafeAreaMargin('safe-area-margin-top', '1079 px');
 
-    expect(screen.getByTestId('safe-area-margin-bottom')).toHaveTextContent(
-      '270 px'
-    );
+    expectSafeAreaMargin('safe-area-margin-bottom', '270 px');
   });
 
   it('moves a safe area guide using keyboard increments', async () => {
@@ -1470,18 +1489,14 @@ describe('EditorWorkspace', () => {
 
     fireEvent.keyDown(handle, { key: 'ArrowDown' });
 
-    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
-      '1 px'
-    );
+    expectSafeAreaMargin('safe-area-margin-top', '1 px');
 
     fireEvent.keyDown(handle, {
       key: 'ArrowDown',
       shiftKey: true
     });
 
-    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
-      '11 px'
-    );
+    expectSafeAreaMargin('safe-area-margin-top', '11 px');
   });
 
   it('does not expose draggable safe area guides in read-only mode', async () => {
@@ -1679,9 +1694,7 @@ describe('EditorWorkspace', () => {
       screen.getByTestId('canvas-ruler-guide-marker')
     );
 
-    expect(screen.getByTestId('safe-area-margin-right')).toHaveTextContent(
-      '216 px'
-    );
+    expectSafeAreaMargin('safe-area-margin-right', '216 px');
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -11317,7 +11330,7 @@ describe('EditorWorkspace', () => {
 
     expect(
       menu.getByText(
-        'Los márgenes están en 0. Podés ajustarlos desde los ajustes del lienzo.'
+        'Los márgenes están en 0. Ajustalos desde Configurar zona segura, en la barra superior.'
       )
     ).toBeVisible();
   });
@@ -11545,6 +11558,37 @@ describe('EditorWorkspace', () => {
     ).toBeVisible();
   });
 
+  function expectSafeAreaMargin(testId: string, expected: string) {
+    const trigger = screen.getByRole('button', {
+      name: 'Configurar zona segura'
+    });
+
+    const dialogName = 'Configuración general de zona segura';
+
+    const wasOpen =
+      screen.queryByRole('dialog', {
+        name: dialogName
+      }) !== null;
+
+    if (!wasOpen) {
+      fireEvent.click(trigger);
+    }
+
+    try {
+      const menu = within(
+        screen.getByRole('dialog', {
+          name: dialogName
+        })
+      );
+
+      expect(menu.getByTestId(testId)).toHaveTextContent(expected);
+    } finally {
+      if (!wasOpen) {
+        fireEvent.click(trigger);
+      }
+    }
+  }
+
   async function openGeneralSafeAreaMenu(
     user: ReturnType<typeof userEvent.setup>
   ) {
@@ -11760,6 +11804,60 @@ describe('EditorWorkspace', () => {
         name: 'Activar zona segura'
       })
     ).toBeDisabled();
+  });
+
+  it('keeps safe area settings exclusively in the general contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const properties = screen.getByRole('region', {
+      name: 'Propiedades de selección'
+    });
+
+    expect(
+      screen.queryByRole('region', { name: 'Zona segura' })
+    ).not.toBeInTheDocument();
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    expect(screen.getAllByRole('region', { name: 'Zona segura' })).toHaveLength(
+      1
+    );
+
+    expect(
+      within(properties).queryByRole('region', {
+        name: 'Zona segura'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      menu.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      })
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const reopenedMenu = await openGeneralSafeAreaMenu(user);
+
+    expect(
+      reopenedMenu.getByRole('checkbox', {
+        name: 'Activar zona segura'
+      })
+    ).toBeVisible();
+
+    expect(screen.getAllByRole('region', { name: 'Zona segura' })).toHaveLength(
+      1
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('opens element details on demand without hiding layers', async () => {
