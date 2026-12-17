@@ -29,7 +29,6 @@ interface EditorPropertiesPanelProps {
   onChangeBackground: (color: string) => void;
   onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
   safeAreaGuidesVisible: boolean;
-  onSafeAreaGuidesVisibilityChange: (visible: boolean) => void;
 }
 
 const propertyNumberFormatter = new Intl.NumberFormat('es-AR', {
@@ -379,8 +378,7 @@ export function EditorPropertiesPanel({
   onPreviewBackground,
   onChangeBackground,
   onChangeSafeArea,
-  safeAreaGuidesVisible,
-  onSafeAreaGuidesVisibilityChange
+  safeAreaGuidesVisible
 }: EditorPropertiesPanelProps) {
   const panelTitle = selectedElement
     ? {
@@ -540,7 +538,6 @@ export function EditorPropertiesPanel({
                 canEdit={canEdit}
                 onChange={onChangeSafeArea}
                 guidesVisible={safeAreaGuidesVisible}
-                onGuidesVisibilityChange={onSafeAreaGuidesVisibilityChange}
               />
             </>
           )}

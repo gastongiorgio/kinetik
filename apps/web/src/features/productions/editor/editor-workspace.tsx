@@ -26,7 +26,10 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleX,
+  Eye,
+  EyeOff,
   Info,
+  Ruler,
   LoaderCircle,
   Lock,
   Save
@@ -123,6 +126,25 @@ import {
 } from '../editor-layer-timing';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
+
+const GUIDES_VISIBILITY_KEY = 'kinetik.editor.guidesVisible.v1';
+const RULERS_VISIBILITY_KEY = 'kinetik.editor.rulersVisible.v1';
+
+function readVisualPreference(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeVisualPreference(key: string, visible: boolean) {
+  try {
+    localStorage.setItem(key, String(visible));
+  } catch {
+    // Visual controls remain available without local storage.
+  }
+}
 
 const MIN_STRUCTURE_HEIGHT = 144;
 const MAX_STRUCTURE_HEIGHT = 360;
@@ -260,7 +282,27 @@ export function EditorWorkspace({
 
   const [canvasZoom, setCanvasZoom] = useState(100);
 
-  const [safeAreaGuidesVisible, setSafeAreaGuidesVisible] = useState(false);
+  const [safeAreaGuidesVisible, setSafeAreaGuidesVisible] = useState(() =>
+    readVisualPreference(GUIDES_VISIBILITY_KEY)
+  );
+
+  const [rulersVisible, setRulersVisible] = useState(() =>
+    readVisualPreference(RULERS_VISIBILITY_KEY)
+  );
+
+  function toggleGuidesVisibility() {
+    const visible = !safeAreaGuidesVisible;
+
+    setSafeAreaGuidesVisible(visible);
+    writeVisualPreference(GUIDES_VISIBILITY_KEY, visible);
+  }
+
+  function toggleRulersVisibility() {
+    const visible = !rulersVisible;
+
+    setRulersVisible(visible);
+    writeVisualPreference(RULERS_VISIBILITY_KEY, visible);
+  }
 
   const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(100);
 
@@ -1486,7 +1528,47 @@ export function EditorWorkspace({
           </span>
         )}
 
-        <details className="relative ml-auto shrink-0">
+        <div
+          role="group"
+          aria-label="Herramientas de visualización"
+          className="ml-auto flex shrink-0 items-center gap-0.5"
+        >
+          <button
+            type="button"
+            aria-label="Mostrar guías de zona segura"
+            aria-pressed={safeAreaGuidesVisible}
+            title={safeAreaGuidesVisible ? 'Ocultar guías' : 'Mostrar guías'}
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              safeAreaGuidesVisible
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleGuidesVisibility}
+          >
+            {safeAreaGuidesVisible ? (
+              <Eye aria-hidden="true" className="size-4" />
+            ) : (
+              <EyeOff aria-hidden="true" className="size-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-label="Mostrar reglas del lienzo"
+            aria-pressed={rulersVisible}
+            title={rulersVisible ? 'Ocultar reglas' : 'Mostrar reglas'}
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              rulersVisible
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleRulersVisibility}
+          >
+            <Ruler aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+
+        <details className="relative shrink-0">
           <summary
             aria-label="Información técnica"
             title="Información técnica"
@@ -1595,6 +1677,7 @@ export function EditorWorkspace({
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
             safeAreaGuidesVisible={safeAreaGuidesVisible}
+            rulersVisible={rulersVisible}
             zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
             composition={previewComposition}
@@ -1633,7 +1716,6 @@ export function EditorWorkspace({
             onChangeBackground={changeBackground}
             onChangeSafeArea={changeSafeArea}
             safeAreaGuidesVisible={safeAreaGuidesVisible}
-            onSafeAreaGuidesVisibilityChange={setSafeAreaGuidesVisible}
           >
             <EditorLayersPanel
               state={state}

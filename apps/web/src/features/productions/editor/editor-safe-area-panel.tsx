@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Check, Eye, EyeOff, Pencil, X } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 
 import {
   compositionSafeAreaMarginsSchema,
@@ -18,7 +18,6 @@ interface EditorSafeAreaPanelProps {
   canEdit: boolean;
   onChange: (safeArea: CompositionSafeArea) => void;
   guidesVisible: boolean;
-  onGuidesVisibilityChange: (visible: boolean) => void;
 }
 
 type MarginSide = keyof CompositionSafeAreaMargins;
@@ -46,8 +45,7 @@ export function EditorSafeAreaPanel({
   safeArea,
   canEdit,
   onChange,
-  guidesVisible,
-  onGuidesVisibilityChange
+  guidesVisible
 }: EditorSafeAreaPanelProps) {
   const [unit, setUnit] = useState<SafeAreaUnit>('PX');
   const [editing, setEditing] = useState<MarginSide | null>(null);
@@ -175,27 +173,6 @@ export function EditorSafeAreaPanel({
           <option value="PX">Píxeles</option>
           <option value="PERCENT">Porcentaje</option>
         </select>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground">Guías</span>
-
-        <button
-          type="button"
-          aria-label="Mostrar guías de zona segura"
-          aria-pressed={guidesVisible}
-          title={guidesVisible ? 'Ocultar guías' : 'Mostrar guías'}
-          className={`${iconButtonClassName} ${
-            guidesVisible ? 'bg-primary/15 text-primary' : ''
-          }`}
-          onClick={() => onGuidesVisibilityChange(!guidesVisible)}
-        >
-          {guidesVisible ? (
-            <Eye aria-hidden="true" className="size-4" />
-          ) : (
-            <EyeOff aria-hidden="true" className="size-4" />
-          )}
-        </button>
       </div>
 
       <div className="space-y-1">

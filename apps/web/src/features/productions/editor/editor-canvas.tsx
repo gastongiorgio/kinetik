@@ -10,6 +10,7 @@ import type { InitialElementKind } from '@/features/productions/create-initial-e
 
 import { EditorInsertionTools } from './editor-insertion-tools';
 import { EditorSafeAreaGuides } from './editor-safe-area-guides';
+import { EditorCanvasRulers } from './editor-canvas-rulers';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
 import {
@@ -88,6 +89,7 @@ interface ElementTransformSession {
 
 interface EditorCanvasProps {
   safeAreaGuidesVisible: boolean;
+  rulersVisible: boolean;
   zoom: number;
   onGeometryPreview: (
     preview: {
@@ -311,6 +313,7 @@ function ElementContent({
 
 export function EditorCanvas({
   safeAreaGuidesVisible,
+  rulersVisible,
   zoom,
   onGeometryPreview,
   composition,
@@ -903,7 +906,9 @@ export function EditorCanvas({
           )}
           <div
             data-testid="composition-stage"
-            className="kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]"
+            className={`kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas [container-type:inline-size] desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh] ${
+              rulersVisible ? 'p-8' : 'p-4 sm:p-6 desktop:p-2'
+            }`}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 onSelectElement(null);
@@ -1172,6 +1177,10 @@ export function EditorCanvas({
                   </div>
                 )}
               </div>
+
+              {rulersVisible && (
+                <EditorCanvasRulers canvas={composition.canvas} />
+              )}
 
               {safeAreaGuidesVisible && (
                 <EditorSafeAreaGuides margins={composition.safeArea.margins} />

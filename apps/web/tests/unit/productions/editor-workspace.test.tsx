@@ -321,6 +321,8 @@ describe('EditorWorkspace', () => {
   }
 
   beforeEach(() => {
+    localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+    localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -367,6 +369,9 @@ describe('EditorWorkspace', () => {
 
   afterEach(() => {
     cleanup();
+
+    localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+    localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     restoreFontSet?.();
     restoreFontSet = undefined;
     queryClient.clear();
@@ -1092,6 +1097,171 @@ describe('EditorWorkspace', () => {
 
     expect(content).toHaveClass('desktop:block', 'desktop:overflow-y-auto');
   });
+  it('shows and hides both spatial canvas rulers without modifying the document', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const toggle = screen.getByRole('button', {
+      name: 'Mostrar reglas del lienzo'
+    });
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    const horizontal = screen.getByTestId('canvas-ruler-horizontal');
+    const vertical = screen.getByTestId('canvas-ruler-vertical');
+
+    expect(horizontal).toBeInTheDocument();
+    expect(vertical).toBeInTheDocument();
+
+    expect(
+      horizontal.querySelector('[data-ruler-value="0"]')
+    ).toBeInTheDocument();
+    expect(
+      vertical.querySelector('[data-ruler-value="0"]')
+    ).toBeInTheDocument();
+
+    expect(
+      horizontal.querySelector('[data-major-tick="false"]')
+    ).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-content-clip')).not.toContainElement(
+      screen.getByTestId('canvas-rulers')
+    );
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(toggle);
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps ruler and safe area guide visibility independent', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const rulers = screen.getByRole('button', {
+      name: 'Mostrar reglas del lienzo'
+    });
+
+    const guides = screen.getByRole('button', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    await user.click(rulers);
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    await user.click(guides);
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    await user.click(rulers);
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps ruler and guide controls available while an element is selected', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('restores ruler and guide visibility preferences across editor sessions', async () => {
+    const user = userEvent.setup();
+
+    const first = renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(localStorage.getItem('kinetik.editor.rulersVisible.v1')).toBe(
+      'true'
+    );
+
+    expect(localStorage.getItem('kinetik.editor.guidesVisible.v1')).toBe(
+      'true'
+    );
+
+    first.unmount();
+
+    renderWorkspace();
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('allows inspecting spatial canvas rulers in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const toggle = screen.getByRole('button', {
+      name: 'Mostrar reglas del lienzo'
+    });
+
+    expect(toggle).toBeEnabled();
+
+    await user.click(toggle);
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('dismisses insertion tools without modifying the composition', async () => {
     const user = userEvent.setup();
 
