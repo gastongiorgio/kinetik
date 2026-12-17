@@ -830,6 +830,198 @@ describe('EditorWorkspace', () => {
     ).toBeDisabled();
   });
 
+  it('renders safe area guides at their proportional canvas positions', () => {
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.15,
+          right: 0.25
+        }
+      }
+    });
+
+    const guides = screen.getByTestId('safe-area-guides');
+
+    expect(guides).toHaveAttribute('aria-hidden', 'true');
+    expect(guides).toHaveClass('pointer-events-none');
+
+    expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+      top: '10%'
+    });
+
+    expect(screen.getByTestId('safe-area-guide-bottom')).toHaveStyle({
+      bottom: '20%'
+    });
+
+    expect(screen.getByTestId('safe-area-guide-left')).toHaveStyle({
+      left: '15%'
+    });
+
+    expect(screen.getByTestId('safe-area-guide-right')).toHaveStyle({
+      right: '25%'
+    });
+
+    expect(screen.getByTestId('composition-canvas')).toContainElement(guides);
+
+    expect(screen.getByTestId('composition-content-clip')).not.toContainElement(
+      guides
+    );
+  });
+
+  it('shows and removes safe area guides when activation changes', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Activar zona segura'
+    });
+
+    await user.click(toggle);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+  });
+
+  it('changes safe area guide visibility without modifying the document', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    const visibility = screen.getByRole('checkbox', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    expect(visibility).toBeChecked();
+
+    await user.click(visibility);
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('checkbox', { name: 'Activar zona segura' })
+    ).toBeChecked();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(visibility);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates safe area guide positions after editing a margin', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0
+        }
+      }
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Editar margen superior' })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Margen superior'
+    });
+
+    await user.clear(input);
+    await user.type(input, '270{Enter}');
+
+    expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+      top: '20%'
+    });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('allows inspecting safe area guides in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      {
+        ...createComposition(),
+        safeArea: {
+          enabled: true,
+          margins: {
+            top: 0.1,
+            bottom: 0.1,
+            left: 0.1,
+            right: 0.1
+          }
+        }
+      },
+      false
+    );
+
+    const visibility = screen.getByRole('checkbox', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    expect(visibility).toBeEnabled();
+
+    await user.click(visibility);
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('renders safe area guides in temporal compositions', () => {
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    renderWorkspace({
+      ...composition,
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+      top: '10%'
+    });
+  });
+
   it('dismisses insertion tools without modifying the composition', async () => {
     const user = userEvent.setup();
 

@@ -28,6 +28,8 @@ interface EditorPropertiesPanelProps {
   onPreviewBackground: (color: string | null) => void;
   onChangeBackground: (color: string) => void;
   onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
+  safeAreaGuidesVisible: boolean;
+  onSafeAreaGuidesVisibilityChange: (visible: boolean) => void;
 }
 
 const propertyNumberFormatter = new Intl.NumberFormat('es-AR', {
@@ -376,7 +378,9 @@ export function EditorPropertiesPanel({
   onResizeCanvas,
   onPreviewBackground,
   onChangeBackground,
-  onChangeSafeArea
+  onChangeSafeArea,
+  safeAreaGuidesVisible,
+  onSafeAreaGuidesVisibilityChange
 }: EditorPropertiesPanelProps) {
   const panelTitle = selectedElement
     ? {
@@ -534,6 +538,8 @@ export function EditorPropertiesPanel({
                 safeArea={composition.safeArea}
                 canEdit={canEdit}
                 onChange={onChangeSafeArea}
+                guidesVisible={safeAreaGuidesVisible}
+                onGuidesVisibilityChange={onSafeAreaGuidesVisibilityChange}
               />
             </>
           )}

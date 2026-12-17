@@ -17,6 +17,8 @@ interface EditorSafeAreaPanelProps {
   safeArea: CompositionSafeArea;
   canEdit: boolean;
   onChange: (safeArea: CompositionSafeArea) => void;
+  guidesVisible: boolean;
+  onGuidesVisibilityChange: (visible: boolean) => void;
 }
 
 type MarginSide = keyof CompositionSafeAreaMargins;
@@ -43,7 +45,9 @@ export function EditorSafeAreaPanel({
   canvas,
   safeArea,
   canEdit,
-  onChange
+  onChange,
+  guidesVisible,
+  onGuidesVisibilityChange
 }: EditorSafeAreaPanelProps) {
   const [unit, setUnit] = useState<SafeAreaUnit>('PX');
   const [editing, setEditing] = useState<MarginSide | null>(null);
@@ -172,6 +176,18 @@ export function EditorSafeAreaPanel({
           <option value="PERCENT">Porcentaje</option>
         </select>
       </div>
+
+      <label className="flex cursor-pointer items-center justify-between gap-2">
+        <span className="text-muted-foreground">Mostrar guías</span>
+
+        <input
+          type="checkbox"
+          aria-label="Mostrar guías de zona segura"
+          checked={guidesVisible}
+          className="size-3.5 accent-primary"
+          onChange={(event) => onGuidesVisibilityChange(event.target.checked)}
+        />
+      </label>
 
       <div className="space-y-1">
         {sides.map(({ id, label }) => (

@@ -260,6 +260,8 @@ export function EditorWorkspace({
 
   const [canvasZoom, setCanvasZoom] = useState(100);
 
+  const [safeAreaGuidesVisible, setSafeAreaGuidesVisible] = useState(true);
+
   const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(100);
 
   const [previewBackground, setPreviewBackground] = useState<string | null>(
@@ -1592,6 +1594,7 @@ export function EditorWorkspace({
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
+            safeAreaGuidesVisible={safeAreaGuidesVisible}
             zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
             composition={previewComposition}
@@ -1629,6 +1632,8 @@ export function EditorWorkspace({
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
             onChangeSafeArea={changeSafeArea}
+            safeAreaGuidesVisible={safeAreaGuidesVisible}
+            onSafeAreaGuidesVisibilityChange={setSafeAreaGuidesVisible}
           >
             <EditorLayersPanel
               state={state}

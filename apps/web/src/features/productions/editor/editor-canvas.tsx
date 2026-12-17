@@ -9,6 +9,7 @@ import {
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
 import { EditorInsertionTools } from './editor-insertion-tools';
+import { EditorSafeAreaGuides } from './editor-safe-area-guides';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
 import {
@@ -86,6 +87,7 @@ interface ElementTransformSession {
 }
 
 interface EditorCanvasProps {
+  safeAreaGuidesVisible: boolean;
   zoom: number;
   onGeometryPreview: (
     preview: {
@@ -308,6 +310,7 @@ function ElementContent({
 }
 
 export function EditorCanvas({
+  safeAreaGuidesVisible,
   zoom,
   onGeometryPreview,
   composition,
@@ -1169,6 +1172,10 @@ export function EditorCanvas({
                   </div>
                 )}
               </div>
+
+              {composition.safeArea.enabled && safeAreaGuidesVisible && (
+                <EditorSafeAreaGuides margins={composition.safeArea.margins} />
+              )}
 
               {selectedElement?.visible && (
                 <EditorSelectionOutline
