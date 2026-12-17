@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
 import {
   compositionSafeAreaMarginsSchema,
@@ -11,9 +11,16 @@ interface EditorSafeAreaGuidesProps {
   margins: CompositionSafeAreaMargins;
   canEdit: boolean;
   onChange: (margins: CompositionSafeAreaMargins) => void;
+  rulersVisible: boolean;
+  onActiveGuideChange: (guide: ActiveSafeAreaGuide | null) => void;
 }
 
 type MarginSide = keyof CompositionSafeAreaMargins;
+
+export interface ActiveSafeAreaGuide {
+  side: MarginSide;
+  value: number;
+}
 
 interface GuideDragSession {
   side: MarginSide;
@@ -106,7 +113,9 @@ export function EditorSafeAreaGuides({
   canvas,
   margins,
   canEdit,
-  onChange
+  onChange,
+  rulersVisible,
+  onActiveGuideChange
 }: EditorSafeAreaGuidesProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<GuideDragSession | null>(null);
@@ -120,6 +129,25 @@ export function EditorSafeAreaGuides({
   const activePreview = canEdit && preview?.base === margins ? preview : null;
 
   const displayedMargins = activePreview?.margins ?? margins;
+
+  const [hoveredSide, setHoveredSide] = useState<MarginSide | null>(null);
+
+  const activeSide = canEdit ? (activePreview?.side ?? hoveredSide) : null;
+
+  const activeValue = activeSide === null ? null : displayedMargins[activeSide];
+
+  useEffect(() => {
+    onActiveGuideChange(
+      activeSide !== null && activeValue !== null
+        ? {
+            side: activeSide,
+            value: activeValue
+          }
+        : null
+    );
+  }, [activeSide, activeValue, onActiveGuideChange]);
+
+  useEffect(() => () => onActiveGuideChange(null), [onActiveGuideChange]);
 
   function clearDrag() {
     dragRef.current = null;
@@ -263,6 +291,12 @@ export function EditorSafeAreaGuides({
                     ? 'inset-x-0 top-0 h-3 -translate-y-1/2 cursor-ns-resize'
                     : 'inset-y-0 left-0 w-3 -translate-x-1/2 cursor-ew-resize'
                 }`}
+                onPointerEnter={() => setHoveredSide(side)}
+                onPointerLeave={() =>
+                  setHoveredSide((current) =>
+                    current === side ? null : current
+                  )
+                }
                 onPointerDown={(event) => startDrag(side, event)}
                 onPointerMove={moveDrag}
                 onPointerUp={finishDrag}
@@ -314,7 +348,7 @@ export function EditorSafeAreaGuides({
               />
             )}
 
-            {dragging && (
+            {dragging && !rulersVisible && (
               <span
                 aria-hidden="true"
                 className={`absolute z-10 rounded-md border bg-card px-1.5 py-1 text-xs whitespace-nowrap tabular-nums text-foreground shadow-sm ${

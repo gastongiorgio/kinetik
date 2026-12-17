@@ -9,7 +9,10 @@ import {
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
 import { EditorInsertionTools } from './editor-insertion-tools';
-import { EditorSafeAreaGuides } from './editor-safe-area-guides';
+import {
+  EditorSafeAreaGuides,
+  type ActiveSafeAreaGuide
+} from './editor-safe-area-guides';
 import { EditorCanvasRulers } from './editor-canvas-rulers';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
@@ -338,6 +341,11 @@ export function EditorCanvas({
   const { width, height, backgroundColor } = composition.canvas;
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const [activeGuide, setActiveGuide] = useState<ActiveSafeAreaGuide | null>(
+    null
+  );
 
   const [elementTransform, setElementTransform] =
     useState<ElementTransformSession | null>(null);
@@ -874,43 +882,50 @@ export function EditorCanvas({
 
         <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
           {selectedElement && (
-            <EditorContextToolbar
-              element={
-                elementTransform?.elementId === selectedElement.id &&
-                elementTransform.preview
-                  ? elementTransform.preview.element
-                  : selectedElement
-              }
-              editingText={textEdit?.elementId === selectedElement.id}
-              onEditText={() => {
-                if (selectedElement.type === 'TEXT') {
-                  startTextEdit(selectedElement);
+            <div
+              className={`pointer-events-none absolute inset-0 z-20 ${
+                rulersVisible ? 'top-6 left-6' : ''
+              }`}
+            >
+              <EditorContextToolbar
+                element={
+                  elementTransform?.elementId === selectedElement.id &&
+                  elementTransform.preview
+                    ? elementTransform.preview.element
+                    : selectedElement
                 }
-              }}
+                editingText={textEdit?.elementId === selectedElement.id}
+                onEditText={() => {
+                  if (selectedElement.type === 'TEXT') {
+                    startTextEdit(selectedElement);
+                  }
+                }}
 
-              canEdit={canEdit && !selectedElement.locked}
-              onUpdateElement={onUpdateElement}
-              onPreviewElement={(changes) => {
-                setElementPreview(
-                  changes && canEdit && !selectedElement.locked
-                    ? {
-                        elementId: selectedElement.id,
-                        changes
-                      }
-                    : null
-                );
-              }}
-              propertiesOpen={propertiesOpen}
-              positionOpen={positionOpen}
-              onTogglePosition={onTogglePosition}
-              onToggleProperties={onToggleProperties}
-              onClearSelection={() => onSelectElement(null)}
-            />
+                canEdit={canEdit && !selectedElement.locked}
+                onUpdateElement={onUpdateElement}
+                onPreviewElement={(changes) => {
+                  setElementPreview(
+                    changes && canEdit && !selectedElement.locked
+                      ? {
+                          elementId: selectedElement.id,
+                          changes
+                        }
+                      : null
+                  );
+                }}
+                propertiesOpen={propertiesOpen}
+                positionOpen={positionOpen}
+                onTogglePosition={onTogglePosition}
+                onToggleProperties={onToggleProperties}
+                onClearSelection={() => onSelectElement(null)}
+              />
+            </div>
           )}
           <div
+            ref={stageRef}
             data-testid="composition-stage"
-            className={`kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas [container-type:inline-size] desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh] ${
-              rulersVisible ? 'p-8' : 'p-4 sm:p-6 desktop:p-2'
+            className={`kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:p-2 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh] ${
+              rulersVisible ? 'mt-6 ml-6' : ''
             }`}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
@@ -1181,15 +1196,13 @@ export function EditorCanvas({
                 )}
               </div>
 
-              {rulersVisible && (
-                <EditorCanvasRulers canvas={composition.canvas} />
-              )}
-
               {safeAreaGuidesVisible && (
                 <EditorSafeAreaGuides
                   key={`${width}:${height}:${zoom}:${rulersVisible}`}
                   canvas={composition.canvas}
                   margins={composition.safeArea.margins}
+                  rulersVisible={rulersVisible}
+                  onActiveGuideChange={setActiveGuide}
                   canEdit={
                     canEdit && !elementDrag && !elementTransform && !textEdit
                   }
@@ -1248,6 +1261,15 @@ export function EditorCanvas({
                 )}
             </div>
           </div>
+
+          <EditorCanvasRulers
+            canvas={composition.canvas}
+            canvasRef={canvasRef}
+            stageRef={stageRef}
+            visible={rulersVisible}
+            zoom={zoom}
+            activeGuide={safeAreaGuidesVisible ? activeGuide : null}
+          />
         </div>
       </div>
     </section>

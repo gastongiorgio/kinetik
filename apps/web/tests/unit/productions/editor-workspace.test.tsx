@@ -1502,6 +1502,216 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('places the spatial rulers outside the canvas and follows workspace scrolling', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const stage = screen.getByTestId('composition-stage');
+    const canvas = screen.getByTestId('composition-canvas');
+    const overlay = screen.getByTestId('canvas-workspace-overlay');
+
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 800, 600)
+    );
+
+    vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(76, 26, 824, 624)
+    );
+
+    const canvasBounds = vi
+      .spyOn(canvas, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(300, 100, 270, 337.5));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    fireEvent.scroll(stage);
+
+    const horizontal = screen.getByTestId('canvas-ruler-horizontal');
+    const vertical = screen.getByTestId('canvas-ruler-vertical');
+
+    expect(canvas).not.toContainElement(horizontal);
+    expect(canvas).not.toContainElement(vertical);
+
+    expect(horizontal).toHaveStyle({
+      left: '24px',
+      width: '800px'
+    });
+
+    expect(vertical).toHaveStyle({
+      top: '24px',
+      height: '600px'
+    });
+
+    expect(horizontal.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      left: '200px'
+    });
+
+    expect(vertical.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      top: '50px'
+    });
+
+    canvasBounds.mockReturnValue(new DOMRect(240, 80, 270, 337.5));
+
+    fireEvent.scroll(stage);
+
+    expect(horizontal.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      left: '140px'
+    });
+
+    expect(vertical.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      top: '30px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('extends a safe area guide only while it is hovered', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Mover guía de margen superior'
+    });
+
+    expect(
+      screen.queryByTestId('active-safe-area-guide-extension')
+    ).not.toBeInTheDocument();
+
+    await user.hover(handle);
+
+    expect(
+      screen.getByTestId('active-safe-area-guide-extension')
+    ).toHaveAttribute('data-guide-side', 'top');
+
+    expect(screen.getByTestId('canvas-ruler-guide-marker')).toHaveTextContent(
+      '135'
+    );
+
+    expect(screen.getByTestId('canvas-ruler-vertical')).toContainElement(
+      screen.getByTestId('canvas-ruler-guide-marker')
+    );
+
+    await user.unhover(handle);
+
+    expect(
+      screen.queryByTestId('active-safe-area-guide-extension')
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('canvas-ruler-guide-marker')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByTestId('safe-area-guide-top')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('shows the absolute canvas coordinate of a right guide on the horizontal ruler', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: false,
+        margins: {
+          top: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+          right: 0.2
+        }
+      }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    await user.hover(
+      screen.getByRole('button', {
+        name: 'Mover guía de margen derecho'
+      })
+    );
+
+    expect(screen.getByTestId('canvas-ruler-guide-marker')).toHaveTextContent(
+      '864'
+    );
+
+    expect(screen.getByTestId('canvas-ruler-horizontal')).toContainElement(
+      screen.getByTestId('canvas-ruler-guide-marker')
+    );
+
+    expect(screen.getByTestId('safe-area-margin-right')).toHaveTextContent(
+      '216 px'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('extends hovered guides independently of ruler visibility', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    await user.hover(
+      screen.getByRole('button', {
+        name: 'Mover guía de margen superior'
+      })
+    );
+
+    expect(
+      screen.getByTestId('active-safe-area-guide-extension')
+    ).toBeInTheDocument();
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('canvas-ruler-guide-marker')
+    ).not.toBeInTheDocument();
+  });
+
   it('dismisses insertion tools without modifying the composition', async () => {
     const user = userEvent.setup();
 
