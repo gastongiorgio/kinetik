@@ -16,6 +16,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // E2E suites share the same PostgreSQL test database.
+    fileParallelism: false,
     root: './',
     include: ['tests/e2e/**/*.test.ts'],
     env: {
