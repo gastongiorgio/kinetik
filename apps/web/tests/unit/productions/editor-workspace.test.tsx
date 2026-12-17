@@ -642,6 +642,194 @@ describe('EditorWorkspace', () => {
     }
   );
 
+  it('activates the safe area and marks the composition as modified', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    const toggle = panel.getByRole('checkbox', {
+      name: 'Activar zona segura'
+    });
+
+    expect(toggle).not.toBeChecked();
+
+    await user.click(toggle);
+
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('edits a safe area margin in pixels and converts its display to percentages', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    await user.click(
+      panel.getByRole('button', { name: 'Editar margen superior' })
+    );
+
+    const input = panel.getByRole('textbox', {
+      name: 'Margen superior'
+    });
+
+    await user.clear(input);
+    await user.type(input, '135{Enter}');
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '135 px'
+    );
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PERCENT'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent('10 %');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('edits a margin using a decimal comma', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PERCENT'
+    );
+
+    await user.click(
+      panel.getByRole('button', { name: 'Editar margen izquierdo' })
+    );
+
+    const input = panel.getByRole('textbox', {
+      name: 'Margen izquierdo'
+    });
+
+    await user.clear(input);
+    await user.type(input, '12,5');
+
+    await user.click(
+      panel.getByRole('button', { name: 'Confirmar margen izquierdo' })
+    );
+
+    expect(panel.getByTestId('safe-area-margin-left')).toHaveTextContent(
+      '12,5 %'
+    );
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PX'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-left')).toHaveTextContent(
+      '135 px'
+    );
+  });
+
+  it('rejects margins that eliminate the usable area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    await user.click(
+      panel.getByRole('button', { name: 'Editar margen superior' })
+    );
+
+    const input = panel.getByRole('textbox', {
+      name: 'Margen superior'
+    });
+
+    await user.clear(input);
+    await user.type(input, '1350{Enter}');
+
+    expect(panel.getByRole('alert')).toHaveTextContent(
+      'Los márgenes deben conservar un área útil positiva.'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent('0 px');
+  });
+
+  it('changes the displayed safe area unit without modifying the document', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PERCENT'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent('0 %');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves configured margins when disabling the safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    await user.click(
+      panel.getByRole('checkbox', { name: 'Activar zona segura' })
+    );
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '135 px'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-bottom')).toHaveTextContent(
+      '270 px'
+    );
+  });
+
+  it('prevents safe area modifications in read-only mode', () => {
+    renderWorkspace(createComposition(), false);
+
+    const panel = within(screen.getByRole('region', { name: 'Zona segura' }));
+
+    expect(
+      panel.getByRole('checkbox', { name: 'Activar zona segura' })
+    ).toBeDisabled();
+
+    expect(
+      panel.getByRole('button', { name: 'Editar margen superior' })
+    ).toBeDisabled();
+  });
+
   it('dismisses insertion tools without modifying the composition', async () => {
     const user = userEvent.setup();
 

@@ -17,6 +17,8 @@ import {
 } from 'react';
 import {
   compositionCanvasSchema,
+  compositionSafeAreaSchema,
+  type CompositionSafeArea,
   type CompositionTransform,
   type MediaAsset
 } from '@kinetik/contracts';
@@ -456,6 +458,26 @@ export function EditorWorkspace({
       composition: {
         ...composition,
         canvas: result.data
+      }
+    });
+  }
+
+  function changeSafeArea(safeArea: CompositionSafeArea) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    const result = compositionSafeAreaSchema.safeParse(safeArea);
+
+    if (!result.success) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: {
+        ...composition,
+        safeArea: result.data
       }
     });
   }
@@ -1606,6 +1628,7 @@ export function EditorWorkspace({
             onResizeCanvas={resizeCanvas}
             onPreviewBackground={setPreviewBackground}
             onChangeBackground={changeBackground}
+            onChangeSafeArea={changeSafeArea}
           >
             <EditorLayersPanel
               state={state}
