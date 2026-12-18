@@ -84,6 +84,7 @@ import {
 
 import { EditorCanvas } from './editor-canvas';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
+import { constrainSafeAreaTransform } from './editor-safe-area-transform';
 
 import { useActiveEditorFonts } from './fonts/editor-font-loading';
 
@@ -980,12 +981,27 @@ export function EditorWorkspace({
             ? requested.y
             : position.y;
 
+        const constrainedTransform = constrainSafeAreaTransform(
+          composition.canvas,
+          composition.safeArea,
+          element,
+          {
+            ...requested,
+            x,
+            y
+          }
+        );
+
+        if (!constrainedTransform) {
+          return false;
+        }
+
         finalChanges = {
           ...finalChanges,
           transform: {
             ...finalChanges.transform,
-            x,
-            y
+            x: constrainedTransform.x,
+            y: constrainedTransform.y
           }
         };
 
@@ -1124,13 +1140,17 @@ export function EditorWorkspace({
       return;
     }
 
-    updateElement(selectedElement.id, {
-      type: selectedElement.type,
-      transform: {
-        x: nextX,
-        y: nextY
-      }
-    });
+    updateElement(
+      selectedElement.id,
+      {
+        type: selectedElement.type,
+        transform: {
+          x: nextX,
+          y: nextY
+        }
+      },
+      true
+    );
   }
 
   function moveLayer(

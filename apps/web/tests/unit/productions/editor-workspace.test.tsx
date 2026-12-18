@@ -6391,6 +6391,263 @@ describe('EditorWorkspace', () => {
     ).toHaveValue('100');
   });
 
+  function createSafeAreaTransformComposition(
+    defaultPolicy: 'ENFORCE' | 'WARN' | 'FREE' = 'ENFORCE',
+    explicitPolicy?: 'ENFORCE' | 'WARN' | 'FREE'
+  ): StaticCompositionDocument {
+    const composition = createComposition();
+
+    return {
+      ...composition,
+      safeArea: {
+        enabled: true,
+        defaultPolicy,
+        margins: {
+          top: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+          right: 0.1
+        }
+      },
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  ...(explicitPolicy === undefined
+                    ? {}
+                    : { safeAreaPolicy: explicitPolicy }),
+                  transform: {
+                    ...layer.element.transform,
+                    rotation: 0
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    };
+  }
+
+  it.each([
+    ['ENFORCE', undefined, 108, 135],
+    ['WARN', undefined, 107, 134],
+    ['FREE', undefined, 107, 134],
+    ['ENFORCE', 'WARN', 107, 134],
+    ['ENFORCE', 'FREE', 107, 134],
+    ['FREE', 'ENFORCE', 108, 135]
+  ] as const)(
+    'applies the safe area keyboard policy %s with override %s',
+    async (policy, override, expectedX, expectedY) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaTransformComposition(policy, override));
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      await user.keyboard('{ArrowLeft}{ArrowUp}');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(parseFloat(element.style.top)).toBeCloseTo(
+        (expectedY / 1350) * 100
+      );
+
+      if (expectedX === 108 && expectedY === 135) {
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } else {
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+      }
+    }
+  );
+
+  it('limits accelerated keyboard movement to safe area boundaries', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.keyboard('{ArrowRight}{Shift>}{ArrowLeft}{ArrowUp}{/Shift}');
+
+    expect(parseFloat(element.style.left)).toBeCloseTo(10);
+    expect(parseFloat(element.style.top)).toBeCloseTo(10);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('constrains numeric coordinates to the inherited safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Horizontal (px)', '-9999');
+
+    await enterPositionValue(user, 'Vertical (px)', '-9999');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('108');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Vertical (px)'
+      })
+    ).toHaveValue('135');
+
+    await enterPositionValue(user, 'Horizontal (px)', '9999');
+
+    await enterPositionValue(user, 'Vertical (px)', '9999');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('756');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Vertical (px)'
+      })
+    ).toHaveValue('945');
+  });
+
+  it('rejects numeric dimensions that introduce a safe area conflict', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Ancho (px)', '1000');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('216');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await enterPositionValue(user, 'Ancho (px)', '500');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('500');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('adjusts numeric rotation to preserve the safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Rotación (°)', '90');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Rotación (°)'
+      })
+    ).toHaveValue('90');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('135');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('216');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Alto (px)'
+      })
+    ).toHaveValue('270');
+  });
+
+  it('allows reducing an existing safe area size conflict', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTransformComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  transform: {
+                    ...layer.element.transform,
+                    width: 1000
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Ancho (px)', '900');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('900');
+
+    expect(
+      screen.getByRole('img', {
+        name: 'No cabe en la zona segura: Rectángulo'
+      })
+    ).toBeVisible();
+
+    await enterPositionValue(user, 'Ancho (px)', '800');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('800');
+
+    expect(
+      screen.queryByRole('img', {
+        name: 'No cabe en la zona segura: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
