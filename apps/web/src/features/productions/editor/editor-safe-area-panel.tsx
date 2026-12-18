@@ -3,10 +3,15 @@ import { useId, useState, type ReactNode } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
 
 import {
+  applySafeAreaProfile,
   compositionSafeAreaMarginsSchema,
+  listSafeAreaProfiles,
+  matchSafeAreaProfile,
   getSafeAreaBounds,
   safeAreaMarginsToUnits,
   type CanvasDimensions,
+  type ContentType,
+  type SafeAreaProfileId,
   type CompositionSafeArea,
   type CompositionSafeAreaMargins,
   type SafeAreaUnit
@@ -14,6 +19,7 @@ import {
 
 interface EditorSafeAreaPanelProps {
   canvas: CanvasDimensions;
+  contentType: ContentType;
   safeArea: CompositionSafeArea;
   canEdit: boolean;
   onChange: (safeArea: CompositionSafeArea) => void;
@@ -22,6 +28,12 @@ interface EditorSafeAreaPanelProps {
 }
 
 type MarginSide = keyof CompositionSafeAreaMargins;
+
+const profileLabels: Record<SafeAreaProfileId, string> = {
+  REELS_ORGANIC: 'Reels orgánicos',
+  INSTAGRAM_VERTICAL_CONSERVATIVE: 'Instagram Ads (conservador)',
+  DESIGN_5_PERCENT: 'Margen de diseño (5 %)'
+};
 
 const sides = [
   { id: 'top', label: 'Superior' },
@@ -43,6 +55,7 @@ const fieldClassName =
 
 export function EditorSafeAreaPanel({
   canvas,
+  contentType,
   safeArea,
   canEdit,
   onChange,
@@ -60,6 +73,11 @@ export function EditorSafeAreaPanel({
     height: canvas.height
   };
 
+  const profiles = listSafeAreaProfiles(contentType, dimensions);
+
+  const selectedProfile =
+    matchSafeAreaProfile(contentType, dimensions, safeArea.margins) ?? 'CUSTOM';
+
   const values = safeAreaMarginsToUnits(safeArea.margins, dimensions, unit);
 
   const bounds = getSafeAreaBounds(safeArea.margins, dimensions);
@@ -70,6 +88,31 @@ export function EditorSafeAreaPanel({
     setEditing(null);
     setDraft('');
     setError(null);
+  }
+
+  function changeProfile(value: string) {
+    if (!canEdit) {
+      return;
+    }
+
+    const profile = profiles.find((candidate) => candidate.id === value);
+
+    if (!profile) {
+      return;
+    }
+
+    cancelEditing();
+
+    const next = applySafeAreaProfile(
+      safeArea,
+      contentType,
+      dimensions,
+      profile.id
+    );
+
+    if (next && next !== safeArea) {
+      onChange(next);
+    }
   }
 
   function beginEditing(side: MarginSide) {
@@ -152,6 +195,28 @@ export function EditorSafeAreaPanel({
           </span>
         </label>
       </div>
+
+      <label className="block space-y-1">
+        <span className="font-medium">Perfil de márgenes</span>
+
+        <select
+          aria-label="Perfil de márgenes"
+          value={selectedProfile}
+          disabled={!canEdit}
+          className={`${fieldClassName} h-8 w-full`}
+          onChange={(event) => changeProfile(event.target.value)}
+        >
+          <option value="CUSTOM" disabled>
+            Personalizado
+          </option>
+
+          {profiles.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {profileLabels[profile.id]}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {children}
 

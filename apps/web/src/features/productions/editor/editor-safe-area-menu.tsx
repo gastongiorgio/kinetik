@@ -6,6 +6,7 @@ import { Popover } from 'radix-ui';
 import {
   compositionSafeAreaPolicySchema,
   type CompositionCanvas,
+  type ContentType,
   type CompositionSafeArea
 } from '@kinetik/contracts';
 
@@ -15,6 +16,7 @@ import { EditorSafeAreaPanel } from './editor-safe-area-panel';
 
 interface EditorSafeAreaMenuProps {
   canvas: CompositionCanvas;
+  contentType: ContentType;
   safeArea: CompositionSafeArea;
   guidesVisible: boolean;
   canEdit: boolean;
@@ -24,6 +26,7 @@ interface EditorSafeAreaMenuProps {
 
 export function EditorSafeAreaMenu({
   canvas,
+  contentType,
   safeArea,
   guidesVisible,
   canEdit,
@@ -100,6 +103,7 @@ export function EditorSafeAreaMenu({
         >
           <EditorSafeAreaPanel
             canvas={canvas}
+            contentType={contentType}
             safeArea={safeArea}
             canEdit={canEdit}
             guidesVisible={guidesVisible}

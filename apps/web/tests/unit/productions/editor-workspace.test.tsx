@@ -7442,6 +7442,68 @@ describe('EditorWorkspace', () => {
     }
   });
 
+  it('applies a safe area profile from the general contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition('ENFORCE'));
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalPosition = {
+      x: element.style.left,
+      y: element.style.top
+    };
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Configurar zona segura'
+      })
+    );
+
+    const profile = screen.getByRole('combobox', {
+      name: 'Perfil de márgenes'
+    });
+
+    expect(profile).toHaveValue('CUSTOM');
+
+    expect(
+      screen.queryByRole('option', {
+        name: 'Reels orgánicos'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(profile, 'DESIGN_5_PERCENT');
+
+    expect(profile).toHaveValue('DESIGN_5_PERCENT');
+
+    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '67,5 px'
+    );
+
+    expect(screen.getByTestId('safe-area-margin-left')).toHaveTextContent(
+      '54 px'
+    );
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      })
+    ).toHaveValue('ENFORCE');
+
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Activar zona segura'
+      })
+    ).toBeChecked();
+
+    expect(element.style.left).toBe(originalPosition.x);
+    expect(element.style.top).toBe(originalPosition.y);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 

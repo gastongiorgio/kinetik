@@ -1635,6 +1635,7 @@ export function EditorWorkspace({
 
           <EditorSafeAreaMenu
             canvas={composition.canvas}
+            contentType={composition.contentType}
             safeArea={composition.safeArea}
             guidesVisible={safeAreaGuidesVisible}
             canEdit={canModifyComposition && !activeGeometryPreview}
