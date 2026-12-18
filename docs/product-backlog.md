@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.3 |
+| Versión del documento | 1.4 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 16/12/2026 |
+| Última actualización | 18/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -218,6 +218,8 @@ automáticamente el roadmap oficial.
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 | PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
 | PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
+| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Aceptada |
+| PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
 
 ## 10. Detalle de propuestas
 
@@ -515,6 +517,46 @@ dependencia del primer flujo audiovisual ni modifica
 el alcance de la issue #17.
 
 
+### PB-017 — Mostrar y ocultar la línea temporal
+
+Fecha de registro: 18/12/2026.
+
+Incorporar un control discreto junto al indicador de duración total, en la parte inferior de la línea temporal.
+
+Permitir liberar espacio vertical para el lienzo sin eliminar las pistas ni cambiar los intervalos multimedia.
+
+Mantener una barra inferior compacta cuando la línea temporal esté oculta, conservando el acceso al control que permite restaurarla.
+
+Preservar altura configurada, zoom temporal, selección y preferencias visuales cuando corresponda.
+
+Decisión: aceptada como mejora de usabilidad. Evaluar su implementación junto con la issue #19, sin modificar la composición ni retrasar la reproducción sincronizada.
+
+### PB-018 — Evaluación incremental de motores multimedia alternativos
+
+Fecha de registro: 18/12/2026.
+
+Los motores seleccionados en la POC constituyen la referencia técnica inicial, pero su utilización no representa una obligación irreversible.
+
+Durante las issues #19, #20 y #22 podrán evaluarse alternativas concretas de motores visuales, síntesis de voz, transcripción, subtítulos y procesamiento multimedia.
+
+Comparar alternativas mediante entradas equivalentes y criterios verificables:
+
+- Calidad visual o sonora.
+- Fidelidad y precisión.
+- Velocidad y consumo de recursos.
+- Viabilidad de procesamiento local.
+- Licencias compatibles con el uso previsto.
+- Costos y ausencia de dependencias de pago obligatorias.
+- Compatibilidad y mantenimiento de la integración.
+
+No realizar otra POC general ni reiniciar la investigación ya completada.
+
+Realizar pruebas acotadas en el contexto de la funcionalidad que se esté integrando. Sustituir una alternativa únicamente cuando exista una ventaja comprobable y la decisión de cambio esté documentada.
+
+Conservar los contratos de composición, la independencia de motores y las decisiones históricas. Actualizar los ADR correspondientes si cambia una selección técnica.
+
+Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionado motores alternativos adicionales. Consultar las propuestas disponibles al iniciar cada integración.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -550,3 +592,4 @@ el alcance de la issue #17.
 | 15/12/2026 | 1.1 | PB-013 implementada localmente; selector básico completado sin adelantar PB-002 ni PB-003; PB-014 registrada y postergada. |
 | 15/12/2026 | 1.2 | PB-015 registrada y postergada; distribución personalizable del editor. |
 | 16/12/2026 | 1.3 | PB-016 registrada y postergada. Se conserva el diseño del tema oscuro. |
+| 18/12/2026 | 1.4 | PB-017 y PB-018 registradas: ocultación de la línea temporal y evaluación incremental de motores multimedia. |

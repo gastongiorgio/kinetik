@@ -11,6 +11,7 @@ import {
   type CompositionScene,
   type CompositionTemporalElement,
   type CompositionTemporalLayer,
+  type CompositionTrack,
   type TemporalCompositionDocument,
   type ProductionDraft,
   type ProductionDraftRevision
@@ -68,6 +69,8 @@ export type EditorAction =
       containerId: string;
       elementId: string;
       targetElementId: string;
+      newTrackId?: string;
+      newSplitTrackId?: string;
     }
   | {
       type: 'update-element';
@@ -605,6 +608,157 @@ function getActiveGlobalVisualLayer(
   return location;
 }
 
+/**
+ * Reorders a global visual element without modifying its
+ * temporal interval, geometry or visual properties.
+ *
+ * Shared tracks are split only when necessary to preserve
+ * the requested stacking order of individual elements.
+ */
+function moveGlobalVisualLayer(
+  state: EditorState,
+  source: GlobalVisualLayerLocation,
+  target: GlobalVisualLayerLocation,
+  newTrackId?: string,
+  newSplitTrackId?: string
+): EditorState {
+  const current = state.composition;
+
+  if (
+    current.mode !== 'TEMPORAL' ||
+    source.layer.element.locked ||
+    sameId(source.layer.element.id, target.layer.element.id)
+  ) {
+    return state;
+  }
+
+  const sourceTrackIndex = current.tracks.findIndex((track) =>
+    sameId(track.id, source.trackId)
+  );
+
+  const targetTrackIndex = current.tracks.findIndex((track) =>
+    sameId(track.id, target.trackId)
+  );
+
+  const sourceTrack = current.tracks[sourceTrackIndex];
+  const targetTrack = current.tracks[targetTrackIndex];
+
+  if (
+    sourceTrack?.type !== 'OVERLAY' ||
+    targetTrack?.type !== 'OVERLAY' ||
+    !sourceTrack.enabled ||
+    !targetTrack.enabled
+  ) {
+    return state;
+  }
+
+  const sourceIndex = sourceTrack.items.findIndex((item) =>
+    sameId(item.element.id, source.layer.element.id)
+  );
+
+  const targetIndex = targetTrack.items.findIndex((item) =>
+    sameId(item.element.id, target.layer.element.id)
+  );
+
+  if (sourceIndex === -1 || targetIndex === -1) {
+    return state;
+  }
+
+  let tracks: CompositionTrack[];
+
+  if (sourceTrackIndex === targetTrackIndex) {
+    tracks = current.tracks.map((track, index) =>
+      index === sourceTrackIndex
+        ? {
+            ...sourceTrack,
+            items: moveItem(sourceTrack.items, sourceIndex, targetIndex)
+          }
+        : track
+    );
+  } else {
+    const movingForward = sourceTrackIndex < targetTrackIndex;
+
+    const sharedSource = sourceTrack.items.length > 1;
+
+    if (sharedSource && !newTrackId) {
+      return state;
+    }
+
+    const movingTrack = {
+      ...sourceTrack,
+      id: sharedSource ? newTrackId! : sourceTrack.id,
+      items: [source.layer]
+    };
+
+    tracks = current.tracks.flatMap((track, index): CompositionTrack[] => {
+      if (index !== sourceTrackIndex) {
+        return [track];
+      }
+
+      if (!sharedSource) {
+        return [];
+      }
+
+      return [
+        {
+          ...sourceTrack,
+          items: sourceTrack.items.filter(
+            (_, itemIndex) => itemIndex !== sourceIndex
+          )
+        }
+      ];
+    });
+
+    const destination = tracks.findIndex((track) =>
+      sameId(track.id, target.trackId)
+    );
+
+    const activeIds = new Set(
+      getActiveVisualLayers(state).map((layer) => layer.element.id)
+    );
+
+    const cut = movingForward ? targetIndex + 1 : targetIndex;
+
+    const before = targetTrack.items.slice(0, cut);
+    const after = targetTrack.items.slice(cut);
+
+    const needsSplit = (movingForward ? after : before).some((item) =>
+      activeIds.has(item.element.id)
+    );
+
+    if (needsSplit) {
+      if (!newSplitTrackId) {
+        return state;
+      }
+
+      tracks.splice(
+        destination,
+        1,
+        {
+          ...targetTrack,
+          id: movingForward ? targetTrack.id : newSplitTrackId,
+          items: before
+        },
+        movingTrack,
+        {
+          ...targetTrack,
+          id: movingForward ? newSplitTrackId : targetTrack.id,
+          items: after
+        }
+      );
+    } else {
+      tracks.splice(destination + (movingForward ? 1 : 0), 0, movingTrack);
+    }
+  }
+
+  const result = compositionDocumentSchema.safeParse({
+    ...current,
+    tracks
+  });
+
+  return result.success ? reconcileSelection(state, result.data) : state;
+}
+
 export function getSelectedElement(
   state: EditorState
 ): CompositionTemporalElement | null {
@@ -975,6 +1129,27 @@ export function editorReducer(
 
       if (!sameId(activeContainer.id, action.containerId)) {
         return state;
+      }
+
+      const globalSource = getActiveGlobalVisualLayer(state, action.elementId);
+
+      const globalTarget = getActiveGlobalVisualLayer(
+        state,
+        action.targetElementId
+      );
+
+      if (globalSource || globalTarget) {
+        if (!globalSource || !globalTarget) {
+          return state;
+        }
+
+        return moveGlobalVisualLayer(
+          state,
+          globalSource,
+          globalTarget,
+          action.newTrackId,
+          action.newSplitTrackId
+        );
       }
 
       const fromIndex = activeContainer.layers.findIndex((layer) =>

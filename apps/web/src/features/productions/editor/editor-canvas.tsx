@@ -9,18 +9,33 @@ import {
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
 import { EditorInsertionTools } from './editor-insertion-tools';
+import {
+  EditorSafeAreaGuides,
+  type ActiveSafeAreaGuide
+} from './editor-safe-area-guides';
+import { EditorCanvasRulers } from './editor-canvas-rulers';
 
 import { EditorContextToolbar } from './editor-context-toolbar';
+
+import {
+  measureElementSpacing,
+  snapElementPosition,
+  type ElementSpacing,
+  type ElementSnapResult,
+  type SnapLines
+} from './editor-element-snapping';
 import {
   EditorSelectionOutline,
   EditorResizeHandles,
   EditorRotationHandle
 } from './editor-selection-outline';
 
+import type { ResizeHandle } from './editor-element-resize';
+
 import {
-  createElementResizeUpdate,
-  type ResizeHandle
-} from './editor-element-resize';
+  resolveSafeAreaResizePreview,
+  resolveSafeAreaTransformPreview
+} from './editor-safe-area-transform';
 
 import { createElementRotationUpdate } from './editor-element-rotation';
 
@@ -45,17 +60,22 @@ import {
 
 import type {
   CompositionDocument,
+  CompositionSafeArea,
   CompositionTemporalElement,
   CompositionTextElement,
   CompositionTransform,
   MediaAsset
 } from '@kinetik/contracts';
 
+import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
+
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
 const FIT_ZOOM = 100;
 
 interface ElementDrag {
+  snapLines?: SnapLines;
+  spacing?: ElementSpacing[];
   elementId: string;
   pointerId: number;
   zoom: number;
@@ -86,6 +106,11 @@ interface ElementTransformSession {
 }
 
 interface EditorCanvasProps {
+  safeAreaGuidesVisible: boolean;
+  safeAreaShadingEnabled?: boolean;
+  rulersVisible: boolean;
+  snappingEnabled: boolean;
+  onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
   zoom: number;
   onGeometryPreview: (
     preview: {
@@ -308,6 +333,11 @@ function ElementContent({
 }
 
 export function EditorCanvas({
+  safeAreaGuidesVisible,
+  safeAreaShadingEnabled = false,
+  rulersVisible,
+  snappingEnabled,
+  onChangeSafeArea,
   zoom,
   onGeometryPreview,
   composition,
@@ -329,6 +359,11 @@ export function EditorCanvas({
   const { width, height, backgroundColor } = composition.canvas;
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const [activeGuide, setActiveGuide] = useState<ActiveSafeAreaGuide | null>(
+    null
+  );
 
   const [elementTransform, setElementTransform] =
     useState<ElementTransformSession | null>(null);
@@ -576,32 +611,41 @@ export function EditorCanvas({
       return null;
     }
 
-    const changes =
-      resize.handle === 'rotate'
-        ? createElementRotationUpdate(
-            resize.initialElement,
-            composition.canvas,
-            resize.initialPointer,
-            pointer,
-            event.shiftKey
-          )
-        : createElementResizeUpdate(
-            resize.initialElement,
-            composition.canvas,
-            resize.handle,
-            {
-              x: pointer.x - resize.initialPointer.x,
-              y: pointer.y - resize.initialPointer.y
-            }
-          );
-
-    if (!changes) {
-      return null;
+    if (resize.handle !== 'rotate') {
+      return (
+        resolveSafeAreaResizePreview(
+          composition.canvas,
+          composition.safeArea,
+          resize.initialElement,
+          resize.handle,
+          {
+            x: pointer.x - resize.initialPointer.x,
+            y: pointer.y - resize.initialPointer.y
+          }
+        ) ?? resize.preview
+      );
     }
 
-    const element = applyElementUpdate(resize.initialElement, changes);
+    const changes = createElementRotationUpdate(
+      resize.initialElement,
+      composition.canvas,
+      resize.initialPointer,
+      pointer,
+      event.shiftKey
+    );
 
-    return element ? { element, changes } : null;
+    if (!changes) {
+      return resize.preview;
+    }
+
+    return (
+      resolveSafeAreaTransformPreview(
+        composition.canvas,
+        composition.safeArea,
+        resize.initialElement,
+        changes
+      ) ?? resize.preview
+    );
   }
 
   function moveElementTransform(event: PointerEvent<HTMLButtonElement>) {
@@ -719,7 +763,7 @@ export function EditorCanvas({
   function resolveDragPosition(
     event: PointerEvent<HTMLButtonElement>,
     drag: ElementDrag
-  ): DragPoint | null {
+  ): (ElementSnapResult & { spacing?: ElementSpacing[] }) | null {
     if (!canvasRef.current) {
       return null;
     }
@@ -748,15 +792,96 @@ export function EditorCanvas({
       (candidate) => candidate.id === drag.elementId
     );
 
-    return getElementDragPosition(
+    const ellipse =
+      element?.type === 'SHAPE' && element.properties.shape === 'ELLIPSE';
+
+    const position = getElementDragPosition(
       drag.initialTransform,
       composition.canvas,
       {
         x: pointer.x - drag.initialPointer.x,
         y: pointer.y - drag.initialPointer.y
       },
-      element?.type === 'SHAPE' && element.properties.shape === 'ELLIPSE'
+      ellipse
     );
+
+    function constrainPosition(candidate: DragPoint): DragPoint {
+      if (!element || !composition.safeArea.enabled) {
+        return candidate;
+      }
+
+      const policy = resolveSafeAreaPolicy(
+        element.type,
+        element.safeAreaPolicy,
+        composition.safeArea.defaultPolicy
+      );
+
+      if (policy !== 'ENFORCE') {
+        return candidate;
+      }
+
+      const evaluation = evaluateSafeArea({
+        canvas: composition.canvas,
+        safeArea: composition.safeArea,
+        transform: {
+          ...drag.initialTransform,
+          ...candidate
+        },
+        policy
+      });
+
+      if (
+        evaluation.status !== 'ADJUSTABLE' ||
+        !evaluation.suggestedTransform
+      ) {
+        return candidate;
+      }
+
+      return {
+        x: evaluation.suggestedTransform.x,
+        y: evaluation.suggestedTransform.y
+      };
+    }
+
+    if (!snappingEnabled || event.altKey) {
+      return {
+        position: constrainPosition(position),
+        lines: {
+          x: null,
+          y: null
+        }
+      };
+    }
+
+    const bounds = canvasRef.current.getBoundingClientRect();
+
+    const options = {
+      transform: drag.initialTransform,
+      position,
+      canvas: composition.canvas,
+      margins: composition.safeArea.margins,
+      movingElementId: drag.elementId,
+      referenceElements: elements,
+      displayedWidth: bounds.width,
+      displayedHeight: bounds.height,
+      ellipse
+    };
+
+    const result = snapElementPosition(options);
+
+    const constrained = constrainPosition(result.position);
+
+    return {
+      position: constrained,
+      lines: {
+        x: constrained.x === result.position.x ? result.lines.x : null,
+        y: constrained.y === result.position.y ? result.lines.y : null
+      },
+      spacing: measureElementSpacing({
+        ...options,
+        position: constrained
+      })
+    };
   }
 
   function moveElementDrag(
@@ -772,15 +897,17 @@ export function EditorCanvas({
       return;
     }
 
-    const position = resolveDragPosition(event, elementDrag);
+    const result = resolveDragPosition(event, elementDrag);
 
-    if (!position) {
+    if (!result) {
       return;
     }
 
     setElementDrag({
       ...elementDrag,
-      position
+      position: result.position,
+      snapLines: result.lines,
+      spacing: result.spacing ?? []
     });
   }
 
@@ -796,7 +923,7 @@ export function EditorCanvas({
       return;
     }
 
-    const position = resolveDragPosition(event, elementDrag);
+    const position = resolveDragPosition(event, elementDrag)?.position;
 
     setElementDrag(null);
 
@@ -864,43 +991,75 @@ export function EditorCanvas({
         />
 
         <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
-          {selectedElement && (
-            <EditorContextToolbar
-              element={
-                elementTransform?.elementId === selectedElement.id &&
-                elementTransform.preview
-                  ? elementTransform.preview.element
-                  : selectedElement
-              }
-              editingText={textEdit?.elementId === selectedElement.id}
-              onEditText={() => {
-                if (selectedElement.type === 'TEXT') {
-                  startTextEdit(selectedElement);
-                }
-              }}
-
-              canEdit={canEdit && !selectedElement.locked}
-              onUpdateElement={onUpdateElement}
-              onPreviewElement={(changes) => {
-                setElementPreview(
-                  changes && canEdit && !selectedElement.locked
-                    ? {
-                        elementId: selectedElement.id,
-                        changes
-                      }
-                    : null
-                );
-              }}
-              propertiesOpen={propertiesOpen}
-              positionOpen={positionOpen}
-              onTogglePosition={onTogglePosition}
-              onToggleProperties={onToggleProperties}
-              onClearSelection={() => onSelectElement(null)}
-            />
-          )}
           <div
+            data-testid="editor-context-toolbar-slot"
+            className={`pointer-events-none relative z-20 flex min-h-14 min-w-0 shrink-0 items-center justify-center py-1.5 ${
+              rulersVisible ? 'mt-6 ml-6' : ''
+            }`}
+          >
+            {selectedElement && (
+              <EditorContextToolbar
+                canvas={composition.canvas}
+                safeArea={composition.safeArea}
+                safeAreaTransform={getDisplayedTransform(selectedElement)}
+                canActivateSafeArea={
+                  canEdit && !elementDrag && !elementTransform && !textEdit
+                }
+                onActivateSafeArea={() => {
+                  if (
+                    !canEdit ||
+                    elementDrag ||
+                    elementTransform ||
+                    textEdit ||
+                    composition.safeArea.enabled
+                  ) {
+                    return;
+                  }
+
+                  onChangeSafeArea({
+                    ...composition.safeArea,
+                    enabled: true
+                  });
+                }}
+                element={
+                  elementTransform?.elementId === selectedElement.id &&
+                  elementTransform.preview
+                    ? elementTransform.preview.element
+                    : selectedElement
+                }
+                editingText={textEdit?.elementId === selectedElement.id}
+                onEditText={() => {
+                  if (selectedElement.type === 'TEXT') {
+                    startTextEdit(selectedElement);
+                  }
+                }}
+
+                canEdit={canEdit && !selectedElement.locked}
+                onUpdateElement={onUpdateElement}
+                onPreviewElement={(changes) => {
+                  setElementPreview(
+                    changes && canEdit && !selectedElement.locked
+                      ? {
+                          elementId: selectedElement.id,
+                          changes
+                        }
+                      : null
+                  );
+                }}
+                propertiesOpen={propertiesOpen}
+                positionOpen={positionOpen}
+                onTogglePosition={onTogglePosition}
+                onToggleProperties={onToggleProperties}
+                onClearSelection={() => onSelectElement(null)}
+              />
+            )}
+          </div>
+          <div
+            ref={stageRef}
             data-testid="composition-stage"
-            className="kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:p-2 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh]"
+            className={`kinetik-editor-scroll flex min-h-80 max-h-[36rem] min-w-0 overflow-auto overscroll-contain bg-canvas p-4 [container-type:inline-size] sm:p-6 desktop:p-2 desktop:min-h-0 desktop:max-h-none desktop:flex-1 desktop:[container-type:size] desktop:[--editor-stage-height:100cqh] ${
+              rulersVisible ? 'ml-6' : ''
+            }`}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 onSelectElement(null);
@@ -1170,6 +1329,110 @@ export function EditorCanvas({
                 )}
               </div>
 
+              {safeAreaGuidesVisible && (
+                <EditorSafeAreaGuides
+                  key={`${width}:${height}:${zoom}:${rulersVisible}`}
+                  canvas={composition.canvas}
+                  margins={composition.safeArea.margins}
+                  shadeMargins={safeAreaShadingEnabled}
+                  rulersVisible={rulersVisible}
+                  onActiveGuideChange={setActiveGuide}
+                  canEdit={
+                    canEdit && !elementDrag && !elementTransform && !textEdit
+                  }
+                  onChange={(margins) =>
+                    onChangeSafeArea({
+                      ...composition.safeArea,
+                      margins
+                    })
+                  }
+                />
+              )}
+
+              {snappingEnabled && elementDrag?.snapLines && (
+                <div
+                  aria-hidden="true"
+                  data-testid="element-snap-overlay"
+                  className="pointer-events-none absolute inset-0 z-10"
+                >
+                  {elementDrag.spacing && elementDrag.spacing.length > 0 && (
+                    <div
+                      data-testid="element-spacing-overlay"
+                      className="pointer-events-none absolute inset-0"
+                    >
+                      {elementDrag.spacing.map((gap) => (
+                        <div
+                          key={`${gap.axis}:${gap.start}:${gap.end}:${gap.cross}`}
+                          data-testid={`element-spacing-${gap.axis}`}
+                          className={`absolute border-emerald-500 ${
+                            gap.axis === 'x' ? 'border-t' : 'border-l'
+                          }`}
+                          style={
+                            gap.axis === 'x'
+                              ? {
+                                  left: `${(gap.start / width) * 100}%`,
+                                  top: `${(gap.cross / height) * 100}%`,
+                                  width: `${(gap.distance / width) * 100}%`
+                                }
+                              : {
+                                  left: `${(gap.cross / width) * 100}%`,
+                                  top: `${(gap.start / height) * 100}%`,
+                                  height: `${(gap.distance / height) * 100}%`
+                                }
+                          }
+                        >
+                          <span
+                            className={`absolute ${
+                              gap.axis === 'x'
+                                ? 'left-0 -top-1 h-2 border-l'
+                                : 'top-0 -left-1 w-2 border-t'
+                            } border-emerald-500`}
+                          />
+
+                          <span
+                            className={`absolute ${
+                              gap.axis === 'x'
+                                ? 'right-0 -top-1 h-2 border-l'
+                                : 'bottom-0 -left-1 w-2 border-t'
+                            } border-emerald-500`}
+                          />
+
+                          <span
+                            className={`absolute rounded-sm bg-emerald-600 px-1 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap tabular-nums text-white ${
+                              gap.axis === 'x'
+                                ? 'bottom-1 left-1/2 -translate-x-1/2'
+                                : 'top-1/2 left-1 -translate-y-1/2'
+                            }`}
+                          >
+                            {Math.round(gap.distance)} px
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {elementDrag.snapLines.x !== null && (
+                    <div
+                      data-testid="element-snap-line-x"
+                      className="absolute inset-y-0 border-l border-emerald-500"
+                      style={{
+                        left: `${(elementDrag.snapLines.x / width) * 100}%`
+                      }}
+                    />
+                  )}
+
+                  {elementDrag.snapLines.y !== null && (
+                    <div
+                      data-testid="element-snap-line-y"
+                      className="absolute inset-x-0 border-t border-emerald-500"
+                      style={{
+                        top: `${(elementDrag.snapLines.y / height) * 100}%`
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
               {selectedElement?.visible && (
                 <EditorSelectionOutline
                   transform={getDisplayedTransform(selectedElement)}
@@ -1216,6 +1479,15 @@ export function EditorCanvas({
                 )}
             </div>
           </div>
+
+          <EditorCanvasRulers
+            canvas={composition.canvas}
+            canvasRef={canvasRef}
+            stageRef={stageRef}
+            visible={rulersVisible}
+            zoom={zoom}
+            activeGuide={safeAreaGuidesVisible ? activeGuide : null}
+          />
         </div>
       </div>
     </section>

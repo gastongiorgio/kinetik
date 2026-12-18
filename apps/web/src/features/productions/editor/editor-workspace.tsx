@@ -16,7 +16,10 @@ import {
   type ReactNode
 } from 'react';
 import {
+  clearSafeAreaPolicyOverrides,
   compositionCanvasSchema,
+  compositionSafeAreaSchema,
+  type CompositionSafeArea,
   type CompositionTransform,
   type MediaAsset
 } from '@kinetik/contracts';
@@ -24,9 +27,13 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleX,
+  Eye,
+  EyeOff,
   Info,
+  Ruler,
   LoaderCircle,
   Lock,
+  Magnet,
   Save
 } from 'lucide-react';
 
@@ -76,6 +83,8 @@ import {
 } from '../editor-element-update';
 
 import { EditorCanvas } from './editor-canvas';
+import { EditorSafeAreaMenu } from './editor-safe-area-menu';
+import { constrainSafeAreaTransform } from './editor-safe-area-transform';
 
 import { useActiveEditorFonts } from './fonts/editor-font-loading';
 
@@ -84,8 +93,7 @@ import { getElementDragPosition } from './editor-element-drag';
 import {
   hasTextLayoutChanged,
   measureInitialTextSize,
-  measureNaturalTextWidth,
-  measureTextHeight,
+  measureTextLayout,
   usesNaturalTextWidth
 } from './editor-text-layout';
 import { EditorLayersPanel } from './editor-layers-panel';
@@ -121,6 +129,27 @@ import {
 } from '../editor-layer-timing';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
+
+const GUIDES_VISIBILITY_KEY = 'kinetik.editor.guidesVisible.v1';
+const SAFE_AREA_SHADING_KEY = 'kinetik.editor.safeAreaShading.v1';
+const RULERS_VISIBILITY_KEY = 'kinetik.editor.rulersVisible.v1';
+const SNAPPING_ENABLED_KEY = 'kinetik.editor.snappingEnabled.v1';
+
+function readVisualPreference(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeVisualPreference(key: string, visible: boolean) {
+  try {
+    localStorage.setItem(key, String(visible));
+  } catch {
+    // Visual controls remain available without local storage.
+  }
+}
 
 const MIN_STRUCTURE_HEIGHT = 144;
 const MAX_STRUCTURE_HEIGHT = 360;
@@ -257,6 +286,53 @@ export function EditorWorkspace({
   }
 
   const [canvasZoom, setCanvasZoom] = useState(100);
+
+  const [safeAreaGuidesVisible, setSafeAreaGuidesVisible] = useState(() =>
+    readVisualPreference(GUIDES_VISIBILITY_KEY)
+  );
+
+  const [safeAreaShadingEnabled, setSafeAreaShadingEnabled] = useState(() =>
+    readVisualPreference(SAFE_AREA_SHADING_KEY)
+  );
+
+  const [rulersVisible, setRulersVisible] = useState(() =>
+    readVisualPreference(RULERS_VISIBILITY_KEY)
+  );
+
+  const [snappingEnabled, setSnappingEnabled] = useState(() =>
+    readVisualPreference(SNAPPING_ENABLED_KEY)
+  );
+
+  function toggleSnapping() {
+    const enabled = !snappingEnabled;
+
+    setSnappingEnabled(enabled);
+    writeVisualPreference(SNAPPING_ENABLED_KEY, enabled);
+  }
+
+  function toggleGuidesVisibility() {
+    const visible = !safeAreaGuidesVisible;
+
+    setSafeAreaGuidesVisible(visible);
+    writeVisualPreference(GUIDES_VISIBILITY_KEY, visible);
+  }
+
+  function changeSafeAreaShading(enabled: boolean) {
+    setSafeAreaShadingEnabled(enabled);
+    writeVisualPreference(SAFE_AREA_SHADING_KEY, enabled);
+
+    if (enabled && !safeAreaGuidesVisible) {
+      setSafeAreaGuidesVisible(true);
+      writeVisualPreference(GUIDES_VISIBILITY_KEY, true);
+    }
+  }
+
+  function toggleRulersVisibility() {
+    const visible = !rulersVisible;
+
+    setRulersVisible(visible);
+    writeVisualPreference(RULERS_VISIBILITY_KEY, visible);
+  }
 
   const [requestedTimelineZoom, setRequestedTimelineZoom] = useState(100);
 
@@ -457,6 +533,37 @@ export function EditorWorkspace({
         ...composition,
         canvas: result.data
       }
+    });
+  }
+
+  function changeSafeArea(safeArea: CompositionSafeArea) {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    const result = compositionSafeAreaSchema.safeParse(safeArea);
+
+    if (!result.success) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: {
+        ...composition,
+        safeArea: result.data
+      }
+    });
+  }
+
+  function resetSafeAreaOverrides() {
+    if (!canModifyComposition || activeGeometryPreview) {
+      return;
+    }
+
+    dispatch({
+      type: 'replace-composition',
+      composition: clearSafeAreaPolicyOverrides(composition)
     });
   }
 
@@ -815,33 +922,35 @@ export function EditorWorkspace({
       changes.transform?.height === undefined &&
       hasTextLayoutChanged(element, updated)
     ) {
-      let width = updated.transform.width;
-
-      if (
+      const naturalWidth =
         changes.transform?.width === undefined &&
-        usesNaturalTextWidth(element, composition.canvas.width)
-      ) {
-        width =
-          measureNaturalTextWidth(updated, composition.canvas.width) ?? width;
-      }
+        usesNaturalTextWidth(element, composition.canvas.width);
 
-      const height = measureTextHeight({
-        ...updated,
-        transform: {
-          ...updated.transform,
-          width
-        }
-      });
+      const transform = measureTextLayout(
+        updated,
+        composition.canvas,
+        composition.safeArea,
+        naturalWidth
+      );
 
-      if (height !== null) {
+      if (transform && finalChanges.type === 'TEXT') {
         finalChanges = {
           ...finalChanges,
-          transform: {
-            ...changes.transform,
-            width,
-            height
-          }
+          transform
         };
+
+        // Conservar el ancho automatico de los textos
+        // anteriores al campo widthMode cuando se adapten
+        // a un ancho diferente al natural del lienzo.
+        if (naturalWidth && updated.properties.widthMode === undefined) {
+          finalChanges = {
+            ...finalChanges,
+            properties: {
+              ...finalChanges.properties,
+              widthMode: 'AUTO'
+            }
+          };
+        }
       }
     }
 
@@ -888,12 +997,27 @@ export function EditorWorkspace({
             ? requested.y
             : position.y;
 
+        const constrainedTransform = constrainSafeAreaTransform(
+          composition.canvas,
+          composition.safeArea,
+          element,
+          {
+            ...requested,
+            x,
+            y
+          }
+        );
+
+        if (!constrainedTransform) {
+          return false;
+        }
+
         finalChanges = {
           ...finalChanges,
           transform: {
             ...finalChanges.transform,
-            x,
-            y
+            x: constrainedTransform.x,
+            y: constrainedTransform.y
           }
         };
 
@@ -1032,13 +1156,17 @@ export function EditorWorkspace({
       return;
     }
 
-    updateElement(selectedElement.id, {
-      type: selectedElement.type,
-      transform: {
-        x: nextX,
-        y: nextY
-      }
-    });
+    updateElement(
+      selectedElement.id,
+      {
+        type: selectedElement.type,
+        transform: {
+          x: nextX,
+          y: nextY
+        }
+      },
+      true
+    );
   }
 
   function moveLayer(
@@ -1054,7 +1182,13 @@ export function EditorWorkspace({
       type: 'move-layer',
       containerId,
       elementId,
-      targetElementId
+      targetElementId,
+      ...(composition.mode === 'TEMPORAL'
+        ? {
+            newTrackId: crypto.randomUUID(),
+            newSplitTrackId: crypto.randomUUID()
+          }
+        : {})
     });
   }
 
@@ -1462,7 +1596,78 @@ export function EditorWorkspace({
           </span>
         )}
 
-        <details className="relative ml-auto shrink-0">
+        <div
+          role="group"
+          aria-label="Herramientas de visualización"
+          className="ml-auto flex shrink-0 items-center gap-0.5"
+        >
+          <button
+            type="button"
+            aria-label="Mostrar guías de zona segura"
+            aria-pressed={safeAreaGuidesVisible}
+            title={safeAreaGuidesVisible ? 'Ocultar guías' : 'Mostrar guías'}
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              safeAreaGuidesVisible
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleGuidesVisibility}
+          >
+            {safeAreaGuidesVisible ? (
+              <Eye aria-hidden="true" className="size-4" />
+            ) : (
+              <EyeOff aria-hidden="true" className="size-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-label="Mostrar reglas del lienzo"
+            aria-pressed={rulersVisible}
+            title={rulersVisible ? 'Ocultar reglas' : 'Mostrar reglas'}
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              rulersVisible
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleRulersVisibility}
+          >
+            <Ruler aria-hidden="true" className="size-4" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Alineación magnética"
+            aria-pressed={snappingEnabled}
+            title={
+              snappingEnabled
+                ? 'Desactivar alineación magnética'
+                : 'Activar alineación magnética'
+            }
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              snappingEnabled
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleSnapping}
+          >
+            <Magnet aria-hidden="true" className="size-4" />
+          </button>
+
+          <EditorSafeAreaMenu
+            canvas={composition.canvas}
+            contentType={composition.contentType}
+            safeArea={composition.safeArea}
+            guidesVisible={safeAreaGuidesVisible}
+            shadingEnabled={safeAreaShadingEnabled}
+            onChangeShading={changeSafeAreaShading}
+            canEdit={canModifyComposition && !activeGeometryPreview}
+            onChange={changeSafeArea}
+            onResetOverrides={resetSafeAreaOverrides}
+          />
+        </div>
+
+        <details className="relative shrink-0">
           <summary
             aria-label="Información técnica"
             title="Información técnica"
@@ -1570,6 +1775,11 @@ export function EditorWorkspace({
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
+            safeAreaGuidesVisible={safeAreaGuidesVisible}
+            safeAreaShadingEnabled={safeAreaShadingEnabled}
+            rulersVisible={rulersVisible}
+            snappingEnabled={snappingEnabled}
+            onChangeSafeArea={changeSafeArea}
             zoom={canvasZoom}
             onGeometryPreview={setGeometryPreview}
             composition={previewComposition}

@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.15 — seguimiento de implementación | Edición temporal multipista, intervalos globales, recortes y administración multimedia; issue #17 validada localmente | 16 de diciembre de 2026 |
+| 1.16 — seguimiento de implementación | Herramientas espaciales, zonas seguras y políticas compartidas; issue #18 validada localmente | 18 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. Su implementación funcional está validada localmente sobre el commit `f58bcb2`, pendiente de Pull Request e integración en main. La reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. La issue #17 está integrada mediante el PR #31. La issue #18 incorpora las herramientas de zonas seguras, alineación espacial y políticas compartidas de posicionamiento, validadas localmente sobre `4f98b06`. La reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -47,6 +47,8 @@ Edición 1.13 | 10/12/2026 | Seguimiento de la issue #15: editor visual comparti
 Edición 1.14 | 15/12/2026 | Seguimiento de la issue #16: operaciones sobre escenas y páginas, incorporación de elementos visuales, propiedades y estilos, manipulación directa, gestión avanzada de capas, persistencia, biblioteca contextual, selección multimedia independiente y catálogo tipográfico local. Se registra la validación integral de aplicación, el inventario acumulado de 2282 pruebas y las limitaciones pendientes. Se preservan los requisitos, identificadores y roadmap aprobados.
 
 Edición 1.15 | 16/12/2026 | Seguimiento de la issue #17: edición temporal multipista, normalización de borradores anteriores, intervalos globales, desplazamiento horizontal y vertical, recortes no destructivos, administración de pistas y volumen de audio. Se registra la validación integral local y se actualizan los diagramas afectados. Se conservan los requisitos, identificadores, decisiones generales y roadmap aprobados.
+
+Edición 1.16 | 18/12/2026 | Seguimiento de la issue #18: geometría de zonas seguras, reglas espaciales, alineación magnética, políticas generales e individuales, corrección proporcional, perfiles por formato y sombreado orientativo. Se registra la corrección del reordenamiento de capas globales y la validación integral local. Se conserva el roadmap, los identificadores de requisitos y la independencia de los motores multimedia.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -1005,13 +1007,49 @@ La compilación web finalizó correctamente. La advertencia de Vite relacionada 
 
 Las comprobaciones manuales confirmaron la inserción de elementos, los desplazamientos temporales, la reorganización de pistas y su diferenciación visual. La comprobación sonora de los niveles de audio y la visualización con subtítulos reales permanecen pendientes.
 
-El Pull Request, la integración continua y el merge de la issue #17 todavía no se han completado.
+La issue #17 fue integrada mediante el PR #31. La CI de la base `f57f3fd` se encuentra aprobada.
+
+#### Herramientas espaciales: implementación de la issue #18
+
+La configuración de zona segura se incorpora al menú contextual de visualización. Las excepciones individuales se integran en las propiedades contextuales de los elementos.
+
+Los contratos compartidos proporcionan el cálculo geométrico de límites, conversiones de unidades, resolución de políticas y corrección proporcional. Las operaciones utilizan las dimensiones reales del lienzo.
+
+La política efectiva se determina mediante excepción individual, regla general o comportamiento por tipo de elemento.
+
+Las transformaciones manuales implementadas aplican restricciones y diagnósticos según la política efectiva. Los textos disponen de ajustes de dimensiones medidos localmente. Los elementos sobredimensionados pueden requerir una corrección contextual.
+
+Los perfiles predefinidos y el sombreado permiten evaluar áreas de riesgo de manera orientativa.
+
+La corrección del reordenamiento global permite preservar los intervalos y propiedades de los elementos, separando pistas compartidas cuando resulte necesario.
+
+Las ayudas de visualización permanecen fuera del documento de composición.
+
+#### Validación integral de la issue #18
+
+Validación local completada el 18 de diciembre de 2026 sobre `4f98b06`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1016 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1296 |
+| Total de la aplicación | 2980 |
+
+El registro final confirma 1296 pruebas web aprobadas en 33 archivos, incluidas 462 pruebas de EditorWorkspace. Los recuentos restantes corresponden al inventario acumulado de las validaciones precedentes.
+
+Los procedimientos integrales de Contracts, API y Web finalizaron correctamente. Se comprobó la integridad de la POC sin repetir sus pruebas.
+
+Las comprobaciones manuales confirmaron los controles de márgenes, los perfiles, el sombreado y el reordenamiento de capas globales con la zona segura activa y desactivada.
+
+La reproducción sincronizada, la composición automática por lotes y la verificación de archivos exportados permanecen pendientes.
 
 #### Continuidad y unidades siguientes
 
 Las instrucciones generales se mantienen en `AGENTS.md`. El estado operativo, los commits relevantes, las limitaciones y el siguiente paso se registran en `docs/development-status.md`.
 
-Las issues #15 y #16 están integradas. La implementación funcional de la issue #17 está completada y validada localmente. Después de su cierre e integración, continuar con la issue #18, herramientas de zonas seguras, sin adelantar capacidades ajenas a esta entrega.
+Las issues #15, #16 y #17 están integradas. La implementación funcional de la issue #18 está completada y validada localmente. Después de su integración, continuar con la issue #19, previsualización y fidelidad.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
 
@@ -1192,33 +1230,37 @@ La escala de la vista previa se separa de las coordenadas, resolución y tiempos
 
 #### Zonas seguras y guías de composición
 
-El editor de producción incorporará una sección de zona segura dentro del panel derecho de configuración.
+El editor dispone de un menú contextual general de zona segura en la barra superior y controles individuales en las propiedades contextuales de cada elemento.
 
-Controles previstos:
+Controles implementados:
 
-- Activación de zona segura y visibilidad independiente de sus guías.
-- Selector de plataforma y perfil.
+- Activación de zona segura y visibilidad independiente de guías.
+- Selector de perfiles predefinidos compatibles con el formato.
 - Campos numéricos de los cuatro márgenes.
-- Selector de unidades: píxeles o porcentajes.
-- Reglas horizontales y verticales.
-- Guías arrastrables sobre la previsualización.
-- Alineación magnética configurable.
-- Simulación de controles de plataformas sociales.
-- Advertencias de elementos fuera de los límites.
-- Reajuste automático de composición.
-- Guardado y restablecimiento de perfiles.
+- Unidades de píxeles y porcentajes.
+- Reglas horizontales y verticales adaptativas.
+- Guías arrastrables y alternativas mediante teclado.
+- Alineación magnética con indicadores de separación.
+- Regla general y excepciones individuales.
+- Advertencias y diagnósticos geométricos.
+- Ajuste contextual de elementos fuera de los márgenes.
+- Sombreado orientativo de las zonas exteriores al área segura.
 
-Los márgenes se almacenarán proporcionalmente respecto a las dimensiones del lienzo. La interfaz permitirá trabajar con medidas exactas en píxeles. El origen de coordenadas será la esquina superior izquierda del lienzo: las guías izquierda y superior indican directamente el margen desde ese borde; las guías derecha e inferior se convierten restando su posición al ancho y alto respectivamente.
+Los márgenes se almacenan proporcionalmente respecto de las dimensiones reales del lienzo. Las interacciones son independientes del zoom.
 
-El perfil multiplataforma podrá calcularse mediante la intersección de las zonas seguras seleccionadas para un mismo formato. El cálculo de posición y tamaño utilizará las dimensiones reales del lienzo, independientemente del zoom de la previsualización.
+El sombreado representa áreas de riesgo según los márgenes elegidos. No reproduce exactamente los controles de las plataformas ni garantiza la visibilidad del contenido.
 
-La composición automática utilizará el área útil para títulos, subtítulos, cifras, CTA, logotipos y otros elementos importantes. Los fondos y elementos decorativos podrán extenderse hasta los bordes del lienzo. Las imágenes y personajes sujetos a límites se ajustarán según los capacidades admitidas por el elemento y la composición, preservando sus proporciones cuando corresponda.
+La administración completa de perfiles personalizados, su duplicación y reutilización persistente como entidades independientes se incorporarán conforme al roadmap.
 
-Las reglas, guías y controles simulados constituyen elementos exclusivos del editor y no forman parte de la composición renderizada.
+El perfil multiplataforma podrá calcularse mediante la intersección de zonas seguras cuando existan referencias compatibles y verificadas.
 
-El diseño respetará la identidad visual Graphite Blue y la estructura de paneles existente.
+La composición automática deberá aprovechar las restricciones, diagnósticos y correcciones compartidos. Los fondos y elementos decorativos podrán ocupar todo el lienzo mediante posicionamiento libre.
 
-La manipulación de guías y elementos se limitará a las capacidades implementadas del editor y de los adaptadores, no a una plantilla específica como restricción general. Conservar la trazabilidad de los requisitos de zonas seguras y evolucionar los controles sin alterar las versiones anteriores.
+Las producciones con conflictos bloqueantes que no puedan resolverse automáticamente deberán quedar pendientes de revisión, sin detener el procesamiento de otras producciones independientes del lote.
+
+Las guías, reglas y sombreado son ayudas exclusivas del editor y no integran el documento multimedia. La exclusión en un archivo renderizado real deberá verificarse durante la integración audiovisual.
+
+Se conserva la identidad visual Graphite Blue y el objetivo de controles sencillos con herramientas contextuales bajo demanda.
 
 <a id="sec-13"></a>
 
@@ -1400,7 +1442,8 @@ La preparación para cloud comienza desde v0.2 mediante contratos, adaptadores y
 | Editor visual e integración de borradores con el frontend | Integración inicial en main mediante PR #29. |
 | Edición de escenas, páginas, elementos visuales y capas | Implementada y validada localmente en la issue #16. |
 | Selección multimedia persistente y tipografías locales | Implementadas y validadas localmente en la issue #16. |
-| Controles temporales y pistas multimedia | Implementados y validados localmente en la issue #17. |
+| Controles temporales y pistas multimedia | Implementados e integrados mediante el PR #31. |
+| Zonas seguras y alineación espacial | Implementadas y validadas localmente en la issue #18. |
 | Fidelidad entre vista previa y render | Pendiente. |
 | Primer flujo multimedia completo | Pendiente. |
 | Dashboard operativo personalizable de Inicio | Previsto después de revisión y exportación, antes de la validación integral de v0.2.0. |
@@ -1524,7 +1567,7 @@ Estas mejoras no amplían retrospectivamente los criterios de cierre de la POC n
 | EP-28 | Productividad, analítica social y comercial | 0.4–0.6 interna; 0.7 externa según viabilidad | RF-41/50–53; RN-54–58; RNF-21; HU-44–46; CP-056–059 |
 | EP-29 | Asistencia estratégica y distribución automatizada | Posterior al MVP; opcional | RF-54/55; RN-58/59; HU-47; CP-059/060 |
 
-EP-19: cálculo y composición experimental validados en POC-013 y POC-016; incorporar campos numéricos, reglas, guías arrastrables, alineación magnética, advertencias y simulación de plataformas en v0.2; administración completa de perfiles reutilizables en v0.4; perfiles para historias en v0.5 y márgenes opcionales para carruseles según plataforma en v0.6.
+EP-19: cálculo y composición experimental validados en POC-013 y POC-016. La issue #18 incorpora campos numéricos, reglas, guías arrastrables, alineación magnética, advertencias, políticas compartidas, corrección proporcional, sombreado orientativo y perfiles iniciales para reels, historias y carruseles en v0.2. La administración completa de perfiles reutilizables permanece prevista para v0.4; la consolidación de las capacidades específicas de historias y carruseles continúa según el roadmap.
 
 #### Prioridades transversales
 
@@ -1598,6 +1641,24 @@ Los IDs ADR-01–25 son identificadores del registro consolidado de la especific
 
 #### Perfiles iniciales de zonas seguras
 
+Perfiles implementados en la issue #18:
+
+| Perfil | Lienzo de referencia | Superior | Inferior | Izquierdo | Derecho |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Reels orgánicos | 1080 × 1920 px | 80 px | 400 px | 60 px | 160 px |
+| Historias orgánicas | 1080 × 1920 px | 250 px | 340 px | 60 px | 60 px |
+| Carruseles orgánicos | 1080 × 1350 px | 80 px | 80 px | 80 px | 80 px |
+| Instagram Ads conservador | Vertical compatible | 14 % | 35 % | 6 % | 6 % |
+| Margen editorial | Formatos compatibles | 5 % | 5 % | 5 % | 5 % |
+
+Los márgenes se adaptan proporcionalmente. El perfil de carrusel contempla también el recorte central de una vista de cuadrícula de proporción 3:4; en un lienzo cuadrado de 1080 px, los márgenes horizontales resultan de 165 px y los verticales de 64 px.
+
+Los perfiles orgánicos son referencias de diseño adoptadas para la edición inicial. No constituyen requisitos oficiales de publicación ni garantías de visibilidad. Su validación en plataformas reales permanece pendiente.
+
+La referencia publicitaria conservadora se diferencia expresamente de las recomendaciones orgánicas.
+
+La tabla siguiente conserva las referencias históricas de la POC, no los perfiles actualmente ofrecidos por el editor.
+
 Medidas de referencia para un lienzo de 1080 × 1920 px. Todos los valores de la tabla corresponden a distancias desde los bordes del lienzo, no a posiciones absolutas de las guías.
 
 | Perfil | Superior (px) | Inferior (px) | Izquierdo (px) | Derecho (px) | Estado |
@@ -1633,4 +1694,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con Projects, Productions, Composition, persistencia de borradores, biblioteca multimedia, edición visual y edición temporal multipista implementados, completar el cierre documental y la integración de la issue #17. Su validación funcional e integral local está aprobada sobre el commit `f58bcb2`. Continuar v0.2.0 con la issue #18 para zonas seguras y las unidades posteriores de previsualización, narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con la edición visual, las pistas temporales y las herramientas espaciales implementadas, completar la integración de la issue #18, validada localmente sobre `4f98b06`. Continuar v0.2.0 con la issue #19 para previsualización y fidelidad, seguida de narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

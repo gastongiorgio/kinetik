@@ -321,6 +321,9 @@ describe('EditorWorkspace', () => {
   }
 
   beforeEach(() => {
+    localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+    localStorage.removeItem('kinetik.editor.rulersVisible.v1');
+    localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -367,6 +370,10 @@ describe('EditorWorkspace', () => {
 
   afterEach(() => {
     cleanup();
+
+    localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+    localStorage.removeItem('kinetik.editor.rulersVisible.v1');
+    localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
     restoreFontSet?.();
     restoreFontSet = undefined;
     queryClient.clear();
@@ -639,6 +646,1415 @@ describe('EditorWorkspace', () => {
           name: 'Seleccionar en lienzo: Texto 1'
         })
       ).toBeInTheDocument();
+    }
+  );
+
+  it('activates the safe area and marks the composition as modified', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    const toggle = panel.getByRole('checkbox', {
+      name: 'Activar zona segura'
+    });
+
+    expect(toggle).not.toBeChecked();
+
+    await user.click(toggle);
+
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('edits a safe area margin in pixels and converts its display to percentages', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    await user.click(
+      panel.getByRole('button', { name: 'Editar margen superior' })
+    );
+
+    const input = panel.getByRole('textbox', {
+      name: 'Margen superior'
+    });
+
+    await user.clear(input);
+    await user.type(input, '135{Enter}');
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '135 px'
+    );
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PERCENT'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent('10 %');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('edits a margin using a decimal comma', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PERCENT'
+    );
+
+    await user.click(
+      panel.getByRole('button', { name: 'Editar margen izquierdo' })
+    );
+
+    const input = panel.getByRole('textbox', {
+      name: 'Margen izquierdo'
+    });
+
+    await user.clear(input);
+    await user.type(input, '12,5');
+
+    await user.click(
+      panel.getByRole('button', { name: 'Confirmar margen izquierdo' })
+    );
+
+    expect(panel.getByTestId('safe-area-margin-left')).toHaveTextContent(
+      '12,5 %'
+    );
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PX'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-left')).toHaveTextContent(
+      '135 px'
+    );
+  });
+
+  it('rejects margins that eliminate the usable area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    await user.click(
+      panel.getByRole('button', { name: 'Editar margen superior' })
+    );
+
+    const input = panel.getByRole('textbox', {
+      name: 'Margen superior'
+    });
+
+    await user.clear(input);
+    await user.type(input, '1350{Enter}');
+
+    expect(panel.getByRole('alert')).toHaveTextContent(
+      'Los márgenes deben conservar un área útil positiva.'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent('0 px');
+  });
+
+  it('changes the displayed safe area unit without modifying the document', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    await user.selectOptions(
+      panel.getByRole('combobox', { name: 'Unidad' }),
+      'PERCENT'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent('0 %');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('preserves configured margins when disabling the safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    await user.click(
+      panel.getByRole('checkbox', { name: 'Activar zona segura' })
+    );
+
+    expect(panel.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '135 px'
+    );
+
+    expect(panel.getByTestId('safe-area-margin-bottom')).toHaveTextContent(
+      '270 px'
+    );
+  });
+
+  it('prevents safe area modifications in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const panel = await openGeneralSafeAreaMenu(user);
+
+    expect(
+      panel.getByRole('checkbox', { name: 'Activar zona segura' })
+    ).toBeDisabled();
+
+    expect(
+      panel.getByRole('button', { name: 'Editar margen superior' })
+    ).toBeDisabled();
+  });
+
+  it('renders safe area guides at their proportional canvas positions', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.15,
+          right: 0.25
+        }
+      }
+    });
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const guides = screen.getByTestId('safe-area-guides');
+
+    expect(guides).not.toHaveAttribute('aria-hidden', 'true');
+    expect(guides).toHaveClass('pointer-events-none');
+
+    expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+      top: '10%'
+    });
+
+    expect(screen.getByTestId('safe-area-guide-bottom')).toHaveStyle({
+      bottom: '20%'
+    });
+
+    expect(screen.getByTestId('safe-area-guide-left')).toHaveStyle({
+      left: '15%'
+    });
+
+    expect(screen.getByTestId('safe-area-guide-right')).toHaveStyle({
+      right: '25%'
+    });
+
+    expect(screen.getByTestId('composition-canvas')).toContainElement(guides);
+
+    expect(screen.getByTestId('composition-content-clip')).not.toContainElement(
+      guides
+    );
+  });
+
+  it('keeps safe area guide visibility independent of activation', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const visibility = screen.getByRole('button', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    expect(visibility).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(visibility);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    const toggle = menu.getByRole('checkbox', {
+      name: 'Activar zona segura'
+    });
+
+    expect(toggle).not.toBeChecked();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    await user.click(visibility);
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('changes safe area guide visibility without modifying the document', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    const visibility = screen.getByRole('button', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    expect(visibility).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(visibility);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+    expect(visibility).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(visibility);
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    expect(
+      menu.getByRole('checkbox', { name: 'Activar zona segura' })
+    ).toBeChecked();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('updates safe area guide positions after editing a margin', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    await user.click(
+      menu.getByRole('button', { name: 'Editar margen superior' })
+    );
+
+    const input = screen.getByRole('textbox', {
+      name: 'Margen superior'
+    });
+
+    await user.clear(input);
+    await user.type(input, '270{Enter}');
+
+    expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+      top: '20%'
+    });
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('allows inspecting safe area guides in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      {
+        ...createComposition(),
+        safeArea: {
+          enabled: true,
+          margins: {
+            top: 0.1,
+            bottom: 0.1,
+            left: 0.1,
+            right: 0.1
+          }
+        }
+      },
+      false
+    );
+
+    const visibility = screen.getByRole('button', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    expect(visibility).toBeEnabled();
+
+    await user.click(visibility);
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    await user.click(visibility);
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('renders safe area guides in temporal compositions', async () => {
+    const user = userEvent.setup();
+
+    const composition = createInitialComposition({
+      contentType: 'REEL',
+      mode: 'TEMPORAL'
+    });
+
+    renderWorkspace({
+      ...composition,
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+      top: '10%'
+    });
+  });
+
+  it('keeps canvas settings and layers in the same scrollable panel', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const content = screen.getByTestId('editor-properties-content');
+
+    expect(content).toHaveClass('desktop:block', 'desktop:overflow-y-auto');
+
+    expect(content).not.toHaveClass('desktop:flex');
+
+    expect(
+      within(content).queryByRole('region', { name: 'Zona segura' })
+    ).not.toBeInTheDocument();
+
+    expect(content).toContainElement(
+      screen.getByRole('region', { name: 'Capas' })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    expect(content).toHaveClass('desktop:flex', 'desktop:overflow-hidden');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(content).toHaveClass('desktop:block', 'desktop:overflow-y-auto');
+  });
+  it('shows and hides both spatial canvas rulers without modifying the document', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const toggle = screen.getByRole('button', {
+      name: 'Mostrar reglas del lienzo'
+    });
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    const horizontal = screen.getByTestId('canvas-ruler-horizontal');
+    const vertical = screen.getByTestId('canvas-ruler-vertical');
+
+    expect(horizontal).toBeInTheDocument();
+    expect(vertical).toBeInTheDocument();
+
+    expect(
+      horizontal.querySelector('[data-ruler-value="0"]')
+    ).toBeInTheDocument();
+    expect(
+      vertical.querySelector('[data-ruler-value="0"]')
+    ).toBeInTheDocument();
+
+    expect(
+      horizontal.querySelector('[data-major-tick="false"]')
+    ).toBeInTheDocument();
+
+    expect(screen.getByTestId('composition-content-clip')).not.toContainElement(
+      screen.getByTestId('canvas-rulers')
+    );
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(toggle);
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps ruler and safe area guide visibility independent', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const rulers = screen.getByRole('button', {
+      name: 'Mostrar reglas del lienzo'
+    });
+
+    const guides = screen.getByRole('button', {
+      name: 'Mostrar guías de zona segura'
+    });
+
+    await user.click(rulers);
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    await user.click(guides);
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    await user.click(rulers);
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps ruler and guide controls available while an element is selected', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('restores ruler and guide visibility preferences across editor sessions', async () => {
+    const user = userEvent.setup();
+
+    const first = renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(localStorage.getItem('kinetik.editor.rulersVisible.v1')).toBe(
+      'true'
+    );
+
+    expect(localStorage.getItem('kinetik.editor.guidesVisible.v1')).toBe(
+      'true'
+    );
+
+    first.unmount();
+
+    renderWorkspace();
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('allows inspecting spatial canvas rulers in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const toggle = screen.getByRole('button', {
+      name: 'Mostrar reglas del lienzo'
+    });
+
+    expect(toggle).toBeEnabled();
+
+    await user.click(toggle);
+
+    expect(screen.getByTestId('canvas-rulers')).toBeInTheDocument();
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it.each([
+    { side: 'top', label: 'superior', dx: 0, dy: 33.75 },
+    { side: 'bottom', label: 'inferior', dx: 0, dy: -33.75 },
+    { side: 'left', label: 'izquierdo', dx: 27, dy: 0 },
+    { side: 'right', label: 'derecho', dx: -27, dy: 0 }
+  ])(
+    'drags the $side safe area guide and commits its margin on release',
+    async ({ side, label, dx, dy }) => {
+      const user = userEvent.setup();
+
+      renderWorkspace({
+        ...createComposition(),
+        safeArea: {
+          enabled: false,
+          margins: {
+            top: 0.1,
+            bottom: 0.1,
+            left: 0.1,
+            right: 0.1
+          }
+        }
+      });
+
+      vi.spyOn(
+        screen.getByTestId('composition-canvas'),
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(100, 50, 270, 337.5));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      const handle = screen.getByRole('button', {
+        name: `Mover guía de margen ${label}`
+      });
+
+      const guide = screen.getByTestId(`safe-area-guide-${side}`);
+
+      elementPointer(handle, 'pointerdown', 180, 150);
+      elementPointer(handle, 'pointermove', 180 + dx, 150 + dy);
+
+      expect(parseFloat(guide.style.getPropertyValue(side))).toBeCloseTo(20);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(handle, 'pointerup', 180 + dx, 150 + dy);
+
+      expect(parseFloat(guide.style.getPropertyValue(side))).toBeCloseTo(20);
+
+      expectSafeAreaMargin(
+        `safe-area-margin-${side}`,
+        side === 'top' || side === 'bottom' ? '270 px' : '216 px'
+      );
+
+      const safeAreaTrigger = screen.getByRole('button', {
+        name: 'Configurar zona segura'
+      });
+
+      fireEvent.click(safeAreaTrigger);
+
+      const safeAreaMenu = within(
+        screen.getByRole('dialog', {
+          name: 'Configuración general de zona segura'
+        })
+      );
+
+      expect(
+        safeAreaMenu.getByRole('checkbox', {
+          name: 'Activar zona segura'
+        })
+      ).not.toBeChecked();
+
+      fireEvent.click(safeAreaTrigger);
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it.each([75, 300])(
+    'drags a safe area guide accurately at %i percent zoom',
+    async (zoom) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      fireEvent.change(
+        screen.getByRole('slider', { name: 'Zoom del lienzo' }),
+        { target: { value: String(zoom) } }
+      );
+
+      const scale = zoom / 100;
+
+      vi.spyOn(
+        screen.getByTestId('composition-canvas'),
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(100, 50, 270 * scale, 337.5 * scale));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      const handle = screen.getByRole('button', {
+        name: 'Mover guía de margen superior'
+      });
+
+      elementPointer(handle, 'pointerdown', 180, 50);
+      elementPointer(handle, 'pointerup', 180, 50 + 33.75 * scale);
+
+      expectSafeAreaMargin('safe-area-margin-top', '135 px');
+    }
+  );
+
+  it.each(['Escape', 'pointercancel'])(
+    'cancels a safe area guide drag using %s',
+    async (cancellation) => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      vi.spyOn(
+        screen.getByTestId('composition-canvas'),
+        'getBoundingClientRect'
+      ).mockReturnValue(new DOMRect(100, 50, 270, 337.5));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      const handle = screen.getByRole('button', {
+        name: 'Mover guía de margen superior'
+      });
+
+      elementPointer(handle, 'pointerdown', 180, 50);
+      elementPointer(handle, 'pointermove', 180, 100);
+
+      expect(
+        parseFloat(screen.getByTestId('safe-area-guide-top').style.top)
+      ).toBeGreaterThan(0);
+
+      if (cancellation === 'Escape') {
+        fireEvent.keyDown(handle, { key: 'Escape' });
+      } else {
+        elementPointer(handle, 'pointercancel', 180, 100);
+      }
+
+      elementPointer(handle, 'pointerup', 180, 100);
+
+      expect(screen.getByTestId('safe-area-guide-top')).toHaveStyle({
+        top: '0%'
+      });
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    }
+  );
+
+  it('limits a safe area guide before the opposite margin', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0,
+          right: 0
+        }
+      }
+    });
+
+    vi.spyOn(
+      screen.getByTestId('composition-canvas'),
+      'getBoundingClientRect'
+    ).mockReturnValue(new DOMRect(100, 50, 270, 337.5));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Mover guía de margen superior'
+    });
+
+    elementPointer(handle, 'pointerdown', 180, 80);
+    elementPointer(handle, 'pointerup', 180, 900);
+
+    expectSafeAreaMargin('safe-area-margin-top', '1079 px');
+
+    expectSafeAreaMargin('safe-area-margin-bottom', '270 px');
+  });
+
+  it('moves a safe area guide using keyboard increments', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Mover guía de margen superior'
+    });
+
+    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+
+    expectSafeAreaMargin('safe-area-margin-top', '1 px');
+
+    fireEvent.keyDown(handle, {
+      key: 'ArrowDown',
+      shiftKey: true
+    });
+
+    expectSafeAreaMargin('safe-area-margin-top', '11 px');
+  });
+
+  it('does not expose draggable safe area guides in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Mover guía de margen superior'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('places the spatial rulers outside the canvas and follows workspace scrolling', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const stage = screen.getByTestId('composition-stage');
+    const canvas = screen.getByTestId('composition-canvas');
+    const overlay = screen.getByTestId('canvas-workspace-overlay');
+
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 800, 600)
+    );
+
+    vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(76, 26, 824, 624)
+    );
+
+    const canvasBounds = vi
+      .spyOn(canvas, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(300, 100, 270, 337.5));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    fireEvent.scroll(stage);
+
+    const horizontal = screen.getByTestId('canvas-ruler-horizontal');
+    const vertical = screen.getByTestId('canvas-ruler-vertical');
+
+    expect(canvas).not.toContainElement(horizontal);
+    expect(canvas).not.toContainElement(vertical);
+
+    expect(horizontal).toHaveStyle({
+      left: '24px',
+      width: '800px'
+    });
+
+    expect(vertical).toHaveStyle({
+      top: '24px',
+      height: '600px'
+    });
+
+    expect(horizontal.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      left: '200px'
+    });
+
+    expect(vertical.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      top: '50px'
+    });
+
+    canvasBounds.mockReturnValue(new DOMRect(240, 80, 270, 337.5));
+
+    fireEvent.scroll(stage);
+
+    expect(horizontal.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      left: '140px'
+    });
+
+    expect(vertical.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      top: '30px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('extends a safe area guide only while it is hovered', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    const handle = screen.getByRole('button', {
+      name: 'Mover guía de margen superior'
+    });
+
+    expect(
+      screen.queryByTestId('active-safe-area-guide-extension')
+    ).not.toBeInTheDocument();
+
+    await user.hover(handle);
+
+    expect(
+      screen.getByTestId('active-safe-area-guide-extension')
+    ).toHaveAttribute('data-guide-side', 'top');
+
+    expect(screen.getByTestId('canvas-ruler-guide-marker')).toHaveTextContent(
+      '135'
+    );
+
+    expect(screen.getByTestId('canvas-ruler-vertical')).toContainElement(
+      screen.getByTestId('canvas-ruler-guide-marker')
+    );
+
+    await user.unhover(handle);
+
+    expect(
+      screen.queryByTestId('active-safe-area-guide-extension')
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('canvas-ruler-guide-marker')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByTestId('safe-area-guide-top')).toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('shows the absolute canvas coordinate of a right guide on the horizontal ruler', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace({
+      ...createComposition(),
+      safeArea: {
+        enabled: false,
+        margins: {
+          top: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+          right: 0.2
+        }
+      }
+    });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    await user.hover(
+      screen.getByRole('button', {
+        name: 'Mover guía de margen derecho'
+      })
+    );
+
+    expect(screen.getByTestId('canvas-ruler-guide-marker')).toHaveTextContent(
+      '864'
+    );
+
+    expect(screen.getByTestId('canvas-ruler-horizontal')).toContainElement(
+      screen.getByTestId('canvas-ruler-guide-marker')
+    );
+
+    expectSafeAreaMargin('safe-area-margin-right', '216 px');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('extends hovered guides independently of ruler visibility', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      })
+    );
+
+    await user.hover(
+      screen.getByRole('button', {
+        name: 'Mover guía de margen superior'
+      })
+    );
+
+    expect(
+      screen.getByTestId('active-safe-area-guide-extension')
+    ).toBeInTheDocument();
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('canvas-ruler-guide-marker')
+    ).not.toBeInTheDocument();
+  });
+
+  it('persists magnetic alignment independently of rulers and guides', async () => {
+    const user = userEvent.setup();
+
+    const first = renderWorkspace();
+
+    const toggle = screen.getByRole('button', {
+      name: 'Alineación magnética'
+    });
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    expect(localStorage.getItem('kinetik.editor.snappingEnabled.v1')).toBe(
+      'true'
+    );
+
+    expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+    expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    first.unmount();
+
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('snaps a dragged element and removes the indicator after release', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((140 / 1080) * 100);
+
+    expect(screen.getByTestId('element-snap-line-x')).toHaveStyle({
+      left: '50%'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(image, 'pointerup', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((140 / 1080) * 100);
+
+    expect(
+      screen.queryByTestId('element-snap-overlay')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('releases magnetic alignment when dragging away without releasing the pointer', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((140 / 1080) * 100);
+
+    const line = screen.getByTestId('element-snap-line-x');
+
+    expect(line).toHaveStyle({ left: '50%' });
+    expect(line).toHaveClass('border-emerald-500');
+
+    elementPointer(image, 'pointermove', 200, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((280 / 1080) * 100);
+
+    expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    elementPointer(image, 'pointerup', 200, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((280 / 1080) * 100);
+
+    expect(
+      screen.queryByTestId('element-snap-overlay')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('preserves free movement when magnetic alignment is disabled', () => {
+    renderWorkspace();
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 163.5, 180);
+    elementPointer(image, 'pointerup', 163.5, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((134 / 1080) * 100);
+
+    expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
+  });
+
+  it('temporarily bypasses magnetic alignment using Alt', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    );
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+
+    for (const type of ['pointermove', 'pointerup']) {
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: 163.5,
+        clientY: 180,
+        button: 0,
+        altKey: true
+      });
+
+      Object.defineProperties(event, {
+        pointerId: { value: 1 },
+        isPrimary: { value: true }
+      });
+
+      fireEvent(image, event);
+    }
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((134 / 1080) * 100);
+
+    expect(screen.queryByTestId('element-snap-line-x')).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Alineación magnética'
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it.each([true, false])(
+    'aligns a dragged element only with a visible reference: %s',
+    async (visible) => {
+      const user = userEvent.setup();
+
+      const composition = createComposition();
+
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page, index) =>
+          index === 0
+            ? {
+                ...page,
+                layers: page.layers
+                  .filter(
+                    (layer) =>
+                      layer.element.id === shapeId ||
+                      layer.element.id === imageElementId
+                  )
+                  .map((layer) =>
+                    layer.element.id === shapeId
+                      ? {
+                          ...layer,
+                          element: {
+                            ...layer.element,
+                            visible,
+                            locked: true,
+                            transform: {
+                              x: 250,
+                              y: 800,
+                              width: 150,
+                              height: 100,
+                              rotation: 0
+                            }
+                          }
+                        }
+                      : layer
+                  )
+              }
+            : page
+        )
+      });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Alineación magnética'
+        })
+      );
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const image = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      elementPointer(image, 'pointerdown', 130, 180);
+      elementPointer(image, 'pointermove', 191, 180);
+
+      const expectedX = visible ? 250 : 244;
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      if (visible) {
+        const line = screen.getByTestId('element-snap-line-x');
+
+        expect(parseFloat(line.style.left)).toBeCloseTo((250 / 1080) * 100);
+
+        expect(line).toHaveClass('border-emerald-500');
+
+        const spacing = screen.getByTestId('element-spacing-y');
+
+        expect(spacing).toHaveTextContent('100 px');
+        expect(spacing).toHaveClass('border-emerald-500');
+
+        expect(
+          screen.getByTestId('composition-content-clip')
+        ).not.toContainElement(spacing);
+      } else {
+        expect(
+          screen.queryByTestId('element-snap-line-x')
+        ).not.toBeInTheDocument();
+      }
+
+      if (!visible) {
+        expect(
+          screen.queryByTestId('element-spacing-overlay')
+        ).not.toBeInTheDocument();
+      }
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointercancel', 191, 180);
+
+      expect(
+        screen.queryByTestId('element-spacing-overlay')
+      ).not.toBeInTheDocument();
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(0);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointerdown', 130, 180);
+      elementPointer(image, 'pointermove', 191, 180);
+
+      elementPointer(image, 'pointerup', 191, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(
+        screen.queryByTestId('element-spacing-overlay')
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByTestId('element-snap-overlay')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
     }
   );
 
@@ -4975,6 +6391,1215 @@ describe('EditorWorkspace', () => {
     ).toHaveValue('100');
   });
 
+  function createSafeAreaTransformComposition(
+    defaultPolicy: 'ENFORCE' | 'WARN' | 'FREE' = 'ENFORCE',
+    explicitPolicy?: 'ENFORCE' | 'WARN' | 'FREE'
+  ): StaticCompositionDocument {
+    const composition = createComposition();
+
+    return {
+      ...composition,
+      safeArea: {
+        enabled: true,
+        defaultPolicy,
+        margins: {
+          top: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+          right: 0.1
+        }
+      },
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  ...(explicitPolicy === undefined
+                    ? {}
+                    : { safeAreaPolicy: explicitPolicy }),
+                  transform: {
+                    ...layer.element.transform,
+                    rotation: 0
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    };
+  }
+
+  it.each([
+    ['ENFORCE', undefined, 108, 135],
+    ['WARN', undefined, 107, 134],
+    ['FREE', undefined, 107, 134],
+    ['ENFORCE', 'WARN', 107, 134],
+    ['ENFORCE', 'FREE', 107, 134],
+    ['FREE', 'ENFORCE', 108, 135]
+  ] as const)(
+    'applies the safe area keyboard policy %s with override %s',
+    async (policy, override, expectedX, expectedY) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaTransformComposition(policy, override));
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      await user.keyboard('{ArrowLeft}{ArrowUp}');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(parseFloat(element.style.top)).toBeCloseTo(
+        (expectedY / 1350) * 100
+      );
+
+      if (expectedX === 108 && expectedY === 135) {
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } else {
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+      }
+    }
+  );
+
+  it('limits accelerated keyboard movement to safe area boundaries', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.keyboard('{ArrowRight}{Shift>}{ArrowLeft}{ArrowUp}{/Shift}');
+
+    expect(parseFloat(element.style.left)).toBeCloseTo(10);
+    expect(parseFloat(element.style.top)).toBeCloseTo(10);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('constrains numeric coordinates to the inherited safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Horizontal (px)', '-9999');
+
+    await enterPositionValue(user, 'Vertical (px)', '-9999');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('108');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Vertical (px)'
+      })
+    ).toHaveValue('135');
+
+    await enterPositionValue(user, 'Horizontal (px)', '9999');
+
+    await enterPositionValue(user, 'Vertical (px)', '9999');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('756');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Vertical (px)'
+      })
+    ).toHaveValue('945');
+  });
+
+  it('rejects numeric dimensions that introduce a safe area conflict', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Ancho (px)', '1000');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('216');
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await enterPositionValue(user, 'Ancho (px)', '500');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('500');
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('adjusts numeric rotation to preserve the safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition());
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Rotación (°)', '90');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Rotación (°)'
+      })
+    ).toHaveValue('90');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Horizontal (px)'
+      })
+    ).toHaveValue('135');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('216');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Alto (px)'
+      })
+    ).toHaveValue('270');
+  });
+
+  it('allows reducing an existing safe area size conflict', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTransformComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  transform: {
+                    ...layer.element.transform,
+                    width: 1000
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    await openPosition(user);
+
+    await enterPositionValue(user, 'Ancho (px)', '900');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('900');
+
+    expect(
+      screen.getByRole('img', {
+        name: 'No cabe en la zona segura: Rectángulo'
+      })
+    ).toBeVisible();
+
+    await enterPositionValue(user, 'Ancho (px)', '800');
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Ancho (px)'
+      })
+    ).toHaveValue('800');
+
+    expect(
+      screen.queryByRole('img', {
+        name: 'No cabe en la zona segura: Rectángulo'
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['ENFORCE', undefined, 864],
+    ['WARN', undefined, 1000],
+    ['FREE', undefined, 1000],
+    ['ENFORCE', 'WARN', 1000],
+    ['ENFORCE', 'FREE', 1000],
+    ['FREE', 'ENFORCE', 864]
+  ] as const)(
+    'applies the safe area direct resize policy %s with override %s',
+    async (policy, override, expectedWidth) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaTransformComposition(policy, override));
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1080, 1350)
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      const handle = screen.getByRole('button', {
+        name: /borde derecho/i
+      });
+
+      fireEvent.pointerDown(handle, {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        clientX: 324,
+        clientY: 270
+      });
+
+      fireEvent.pointerMove(handle, {
+        pointerId: 1,
+        clientX: 1108,
+        clientY: 270
+      });
+
+      expect(parseFloat(element.style.width)).toBeCloseTo(
+        (expectedWidth / 1080) * 100,
+        3
+      );
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.pointerUp(handle, {
+        pointerId: 1,
+        clientX: 1108,
+        clientY: 270
+      });
+
+      expect(parseFloat(element.style.width)).toBeCloseTo(
+        (expectedWidth / 1080) * 100,
+        3
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('preserves the opposite edge when directly resizing into a safe area margin', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTransformComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  transform: {
+                    ...layer.element.transform,
+                    x: 400
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 1080, 1350)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const handle = screen.getByRole('button', {
+      name: /borde derecho/i
+    });
+
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      isPrimary: true,
+      clientX: 616,
+      clientY: 270
+    });
+
+    fireEvent.pointerMove(handle, {
+      pointerId: 1,
+      clientX: 1116,
+      clientY: 270
+    });
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((400 / 1080) * 100);
+
+    expect(parseFloat(element.style.width)).toBeCloseTo((572 / 1080) * 100, 3);
+
+    fireEvent.pointerUp(handle, {
+      pointerId: 1,
+      clientX: 1116,
+      clientY: 270
+    });
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((400 / 1080) * 100);
+
+    expect(parseFloat(element.style.width)).toBeCloseTo((572 / 1080) * 100, 3);
+  });
+
+  it.each([
+    ['ENFORCE', 135],
+    ['WARN', 108],
+    ['FREE', 108]
+  ] as const)(
+    'applies the safe area direct rotation policy %s',
+    async (policy, expectedX) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaTransformComposition(policy));
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1080, 1350)
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      const handle = screen.getByRole('button', {
+        name: /rotar|girar|rotación/i
+      });
+
+      fireEvent.pointerDown(handle, {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        clientX: 316,
+        clientY: 270
+      });
+
+      fireEvent.pointerMove(handle, {
+        pointerId: 1,
+        clientX: 216,
+        clientY: 370
+      });
+
+      expect(element.style.transform).toBe('rotate(90deg)');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.pointerUp(handle, {
+        pointerId: 1,
+        clientX: 216,
+        clientY: 370
+      });
+
+      expect(element.style.transform).toBe('rotate(90deg)');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  function createSafeAreaTextComposition(
+    policy: 'ENFORCE' | 'WARN' | 'FREE' = 'ENFORCE',
+    override?: 'ENFORCE' | 'WARN' | 'FREE',
+    enabled = true,
+    widthMode: 'AUTO' | 'FIXED' = 'AUTO'
+  ): StaticCompositionDocument {
+    const composition = createSafeAreaTransformComposition(policy);
+
+    const source = composition.pages[0]?.layers.find(
+      (layer) => layer.element.type === 'TEXT'
+    );
+
+    if (!source) {
+      throw new Error('Expected a text element in the fixture.');
+    }
+
+    return {
+      ...composition,
+      safeArea: {
+        ...composition.safeArea,
+        enabled
+      },
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.type === 'TEXT' &&
+          layer.element.id === source.element.id
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  name: 'Texto de prueba',
+                  safeAreaPolicy: override,
+                  transform: {
+                    ...layer.element.transform,
+                    x: widthMode === 'AUTO' ? 800 : 650,
+                    y: 1100,
+                    width: widthMode === 'AUTO' ? 100 : 300,
+                    height: 80,
+                    rotation: 0
+                  },
+                  properties: {
+                    ...layer.element.properties,
+                    text: 'Texto inicial',
+                    fontSize: 40,
+                    widthMode
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    };
+  }
+
+  function mockSafeAreaTextMeasurement(height = 200) {
+    return vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.editorTextNaturalWidth !== undefined) {
+          return new DOMRect(0, 0, 1200, 80);
+        }
+
+        if (this.dataset.editorTextMeasure !== undefined) {
+          return new DOMRect(0, 0, parseFloat(this.style.width), height);
+        }
+
+        return new DOMRect(0, 0, 0, 0);
+      });
+  }
+
+  it.each([
+    ['ENFORCE', undefined, true, 864, 108, 1015],
+    ['WARN', undefined, true, 1080, 800, 1100],
+    ['FREE', undefined, true, 1080, 800, 1100],
+    ['ENFORCE', 'WARN', true, 1080, 800, 1100],
+    ['ENFORCE', 'FREE', true, 1080, 800, 1100],
+    ['FREE', 'ENFORCE', true, 864, 108, 1015],
+    ['ENFORCE', undefined, false, 1080, 800, 1100]
+  ] as const)(
+    'applies the safe area automatic text layout policy %s with override %s and activation %s',
+    async (policy, override, enabled, width, x, y) => {
+      const user = userEvent.setup();
+
+      const measurement = mockSafeAreaTextMeasurement();
+
+      try {
+        renderWorkspace(
+          createSafeAreaTextComposition(policy, override, enabled)
+        );
+
+        await user.dblClick(
+          screen.getByRole('button', {
+            name: 'Seleccionar en lienzo: Texto de prueba'
+          })
+        );
+
+        const input = screen.getByRole('textbox', {
+          name: 'Editar contenido del texto'
+        });
+
+        const content =
+          'Un título más largo que necesita distribuirse en varias líneas';
+
+        fireEvent.change(input, {
+          target: {
+            value: content
+          }
+        });
+
+        expect(input).toHaveValue(content);
+
+        fireEvent.blur(input);
+
+        const element = screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto de prueba'
+        });
+
+        expect(parseFloat(element.style.width)).toBeCloseTo(
+          (width / 1080) * 100
+        );
+
+        expect(parseFloat(element.style.height)).toBeCloseTo(
+          (200 / 1350) * 100
+        );
+
+        expect(parseFloat(element.style.left)).toBeCloseTo((x / 1080) * 100);
+
+        expect(parseFloat(element.style.top)).toBeCloseTo((y / 1350) * 100);
+
+        expect(
+          screen.getByRole('textbox', {
+            name: 'Tamaño de letra (px)'
+          })
+        ).toHaveValue('40');
+      } finally {
+        measurement.mockRestore();
+      }
+    }
+  );
+
+  it('preserves fixed text width while adjusting its safe area position', async () => {
+    const user = userEvent.setup();
+
+    const measurement = mockSafeAreaTextMeasurement();
+
+    try {
+      renderWorkspace(
+        createSafeAreaTextComposition('ENFORCE', undefined, true, 'FIXED')
+      );
+
+      await user.dblClick(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto de prueba'
+        })
+      );
+
+      const input = screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      });
+
+      fireEvent.change(input, {
+        target: {
+          value: 'Texto de ancho fijo con varias líneas'
+        }
+      });
+
+      fireEvent.blur(input);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      expect(parseFloat(element.style.width)).toBeCloseTo((300 / 1080) * 100);
+
+      expect(parseFloat(element.style.left)).toBeCloseTo((650 / 1080) * 100);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo((1015 / 1350) * 100);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('40');
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('preserves text content and reports an unresolved safe area conflict', async () => {
+    const user = userEvent.setup();
+
+    const measurement = mockSafeAreaTextMeasurement(1500);
+
+    try {
+      renderWorkspace(createSafeAreaTextComposition());
+
+      await user.dblClick(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto de prueba'
+        })
+      );
+
+      const input = screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      });
+
+      const content = 'Contenido que no cabe en la zona segura';
+
+      fireEvent.change(input, {
+        target: {
+          value: content
+        }
+      });
+
+      expect(input).toHaveValue(content);
+
+      fireEvent.blur(input);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      expect(element).toHaveTextContent(content);
+
+      expect(parseFloat(element.style.height)).toBeCloseTo((1500 / 1350) * 100);
+
+      expect(
+        screen.getByRole('img', {
+          name: 'No cabe en la zona segura: Texto de prueba'
+        })
+      ).toBeVisible();
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('40');
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('adapts text to safe area margins after changing its font size', async () => {
+    const user = userEvent.setup();
+
+    const measurement = mockSafeAreaTextMeasurement();
+
+    try {
+      renderWorkspace(createSafeAreaTextComposition());
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      await user.click(element);
+
+      const fontSize = screen.getByRole('textbox', {
+        name: 'Tamaño de letra (px)'
+      });
+
+      await user.clear(fontSize);
+      await user.type(fontSize, '80{Enter}');
+
+      expect(fontSize).toHaveValue('80');
+
+      expect(parseFloat(element.style.width)).toBeCloseTo(80);
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo((1015 / 1350) * 100);
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  function createSafeAreaCorrectionComposition(
+    policy: 'ENFORCE' | 'WARN' | 'FREE' = 'ENFORCE',
+    width = 216,
+    x = 40,
+    y = 60,
+    locked = false
+  ): StaticCompositionDocument {
+    const composition = createSafeAreaTransformComposition(policy);
+
+    return {
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  locked,
+                  transform: {
+                    ...layer.element.transform,
+                    width,
+                    x,
+                    y
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    };
+  }
+
+  it.each(['ENFORCE', 'WARN'] as const)(
+    'offers safe area correction without changing the inherited %s policy',
+    async (policy) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaCorrectionComposition(policy));
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      expect(
+        screen.getByRole('radio', {
+          name: 'Usar regla general'
+        })
+      ).toBeChecked();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      );
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+      expect(parseFloat(element.style.top)).toBeCloseTo(10);
+      expect(parseFloat(element.style.width)).toBeCloseTo(20);
+
+      expect(
+        screen.getByRole('radio', {
+          name: 'Usar regla general'
+        })
+      ).toBeChecked();
+
+      expect(
+        screen.queryByTestId('element-safe-area-diagnostic')
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('proportionally corrects an oversized shape inside the safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createSafeAreaCorrectionComposition('ENFORCE', 1000, 108, 135)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajustar a los márgenes'
+      })
+    );
+
+    expect(parseFloat(element.style.width)).toBeCloseTo(80);
+
+    expect(parseFloat(element.style.height)).toBeCloseTo(
+      ((270 * 0.864) / 1350) * 100
+    );
+
+    expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+    expect(
+      screen.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['FREE', 40, 60, false],
+    ['ENFORCE', 108, 135, false],
+    ['ENFORCE', 40, 60, true]
+  ] as const)(
+    'does not expose unnecessary or unavailable safe area correction for %s at %i,%i with lock %s',
+    async (policy, x, y, locked) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(
+        createSafeAreaCorrectionComposition(policy, 216, x, y, locked)
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Rectángulo'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it('corrects oversized text without losing its content', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTextComposition();
+
+    const measurement = mockSafeAreaTextMeasurement();
+
+    measurement.mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.editorTextNaturalWidth !== undefined) {
+        return new DOMRect(0, 0, 1200, 80);
+      }
+
+      if (this.dataset.editorTextMeasure !== undefined) {
+        return new DOMRect(
+          0,
+          0,
+          parseFloat(this.style.width),
+          Math.round(parseFloat(this.style.fontSize) * 37.5)
+        );
+      }
+
+      return new DOMRect(0, 0, 0, 0);
+    });
+
+    try {
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.element.type === 'TEXT' &&
+            layer.element.name === 'Texto de prueba'
+              ? {
+                  ...layer,
+                  element: {
+                    ...layer.element,
+                    transform: {
+                      ...layer.element.transform,
+                      height: 1500
+                    }
+                  }
+                }
+              : layer
+          )
+        }))
+      });
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      await user.click(element);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      );
+
+      expect(element).toHaveTextContent('Texto inicial');
+
+      expect(parseFloat(element.style.height)).toBeCloseTo(80);
+      expect(parseFloat(element.style.top)).toBeCloseTo(10);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('28,8');
+
+      expect(
+        screen.queryByTestId('element-safe-area-diagnostic')
+      ).not.toBeInTheDocument();
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('preserves the original text if safe area correction fails', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTextComposition();
+
+    const measurement = mockSafeAreaTextMeasurement(1500);
+
+    try {
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.element.type === 'TEXT' &&
+            layer.element.name === 'Texto de prueba'
+              ? {
+                  ...layer,
+                  element: {
+                    ...layer.element,
+                    transform: {
+                      ...layer.element.transform,
+                      height: 1500
+                    }
+                  }
+                }
+              : layer
+          )
+        }))
+      });
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      await user.click(element);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      );
+
+      expect(
+        screen.getByText(
+          /No se pudo ajustar el elemento sin conservar un conflicto/
+        )
+      ).toBeVisible();
+
+      expect(element).toHaveTextContent('Texto inicial');
+
+      expect(parseFloat(element.style.height)).toBeCloseTo((1500 / 1350) * 100);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('40');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('applies a safe area profile from the general contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaTransformComposition('ENFORCE'));
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    const originalPosition = {
+      x: element.style.left,
+      y: element.style.top
+    };
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Configurar zona segura'
+      })
+    );
+
+    const profile = screen.getByRole('combobox', {
+      name: 'Perfil de márgenes'
+    });
+
+    expect(profile).toHaveValue('CUSTOM');
+
+    expect(
+      screen.queryByRole('option', {
+        name: 'Reels orgánicos'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(profile, 'DESIGN_5_PERCENT');
+
+    expect(profile).toHaveValue('DESIGN_5_PERCENT');
+
+    expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(
+      '67,5 px'
+    );
+
+    expect(screen.getByTestId('safe-area-margin-left')).toHaveTextContent(
+      '54 px'
+    );
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      })
+    ).toHaveValue('ENFORCE');
+
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Activar zona segura'
+      })
+    ).toBeChecked();
+
+    expect(element.style.left).toBe(originalPosition.x);
+    expect(element.style.top).toBe(originalPosition.y);
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it.each([
+    [true, true],
+    [false, true],
+    [false, false]
+  ])(
+    'shows safe area shading with activation=%s and editing=%s',
+    async (enabled, canEdit) => {
+      const user = userEvent.setup();
+
+      localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+      localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
+
+      const composition = createComposition();
+
+      composition.safeArea = {
+        ...composition.safeArea,
+        enabled,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.05,
+          right: 0.15
+        }
+      };
+
+      renderWorkspace(composition, canEdit);
+
+      expect(screen.queryByTestId('safe-area-shading')).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Configurar zona segura'
+        })
+      );
+
+      const checkbox = screen.getByRole('checkbox', {
+        name: 'Sombrear márgenes'
+      });
+
+      expect(checkbox).toBeEnabled();
+
+      await user.click(checkbox);
+
+      expect(checkbox).toBeChecked();
+
+      expect(screen.getByTestId('safe-area-shading')).toHaveClass(
+        'pointer-events-none'
+      );
+
+      expect(screen.getByTestId('safe-area-shade-top')).toHaveStyle({
+        height: '10%'
+      });
+
+      expect(screen.getByTestId('safe-area-shade-bottom')).toHaveStyle({
+        height: '20%'
+      });
+
+      expect(screen.getByTestId('safe-area-shade-left')).toHaveStyle({
+        width: '5%',
+        top: '10%',
+        bottom: '20%'
+      });
+
+      expect(screen.getByTestId('safe-area-shade-right')).toHaveStyle({
+        width: '15%',
+        top: '10%',
+        bottom: '20%'
+      });
+
+      expect(localStorage.getItem('kinetik.editor.safeAreaShading.v1')).toBe(
+        'true'
+      );
+
+      await user.keyboard('{Escape}');
+
+      const guidesButton = screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      });
+
+      expect(guidesButton).toHaveAttribute('aria-pressed', 'true');
+
+      await user.click(guidesButton);
+
+      expect(screen.queryByTestId('safe-area-shading')).not.toBeInTheDocument();
+
+      await user.click(guidesButton);
+
+      expect(screen.getByTestId('safe-area-shading')).toBeInTheDocument();
+
+      expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument();
+
+      localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+      localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
+    }
+  );
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
@@ -6049,6 +8674,117 @@ describe('EditorWorkspace', () => {
     expect(
       within(canvas).getByText('Recurso no disponible')
     ).toBeInTheDocument();
+  });
+
+  it('reserves contextual toolbar space outside the scrollable canvas', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const slot = screen.getByTestId('editor-context-toolbar-slot');
+
+    const stage = screen.getByTestId('composition-stage');
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    expect(slot).toHaveClass('min-h-14', 'shrink-0');
+    expect(slot).not.toHaveClass('absolute');
+
+    expect(stage.previousElementSibling).toBe(slot);
+
+    expect(
+      within(slot).queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const toolbar = within(slot).getByRole('group', {
+      name: 'Herramientas del elemento seleccionado'
+    });
+
+    expect(slot).toContainElement(toolbar);
+    expect(stage).not.toContainElement(toolbar);
+    expect(canvas).not.toContainElement(toolbar);
+
+    expect(stage.previousElementSibling).toBe(slot);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    expect(slot).toHaveClass('mt-6', 'ml-6');
+
+    expect(stage).toHaveClass('ml-6');
+    expect(stage).not.toHaveClass('mt-6');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Quitar selección desde el lienzo'
+      })
+    );
+
+    expect(
+      within(slot).queryByRole('group', {
+        name: 'Herramientas del elemento seleccionado'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(slot).toHaveClass('min-h-14', 'shrink-0');
+
+    expect(stage.previousElementSibling).toBe(slot);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('keeps vertical ruler coordinates aligned below the reserved toolbar space', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const stage = screen.getByTestId('composition-stage');
+    const canvas = screen.getByTestId('composition-canvas');
+    const overlay = screen.getByTestId('canvas-workspace-overlay');
+
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 106, 800, 544)
+    );
+
+    vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(76, 26, 824, 624)
+    );
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(300, 156, 270, 337.5)
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mostrar reglas del lienzo'
+      })
+    );
+
+    fireEvent.scroll(stage);
+
+    const vertical = screen.getByTestId('canvas-ruler-vertical');
+
+    expect(vertical).toHaveStyle({
+      top: '24px',
+      height: '600px'
+    });
+
+    expect(vertical.querySelector('[data-ruler-value="0"]')).toHaveStyle({
+      top: '106px'
+    });
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
   it('shows contextual tools only while an element is selected', async () => {
@@ -9597,6 +12333,742 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
+  function createSafeAreaPolicyComposition() {
+    const composition = createComposition();
+
+    return {
+      ...composition,
+      safeArea: {
+        enabled: true,
+        margins: {
+          top: 0.1,
+          bottom: 0.1,
+          left: 0.1,
+          right: 0.1
+        }
+      }
+    };
+  }
+
+  async function openTextSafeAreaMenu(
+    user: ReturnType<typeof userEvent.setup>
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Título'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    return within(await screen.findByTestId('contextual-safe-area-controls'));
+  }
+
+  it('shows safe area policy warnings only for restricted elements', () => {
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Fuera de la zona segura: Título'
+      })
+    ).toBeVisible();
+
+    expect(screen.getAllByTestId('layer-safe-area-warning')).toHaveLength(1);
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('exposes safe area policy choices directly in the contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Usar regla general'
+      })
+    ).toBeChecked();
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Respetar los márgenes'
+      })
+    ).toBeVisible();
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByTestId('contextual-safe-area-warning')).toBeVisible();
+
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toHaveTextContent(
+      'El elemento está fuera de los márgenes.'
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('changes the safe area policy without moving the element or closing the menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Título'
+    });
+
+    const before = element.getAttribute('style');
+
+    await user.click(
+      menu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    );
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    ).toBeChecked();
+
+    expect(element.getAttribute('style')).toBe(before);
+
+    expect(
+      screen.queryByTestId('layer-safe-area-warning')
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('contextual-safe-area-warning')
+    ).not.toBeInTheDocument();
+
+    expect(
+      menu.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.click(
+      menu.getByRole('radio', {
+        name: 'Respetar los márgenes'
+      })
+    );
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Respetar los márgenes'
+      })
+    ).toBeChecked();
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Debe respetar la zona segura: Título'
+      })
+    ).toBeVisible();
+
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByTestId('contextual-safe-area-warning')).toHaveClass(
+      'text-destructive'
+    );
+  });
+
+  it('activates the safe area from the contextual menu', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      safeArea: {
+        ...composition.safeArea,
+        enabled: false
+      }
+    });
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    expect(
+      screen.queryByTestId('layer-safe-area-warning')
+    ).not.toBeInTheDocument();
+
+    expect(menu.queryByRole('radio')).not.toBeInTheDocument();
+
+    expect(menu.getByText('La zona segura está desactivada.')).toBeVisible();
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Activar para toda la producción'
+      })
+    );
+
+    expect(
+      menu.getByRole('radio', {
+        name: 'Usar regla general'
+      })
+    ).toBeChecked();
+
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByTestId('layer-safe-area-warning')).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('explains missing safe area margins after contextual activation', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace();
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Activar para toda la producción'
+      })
+    );
+
+    expect(
+      menu.getByText(
+        'Los márgenes están en 0. Ajustalos desde Configurar zona segura, en la barra superior.'
+      )
+    ).toBeVisible();
+  });
+
+  it('allows safe area policy inspection in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition(), false);
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    for (const option of menu.getAllByRole('radio')) {
+      expect(option).toBeDisabled();
+    }
+
+    expect(menu.getByTestId('element-safe-area-diagnostic')).toBeVisible();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('prevents contextual safe area activation in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createComposition(), false);
+
+    const menu = await openTextSafeAreaMenu(user);
+
+    expect(
+      menu.getByRole('button', {
+        name: 'Activar para toda la producción'
+      })
+    ).toBeDisabled();
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
+  it('ignores hidden elements in safe area policy warnings', () => {
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === textElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  visible: false
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    expect(
+      screen.queryByTestId('layer-safe-area-warning')
+    ).not.toBeInTheDocument();
+  });
+
+  it('reports safe area policy conflicts for oversized elements', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === imageElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'ENFORCE',
+                  transform: {
+                    ...layer.element.transform,
+                    width: 1080
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    expect(
+      screen.getByRole('img', {
+        name: 'No cabe en la zona segura: Imagen de producto'
+      })
+    ).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    expect(
+      screen.getByTestId('element-safe-area-diagnostic')
+    ).toHaveTextContent('El elemento es demasiado grande para entrar');
+  });
+
+  it.each([
+    ['ENFORCE', 108, 572],
+    ['WARN', 0, 800],
+    ['FREE', 0, 800]
+  ] as const)(
+    'applies the safe area drag policy %s',
+    (policy, expectedLeft, expectedRight) => {
+      const composition = createSafeAreaPolicyComposition();
+
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.element.id === imageElementId
+              ? {
+                  ...layer,
+                  element: {
+                    ...layer.element,
+                    safeAreaPolicy: policy,
+                    transform: {
+                      ...layer.element.transform,
+                      x: 200
+                    }
+                  }
+                }
+              : layer
+          )
+        }))
+      });
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 337.5)
+      );
+
+      const image = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Imagen de producto'
+      });
+
+      elementPointer(image, 'pointerdown', 170, 180);
+
+      elementPointer(image, 'pointermove', 120, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedLeft / 1080) * 100
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      elementPointer(image, 'pointermove', 320, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedRight / 1080) * 100
+      );
+
+      elementPointer(image, 'pointerup', 320, 180);
+
+      expect(parseFloat(image.style.left)).toBeCloseTo(
+        (expectedRight / 1080) * 100
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('allows moving an oversized restricted element to resolve its conflict', () => {
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === imageElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'ENFORCE',
+                  transform: {
+                    ...layer.element.transform,
+                    width: 1080
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 155, 180);
+    elementPointer(image, 'pointerup', 155, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo((100 / 1080) * 100);
+
+    expect(
+      screen.getByRole('img', {
+        name: 'No cabe en la zona segura: Imagen de producto'
+      })
+    ).toBeVisible();
+  });
+
+  function expectSafeAreaMargin(testId: string, expected: string) {
+    const trigger = screen.getByRole('button', {
+      name: 'Configurar zona segura'
+    });
+
+    const dialogName = 'Configuración general de zona segura';
+
+    const wasOpen =
+      screen.queryByRole('dialog', {
+        name: dialogName
+      }) !== null;
+
+    if (!wasOpen) {
+      fireEvent.click(trigger);
+    }
+
+    try {
+      const menu = within(
+        screen.getByRole('dialog', {
+          name: dialogName
+        })
+      );
+
+      expect(menu.getByTestId(testId)).toHaveTextContent(expected);
+    } finally {
+      if (!wasOpen) {
+        fireEvent.click(trigger);
+      }
+    }
+  }
+
+  async function openGeneralSafeAreaMenu(
+    user: ReturnType<typeof userEvent.setup>
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Configurar zona segura'
+      })
+    );
+
+    return within(
+      await screen.findByRole('dialog', {
+        name: 'Configuración general de zona segura'
+      })
+    );
+  }
+
+  it('applies the general safe area rule to inherited elements', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    const rule = menu.getByRole('combobox', {
+      name: 'Regla general de zona segura'
+    });
+
+    expect(rule).toHaveValue('BY_TYPE');
+
+    await user.selectOptions(rule, 'ENFORCE');
+
+    expect(rule).toHaveValue('ENFORCE');
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Debe respetar la zona segura: Imagen de producto'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 50, 270, 337.5)
+    );
+
+    const image = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Imagen de producto'
+    });
+
+    elementPointer(image, 'pointerdown', 130, 180);
+    elementPointer(image, 'pointermove', 140, 180);
+    elementPointer(image, 'pointerup', 140, 180);
+
+    expect(parseFloat(image.style.left)).toBeCloseTo(10);
+  });
+
+  it('preserves individual safe area exceptions when the general rule changes', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === textElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'FREE'
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    await user.selectOptions(
+      menu.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      }),
+      'ENFORCE'
+    );
+
+    await user.keyboard('{Escape}');
+
+    const contextualMenu = await openTextSafeAreaMenu(user);
+
+    expect(
+      contextualMenu.getByRole('radio', {
+        name: 'Posicionamiento libre'
+      })
+    ).toBeChecked();
+
+    expect(
+      contextualMenu.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      contextualMenu.getByRole('radio', {
+        name: 'Usar regla general'
+      })
+    );
+
+    expect(
+      contextualMenu.getByRole('radio', {
+        name: 'Usar regla general'
+      })
+    ).toBeChecked();
+
+    expect(
+      contextualMenu.getByTestId('effective-safe-area-policy')
+    ).toHaveTextContent('Respetar los márgenes');
+
+    expect(
+      contextualMenu.getByTestId('element-safe-area-diagnostic')
+    ).toBeVisible();
+  });
+
+  it('requires confirmation before clearing all editable safe area exceptions', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaPolicyComposition();
+
+    renderWorkspace({
+      ...composition,
+      safeArea: {
+        ...composition.safeArea,
+        defaultPolicy: 'ENFORCE'
+      },
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === textElementId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  safeAreaPolicy: 'FREE'
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Aplicar regla general a todos'
+      })
+    );
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Cancelar'
+      })
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Aplicar regla general a todos'
+      })
+    );
+
+    await user.click(
+      menu.getByRole('button', {
+        name: 'Confirmar'
+      })
+    );
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Debe respetar la zona segura: Título'
+      })
+    ).toBeVisible();
+
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
+  it('prevents general safe area changes in read-only mode', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition(), false);
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    expect(
+      menu.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      })
+    ).toBeDisabled();
+
+    expect(
+      menu.getByRole('button', {
+        name: 'Aplicar regla general a todos'
+      })
+    ).toBeDisabled();
+
+    expect(
+      menu.getByRole('checkbox', {
+        name: 'Activar zona segura'
+      })
+    ).toBeDisabled();
+  });
+
+  it('keeps safe area settings exclusively in the general contextual menu', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(createSafeAreaPolicyComposition());
+
+    const properties = screen.getByRole('region', {
+      name: 'Propiedades de selección'
+    });
+
+    expect(
+      screen.queryByRole('region', { name: 'Zona segura' })
+    ).not.toBeInTheDocument();
+
+    const menu = await openGeneralSafeAreaMenu(user);
+
+    expect(screen.getAllByRole('region', { name: 'Zona segura' })).toHaveLength(
+      1
+    );
+
+    expect(
+      within(properties).queryByRole('region', {
+        name: 'Zona segura'
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      menu.getByRole('combobox', {
+        name: 'Regla general de zona segura'
+      })
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      })
+    );
+
+    const reopenedMenu = await openGeneralSafeAreaMenu(user);
+
+    expect(
+      reopenedMenu.getByRole('checkbox', {
+        name: 'Activar zona segura'
+      })
+    ).toBeVisible();
+
+    expect(screen.getAllByRole('region', { name: 'Zona segura' })).toHaveLength(
+      1
+    );
+
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+  });
+
   it('opens element details on demand without hiding layers', async () => {
     const user = userEvent.setup();
 
@@ -11048,6 +14520,130 @@ describe('EditorWorkspace', () => {
       .filter((button) => button.hasAttribute('aria-pressed'))
       .map((button) => button.getAttribute('aria-label'));
   }
+
+  it.each([true, false])(
+    'reorders global layers by dragging with safe area enabled=%s',
+    async (enabled) => {
+      const original = createComposition();
+
+      if (original.mode !== 'STATIC') {
+        throw new Error('Expected static composition.');
+      }
+
+      const rectangle = original.pages[0].layers.find(
+        (layer) => layer.element.name === 'Rectángulo'
+      );
+
+      const title = original.pages[0].layers.find(
+        (layer) => layer.element.name === 'Título'
+      );
+
+      if (!rectangle || !title) {
+        throw new Error('Expected visual elements.');
+      }
+
+      const { createInitialComposition } =
+        await import('@/features/productions/create-initial-composition');
+
+      const temporal = createInitialComposition(
+        {
+          contentType: 'REEL',
+          mode: 'TEMPORAL'
+        },
+        () => original.pages[0].id
+      );
+
+      if (temporal.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      renderWorkspace({
+        ...temporal,
+        resources: original.resources,
+        safeArea: {
+          ...temporal.safeArea,
+          enabled
+        },
+        tracks: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655441201',
+            name: 'Pista visual 1',
+            type: 'OVERLAY',
+            enabled: true,
+            items: [
+              {
+                element: rectangle.element,
+                startMs: 0,
+                durationMs: temporal.scenes[0].durationMs
+              }
+            ]
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655441202',
+            name: 'Pista visual 2',
+            type: 'OVERLAY',
+            enabled: true,
+            items: [
+              {
+                element: title.element,
+                startMs: 0,
+                durationMs: temporal.scenes[0].durationMs
+              }
+            ]
+          }
+        ]
+      });
+
+      const group = screen.getByRole('group', {
+        name: 'Elementos de Escena 1'
+      });
+
+      const rectangleButton = within(group).getByRole('button', {
+        name: 'Rectángulo'
+      });
+
+      const titleButton = within(group).getByRole('button', {
+        name: 'Título'
+      });
+
+      const handle = within(group).getByRole('button', {
+        name: 'Reordenar capa: Rectángulo'
+      });
+
+      expect(handle).toBeEnabled();
+      expect(handle).toHaveAttribute('draggable', 'true');
+
+      expect(
+        titleButton.compareDocumentPosition(rectangleButton) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      const dataTransfer = {
+        effectAllowed: 'none',
+        dropEffect: 'none',
+        setData: vi.fn()
+      };
+
+      fireEvent.dragStart(handle, { dataTransfer });
+      fireEvent.dragOver(titleButton, { dataTransfer });
+
+      expect(screen.getByTestId('layer-drop-indicator')).toBeInTheDocument();
+
+      fireEvent.drop(titleButton, { dataTransfer });
+      fireEvent.dragEnd(handle, { dataTransfer });
+
+      expect(
+        rectangleButton.compareDocumentPosition(titleButton) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      expect(
+        screen.queryByTestId('layer-drop-indicator')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
 
   it('reorders layers using their drag handles while preserving selection and geometry', async () => {
     const user = userEvent.setup();

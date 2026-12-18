@@ -35,7 +35,8 @@ export const compositionSafeAreaMarginsSchema = z
 
 export const compositionSafeAreaSchema = z.strictObject({
   enabled: z.boolean(),
-  margins: compositionSafeAreaMarginsSchema
+  margins: compositionSafeAreaMarginsSchema,
+  defaultPolicy: compositionSafeAreaPolicySchema.optional()
 });
 
 export type CompositionSafeAreaPolicy = z.infer<

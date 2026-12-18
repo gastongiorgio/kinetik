@@ -883,7 +883,7 @@ describe('Production editor navigation', () => {
       screen.getByRole('button', {
         name: `Reordenar capa: ${copyName}`
       })
-    ).toBeDisabled();
+    ).toBeEnabled();
 
     // Bloquear y ocultar la copia.
 

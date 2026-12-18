@@ -6,7 +6,7 @@ Su objetivo es proporcionar una interfaz de trabajo común para edición visual,
 
 ## Estado de implementación
 
-La infraestructura, los workspaces de Projects y Contenido, la biblioteca multimedia, la edición visual compartida y la edición temporal multipista están implementados. La issue #16 está integrada y la issue #17 está validada localmente, pendiente de integración.
+La infraestructura, los workspaces de Projects y Contenido, la biblioteca multimedia, la edición visual compartida y la edición temporal multipista están implementados. Las issues #16 y #17 están integradas. La issue #18 incorpora las herramientas de zonas seguras y alineación espacial, validadas localmente.
 
 Consultar las [instrucciones generales](../../AGENTS.md) y el [estado de continuidad](../../docs/development-status.md) antes de retomar una unidad de desarrollo.
 
@@ -407,6 +407,31 @@ Los componentes de la línea temporal utilizan operaciones de edición independi
 
 La selección visual del lienzo continúa vinculada a la escena activa hasta incorporar una evaluación temporal sincronizada.
 
+#### Zonas seguras y alineación espacial
+
+La barra de visualización permite mostrar u ocultar guías y reglas, activar la alineación magnética y acceder al menú contextual de configuración de zona segura.
+
+El menú reúne los perfiles de márgenes, la activación, la regla general, las medidas numéricas y el sombreado opcional. Las propiedades individuales se encuentran en el menú de tres puntos de la barra contextual del elemento.
+
+Las reglas disponibles son:
+
+- Respetar los márgenes.
+- Advertir si excede los límites.
+- Posicionamiento libre.
+- Usar regla general, disponible en cada elemento.
+
+Las restricciones se aplican a las operaciones geométricas implementadas. El ajuste de textos utiliza su medición real y conserva el contenido textual. Los conflictos se indican mediante avisos contextuales y estados visuales en el panel de capas.
+
+La acción Ajustar a los márgenes utiliza las operaciones de corrección compartidas. Cuando no es posible una corrección válida, se conserva el elemento y se informa el conflicto.
+
+Las guías pueden desplazarse directamente sobre el lienzo. La alineación magnética utiliza referencias del lienzo, las zonas seguras y otros elementos, con indicadores de separación durante la interacción.
+
+Las preferencias de visualización permanecen separadas del documento de composición y se conservan localmente.
+
+El sombreado representa las áreas exteriores a los márgenes configurados. No reproduce de forma exacta las interfaces de las plataformas sociales.
+
+Se restauró el reordenamiento de capas globales desde el panel derecho, manteniendo las propiedades visuales y los intervalos temporales de los elementos.
+
 #### Capacidades pendientes
 
 Las miniaturas reales de escenas, páginas y videos, los estilos predeterminados, las fuentes personalizadas, el historial de deshacer y rehacer y la validación táctil integral permanecen pendientes.
@@ -511,15 +536,15 @@ La importación y reproducción de imágenes, audio WAV y videos MP4 se verifica
 
 ### Inventario de pruebas
 
-Última validación web: 16/12/2026, commit funcional `f58bcb2`.
+Última validación web: 18/12/2026, commit funcional `4f98b06`.
 
-Se aprobaron 1140 pruebas en 31 archivos, incluidas 356 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación.
+Se aprobaron 1296 pruebas en 33 archivos, incluidas 462 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación.
 
 Las pruebas de edición temporal comprueban intervalos, desplazamientos, recortes, administración de pistas, compatibilidad de borradores y controles de audio. Estas pruebas no equivalen a validar la reproducción audiovisual ni la salida renderizada.
 
 La cobertura funcional incluye consultas de borradores, composiciones iniciales, estado del editor, navegación, guardado, conflictos de revisión, selección, zoom, dimensiones, selector cromático, panel inferior redimensionable, navegación plegable y los workspaces de gestión.
 
-El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 1140 pruebas.
+El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 1296 pruebas.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |

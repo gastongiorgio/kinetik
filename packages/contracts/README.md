@@ -39,6 +39,9 @@ src/
 │   ├── composition-tracks.schema.ts
 │   ├── composition-resources.schema.ts
 │   ├── composition-safe-area.schema.ts
+│   ├── composition-safe-area-geometry.ts
+│   ├── composition-safe-area-policy.ts
+│   ├── composition-safe-area-profiles.ts
 │   └── composition-document.schema.ts
 ├── resources/
 │   ├── media-asset.schema.ts
@@ -298,21 +301,37 @@ La eliminación posterior de un archivo no debe modificar los snapshots históri
 
 ### Zonas seguras
 
-Los márgenes se almacenan como proporciones entre 0 y 1 respecto de las dimensiones del lienzo.
+Los márgenes se almacenan como proporciones entre 0 y 1 respecto de las dimensiones reales del lienzo.
 
 La suma de márgenes opuestos debe ser menor que 1. La configuración se conserva cuando la zona segura está desactivada.
 
-Cada elemento visual o estilo de subtítulos puede declarar una política:
+Las políticas admitidas son:
 
-- ENFORCE: exigir el cumplimiento antes de generar.
-- WARN: informar conflictos sin imponer la misma restricción.
+- ENFORCE: exigir el cumplimiento de los márgenes.
+- WARN: advertir si el elemento excede los límites.
 - FREE: permitir posicionamiento libre.
 
-La política es opcional. Como comportamiento inicial previsto, los textos y subtítulos utilizarán WARN cuando no exista una selección explícita; imágenes, formas y videos utilizarán FREE.
+El esquema admite una política general opcional mediante `defaultPolicy`. Los elementos pueden declarar una excepción individual mediante `safeAreaPolicy`.
 
-Los esquemas no insertan esas políticas automáticamente ni comprueban todavía las colisiones geométricas.
+La resolución utiliza, en orden de prioridad:
 
-Las zonas seguras no se renderizan. Las guías, reglas, zoom, selección y controles del editor permanecen fuera del documento.
+1. Política explícita del elemento.
+2. Política general de la composición.
+3. Política por tipo: WARN para textos y subtítulos; FREE para imágenes, videos y formas.
+
+La ausencia de una política explícita conserva la compatibilidad con documentos anteriores.
+
+Las utilidades geométricas compartidas calculan el área útil, convierten unidades y evalúan los límites de elementos rotados.
+
+La evaluación distingue INACTIVE, FREE, WITHIN, WARNING, ADJUSTABLE y CONFLICT. Las operaciones de corrección permiten sugerir desplazamientos y ajustes proporcionales sujetos a validación.
+
+Los perfiles predefinidos proporcionan referencias orientativas para reels, historias y carruseles, además de una referencia publicitaria vertical conservadora y un margen editorial del cinco por ciento.
+
+La selección de un perfil establece sus márgenes sin introducir una dependencia del renderizador ni almacenar una identidad de perfil obligatoria.
+
+Las ayudas visuales del editor no forman parte del contrato de composición. Las guías, reglas, sombreado, zoom, selección y controles permanecen fuera del documento.
+
+La reutilización de las operaciones compartidas durante la generación automática y el renderizado definitivo deberá integrarse y validarse en las unidades correspondientes.
 
 ## Validaciones
 
@@ -377,7 +396,7 @@ La issue #9 incorpora el contrato compartido de composición con 522 pruebas aut
 
 La issue #11 integra el modelo de composición con la persistencia de borradores en el backend e incorpora 64 pruebas adicionales de contratos. La issue #15 integra el editor inicial; la issue #16 completa operaciones de edición visual, amplía validaciones e incorpora contratos de selección multimedia.
 
-Permanecen pendientes las capacidades de edición avanzada, transiciones, keyframes, interpolación, mezcla real de audio, estilos de resaltado de subtítulos, perfiles reutilizables, previsualización y renderizado.
+La issue #18 incorpora geometría de zonas seguras, evaluación y herencia de políticas, corrección proporcional y perfiles predefinidos. Permanecen pendientes la administración completa de perfiles personalizados, la edición avanzada, transiciones, keyframes, interpolación, mezcla real de audio, estilos avanzados de subtítulos, previsualización y renderizado.
 
 ## Validación
 
@@ -428,6 +447,16 @@ El inventario acumulado es de 890 pruebas, incluidas 18 nuevas de selección mul
 El extracto final disponible no contiene el resumen individual de Contracts.
 
 La cantidad de pruebas no representa una medición porcentual de cobertura.
+
+### Validación de la issue #18
+
+La última validación específica de Contracts registró 1016 pruebas aprobadas en 18 archivos sobre la implementación de perfiles de reels, historias y carruseles.
+
+El procedimiento integral del 18/12/2026, sobre `4f98b06`, aprobó nuevamente formato, análisis estático, tipado, compilación y pruebas.
+
+No se modificaron los contratos entre la última validación específica y el cierre funcional de la rama.
+
+La cantidad de pruebas no representa un porcentaje de cobertura.
 
 ## Referencias
 

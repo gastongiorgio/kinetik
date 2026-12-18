@@ -417,10 +417,11 @@ export function EditorPropertiesPanel({
       </header>
 
       <div
-        className={`space-y-1.5 p-3 desktop:flex desktop:min-h-0 desktop:flex-1 desktop:flex-col desktop:gap-1.5 desktop:space-y-0 desktop:px-2.5 desktop:pt-1 desktop:pb-2 ${
+        data-testid="editor-properties-content"
+        className={`space-y-1.5 p-3 desktop:min-h-0 desktop:flex-1 desktop:px-2.5 desktop:pt-1 desktop:pb-2 ${
           selectedElement
-            ? 'desktop:overflow-hidden'
-            : 'kinetik-editor-scroll desktop:overflow-y-auto desktop:overscroll-contain'
+            ? 'desktop:flex desktop:flex-col desktop:gap-1.5 desktop:space-y-0 desktop:overflow-hidden'
+            : 'kinetik-editor-scroll desktop:block desktop:overflow-y-auto desktop:overscroll-contain'
         }`}
       >
         <div

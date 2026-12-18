@@ -4,6 +4,8 @@ import { ChevronDown, GripVertical, Layers } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
+import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
+
 import { EditorLayerRow } from './editor-layer-row';
 
 import type { ElementUpdate } from '../editor-element-update';
@@ -141,8 +143,7 @@ export function EditorLayersPanel({
       source !== null &&
       source.containerId === activeContainer.id &&
       source.elementId !== targetElementId &&
-      !isGlobalLayer(source.elementId) &&
-      !isGlobalLayer(targetElementId) &&
+      isGlobalLayer(source.elementId) === isGlobalLayer(targetElementId) &&
       orderedLayers.some(
         (layer) =>
           layer.element.id === source.elementId && !layer.element.locked
@@ -245,7 +246,14 @@ export function EditorLayersPanel({
 
                   const globalLayer = isGlobalLayer(element.id);
 
-                  const canDrag = canReorder && !element.locked && !globalLayer;
+                  const canDrag =
+                    canReorder &&
+                    !element.locked &&
+                    orderedLayers.some(
+                      (layer) =>
+                        layer.element.id !== element.id &&
+                        isGlobalLayer(layer.element.id) === globalLayer
+                    );
 
                   const dragging = draggedIndex === index;
 
@@ -312,11 +320,9 @@ export function EditorLayersPanel({
                         size="icon-xs"
                         aria-label={`Reordenar capa: ${element.name}`}
                         title={
-                          globalLayer
-                            ? 'La capa pertenece a una pista global.'
-                            : element.locked
-                              ? 'Desbloqueá la capa para reordenarla.'
-                              : 'Arrastrá para cambiar el orden de la capa.'
+                          element.locked
+                            ? 'Desbloqueá la capa para reordenarla.'
+                            : 'Arrastrá para cambiar el orden de la capa.'
                         }
                         aria-keyshortcuts={
                           canDrag ? 'ArrowUp ArrowDown' : undefined
@@ -383,7 +389,10 @@ export function EditorLayersPanel({
                           const target =
                             event.key === 'ArrowUp' ? previous : next;
 
-                          if (target && !isGlobalLayer(target.element.id)) {
+                          if (
+                            target &&
+                            isGlobalLayer(target.element.id) === globalLayer
+                          ) {
                             onMoveLayer(
                               activeContainer.id,
                               element.id,
@@ -398,6 +407,20 @@ export function EditorLayersPanel({
                       <div className="min-w-0 flex-1">
                         <EditorLayerRow
                           element={element}
+                          safeAreaStatus={
+                            element.visible && element.opacity > 0
+                              ? evaluateSafeArea({
+                                  canvas: state.composition.canvas,
+                                  safeArea: state.composition.safeArea,
+                                  transform: element.transform,
+                                  policy: resolveSafeAreaPolicy(
+                                    element.type,
+                                    element.safeAreaPolicy,
+                                    state.composition.safeArea.defaultPolicy
+                                  )
+                                }).status
+                              : 'INACTIVE'
+                          }
                           selected={state.selectedElementId === element.id}
                           canEdit={canEdit}
                           onRestoreActionFocus={restoreLayerActionFocus}
