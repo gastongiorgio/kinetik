@@ -4,6 +4,7 @@ import {
   compositionSafeAreaSchema,
   evaluateSafeArea,
   resolveSafeAreaPolicy,
+  suggestSafeAreaCorrection,
   type SafeAreaEvaluationOptions
 } from '../../src/index.js';
 
@@ -341,6 +342,236 @@ describe('Safe area policy evaluation', () => {
 
     expect(transform.x).toBe(30);
     expect(result.suggestedTransform?.x).toBe(100);
+  });
+});
+
+describe('Safe area correction', () => {
+  it.each(['ENFORCE', 'WARN'] as const)(
+    'prioritizes translation over resizing for %s',
+    (policy) => {
+      const correction = suggestSafeAreaCorrection({
+        ...options,
+        policy,
+        transform: {
+          ...options.transform,
+          x: 40,
+          y: 60
+        }
+      });
+
+      expect(correction).toEqual({
+        scale: 1,
+        transform: {
+          ...options.transform,
+          x: 100,
+          y: 100
+        }
+      });
+    }
+  );
+
+  it.each(['ENFORCE', 'WARN'] as const)(
+    'proportionally fits oversized elements using %s',
+    (policy) => {
+      const correction = suggestSafeAreaCorrection({
+        ...options,
+        policy,
+        transform: {
+          x: -100,
+          y: 200,
+          width: 1200,
+          height: 400,
+          rotation: 0
+        }
+      });
+
+      expect(correction).not.toBeNull();
+
+      if (!correction) {
+        throw new Error('Expected a correction.');
+      }
+
+      expect(correction.scale).toBeCloseTo(2 / 3);
+      expect(correction.transform.width).toBeCloseTo(800);
+      expect(correction.transform.height).toBeCloseTo(800 / 3);
+      expect(correction.transform.x).toBeCloseTo(100);
+
+      expect(
+        evaluateSafeArea({
+          ...options,
+          transform: correction.transform
+        }).status
+      ).toBe('WITHIN');
+    }
+  );
+
+  it('preserves the rotation and proportions of an oversized rotated element', () => {
+    const correction = suggestSafeAreaCorrection({
+      ...options,
+      transform: {
+        x: 100,
+        y: 100,
+        width: 600,
+        height: 600,
+        rotation: 45
+      }
+    });
+
+    expect(correction).not.toBeNull();
+
+    if (!correction) {
+      throw new Error('Expected a correction.');
+    }
+
+    expect(correction.scale).toBeCloseTo(800 / (600 * Math.SQRT2));
+
+    expect(correction.transform.rotation).toBe(45);
+
+    expect(correction.transform.width).toBeCloseTo(600 * correction.scale);
+
+    expect(correction.transform.height).toBeCloseTo(600 * correction.scale);
+
+    expect(
+      evaluateSafeArea({
+        ...options,
+        transform: correction.transform
+      }).status
+    ).toBe('WITHIN');
+  });
+
+  it('respects asymmetric margins when shrinking and repositioning', () => {
+    const safeArea = {
+      ...options.safeArea,
+      margins: {
+        top: 0.15,
+        bottom: 0.2,
+        left: 0.2,
+        right: 0.1
+      }
+    };
+
+    const correction = suggestSafeAreaCorrection({
+      ...options,
+      safeArea,
+      transform: {
+        x: -100,
+        y: 0,
+        width: 1400,
+        height: 300,
+        rotation: 0
+      }
+    });
+
+    expect(correction).not.toBeNull();
+
+    if (!correction) {
+      throw new Error('Expected a correction.');
+    }
+
+    expect(correction.scale).toBeCloseTo(0.5);
+    expect(correction.transform.width).toBeCloseTo(700);
+    expect(correction.transform.height).toBeCloseTo(150);
+    expect(correction.transform.x).toBeCloseTo(200);
+    expect(correction.transform.y).toBeCloseTo(150);
+
+    expect(
+      evaluateSafeArea({
+        ...options,
+        safeArea,
+        transform: correction.transform
+      }).status
+    ).toBe('WITHIN');
+  });
+
+  it.each(['ENFORCE', 'WARN'] as const)(
+    'does not modify already contained elements using %s',
+    (policy) => {
+      expect(
+        suggestSafeAreaCorrection({
+          ...options,
+          policy
+        })
+      ).toBeNull();
+    }
+  );
+
+  it('does not suggest corrections for free positioning', () => {
+    expect(
+      suggestSafeAreaCorrection({
+        ...options,
+        policy: 'FREE',
+        transform: {
+          ...options.transform,
+          width: 2000
+        }
+      })
+    ).toBeNull();
+  });
+
+  it('does not suggest corrections when the safe area is disabled', () => {
+    expect(
+      suggestSafeAreaCorrection({
+        ...options,
+        safeArea: {
+          ...options.safeArea,
+          enabled: false
+        },
+        transform: {
+          ...options.transform,
+          width: 2000
+        }
+      })
+    ).toBeNull();
+  });
+
+  it('does not mutate the original configuration or transformation', () => {
+    const transform = Object.freeze({
+      ...options.transform,
+      width: 1600
+    });
+
+    const margins = Object.freeze({
+      ...options.safeArea.margins
+    });
+
+    const safeArea = Object.freeze({
+      ...options.safeArea,
+      margins
+    });
+
+    const correction = suggestSafeAreaCorrection({
+      ...options,
+      transform,
+      safeArea
+    });
+
+    expect(correction?.scale).toBeCloseTo(0.5);
+    expect(transform.width).toBe(1600);
+    expect(transform.x).toBe(options.transform.x);
+    expect(safeArea).toEqual(options.safeArea);
+  });
+
+  it('does not suggest another correction after successfully fitting', () => {
+    const correction = suggestSafeAreaCorrection({
+      ...options,
+      transform: {
+        ...options.transform,
+        width: 1600
+      }
+    });
+
+    expect(correction).not.toBeNull();
+
+    if (!correction) {
+      throw new Error('Expected a correction.');
+    }
+
+    expect(
+      suggestSafeAreaCorrection({
+        ...options,
+        transform: correction.transform
+      })
+    ).toBeNull();
   });
 });
 

@@ -9,7 +9,10 @@ import type {
 
 import type { CompositionTemporalElementType } from './composition-temporal-elements.schema.js';
 
-import type { CompositionTransform } from './composition-visual-elements.schema.js';
+import {
+  compositionTransformSchema,
+  type CompositionTransform
+} from './composition-visual-elements.schema.js';
 
 import {
   getRotatedTransformBounds,
@@ -149,6 +152,107 @@ export function evaluateSafeArea({
     status: 'ADJUSTABLE',
     overflow,
     suggestedTransform
+  };
+}
+
+export interface SafeAreaCorrection {
+  transform: CompositionTransform;
+  scale: number;
+}
+
+export function suggestSafeAreaCorrection(
+  options: SafeAreaEvaluationOptions
+): SafeAreaCorrection | null {
+  if (!options.safeArea.enabled || options.policy === 'FREE') {
+    return null;
+  }
+
+  // Una correccion solicitada puede resolver tanto una
+  // advertencia como una restriccion obligatoria sin
+  // modificar la politica configurada.
+  const enforced: SafeAreaEvaluationOptions = {
+    ...options,
+    policy: 'ENFORCE'
+  };
+
+  const initial = evaluateSafeArea(enforced);
+
+  if (initial.status === 'WITHIN') {
+    return null;
+  }
+
+  let scale = 1;
+  let transform: CompositionTransform;
+
+  if (initial.status === 'ADJUSTABLE') {
+    if (!initial.suggestedTransform) {
+      return null;
+    }
+
+    transform = initial.suggestedTransform;
+  } else if (initial.status === 'CONFLICT') {
+    const safe = getSafeAreaBounds(options.safeArea.margins, options.canvas);
+
+    const bounds = getRotatedTransformBounds(options.transform);
+
+    scale = Math.min(1, safe.width / bounds.width, safe.height / bounds.height);
+
+    if (!Number.isFinite(scale) || scale <= 0 || scale >= 1) {
+      return null;
+    }
+
+    const width = options.transform.width * scale;
+    const height = options.transform.height * scale;
+
+    // Reducir alrededor del centro original antes de
+    // aplicar el menor desplazamiento necesario.
+    transform = {
+      ...options.transform,
+      x: options.transform.x + (options.transform.width - width) / 2,
+      y: options.transform.y + (options.transform.height - height) / 2,
+      width,
+      height
+    };
+
+    const scaled = compositionTransformSchema.safeParse(transform);
+
+    if (!scaled.success) {
+      return null;
+    }
+
+    const evaluation = evaluateSafeArea({
+      ...enforced,
+      transform: scaled.data
+    });
+
+    if (evaluation.status === 'ADJUSTABLE' && evaluation.suggestedTransform) {
+      transform = evaluation.suggestedTransform;
+    } else if (evaluation.status !== 'WITHIN') {
+      return null;
+    }
+  } else {
+    return null;
+  }
+
+  const valid = compositionTransformSchema.safeParse(transform);
+
+  if (!valid.success) {
+    return null;
+  }
+
+  // No devolver una correccion que conserve un conflicto.
+  const verification = evaluateSafeArea({
+    ...enforced,
+    transform: valid.data
+  });
+
+  if (verification.status !== 'WITHIN') {
+    return null;
+  }
+
+  return {
+    transform: valid.data,
+    scale
   };
 }
 
