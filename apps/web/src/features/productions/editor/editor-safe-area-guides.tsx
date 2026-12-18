@@ -12,6 +12,7 @@ interface EditorSafeAreaGuidesProps {
   canEdit: boolean;
   onChange: (margins: CompositionSafeAreaMargins) => void;
   rulersVisible: boolean;
+  shadeMargins?: boolean;
   onActiveGuideChange: (guide: ActiveSafeAreaGuide | null) => void;
 }
 
@@ -115,6 +116,7 @@ export function EditorSafeAreaGuides({
   canEdit,
   onChange,
   rulersVisible,
+  shadeMargins = false,
   onActiveGuideChange
 }: EditorSafeAreaGuidesProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -267,6 +269,64 @@ export function EditorSafeAreaGuides({
       data-testid="safe-area-guides"
       className="pointer-events-none absolute inset-0 z-5"
     >
+      {shadeMargins && (
+        <div
+          aria-hidden="true"
+          data-testid="safe-area-shading"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          {[
+            {
+              side: 'top',
+              style: {
+                top: 0,
+                left: 0,
+                right: 0,
+                height: `${displayedMargins.top * 100}%`
+              }
+            },
+            {
+              side: 'bottom',
+              style: {
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: `${displayedMargins.bottom * 100}%`
+              }
+            },
+            {
+              side: 'left',
+              style: {
+                top: `${displayedMargins.top * 100}%`,
+                bottom: `${displayedMargins.bottom * 100}%`,
+                left: 0,
+                width: `${displayedMargins.left * 100}%`
+              }
+            },
+            {
+              side: 'right',
+              style: {
+                top: `${displayedMargins.top * 100}%`,
+                bottom: `${displayedMargins.bottom * 100}%`,
+                right: 0,
+                width: `${displayedMargins.right * 100}%`
+              }
+            }
+          ].map(({ side, style }) => (
+            <div
+              key={side}
+              data-testid={`safe-area-shade-${side}`}
+              className="absolute bg-black/25"
+              style={{
+                ...style,
+                backgroundImage:
+                  'repeating-linear-gradient(135deg, rgb(148 163 184 / 0.28) 0 1px, transparent 1px 8px)'
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       {guides.map(({ side, label, horizontal }) => {
         const dragging = activePreview?.side === side;
 

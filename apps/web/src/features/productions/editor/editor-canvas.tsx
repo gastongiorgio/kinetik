@@ -107,6 +107,7 @@ interface ElementTransformSession {
 
 interface EditorCanvasProps {
   safeAreaGuidesVisible: boolean;
+  safeAreaShadingEnabled?: boolean;
   rulersVisible: boolean;
   snappingEnabled: boolean;
   onChangeSafeArea: (safeArea: CompositionSafeArea) => void;
@@ -333,6 +334,7 @@ function ElementContent({
 
 export function EditorCanvas({
   safeAreaGuidesVisible,
+  safeAreaShadingEnabled = false,
   rulersVisible,
   snappingEnabled,
   onChangeSafeArea,
@@ -1332,6 +1334,7 @@ export function EditorCanvas({
                   key={`${width}:${height}:${zoom}:${rulersVisible}`}
                   canvas={composition.canvas}
                   margins={composition.safeArea.margins}
+                  shadeMargins={safeAreaShadingEnabled}
                   rulersVisible={rulersVisible}
                   onActiveGuideChange={setActiveGuide}
                   canEdit={

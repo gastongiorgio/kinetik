@@ -7504,6 +7504,102 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
 
+  it.each([
+    [true, true],
+    [false, true],
+    [false, false]
+  ])(
+    'shows safe area shading with activation=%s and editing=%s',
+    async (enabled, canEdit) => {
+      const user = userEvent.setup();
+
+      localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+      localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
+
+      const composition = createComposition();
+
+      composition.safeArea = {
+        ...composition.safeArea,
+        enabled,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.05,
+          right: 0.15
+        }
+      };
+
+      renderWorkspace(composition, canEdit);
+
+      expect(screen.queryByTestId('safe-area-shading')).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Configurar zona segura'
+        })
+      );
+
+      const checkbox = screen.getByRole('checkbox', {
+        name: 'Sombrear márgenes'
+      });
+
+      expect(checkbox).toBeEnabled();
+
+      await user.click(checkbox);
+
+      expect(checkbox).toBeChecked();
+
+      expect(screen.getByTestId('safe-area-shading')).toHaveClass(
+        'pointer-events-none'
+      );
+
+      expect(screen.getByTestId('safe-area-shade-top')).toHaveStyle({
+        height: '10%'
+      });
+
+      expect(screen.getByTestId('safe-area-shade-bottom')).toHaveStyle({
+        height: '20%'
+      });
+
+      expect(screen.getByTestId('safe-area-shade-left')).toHaveStyle({
+        width: '5%',
+        top: '10%',
+        bottom: '20%'
+      });
+
+      expect(screen.getByTestId('safe-area-shade-right')).toHaveStyle({
+        width: '15%',
+        top: '10%',
+        bottom: '20%'
+      });
+
+      expect(localStorage.getItem('kinetik.editor.safeAreaShading.v1')).toBe(
+        'true'
+      );
+
+      await user.keyboard('{Escape}');
+
+      const guidesButton = screen.getByRole('button', {
+        name: 'Mostrar guías de zona segura'
+      });
+
+      expect(guidesButton).toHaveAttribute('aria-pressed', 'true');
+
+      await user.click(guidesButton);
+
+      expect(screen.queryByTestId('safe-area-shading')).not.toBeInTheDocument();
+
+      await user.click(guidesButton);
+
+      expect(screen.getByTestId('safe-area-shading')).toBeInTheDocument();
+
+      expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument();
+
+      localStorage.removeItem('kinetik.editor.guidesVisible.v1');
+      localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
+    }
+  );
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 

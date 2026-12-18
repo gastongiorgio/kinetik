@@ -131,6 +131,7 @@ import {
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
 
 const GUIDES_VISIBILITY_KEY = 'kinetik.editor.guidesVisible.v1';
+const SAFE_AREA_SHADING_KEY = 'kinetik.editor.safeAreaShading.v1';
 const RULERS_VISIBILITY_KEY = 'kinetik.editor.rulersVisible.v1';
 const SNAPPING_ENABLED_KEY = 'kinetik.editor.snappingEnabled.v1';
 
@@ -290,6 +291,10 @@ export function EditorWorkspace({
     readVisualPreference(GUIDES_VISIBILITY_KEY)
   );
 
+  const [safeAreaShadingEnabled, setSafeAreaShadingEnabled] = useState(() =>
+    readVisualPreference(SAFE_AREA_SHADING_KEY)
+  );
+
   const [rulersVisible, setRulersVisible] = useState(() =>
     readVisualPreference(RULERS_VISIBILITY_KEY)
   );
@@ -310,6 +315,16 @@ export function EditorWorkspace({
 
     setSafeAreaGuidesVisible(visible);
     writeVisualPreference(GUIDES_VISIBILITY_KEY, visible);
+  }
+
+  function changeSafeAreaShading(enabled: boolean) {
+    setSafeAreaShadingEnabled(enabled);
+    writeVisualPreference(SAFE_AREA_SHADING_KEY, enabled);
+
+    if (enabled && !safeAreaGuidesVisible) {
+      setSafeAreaGuidesVisible(true);
+      writeVisualPreference(GUIDES_VISIBILITY_KEY, true);
+    }
   }
 
   function toggleRulersVisibility() {
@@ -1644,6 +1659,8 @@ export function EditorWorkspace({
             contentType={composition.contentType}
             safeArea={composition.safeArea}
             guidesVisible={safeAreaGuidesVisible}
+            shadingEnabled={safeAreaShadingEnabled}
+            onChangeShading={changeSafeAreaShading}
             canEdit={canModifyComposition && !activeGeometryPreview}
             onChange={changeSafeArea}
             onResetOverrides={resetSafeAreaOverrides}
@@ -1759,6 +1776,7 @@ export function EditorWorkspace({
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
           <EditorCanvas
             safeAreaGuidesVisible={safeAreaGuidesVisible}
+            safeAreaShadingEnabled={safeAreaShadingEnabled}
             rulersVisible={rulersVisible}
             snappingEnabled={snappingEnabled}
             onChangeSafeArea={changeSafeArea}

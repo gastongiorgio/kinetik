@@ -19,6 +19,8 @@ interface EditorSafeAreaMenuProps {
   contentType: ContentType;
   safeArea: CompositionSafeArea;
   guidesVisible: boolean;
+  shadingEnabled: boolean;
+  onChangeShading: (enabled: boolean) => void;
   canEdit: boolean;
   onChange: (safeArea: CompositionSafeArea) => void;
   onResetOverrides: () => void;
@@ -29,6 +31,8 @@ export function EditorSafeAreaMenu({
   contentType,
   safeArea,
   guidesVisible,
+  shadingEnabled,
+  onChangeShading,
   canEdit,
   onChange,
   onResetOverrides
@@ -110,6 +114,17 @@ export function EditorSafeAreaMenu({
             onChange={onChange}
           >
             <div className="space-y-2 border-b pb-2">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={guidesVisible && shadingEnabled}
+                  className="size-3.5 accent-primary"
+                  onChange={(event) => onChangeShading(event.target.checked)}
+                />
+
+                <span>Sombrear márgenes</span>
+              </label>
+
               <label className="block space-y-1">
                 <span className="font-medium">Regla general</span>
 
