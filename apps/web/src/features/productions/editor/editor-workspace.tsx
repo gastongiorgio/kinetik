@@ -93,8 +93,7 @@ import { getElementDragPosition } from './editor-element-drag';
 import {
   hasTextLayoutChanged,
   measureInitialTextSize,
-  measureNaturalTextWidth,
-  measureTextHeight,
+  measureTextLayout,
   usesNaturalTextWidth
 } from './editor-text-layout';
 import { EditorLayersPanel } from './editor-layers-panel';
@@ -908,33 +907,35 @@ export function EditorWorkspace({
       changes.transform?.height === undefined &&
       hasTextLayoutChanged(element, updated)
     ) {
-      let width = updated.transform.width;
-
-      if (
+      const naturalWidth =
         changes.transform?.width === undefined &&
-        usesNaturalTextWidth(element, composition.canvas.width)
-      ) {
-        width =
-          measureNaturalTextWidth(updated, composition.canvas.width) ?? width;
-      }
+        usesNaturalTextWidth(element, composition.canvas.width);
 
-      const height = measureTextHeight({
-        ...updated,
-        transform: {
-          ...updated.transform,
-          width
-        }
-      });
+      const transform = measureTextLayout(
+        updated,
+        composition.canvas,
+        composition.safeArea,
+        naturalWidth
+      );
 
-      if (height !== null) {
+      if (transform && finalChanges.type === 'TEXT') {
         finalChanges = {
           ...finalChanges,
-          transform: {
-            ...changes.transform,
-            width,
-            height
-          }
+          transform
         };
+
+        // Conservar el ancho automatico de los textos
+        // anteriores al campo widthMode cuando se adapten
+        // a un ancho diferente al natural del lienzo.
+        if (naturalWidth && updated.properties.widthMode === undefined) {
+          finalChanges = {
+            ...finalChanges,
+            properties: {
+              ...finalChanges.properties,
+              widthMode: 'AUTO'
+            }
+          };
+        }
       }
     }
 

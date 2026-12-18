@@ -6852,6 +6852,282 @@ describe('EditorWorkspace', () => {
     }
   );
 
+  function createSafeAreaTextComposition(
+    policy: 'ENFORCE' | 'WARN' | 'FREE' = 'ENFORCE',
+    override?: 'ENFORCE' | 'WARN' | 'FREE',
+    enabled = true,
+    widthMode: 'AUTO' | 'FIXED' = 'AUTO'
+  ): StaticCompositionDocument {
+    const composition = createSafeAreaTransformComposition(policy);
+
+    const source = composition.pages[0]?.layers.find(
+      (layer) => layer.element.type === 'TEXT'
+    );
+
+    if (!source) {
+      throw new Error('Expected a text element in the fixture.');
+    }
+
+    return {
+      ...composition,
+      safeArea: {
+        ...composition.safeArea,
+        enabled
+      },
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.type === 'TEXT' &&
+          layer.element.id === source.element.id
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  name: 'Texto de prueba',
+                  safeAreaPolicy: override,
+                  transform: {
+                    ...layer.element.transform,
+                    x: widthMode === 'AUTO' ? 800 : 650,
+                    y: 1100,
+                    width: widthMode === 'AUTO' ? 100 : 300,
+                    height: 80,
+                    rotation: 0
+                  },
+                  properties: {
+                    ...layer.element.properties,
+                    text: 'Texto inicial',
+                    fontSize: 40,
+                    widthMode
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    };
+  }
+
+  function mockSafeAreaTextMeasurement(height = 200) {
+    return vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.editorTextNaturalWidth !== undefined) {
+          return new DOMRect(0, 0, 1200, 80);
+        }
+
+        if (this.dataset.editorTextMeasure !== undefined) {
+          return new DOMRect(0, 0, parseFloat(this.style.width), height);
+        }
+
+        return new DOMRect(0, 0, 0, 0);
+      });
+  }
+
+  it.each([
+    ['ENFORCE', undefined, true, 864, 108, 1015],
+    ['WARN', undefined, true, 1080, 800, 1100],
+    ['FREE', undefined, true, 1080, 800, 1100],
+    ['ENFORCE', 'WARN', true, 1080, 800, 1100],
+    ['ENFORCE', 'FREE', true, 1080, 800, 1100],
+    ['FREE', 'ENFORCE', true, 864, 108, 1015],
+    ['ENFORCE', undefined, false, 1080, 800, 1100]
+  ] as const)(
+    'applies the safe area automatic text layout policy %s with override %s and activation %s',
+    async (policy, override, enabled, width, x, y) => {
+      const user = userEvent.setup();
+
+      const measurement = mockSafeAreaTextMeasurement();
+
+      try {
+        renderWorkspace(
+          createSafeAreaTextComposition(policy, override, enabled)
+        );
+
+        await user.dblClick(
+          screen.getByRole('button', {
+            name: 'Seleccionar en lienzo: Texto de prueba'
+          })
+        );
+
+        const input = screen.getByRole('textbox', {
+          name: 'Editar contenido del texto'
+        });
+
+        const content =
+          'Un título más largo que necesita distribuirse en varias líneas';
+
+        fireEvent.change(input, {
+          target: {
+            value: content
+          }
+        });
+
+        expect(input).toHaveValue(content);
+
+        fireEvent.blur(input);
+
+        const element = screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto de prueba'
+        });
+
+        expect(parseFloat(element.style.width)).toBeCloseTo(
+          (width / 1080) * 100
+        );
+
+        expect(parseFloat(element.style.height)).toBeCloseTo(
+          (200 / 1350) * 100
+        );
+
+        expect(parseFloat(element.style.left)).toBeCloseTo((x / 1080) * 100);
+
+        expect(parseFloat(element.style.top)).toBeCloseTo((y / 1350) * 100);
+
+        expect(
+          screen.getByRole('textbox', {
+            name: 'Tamaño de letra (px)'
+          })
+        ).toHaveValue('40');
+      } finally {
+        measurement.mockRestore();
+      }
+    }
+  );
+
+  it('preserves fixed text width while adjusting its safe area position', async () => {
+    const user = userEvent.setup();
+
+    const measurement = mockSafeAreaTextMeasurement();
+
+    try {
+      renderWorkspace(
+        createSafeAreaTextComposition('ENFORCE', undefined, true, 'FIXED')
+      );
+
+      await user.dblClick(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto de prueba'
+        })
+      );
+
+      const input = screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      });
+
+      fireEvent.change(input, {
+        target: {
+          value: 'Texto de ancho fijo con varias líneas'
+        }
+      });
+
+      fireEvent.blur(input);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      expect(parseFloat(element.style.width)).toBeCloseTo((300 / 1080) * 100);
+
+      expect(parseFloat(element.style.left)).toBeCloseTo((650 / 1080) * 100);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo((1015 / 1350) * 100);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('40');
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('preserves text content and reports an unresolved safe area conflict', async () => {
+    const user = userEvent.setup();
+
+    const measurement = mockSafeAreaTextMeasurement(1500);
+
+    try {
+      renderWorkspace(createSafeAreaTextComposition());
+
+      await user.dblClick(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Texto de prueba'
+        })
+      );
+
+      const input = screen.getByRole('textbox', {
+        name: 'Editar contenido del texto'
+      });
+
+      const content = 'Contenido que no cabe en la zona segura';
+
+      fireEvent.change(input, {
+        target: {
+          value: content
+        }
+      });
+
+      expect(input).toHaveValue(content);
+
+      fireEvent.blur(input);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      expect(element).toHaveTextContent(content);
+
+      expect(parseFloat(element.style.height)).toBeCloseTo((1500 / 1350) * 100);
+
+      expect(
+        screen.getByRole('img', {
+          name: 'No cabe en la zona segura: Texto de prueba'
+        })
+      ).toBeVisible();
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('40');
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('adapts text to safe area margins after changing its font size', async () => {
+    const user = userEvent.setup();
+
+    const measurement = mockSafeAreaTextMeasurement();
+
+    try {
+      renderWorkspace(createSafeAreaTextComposition());
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      await user.click(element);
+
+      const fontSize = screen.getByRole('textbox', {
+        name: 'Tamaño de letra (px)'
+      });
+
+      await user.clear(fontSize);
+      await user.type(fontSize, '80{Enter}');
+
+      expect(fontSize).toHaveValue('80');
+
+      expect(parseFloat(element.style.width)).toBeCloseTo(80);
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+      expect(parseFloat(element.style.top)).toBeCloseTo((1015 / 1350) * 100);
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 

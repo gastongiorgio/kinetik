@@ -1,4 +1,12 @@
-import type { CompositionTextElement } from '@kinetik/contracts';
+import {
+  evaluateSafeArea,
+  getSafeAreaBounds,
+  resolveSafeAreaPolicy,
+  type CanvasDimensions,
+  type CompositionSafeArea,
+  type CompositionTextElement,
+  type CompositionTransform
+} from '@kinetik/contracts';
 
 import { isEditorFontReady } from './fonts/editor-font-loading';
 
@@ -179,4 +187,81 @@ export function usesNaturalTextWidth(
     (naturalWidth !== null &&
       Math.abs(element.transform.width - naturalWidth) < 1)
   );
+}
+
+export function measureTextLayout(
+  element: CompositionTextElement,
+  canvas: CanvasDimensions,
+  safeArea: CompositionSafeArea,
+  naturalWidth: boolean
+): CompositionTransform | null {
+  const enforce =
+    safeArea.enabled &&
+    resolveSafeAreaPolicy(
+      element.type,
+      element.safeAreaPolicy,
+      safeArea.defaultPolicy
+    ) === 'ENFORCE';
+
+  let maximumWidth = canvas.width;
+
+  if (enforce && naturalWidth) {
+    const bounds = getSafeAreaBounds(safeArea.margins, canvas);
+
+    const radians = ((element.transform.rotation % 360) * Math.PI) / 180;
+
+    const cosine = Math.abs(Math.cos(radians));
+    const sine = Math.abs(Math.sin(radians));
+
+    const horizontalLimit =
+      cosine > 0.000001 ? bounds.width / cosine : Number.POSITIVE_INFINITY;
+
+    const verticalLimit =
+      sine > 0.000001 ? bounds.height / sine : Number.POSITIVE_INFINITY;
+
+    maximumWidth = Math.min(maximumWidth, horizontalLimit, verticalLimit);
+  }
+
+  const width = naturalWidth
+    ? (measureNaturalTextWidth(element, maximumWidth) ??
+      element.transform.width)
+    : element.transform.width;
+
+  const height = measureTextHeight({
+    ...element,
+    transform: {
+      ...element.transform,
+      width
+    }
+  });
+
+  if (height === null) {
+    return null;
+  }
+
+  const transform: CompositionTransform = {
+    ...element.transform,
+    width,
+    height
+  };
+
+  if (!enforce) {
+    return transform;
+  }
+
+  const evaluation = evaluateSafeArea({
+    canvas,
+    safeArea,
+    transform,
+    policy: 'ENFORCE'
+  });
+
+  if (evaluation.status === 'ADJUSTABLE' && evaluation.suggestedTransform) {
+    return evaluation.suggestedTransform;
+  }
+
+  // No descartar el contenido ni reducir arbitrariamente
+  // la tipografia cuando el texto no pueda acomodarse.
+  // El conflicto permanece visible para su resolucion.
+  return transform;
 }
