@@ -92,7 +92,19 @@ Los borradores temporales anteriores se normalizan al ingresar a una sesión de 
 
 La validación integral local concluyó el 16 de diciembre de 2026 sobre `f58bcb2`, con 1140 pruebas web aprobadas y la integridad de la POC verificada.
 
-La reproducción sincronizada y la interpretación de los intervalos durante el render se implementarán en las entregas correspondientes. La issue #17 permanece pendiente de integración al registrar esta validación.
+La reproducción sincronizada y la interpretación de los intervalos durante el render se implementarán en las entregas correspondientes. La issue #17 fue integrada mediante el PR #31.
+
+La issue #18 amplía la configuración de zonas seguras con una política general opcional y excepciones individuales.
+
+La evaluación y la corrección geométrica se implementan mediante operaciones compartidas independientes del frontend, la persistencia y los motores multimedia.
+
+La resolución de políticas conserva la compatibilidad de los documentos anteriores. Los perfiles predefinidos se expresan mediante los márgenes proporcionales existentes.
+
+Las reglas, guías y sombreado se mantienen como preferencias y ayudas de representación del editor. No se incorporan como elementos multimedia de la composición.
+
+El modelo proporciona una base para la futura validación y corrección automática de composiciones. Su incorporación al flujo de renderizado permanece pendiente.
+
+Evidencia: commits `1b90cfb`, `44857ca`, `4f29896` y `4f98b06`.
 
 Consultar [el estado de continuidad](../development-status.md) para conocer la unidad activa y la evidencia de implementación vigente.
 

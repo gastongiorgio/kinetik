@@ -5,12 +5,12 @@ Esquema funcional de paneles y responsabilidades, no un mockup final. La direcci
 ```mermaid
 flowchart TB
     subgraph DESKTOP["Escritorio — prioridad del MVP"]
-        TOP["Proyecto, formato, guardado y generación"]
+        TOP["Proyecto, formato, guardado y herramientas de visualización"]
         subgraph WORK["Área de edición"]
             direction LR
             LEFT["Recursos, contenido y plantillas"]
             CANVAS["Lienzo, selección y reproducción"]
-            RIGHT["Inspector de propiedades y zonas seguras"]
+            RIGHT["Capas y propiedades contextuales"]
         end
         TOP --> CANVAS
         LEFT --> CANVAS
@@ -50,7 +50,7 @@ El panel inferior permite crear, duplicar, eliminar y reordenar escenas y págin
 flowchart TB
     NAV["Navegación lateral plegable"]
     TOP["Breadcrumb, conexión y tema"]
-    BAR["Nombre, guardado e información técnica"]
+    BAR["Nombre, guardado, zona segura y herramientas visuales"]
 
     subgraph WORK["Área principal del editor"]
         direction LR
@@ -99,15 +99,27 @@ Los elementos se diferencian mediante colores e iconos. Los controles contextual
 
 El diagrama representa la organización funcional de las categorías, no una cantidad fija de pistas.
 
+### Herramientas espaciales implementadas
+
+La barra superior reúne la visibilidad de guías y reglas, la alineación magnética y el acceso al menú general de zona segura.
+
+Las excepciones individuales y las advertencias se presentan en las propiedades contextuales de cada elemento.
+
+El panel derecho conserva su responsabilidad sobre la organización de capas, sin repetir permanentemente la configuración de zona segura.
+
+Las guías y el sombreado se representan sobre el lienzo como ayudas de visualización independientes del documento de composición.
+
+Las reglas espaciales, las medidas de separación y los indicadores de alineación se actualizan durante las interacciones del editor.
+
 ### Evolución prevista
 
-La edición directa, las transformaciones y las operaciones estructurales están implementadas en la issue #16. Los controles temporales multipista están implementados en la issue #17. La reproducción sincronizada, las miniaturas, las zonas seguras operativas y la fidelidad de render se abordarán conforme a las issues siguientes.
+La edición directa, las transformaciones y las operaciones estructurales están implementadas en la issue #16. Los controles temporales multipista están implementados en la issue #17. Las zonas seguras operativas y la alineación espacial están implementadas en la issue #18. La reproducción sincronizada, las miniaturas y la fidelidad de render se abordarán conforme a las issues siguientes.
 
 La línea de tiempo incorporará un cabezal de reproducción, desplazamiento temporal de la vista previa y controles de reproducción audiovisual. Las transiciones se podrán gestionar desde la separación entre escenas cuando se implemente esa capacidad.
 
 La automatización y la edición manual compartirán el mismo documento de composición. Las funcionalidades avanzadas se incorporarán progresivamente, sin imponer complejidad innecesaria ni adelantar unidades del roadmap.
 
-La evaluación geométrica de zonas seguras y la fidelidad entre la previsualización y el render deberán validarse durante su integración operativa.
+La evaluación geométrica de zonas seguras está implementada y validada localmente. Su utilización en generación automática y la fidelidad del resultado exportado deberán verificarse durante la integración del renderizador.
 
 La identidad Graphite Blue y su variante clara Hybrid Studio guían la implementación incremental. La fidelidad definitiva a las referencias se refinará conforme evolucione el editor.
 

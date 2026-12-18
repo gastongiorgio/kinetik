@@ -151,7 +151,7 @@ La biblioteca no modifica los archivos originales. El editor mantiene una selecc
 
 ### Editor visual compartido
 
-El editor común para reels, historias y carruseles admite operaciones de edición visual estática y temporal. La issue #16 está integrada en main. La edición temporal multipista de la issue #17 está implementada y validada localmente.
+El editor común para reels, historias y carruseles admite operaciones de edición visual estática y temporal. La issue #16 está integrada en main. La edición temporal multipista de la issue #17 está integrada en main mediante el PR #31. Las herramientas de zonas seguras de la issue #18 están implementadas y validadas localmente.
 
 - Creación de composiciones iniciales según el formato.
 - Modalidades estática y temporal.
@@ -197,6 +197,27 @@ La validación web del 16/12/2026 aprobó 1140 pruebas distribuidas en 31 archiv
 
 Consultar [la documentación del frontend](apps/web/README.md) y [el estado de continuidad](docs/development-status.md).
 
+### Zonas seguras y alineación espacial
+
+- Márgenes configurables en píxeles y porcentajes.
+- Reglas espaciales adaptativas y guías arrastrables.
+- Alineación magnética con el lienzo, las guías y otros elementos.
+- Indicadores dinámicos de alineación y separación.
+- Regla general de posicionamiento y excepciones individuales.
+- Políticas de cumplimiento, advertencia y posicionamiento libre.
+- Restricciones durante transformaciones y ajustes de texto.
+- Corrección contextual de elementos fuera de los márgenes.
+- Perfiles orientativos para reels, historias y carruseles.
+- Sombreado opcional de las zonas exteriores al área segura.
+- Preferencias visuales independientes del documento multimedia.
+- Reordenamiento de capas locales y globales, con pruebas de regresión.
+
+Las herramientas se implementaron mediante contratos y operaciones geométricas compartidas, independientes del motor de renderizado.
+
+Los perfiles constituyen referencias de diseño, no garantías de visibilidad en plataformas sociales. Las guías y el sombreado son ayudas del editor y no forman parte del contenido exportable.
+
+La generación automática por lotes y la comprobación de archivos exportados utilizando estas reglas permanecen pendientes.
+
 ### Validación de recursos multimedia
 
 Validación local de la issue #14, 9 de diciembre de 2026, código registrado en el commit `e28939d`: 864 pruebas de Contracts, 397 unitarias de API, 251 E2E de API y 214 de Web aprobadas (1726 en total). Se incorporaron 586 casos respecto del inventario anterior.
@@ -229,21 +250,23 @@ La migración de borradores se encuentra aplicada en las bases de desarrollo y p
 
 | Suite | Inventario acumulado |
 | --- | ---: |
-| Contratos compartidos | 900 |
+| Contratos compartidos | 1016 |
 | API unitarias | 397 |
 | API E2E | 271 |
-| Web | 1140 |
-| Total | 2708 |
+| Web | 1296 |
+| Total de la aplicación | 2980 |
 
-La validación integral local de la issue #17 concluyó correctamente el 16/12/2026 sobre el commit `f58bcb2`.
+La validación integral local de la issue #18 concluyó correctamente el 18/12/2026 sobre el commit `4f98b06`.
 
-El registro final confirma las 1140 pruebas web y la finalización satisfactoria de las validaciones. Los recuentos individuales de contratos y API se conservan como inventario incremental.
+El registro final confirma 1296 pruebas web aprobadas en 33 archivos, incluidas 462 pruebas de EditorWorkspace. El inventario de contratos corresponde a la última validación específica registrada; los recuentos de API se conservan del inventario previo, sin modificaciones en ese paquete durante la issue #18.
+
+Los procedimientos de formato, análisis estático, tipado, compilación y pruebas de Contracts, API y Web finalizaron correctamente.
 
 La POC permanece intacta respecto de v0.1.0; sus pruebas no se repitieron durante esta validación.
 
-El Pull Request, CI y merge de la issue #17 permanecen pendientes.
+La issue #17 está integrada mediante el PR #31. La CI de la base `f57f3fd` fue aprobada. La publicación, CI y merge de la issue #18 permanecen pendientes.
 
-La advertencia de Vite por tamaño del bundle JavaScript se conserva como deuda técnica.
+La advertencia de Vite por tamaño del bundle JavaScript permanece como deuda técnica.
 
 ### Validación técnica histórica
 
@@ -539,7 +562,8 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Importación directa desde el editor y editor visual compartido inicial.
   - [x] Edición de escenas, páginas, elementos visuales y capas.
   - [x] Selección multimedia persistente y tipografías locales.
-  - [ ] Controles temporales y pistas multimedia.
+  - [x] Controles temporales y pistas multimedia.
+  - [x] Herramientas de zonas seguras, reglas espaciales y alineación magnética.
   - [ ] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
   - [ ] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos.

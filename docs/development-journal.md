@@ -418,11 +418,68 @@ Se configuró la ejecución secuencial de los archivos de pruebas E2E para evita
 
 Dos ejecuciones locales consecutivas aprobaron las 271 pruebas E2E sin modificar los casos de prueba ni reducir las validaciones del dominio.
 
-La confirmación mediante integración continua permanece pendiente.
+La CI posterior de la base `f57f3fd` fue aprobada en la ejecución 49948846981.
 
 Evidencia: `apps/api/vitest.config.e2e.ts` y [ejecución de CI](https://github.com/gastongiorgio/kinetik/actions/runs/49837846381).
 
-## 13. Seguimiento del aprendizaje
+## 13. Restricciones geométricas y control creativo
+
+### Problema
+
+Los márgenes seguros debían funcionar como restricciones de composición reutilizables sin convertir toda la edición manual en un conjunto de operaciones rígidas.
+
+También era necesario contemplar elementos rotados, diferentes dimensiones del lienzo, textos que cambian de tamaño y excepciones creativas.
+
+### Solución
+
+Se separaron las operaciones geométricas compartidas, las políticas de posicionamiento y las preferencias visuales del editor.
+
+Se incorporó una regla general opcional con excepciones individuales, evaluación de desbordamientos, diagnósticos y corrección proporcional.
+
+Los controles se reorganizaron en menús contextuales para evitar duplicar información y reducir la complejidad del flujo habitual.
+
+### Resultado
+
+Los márgenes, restricciones manuales, perfiles, advertencias y sombreado están implementados y validados localmente.
+
+Las operaciones compartidas podrán reutilizarse durante la futura generación automática. Su integración con los motores de renderizado todavía debe comprobarse.
+
+Evidencia: commits `f71fd30`, `1b90cfb`, `44857ca`, `4f29896` y `4f98b06`.
+
+## 14. Regresión en el reordenamiento de capas globales
+
+### Problema
+
+Durante la comprobación manual de herramientas de zonas seguras se detectó que las capas de un reel no podían reordenarse mediante arrastre desde el panel lateral.
+
+La investigación identificó una restricción anterior que deshabilitaba las capas globales. La operación de reordenamiento todavía contemplaba únicamente las capas locales.
+
+### Solución
+
+Se incorporó el reordenamiento de elementos visuales globales, preservando sus propiedades e intervalos temporales.
+
+Las pistas compartidas pueden separarse cuando es necesario representar el orden solicitado sin mover conjuntamente otros elementos.
+
+Se añadieron pruebas específicas de reordenamiento global, pistas compartidas, elementos bloqueados y arrastre con la zona segura activa y desactivada.
+
+### Resultado
+
+La interacción fue confirmada manualmente y las pruebas de regresión fueron aprobadas.
+
+La validación integral identificó además una expectativa desactualizada que exigía deshabilitar el arrastre global. Se actualizó para reflejar la capacidad recuperada.
+
+El cierre funcional de la issue #18 aprobó 1296 pruebas web en 33 archivos.
+
+### Aprendizajes
+
+- Las pruebas específicas pueden no detectar casos introducidos por cambios anteriores del modelo.
+- La validación manual ayuda a identificar restricciones funcionales que no están representadas en las pruebas existentes.
+- Los cambios de comportamiento requieren revisar las expectativas automatizadas relacionadas.
+- La validación integral y las pruebas de regresión complementan las comprobaciones unitarias.
+
+Evidencia: commit `239fc4f`.
+
+## 15. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 

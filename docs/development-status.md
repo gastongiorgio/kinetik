@@ -6,36 +6,40 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 16/12/2026 |
+| Última actualización | 18/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #17 — Controles temporales y pistas multimedia |
+| Issue activa | #18 — Herramientas de zonas seguras |
 | Rama base integrada | main |
-| Rama activa | feature/temporal-track-editing |
-| Último commit funcional verificado | f58bcb2 |
-| Última unidad funcional implementada | 9.3.7.2 — Controles visuales de audio |
-| Última unidad funcional validada | 9.3.8 — Validación integral |
-| Unidad actual | 9.5 — Integración y cierre |
-| Próxima acción | Publicar la rama y preparar el Pull Request |
-| Siguiente issue funcional | #18 — Herramientas de zonas seguras |
-| Pruebas web verificadas | 1140/1140, en 31 archivos |
-| Inventario acumulado de pruebas de aplicación | 2708 |
-| Última validación integral de aplicación | 16/12/2026, aprobada |
-| Último commit funcional validado | f58bcb2 |
+| Rama activa | feature/safe-area-tools |
+| Último commit funcional verificado | 4f98b06 |
+| Última unidad funcional implementada | 10.8.3 — Simulación visual de zonas seguras |
+| Última unidad validada | 10.9 — Validación integral |
+| Unidad actual | 10.10 — Documentación e integración |
+| Próxima acción | Revisar la documentación, confirmar cambios y publicar la rama |
+| Siguiente issue funcional | #19 — Previsualización y fidelidad |
+| Pruebas web verificadas | 1296/1296, en 33 archivos |
+| Inventario acumulado de pruebas de aplicación | 2980 |
+| Última validación integral de aplicación | 18/12/2026, aprobada |
+| Último commit funcional validado | 4f98b06 |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua de la issue #17 | Pendiente |
-| Commit base local de main | 327222e |
-| Última issue integrada | #16 |
-| Estado del MVP | En desarrollo; editor visual y temporal operativo, sin reproducción sincronizada ni flujo completo de renderizado |
+| Integración continua de la issue #18 | Pendiente |
+| Commit base local de main | f57f3fd |
+| Última issue integrada | #17, PR #31 |
+| Estado del MVP | Editor visual, temporal y herramientas espaciales operativos; reproducción sincronizada y renderizado pendientes |
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/16
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/17
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/17
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/18
 
-La implementación funcional y la consolidación documental de la issue #17 están completadas y validadas localmente. Resta publicar la rama, aprobar el Pull Request y verificar su integración.
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/19
 
-No iniciar nuevas funcionalidades hasta completar el cierre de esta issue.
+La implementación funcional de la issue #18 está completada y validada localmente.
+
+Resta confirmar la documentación, publicar la rama, aprobar el Pull Request, verificar CI y comprobar la integración en main.
+
+No iniciar nuevas funcionalidades antes de completar el cierre.
 
 ## 2. Visión del producto
 
@@ -240,6 +244,22 @@ La línea temporal es editable, pero todavía no incorpora un cabezal de reprodu
 
 Las miniaturas reales de escenas, páginas y videos permanecen pendientes. La fidelidad entre las fuentes del editor y el motor de renderizado deberá comprobarse durante la integración audiovisual.
 
+#### Herramientas de zonas seguras y alineación espacial
+
+- Márgenes configurables mediante píxeles o porcentajes.
+- Reglas espaciales, guías arrastrables y extensiones contextuales.
+- Alineación magnética y medición dinámica de separaciones.
+- Regla general de zona segura y excepciones individuales.
+- Evaluación y restricciones geométricas durante la edición.
+- Ajuste de dimensiones de textos.
+- Corrección proporcional y acción contextual Ajustar a los márgenes.
+- Perfiles orientativos para reels, historias y carruseles.
+- Sombreado opcional de los márgenes.
+- Preferencias visuales persistentes e independientes de la composición.
+- Reordenamiento de capas globales restaurado.
+
+Las operaciones compartidas de evaluación y corrección constituyen una base reutilizable para la futura generación automatizada. La conexión con los trabajos de renderizado todavía no está implementada.
+
 ### 4.7. Navegación y diseño compartido
 
 - Barra lateral expandible y contraíble en escritorio.
@@ -308,6 +328,22 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | 078c65c | Biblioteca contextual e integración multimedia persistente |
 | 9ecd1c6 | Visibilidad del controlador de rotación |
 | 53bb688 | Catálogo tipográfico local y medición dependiente de fuentes |
+| c1d4fdc | Utilidades geométricas de zona segura |
+| 99737ff | Arrastre interactivo de guías |
+| 215a1db | Alineación magnética entre elementos |
+| 54324ee | Medición dinámica de separaciones |
+| f71fd30 | Evaluación compartida de políticas |
+| 1b90cfb | Herencia de reglas de zona segura |
+| c703938 | Consolidación del menú contextual |
+| 181b16b | Restricciones mediante teclado y controles numéricos |
+| 0884a1d | Restricciones durante transformaciones directas |
+| 7fd03f0 | Adaptación de textos |
+| 44857ca | Corrección proporcional compartida |
+| 75bfab6 | Corrección contextual de elementos |
+| d8fddd4 | Perfiles reutilizables |
+| 4f29896 | Perfiles orgánicos de historias y carruseles |
+| 239fc4f | Recuperación del reordenamiento global y regresiones |
+| 4f98b06 | Sombreado visual opcional |
 
 ## 6. Archivos relevantes para continuar
 
@@ -353,6 +389,15 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | `docs/product-backlog.md` | Registro de propuestas, aplazamientos y control de alcance |
 | `docs/development-journal.md` | Evidencia de desafíos técnicos, decisiones y aprendizajes |
 | `docs/assets/kinetik-editor-reference.webp` | Referencia visual del editor |
+| `packages/contracts/src/compositions/composition-safe-area-geometry.ts` | Geometría de zonas seguras |
+| `packages/contracts/src/compositions/composition-safe-area-policy.ts` | Evaluación y corrección de políticas |
+| `packages/contracts/src/compositions/composition-safe-area-profiles.ts` | Perfiles predefinidos |
+| `apps/web/src/features/productions/editor/editor-safe-area-menu.tsx` | Configuración contextual general |
+| `apps/web/src/features/productions/editor/editor-safe-area-panel.tsx` | Perfiles, unidades y márgenes |
+| `apps/web/src/features/productions/editor/editor-safe-area-guides.tsx` | Guías interactivas y sombreado |
+| `apps/web/src/features/productions/editor/editor-canvas-rulers.tsx` | Reglas espaciales |
+| `apps/web/src/features/productions/editor/editor-element-snapping.ts` | Alineación magnética |
+| `apps/web/src/features/productions/editor/editor-safe-area-transform.ts` | Restricciones geométricas del editor |
 
 Verificar las rutas y el contenido real antes de modificar archivos.
 
@@ -411,6 +456,26 @@ Los elementos visuales y audios pueden desplazarse entre pistas compatibles. El 
 La reproducción sincronizada, el cabezal de reproducción, el ajuste durante la previsualización y las transiciones se incorporarán conforme al roadmap vigente.
 
 La edición manual y los futuros procesos automatizados compartirán el mismo documento de composición.
+
+### 7.7. Zonas seguras y automatización
+
+La regla general permite configurar el comportamiento de la composición sin editar las capas individualmente. Las excepciones se mantienen cuando existe una necesidad creativa.
+
+La política estricta restringe las transformaciones incompatibles; la política de advertencia informa sin bloquear el desplazamiento y el posicionamiento libre permite ignorar los márgenes.
+
+Los motores futuros deberán reutilizar las reglas y corregir automáticamente los problemas resolubles, conservando calidad y contenido.
+
+Las producciones con conflictos bloqueantes no deberán exportarse como válidas. Los errores individuales no deberán detener las restantes producciones independientes del lote.
+
+### 7.8. Evaluación incremental de motores
+
+Conservar los motores probados en la POC como referencia de partida.
+
+Antes de consolidar la integración audiovisual de las issues #19, #20 y #22, consultar las alternativas propuestas por el responsable del producto.
+
+Realizar comparaciones acotadas de calidad, rendimiento, recursos, licencias, costos y compatibilidad. No repetir la POC general ni sustituir motores sin evidencia y decisión documentada.
+
+La ocultación de la línea temporal queda registrada como PB-017. La evaluación incremental de motores queda registrada como PB-018.
 
 ## 8. Roadmap funcional pendiente
 
@@ -501,10 +566,10 @@ Plan interno ejecutado:
 - [x] 9.4.2 — Especificación y diagramas.
 - [x] 9.4.3 — README y continuidad.
 - [x] 9.4.4 — Revisión documental final.
-- [ ] 9.5.1 — Publicación de la rama.
-- [ ] 9.5.2 — Pull Request.
-- [ ] 9.5.3 — Integración continua.
-- [ ] 9.5.4 — Merge y cierre.
+- [x] 9.5.1 — Publicación de la rama.
+- [x] 9.5.2 — Pull Request.
+- [x] 9.5.3 — Integración continua.
+- [x] 9.5.4 — Merge y cierre mediante PR #31.
 
 La revisión documental final verificó diez documentos, tres enlaces relativos nuevos, cuarenta referencias a archivos, codificación UTF-8, delimitadores Markdown e integridad Git. También confirmó la conservación de la POC respecto de v0.1.0.
 
@@ -514,12 +579,20 @@ La reproducción sincronizada y la comprobación sonora del volumen corresponden
 
 ### Issue #18 — Herramientas de zonas seguras
 
-- Márgenes configurables.
-- Reglas y guías arrastrables.
-- Alineación magnética.
-- Políticas ENFORCE, WARN y FREE.
-- Advertencias y simulaciones de plataformas.
-- Exclusión de guías en el resultado exportado.
+Implementación funcional completada y validada localmente.
+
+- [x] Márgenes configurables mediante campos numéricos.
+- [x] Reglas espaciales y guías arrastrables.
+- [x] Alineación magnética.
+- [x] Políticas ENFORCE, WARN y FREE.
+- [x] Advertencias y simulación orientativa mediante perfiles y sombreado.
+- [x] Exclusión de ayudas visuales del documento de composición.
+
+La ausencia de guías en un archivo multimedia exportado deberá comprobarse durante la integración del renderizado real.
+
+- [x] Implementación funcional hasta 10.8.3.
+- [x] 10.9 — Validación integral local.
+- [ ] 10.10 — Confirmación documental, publicación, Pull Request, CI, merge y cierre.
 
 ### Issue #19 — Previsualización y fidelidad
 
@@ -577,14 +650,41 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ### Última validación web registrada
 
-Validación ejecutada el 16 de diciembre de 2026.
+Validación ejecutada el 18 de diciembre de 2026.
 
-- 1140 pruebas aprobadas de 1140.
-- 31 archivos de pruebas aprobados.
-- 356 pruebas de EditorWorkspace.
+- 1296 pruebas aprobadas de 1296.
+- 33 archivos de pruebas aprobados.
+- 462 pruebas de EditorWorkspace.
 - Formato, análisis estático, tipado y compilación aprobados.
 
-Las comprobaciones manuales confirmaron inserción, desplazamientos temporales, reorganización de pistas y diferenciación de categorías de audio.
+Las comprobaciones manuales confirmaron los perfiles, las restricciones, el sombreado y el reordenamiento global de capas.
+
+### Validación integral de la issue #18
+
+Ejecutada el 18/12/2026 sobre `4f98b06`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1016 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1296 |
+| Total de la aplicación | 2980 |
+
+- `validate:contracts`: aprobado.
+- `validate:api`: aprobado.
+- `validate:web`: aprobado.
+- `git:check:poc`: aprobado.
+- `git:check`: aprobado.
+- Directorio de trabajo limpio al finalizar.
+
+El registro final confirma directamente las 1296 pruebas web. El inventario de Contracts procede de la validación específica de perfiles y el de API de los registros anteriores.
+
+La POC permanece intacta. Sus pruebas no se ejecutaron nuevamente.
+
+La compilación web registró 971,45 kB de JavaScript minificado y 289,64 kB comprimidos mediante gzip. El CSS alcanzó 305,84 kB y 57,82 kB comprimidos. La advertencia de tamaño del bundle continúa como deuda técnica, sin impedir la compilación.
+
+La CI de la issue #18 permanece pendiente del Pull Request.
 
 ### Validación integral de la issue #17
 
@@ -609,7 +709,7 @@ El registro final confirma directamente las 1140 pruebas web. Los demás recuent
 
 La POC permanece intacta respecto de v0.1.0. Sus pruebas no se ejecutaron nuevamente.
 
-La integración continua de la issue #17 se verificará mediante su Pull Request.
+La issue #17 fue integrada mediante el PR #31, commit `fd20592`. La CI de la base `f57f3fd` fue aprobada en la ejecución 49948846981.
 
 ### Validación integral de la issue #16
 
@@ -724,20 +824,23 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Completar el cierre de la issue #17 en la rama feature/temporal-track-editing.
+Completar el cierre de la issue #18 en la rama feature/safe-area-tools.
 
-1. Leer AGENTS.md y este documento.
-2. Verificar la rama, los commits y el estado local.
-3. Confirmar la finalización de la consolidación documental.
-4. Confirmar que el directorio de trabajo permanece limpio.
-5. Publicar la rama existente.
-6. Preparar el Pull Request con título en inglés y descripción en español.
-7. Verificar CI del Pull Request.
-8. Integrar en main y comprobar CI y cierre de la issue.
-9. Actualizar el punto de continuidad con la evidencia de integración.
-10. Iniciar la issue #18 mediante su correspondiente rama.
+1. Verificar los cambios documentales.
+2. Confirmar el commit de documentación.
+3. Publicar la rama.
+4. Preparar el Pull Request con título en inglés y descripción en español.
+5. Verificar la integración continua.
+6. Integrar en main y comprobar CI y cierre de la issue.
+7. Sincronizar la rama local y confirmar el estado final.
+8. Registrar la evidencia de integración en la siguiente unidad documental correspondiente.
+9. Continuar con la issue #19 mediante una rama funcional propia.
 
-No repetir pruebas funcionales únicamente por modificaciones documentales, salvo que una comprobación de integración lo requiera.
+Al iniciar la issue #19, revisar PB-017 para incorporar el control de mostrar y ocultar la línea temporal.
+
+Antes de integrar los motores de previsualización, narración, subtítulos o renderizado, consultar PB-018 y las alternativas propuestas para su evaluación incremental.
+
+No repetir la POC general ni ampliar innecesariamente el editor manual.
 
 Mantener como prioridad el primer flujo completo de producción multimedia utilizable.
 

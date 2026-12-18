@@ -69,11 +69,27 @@ Importar no crea automáticamente elementos en la composición. Retirar del pane
 
 El catálogo tipográfico local amplía los estilos disponibles para la edición visual.
 
-Todavía no existe un flujo de producción audiovisual completo. Los controles temporales, la previsualización sincronizada, la generación, la revisión del resultado, la exportación y la automatización se incorporarán mediante las siguientes unidades funcionales.
+Las issues #17 y #18 incorporan los controles temporales, las zonas seguras, las políticas de posicionamiento y las operaciones compartidas de corrección. Todavía no existe un flujo audiovisual completo: la previsualización sincronizada, la generación, la revisión, la exportación y la automatización permanecen pendientes.
 
 La preparación automatizada y por lotes conservará la posibilidad de edición manual individual. El usuario deberá poder intervenir en la composición sin reconstruir el flujo de producción completo.
 
 La POC conserva sus capacidades experimentales como evidencia técnica independiente. La integración con los motores y herramientas multimedia se validará posteriormente.
+
+## Aplicación futura de reglas en generación automática
+
+Los procesos automatizados individuales y por lotes deberán aplicar las reglas de la composición y evaluar los resultados antes de autorizar su renderizado definitivo.
+
+Los desajustes corregibles deberán resolverse automáticamente cuando sea posible preservar el contenido, las proporciones, la legibilidad y las restricciones creativas establecidas.
+
+Los conflictos que no admitan una solución válida deberán quedar identificados para revisión manual. Una producción con errores bloqueantes no deberá exportarse como válida.
+
+El fallo de una producción no deberá impedir el procesamiento independiente de las restantes producciones del lote.
+
+Las advertencias informativas y las excepciones expresamente autorizadas deberán distinguirse de los errores bloqueantes.
+
+La edición manual debe actuar como mecanismo de intervención y control creativo, evitando convertirla en una etapa repetitiva obligatoria de todos los lotes.
+
+Estas reglas establecen el comportamiento esperado de la generación futura. La orquestación de correcciones, validación de lotes y aislamiento de trabajos todavía no está implementada.
 
 ## Referencias
 
