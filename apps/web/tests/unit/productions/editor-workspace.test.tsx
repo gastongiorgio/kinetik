@@ -14425,6 +14425,130 @@ describe('EditorWorkspace', () => {
       .map((button) => button.getAttribute('aria-label'));
   }
 
+  it.each([true, false])(
+    'reorders global layers by dragging with safe area enabled=%s',
+    async (enabled) => {
+      const original = createComposition();
+
+      if (original.mode !== 'STATIC') {
+        throw new Error('Expected static composition.');
+      }
+
+      const rectangle = original.pages[0].layers.find(
+        (layer) => layer.element.name === 'Rectángulo'
+      );
+
+      const title = original.pages[0].layers.find(
+        (layer) => layer.element.name === 'Título'
+      );
+
+      if (!rectangle || !title) {
+        throw new Error('Expected visual elements.');
+      }
+
+      const { createInitialComposition } =
+        await import('@/features/productions/create-initial-composition');
+
+      const temporal = createInitialComposition(
+        {
+          contentType: 'REEL',
+          mode: 'TEMPORAL'
+        },
+        () => original.pages[0].id
+      );
+
+      if (temporal.mode !== 'TEMPORAL') {
+        throw new Error('Expected temporal composition.');
+      }
+
+      renderWorkspace({
+        ...temporal,
+        resources: original.resources,
+        safeArea: {
+          ...temporal.safeArea,
+          enabled
+        },
+        tracks: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655441201',
+            name: 'Pista visual 1',
+            type: 'OVERLAY',
+            enabled: true,
+            items: [
+              {
+                element: rectangle.element,
+                startMs: 0,
+                durationMs: temporal.scenes[0].durationMs
+              }
+            ]
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655441202',
+            name: 'Pista visual 2',
+            type: 'OVERLAY',
+            enabled: true,
+            items: [
+              {
+                element: title.element,
+                startMs: 0,
+                durationMs: temporal.scenes[0].durationMs
+              }
+            ]
+          }
+        ]
+      });
+
+      const group = screen.getByRole('group', {
+        name: 'Elementos de Escena 1'
+      });
+
+      const rectangleButton = within(group).getByRole('button', {
+        name: 'Rectángulo'
+      });
+
+      const titleButton = within(group).getByRole('button', {
+        name: 'Título'
+      });
+
+      const handle = within(group).getByRole('button', {
+        name: 'Reordenar capa: Rectángulo'
+      });
+
+      expect(handle).toBeEnabled();
+      expect(handle).toHaveAttribute('draggable', 'true');
+
+      expect(
+        titleButton.compareDocumentPosition(rectangleButton) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      const dataTransfer = {
+        effectAllowed: 'none',
+        dropEffect: 'none',
+        setData: vi.fn()
+      };
+
+      fireEvent.dragStart(handle, { dataTransfer });
+      fireEvent.dragOver(titleButton, { dataTransfer });
+
+      expect(screen.getByTestId('layer-drop-indicator')).toBeInTheDocument();
+
+      fireEvent.drop(titleButton, { dataTransfer });
+      fireEvent.dragEnd(handle, { dataTransfer });
+
+      expect(
+        rectangleButton.compareDocumentPosition(titleButton) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      expect(
+        screen.queryByTestId('layer-drop-indicator')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
   it('reorders layers using their drag handles while preserving selection and geometry', async () => {
     const user = userEvent.setup();
 

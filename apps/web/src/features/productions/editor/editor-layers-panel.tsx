@@ -143,8 +143,7 @@ export function EditorLayersPanel({
       source !== null &&
       source.containerId === activeContainer.id &&
       source.elementId !== targetElementId &&
-      !isGlobalLayer(source.elementId) &&
-      !isGlobalLayer(targetElementId) &&
+      isGlobalLayer(source.elementId) === isGlobalLayer(targetElementId) &&
       orderedLayers.some(
         (layer) =>
           layer.element.id === source.elementId && !layer.element.locked
@@ -247,7 +246,14 @@ export function EditorLayersPanel({
 
                   const globalLayer = isGlobalLayer(element.id);
 
-                  const canDrag = canReorder && !element.locked && !globalLayer;
+                  const canDrag =
+                    canReorder &&
+                    !element.locked &&
+                    orderedLayers.some(
+                      (layer) =>
+                        layer.element.id !== element.id &&
+                        isGlobalLayer(layer.element.id) === globalLayer
+                    );
 
                   const dragging = draggedIndex === index;
 
@@ -314,11 +320,9 @@ export function EditorLayersPanel({
                         size="icon-xs"
                         aria-label={`Reordenar capa: ${element.name}`}
                         title={
-                          globalLayer
-                            ? 'La capa pertenece a una pista global.'
-                            : element.locked
-                              ? 'Desbloqueá la capa para reordenarla.'
-                              : 'Arrastrá para cambiar el orden de la capa.'
+                          element.locked
+                            ? 'Desbloqueá la capa para reordenarla.'
+                            : 'Arrastrá para cambiar el orden de la capa.'
                         }
                         aria-keyshortcuts={
                           canDrag ? 'ArrowUp ArrowDown' : undefined
@@ -385,7 +389,10 @@ export function EditorLayersPanel({
                           const target =
                             event.key === 'ArrowUp' ? previous : next;
 
-                          if (target && !isGlobalLayer(target.element.id)) {
+                          if (
+                            target &&
+                            isGlobalLayer(target.element.id) === globalLayer
+                          ) {
                             onMoveLayer(
                               activeContainer.id,
                               element.id,

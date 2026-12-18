@@ -1167,7 +1167,13 @@ export function EditorWorkspace({
       type: 'move-layer',
       containerId,
       elementId,
-      targetElementId
+      targetElementId,
+      ...(composition.mode === 'TEMPORAL'
+        ? {
+            newTrackId: crypto.randomUUID(),
+            newSplitTrackId: crypto.randomUUID()
+          }
+        : {})
     });
   }
 

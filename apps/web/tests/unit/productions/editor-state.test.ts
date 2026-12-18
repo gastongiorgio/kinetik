@@ -207,6 +207,261 @@ describe('Global visual layer selection', () => {
     return composition;
   }
 
+  it.each([true, false])(
+    'reorders global visual layers with safe area enabled=%s',
+    (enabled) => {
+      const composition = createGlobalComposition(0, 5000);
+
+      composition.safeArea.enabled = enabled;
+
+      const targetTrackId = '550e8400-e29b-41d4-a716-446655440101';
+      const targetElementId = '550e8400-e29b-41d4-a716-446655440102';
+
+      composition.tracks.push({
+        id: targetTrackId,
+        name: 'Pista superior',
+        type: 'OVERLAY',
+        enabled: true,
+        items: [
+          {
+            element: {
+              ...structuredClone(secondElement),
+              id: targetElementId
+            },
+            startMs: 0,
+            durationMs: 5000
+          }
+        ]
+      });
+
+      const state = editorReducer(
+        createEditorState(productionId, composition, 1),
+        {
+          type: 'select-element',
+          elementId: globalElementId
+        }
+      );
+
+      const moved = editorReducer(state, {
+        type: 'move-layer',
+        containerId: firstContainerId,
+        elementId: globalElementId,
+        targetElementId
+      });
+
+      expect(
+        getActiveVisualLayers(moved).map((layer) => layer.element.id)
+      ).toEqual([firstElementId, targetElementId, globalElementId]);
+
+      expect(findGlobalVisualLayer(moved.composition, globalElementId)).toEqual(
+        findGlobalVisualLayer(state.composition, globalElementId)
+      );
+
+      expect(moved.selectedElementId).toBe(globalElementId);
+
+      expect(moved.composition.safeArea).toEqual(state.composition.safeArea);
+
+      expect(hasUnsavedChanges(moved)).toBe(true);
+
+      const restored = editorReducer(moved, {
+        type: 'move-layer',
+        containerId: firstContainerId,
+        elementId: globalElementId,
+        targetElementId
+      });
+
+      expect(restored.composition).toEqual(state.composition);
+      expect(hasUnsavedChanges(restored)).toBe(false);
+    }
+  );
+
+  it('reorders shared global tracks without modifying other elements', () => {
+    const composition = createGlobalComposition(0, 1000);
+
+    const sourceTrack = composition.tracks[0];
+
+    if (sourceTrack.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    const remainingElementId = '550e8400-e29b-41d4-a716-446655440103';
+    const targetTrackId = '550e8400-e29b-41d4-a716-446655440104';
+    const targetElementId = '550e8400-e29b-41d4-a716-446655440105';
+    const followingElementId = '550e8400-e29b-41d4-a716-446655440106';
+    const newTrackId = '550e8400-e29b-41d4-a716-446655440107';
+    const newSplitTrackId = '550e8400-e29b-41d4-a716-446655440108';
+
+    sourceTrack.items.push({
+      element: {
+        ...structuredClone(firstElement),
+        id: remainingElementId
+      },
+      startMs: 6000,
+      durationMs: 1000
+    });
+
+    composition.tracks.push({
+      id: targetTrackId,
+      name: 'Pista compartida',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(secondElement),
+            id: targetElementId
+          },
+          startMs: 0,
+          durationMs: 2000
+        },
+        {
+          element: {
+            ...structuredClone(secondElement),
+            id: followingElementId
+          },
+          startMs: 2000,
+          durationMs: 3000
+        }
+      ]
+    });
+
+    const state = createEditorState(productionId, composition, 1);
+
+    const moved = editorReducer(state, {
+      type: 'move-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId,
+      targetElementId,
+      newTrackId,
+      newSplitTrackId
+    });
+
+    expect(
+      getActiveVisualLayers(moved).map((layer) => layer.element.id)
+    ).toEqual([
+      firstElementId,
+      targetElementId,
+      globalElementId,
+      followingElementId
+    ]);
+
+    for (const id of [
+      globalElementId,
+      remainingElementId,
+      targetElementId,
+      followingElementId
+    ]) {
+      expect(findGlobalVisualLayer(moved.composition, id)?.layer).toEqual(
+        findGlobalVisualLayer(state.composition, id)?.layer
+      );
+    }
+
+    expect(
+      findGlobalVisualLayer(moved.composition, remainingElementId)?.trackId
+    ).toBe(trackId);
+
+    expect(
+      findGlobalVisualLayer(moved.composition, globalElementId)?.trackId
+    ).toBe(newTrackId);
+
+    expect(
+      findGlobalVisualLayer(moved.composition, targetElementId)?.trackId
+    ).toBe(targetTrackId);
+
+    expect(
+      findGlobalVisualLayer(moved.composition, followingElementId)?.trackId
+    ).toBe(newSplitTrackId);
+
+    expect(hasUnsavedChanges(moved)).toBe(true);
+  });
+
+  it('reorders global elements within the same visual track', () => {
+    const composition = createGlobalComposition(0, 1000);
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    const targetElementId = '550e8400-e29b-41d4-a716-446655440109';
+
+    track.items.push({
+      element: {
+        ...structuredClone(secondElement),
+        id: targetElementId
+      },
+      startMs: 2000,
+      durationMs: 1000
+    });
+
+    const state = createEditorState(productionId, composition, 1);
+
+    const moved = editorReducer(state, {
+      type: 'move-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId,
+      targetElementId
+    });
+
+    expect(
+      getActiveVisualLayers(moved).map((layer) => layer.element.id)
+    ).toEqual([firstElementId, targetElementId, globalElementId]);
+
+    if (moved.composition.mode !== 'TEMPORAL') {
+      throw new Error('Expected temporal composition.');
+    }
+
+    expect(moved.composition.tracks).toHaveLength(1);
+
+    expect(findGlobalVisualLayer(moved.composition, globalElementId)).toEqual(
+      findGlobalVisualLayer(state.composition, globalElementId)
+    );
+  });
+
+  it('prevents reordering locked global layers', () => {
+    const composition = createGlobalComposition(0, 5000);
+
+    const track = composition.tracks[0];
+
+    if (track.type !== 'OVERLAY') {
+      throw new Error('Expected overlay track.');
+    }
+
+    track.items[0].element.locked = true;
+
+    const targetElementId = '550e8400-e29b-41d4-a716-446655440110';
+
+    composition.tracks.push({
+      id: '550e8400-e29b-41d4-a716-446655440111',
+      name: 'Otra pista',
+      type: 'OVERLAY',
+      enabled: true,
+      items: [
+        {
+          element: {
+            ...structuredClone(secondElement),
+            id: targetElementId
+          },
+          startMs: 0,
+          durationMs: 5000
+        }
+      ]
+    });
+
+    const state = createEditorState(productionId, composition, 1);
+
+    const moved = editorReducer(state, {
+      type: 'move-layer',
+      containerId: firstContainerId,
+      elementId: globalElementId,
+      targetElementId
+    });
+
+    expect(moved).toBe(state);
+    expect(hasUnsavedChanges(moved)).toBe(false);
+  });
+
   it('projects global visual layers across intersecting scenes', () => {
     const state = createEditorState(productionId, createGlobalComposition(), 1);
 
