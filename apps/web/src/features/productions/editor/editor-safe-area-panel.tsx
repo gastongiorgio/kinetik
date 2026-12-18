@@ -31,6 +31,8 @@ type MarginSide = keyof CompositionSafeAreaMargins;
 
 const profileLabels: Record<SafeAreaProfileId, string> = {
   REELS_ORGANIC: 'Reels orgánicos',
+  STORIES_ORGANIC: 'Historias orgánicas',
+  CAROUSEL_ORGANIC: 'Carruseles orgánicos',
   INSTAGRAM_VERTICAL_CONSERVATIVE: 'Instagram Ads (conservador)',
   DESIGN_5_PERCENT: 'Margen de diseño (5 %)'
 };

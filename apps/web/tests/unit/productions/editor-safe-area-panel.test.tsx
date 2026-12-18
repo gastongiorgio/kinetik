@@ -212,6 +212,60 @@ describe('EditorSafeAreaPanel profiles', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'STORY',
+      { width: 1080, height: 1920 },
+      'STORIES_ORGANIC',
+      'Historias orgánicas',
+      '250 px',
+      '340 px',
+      '60 px',
+      '60 px'
+    ],
+    [
+      'CAROUSEL',
+      { width: 1080, height: 1350 },
+      'CAROUSEL_ORGANIC',
+      'Carruseles orgánicos',
+      '80 px',
+      '80 px',
+      '80 px',
+      '80 px'
+    ]
+  ] as const)(
+    'applies organic safe area profiles for %s',
+    async (contentType, canvas, profileId, label, top, bottom, left, right) => {
+      const user = userEvent.setup();
+
+      render(<StatefulPanel contentType={contentType} canvas={canvas} />);
+
+      const selector = screen.getByRole('combobox', {
+        name: 'Perfil de márgenes'
+      });
+
+      expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
+
+      await user.selectOptions(selector, profileId);
+
+      expect(selector).toHaveValue(profileId);
+
+      expect(screen.getByTestId('safe-area-margin-top')).toHaveTextContent(top);
+
+      expect(screen.getByTestId('safe-area-margin-bottom')).toHaveTextContent(
+        bottom
+      );
+
+      expect(screen.getByTestId('safe-area-margin-left')).toHaveTextContent(
+        left
+      );
+
+      expect(screen.getByTestId('safe-area-margin-right')).toHaveTextContent(
+        right
+      );
+    }
+  );
+
   it('prevents profile changes in read-only mode', () => {
     render(<StatefulPanel canEdit={false} />);
 

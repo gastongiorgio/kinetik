@@ -65,8 +65,17 @@ describe('Safe area profiles', () => {
     ]);
   });
 
-  it('offers the conservative and design profiles for stories', () => {
+  it('offers the organic profile first for stories', () => {
     expect(listSafeAreaProfiles('STORY', verticalCanvas)).toEqual([
+      {
+        id: 'STORIES_ORGANIC',
+        margins: {
+          top: 250 / 1920,
+          bottom: 340 / 1920,
+          left: 60 / 1080,
+          right: 60 / 1080
+        }
+      },
       {
         id: 'INSTAGRAM_VERTICAL_CONSERVATIVE',
         margins: {
@@ -87,7 +96,6 @@ describe('Safe area profiles', () => {
       }
     ]);
   });
-
   it('preserves the agreed organic reel reference margins', () => {
     const result = applySafeAreaProfile(
       initialSafeArea,
@@ -158,8 +166,17 @@ describe('Safe area profiles', () => {
       ).toBeNull();
     }
   );
-  it('offers the editorial design profile for carousels', () => {
+  it('offers the organic profile first for carousels', () => {
     expect(listSafeAreaProfiles('CAROUSEL', carouselCanvas)).toEqual([
+      {
+        id: 'CAROUSEL_ORGANIC',
+        margins: {
+          top: 80 / 1350,
+          bottom: 80 / 1350,
+          left: 80 / 1080,
+          right: 80 / 1080
+        }
+      },
       {
         id: 'DESIGN_5_PERCENT',
         margins: {
@@ -171,7 +188,6 @@ describe('Safe area profiles', () => {
       }
     ]);
   });
-
   it('does not offer the vertical profile for a nonvertical canvas', () => {
     expect(
       listSafeAreaProfiles('REEL', {
@@ -181,14 +197,13 @@ describe('Safe area profiles', () => {
     ).toEqual(['DESIGN_5_PERCENT']);
   });
 
-  it('does not offer the vertical social profile for carousels', () => {
+  it('does not offer reel or story profiles for carousels', () => {
     expect(
       listSafeAreaProfiles('CAROUSEL', verticalCanvas).map(
         (profile) => profile.id
       )
-    ).toEqual(['DESIGN_5_PERCENT']);
+    ).toEqual(['CAROUSEL_ORGANIC', 'DESIGN_5_PERCENT']);
   });
-
   it.each([
     { width: 720, height: 1280 },
     { width: 1080, height: 1920 },
@@ -197,6 +212,78 @@ describe('Safe area profiles', () => {
     { width: 1080, height: 1919 }
   ])('supports compatible vertical resolutions: %o', (canvas) => {
     expect(listSafeAreaProfiles('REEL', canvas)[0]?.id).toBe('REELS_ORGANIC');
+  });
+
+  it.each([
+    ['STORY', verticalCanvas, 'STORIES_ORGANIC', 250, 340, 60, 60, 960, 1330],
+    ['CAROUSEL', carouselCanvas, 'CAROUSEL_ORGANIC', 80, 80, 80, 80, 920, 1190]
+  ] as const)(
+    'applies the reference organic profile for %s',
+    (
+      contentType,
+      canvas,
+      profileId,
+      top,
+      bottom,
+      left,
+      right,
+      width,
+      height
+    ) => {
+      const result = applySafeAreaProfile(
+        initialSafeArea,
+        contentType,
+        canvas,
+        profileId
+      );
+
+      if (!result) {
+        throw new Error('Expected an organic profile.');
+      }
+
+      const pixels = safeAreaMarginsToUnits(result.margins, canvas, 'PX');
+
+      expect(pixels.top).toBeCloseTo(top);
+      expect(pixels.bottom).toBeCloseTo(bottom);
+      expect(pixels.left).toBeCloseTo(left);
+      expect(pixels.right).toBeCloseTo(right);
+
+      const bounds = getSafeAreaBounds(result.margins, canvas);
+
+      expect(bounds.width).toBeCloseTo(width);
+      expect(bounds.height).toBeCloseTo(height);
+
+      expect(matchSafeAreaProfile(contentType, canvas, result.margins)).toBe(
+        profileId
+      );
+    }
+  );
+
+  it('allows additional horizontal room for square carousel grid previews', () => {
+    const canvas = {
+      width: 1080,
+      height: 1080
+    };
+
+    const result = applySafeAreaProfile(
+      initialSafeArea,
+      'CAROUSEL',
+      canvas,
+      'CAROUSEL_ORGANIC'
+    );
+
+    if (!result) {
+      throw new Error('Expected a carousel profile.');
+    }
+
+    const pixels = safeAreaMarginsToUnits(result.margins, canvas, 'PX');
+
+    expect(pixels.left).toBeCloseTo(165);
+    expect(pixels.right).toBeCloseTo(165);
+
+    expect(
+      compositionSafeAreaMarginsSchema.safeParse(result.margins).success
+    ).toBe(true);
   });
 
   it('provides valid margins for every supported profile', () => {

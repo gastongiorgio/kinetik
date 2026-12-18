@@ -8,7 +8,11 @@ import type {
 } from './composition-safe-area.schema.js';
 
 export type SafeAreaProfileId =
-  'REELS_ORGANIC' | 'INSTAGRAM_VERTICAL_CONSERVATIVE' | 'DESIGN_5_PERCENT';
+  | 'REELS_ORGANIC'
+  | 'STORIES_ORGANIC'
+  | 'CAROUSEL_ORGANIC'
+  | 'INSTAGRAM_VERTICAL_CONSERVATIVE'
+  | 'DESIGN_5_PERCENT';
 
 export interface SafeAreaProfile {
   id: SafeAreaProfileId;
@@ -59,6 +63,21 @@ export function listSafeAreaProfiles(
       });
     }
 
+    if (contentType === 'STORY') {
+      // Practical organic Stories reference.
+      // https://marketkithub.com/instagram-stories-safe-zone
+      // Not an official Instagram publication requirement.
+      profiles.push({
+        id: 'STORIES_ORGANIC',
+        margins: {
+          top: 250 / 1920,
+          bottom: 340 / 1920,
+          left: 60 / 1080,
+          right: 60 / 1080
+        }
+      });
+    }
+
     // Conservative reference based on Meta Ads Guide
     // for Instagram Reels and Stories, reviewed 2026-12-18.
     // This is not a guarantee for organic content.
@@ -72,6 +91,30 @@ export function listSafeAreaProfiles(
         bottom: 0.35,
         left: 0.06,
         right: 0.06
+      }
+    });
+  }
+
+  if (contentType === 'CAROUSEL') {
+    // Reference: 80 px on every edge of a 1080 x 1350 slide.
+    // https://wavegrain.com/blog/instagram-carousel-size
+
+    const gridVisibleWidth = Math.min(canvas.width, canvas.height * (3 / 4));
+
+    const gridCrop = (canvas.width - gridVisibleWidth) / 2;
+
+    const horizontalMargin = Math.max(
+      80 / 1080,
+      (gridCrop + gridVisibleWidth * (40 / 1080)) / canvas.width
+    );
+
+    profiles.push({
+      id: 'CAROUSEL_ORGANIC',
+      margins: {
+        top: 80 / 1350,
+        bottom: 80 / 1350,
+        left: horizontalMargin,
+        right: horizontalMargin
       }
     });
   }
