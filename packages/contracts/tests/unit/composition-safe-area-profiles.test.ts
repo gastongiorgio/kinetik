@@ -33,32 +33,131 @@ const initialSafeArea: CompositionSafeArea = {
 };
 
 describe('Safe area profiles', () => {
-  it.each(['REEL', 'STORY'] as const)(
-    'offers vertical profiles for %s',
-    (contentType) => {
-      expect(listSafeAreaProfiles(contentType, verticalCanvas)).toEqual([
-        {
-          id: 'INSTAGRAM_VERTICAL_CONSERVATIVE',
-          margins: {
-            top: 0.14,
-            bottom: 0.35,
-            left: 0.06,
-            right: 0.06
-          }
-        },
-        {
-          id: 'DESIGN_5_PERCENT',
-          margins: {
-            top: 0.05,
-            bottom: 0.05,
-            left: 0.05,
-            right: 0.05
-          }
+  it('offers the organic profile first for reels', () => {
+    expect(listSafeAreaProfiles('REEL', verticalCanvas)).toEqual([
+      {
+        id: 'REELS_ORGANIC',
+        margins: {
+          top: 80 / 1920,
+          bottom: 400 / 1920,
+          left: 60 / 1080,
+          right: 160 / 1080
         }
-      ]);
+      },
+      {
+        id: 'INSTAGRAM_VERTICAL_CONSERVATIVE',
+        margins: {
+          top: 0.14,
+          bottom: 0.35,
+          left: 0.06,
+          right: 0.06
+        }
+      },
+      {
+        id: 'DESIGN_5_PERCENT',
+        margins: {
+          top: 0.05,
+          bottom: 0.05,
+          left: 0.05,
+          right: 0.05
+        }
+      }
+    ]);
+  });
+
+  it('offers the conservative and design profiles for stories', () => {
+    expect(listSafeAreaProfiles('STORY', verticalCanvas)).toEqual([
+      {
+        id: 'INSTAGRAM_VERTICAL_CONSERVATIVE',
+        margins: {
+          top: 0.14,
+          bottom: 0.35,
+          left: 0.06,
+          right: 0.06
+        }
+      },
+      {
+        id: 'DESIGN_5_PERCENT',
+        margins: {
+          top: 0.05,
+          bottom: 0.05,
+          left: 0.05,
+          right: 0.05
+        }
+      }
+    ]);
+  });
+
+  it('preserves the agreed organic reel reference margins', () => {
+    const result = applySafeAreaProfile(
+      initialSafeArea,
+      'REEL',
+      verticalCanvas,
+      'REELS_ORGANIC'
+    );
+
+    if (!result) {
+      throw new Error('Expected an organic profile.');
+    }
+
+    const pixels = safeAreaMarginsToUnits(result.margins, verticalCanvas, 'PX');
+
+    expect(pixels.top).toBeCloseTo(80);
+    expect(pixels.bottom).toBeCloseTo(400);
+    expect(pixels.left).toBeCloseTo(60);
+    expect(pixels.right).toBeCloseTo(160);
+
+    const bounds = getSafeAreaBounds(result.margins, verticalCanvas);
+
+    expect(bounds.width).toBeCloseTo(860);
+    expect(bounds.height).toBeCloseTo(1440);
+
+    expect(matchSafeAreaProfile('REEL', verticalCanvas, result.margins)).toBe(
+      'REELS_ORGANIC'
+    );
+
+    expect(result.enabled).toBe(initialSafeArea.enabled);
+    expect(result.defaultPolicy).toBe(initialSafeArea.defaultPolicy);
+  });
+
+  it('scales organic margins proportionally to other resolutions', () => {
+    const canvas = {
+      width: 2160,
+      height: 3840
+    };
+
+    const result = applySafeAreaProfile(
+      initialSafeArea,
+      'REEL',
+      canvas,
+      'REELS_ORGANIC'
+    );
+
+    if (!result) {
+      throw new Error('Expected an organic profile.');
+    }
+
+    const pixels = safeAreaMarginsToUnits(result.margins, canvas, 'PX');
+
+    expect(pixels.top).toBeCloseTo(160);
+    expect(pixels.bottom).toBeCloseTo(800);
+    expect(pixels.left).toBeCloseTo(120);
+    expect(pixels.right).toBeCloseTo(320);
+  });
+
+  it.each(['STORY', 'CAROUSEL'] as const)(
+    'does not apply the organic reel profile to %s',
+    (contentType) => {
+      expect(
+        applySafeAreaProfile(
+          initialSafeArea,
+          contentType,
+          verticalCanvas,
+          'REELS_ORGANIC'
+        )
+      ).toBeNull();
     }
   );
-
   it('offers the editorial design profile for carousels', () => {
     expect(listSafeAreaProfiles('CAROUSEL', carouselCanvas)).toEqual([
       {
@@ -97,9 +196,7 @@ describe('Safe area profiles', () => {
     { width: 2160, height: 3840 },
     { width: 1080, height: 1919 }
   ])('supports compatible vertical resolutions: %o', (canvas) => {
-    expect(listSafeAreaProfiles('REEL', canvas)[0]?.id).toBe(
-      'INSTAGRAM_VERTICAL_CONSERVATIVE'
-    );
+    expect(listSafeAreaProfiles('REEL', canvas)[0]?.id).toBe('REELS_ORGANIC');
   });
 
   it('provides valid margins for every supported profile', () => {
@@ -118,7 +215,9 @@ describe('Safe area profiles', () => {
   });
 
   it('converts the conservative profile to canvas-relative pixels', () => {
-    const profile = listSafeAreaProfiles('REEL', verticalCanvas)[0];
+    const profile = listSafeAreaProfiles('REEL', verticalCanvas).find(
+      (candidate) => candidate.id === 'INSTAGRAM_VERTICAL_CONSERVATIVE'
+    );
 
     if (!profile) {
       throw new Error('Expected a vertical profile.');
@@ -255,7 +354,7 @@ describe('Safe area profiles', () => {
     first.margins.top = 0.2;
 
     expect(listSafeAreaProfiles('REEL', verticalCanvas)[0]?.margins.top).toBe(
-      0.14
+      80 / 1920
     );
   });
 });

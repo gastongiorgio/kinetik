@@ -8,7 +8,7 @@ import type {
 } from './composition-safe-area.schema.js';
 
 export type SafeAreaProfileId =
-  'INSTAGRAM_VERTICAL_CONSERVATIVE' | 'DESIGN_5_PERCENT';
+  'REELS_ORGANIC' | 'INSTAGRAM_VERTICAL_CONSERVATIVE' | 'DESIGN_5_PERCENT';
 
 export interface SafeAreaProfile {
   id: SafeAreaProfileId;
@@ -44,6 +44,21 @@ export function listSafeAreaProfiles(
   const profiles: SafeAreaProfile[] = [];
 
   if (supportsVerticalProfile(contentType, canvas)) {
+    if (contentType === 'REEL') {
+      // Kinetik's preferred organic Reels profile.
+      // Reference margins for a 1080 x 1920 canvas.
+      // User-defined recommendation, not a platform guarantee.
+      profiles.push({
+        id: 'REELS_ORGANIC',
+        margins: {
+          top: 80 / 1920,
+          bottom: 400 / 1920,
+          left: 60 / 1080,
+          right: 160 / 1080
+        }
+      });
+    }
+
     // Conservative reference based on Meta Ads Guide
     // for Instagram Reels and Stories, reviewed 2026-12-18.
     // This is not a guarantee for organic content.
