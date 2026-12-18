@@ -30,10 +30,12 @@ import {
   EditorRotationHandle
 } from './editor-selection-outline';
 
+import type { ResizeHandle } from './editor-element-resize';
+
 import {
-  createElementResizeUpdate,
-  type ResizeHandle
-} from './editor-element-resize';
+  resolveSafeAreaResizePreview,
+  resolveSafeAreaTransformPreview
+} from './editor-safe-area-transform';
 
 import { createElementRotationUpdate } from './editor-element-rotation';
 
@@ -607,32 +609,41 @@ export function EditorCanvas({
       return null;
     }
 
-    const changes =
-      resize.handle === 'rotate'
-        ? createElementRotationUpdate(
-            resize.initialElement,
-            composition.canvas,
-            resize.initialPointer,
-            pointer,
-            event.shiftKey
-          )
-        : createElementResizeUpdate(
-            resize.initialElement,
-            composition.canvas,
-            resize.handle,
-            {
-              x: pointer.x - resize.initialPointer.x,
-              y: pointer.y - resize.initialPointer.y
-            }
-          );
-
-    if (!changes) {
-      return null;
+    if (resize.handle !== 'rotate') {
+      return (
+        resolveSafeAreaResizePreview(
+          composition.canvas,
+          composition.safeArea,
+          resize.initialElement,
+          resize.handle,
+          {
+            x: pointer.x - resize.initialPointer.x,
+            y: pointer.y - resize.initialPointer.y
+          }
+        ) ?? resize.preview
+      );
     }
 
-    const element = applyElementUpdate(resize.initialElement, changes);
+    const changes = createElementRotationUpdate(
+      resize.initialElement,
+      composition.canvas,
+      resize.initialPointer,
+      pointer,
+      event.shiftKey
+    );
 
-    return element ? { element, changes } : null;
+    if (!changes) {
+      return resize.preview;
+    }
+
+    return (
+      resolveSafeAreaTransformPreview(
+        composition.canvas,
+        composition.safeArea,
+        resize.initialElement,
+        changes
+      ) ?? resize.preview
+    );
   }
 
   function moveElementTransform(event: PointerEvent<HTMLButtonElement>) {

@@ -6648,6 +6648,210 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['ENFORCE', undefined, 864],
+    ['WARN', undefined, 1000],
+    ['FREE', undefined, 1000],
+    ['ENFORCE', 'WARN', 1000],
+    ['ENFORCE', 'FREE', 1000],
+    ['FREE', 'ENFORCE', 864]
+  ] as const)(
+    'applies the safe area direct resize policy %s with override %s',
+    async (policy, override, expectedWidth) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaTransformComposition(policy, override));
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1080, 1350)
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      const handle = screen.getByRole('button', {
+        name: /borde derecho/i
+      });
+
+      fireEvent.pointerDown(handle, {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        clientX: 324,
+        clientY: 270
+      });
+
+      fireEvent.pointerMove(handle, {
+        pointerId: 1,
+        clientX: 1108,
+        clientY: 270
+      });
+
+      expect(parseFloat(element.style.width)).toBeCloseTo(
+        (expectedWidth / 1080) * 100,
+        3
+      );
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.pointerUp(handle, {
+        pointerId: 1,
+        clientX: 1108,
+        clientY: 270
+      });
+
+      expect(parseFloat(element.style.width)).toBeCloseTo(
+        (expectedWidth / 1080) * 100,
+        3
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('preserves the opposite edge when directly resizing into a safe area margin', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTransformComposition();
+
+    renderWorkspace({
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  transform: {
+                    ...layer.element.transform,
+                    x: 400
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    });
+
+    const canvas = screen.getByTestId('composition-canvas');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 1080, 1350)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    const handle = screen.getByRole('button', {
+      name: /borde derecho/i
+    });
+
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      isPrimary: true,
+      clientX: 616,
+      clientY: 270
+    });
+
+    fireEvent.pointerMove(handle, {
+      pointerId: 1,
+      clientX: 1116,
+      clientY: 270
+    });
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((400 / 1080) * 100);
+
+    expect(parseFloat(element.style.width)).toBeCloseTo((572 / 1080) * 100, 3);
+
+    fireEvent.pointerUp(handle, {
+      pointerId: 1,
+      clientX: 1116,
+      clientY: 270
+    });
+
+    expect(parseFloat(element.style.left)).toBeCloseTo((400 / 1080) * 100);
+
+    expect(parseFloat(element.style.width)).toBeCloseTo((572 / 1080) * 100, 3);
+  });
+
+  it.each([
+    ['ENFORCE', 135],
+    ['WARN', 108],
+    ['FREE', 108]
+  ] as const)(
+    'applies the safe area direct rotation policy %s',
+    async (policy, expectedX) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaTransformComposition(policy));
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1080, 1350)
+      );
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      const handle = screen.getByRole('button', {
+        name: /rotar|girar|rotación/i
+      });
+
+      fireEvent.pointerDown(handle, {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        clientX: 316,
+        clientY: 270
+      });
+
+      fireEvent.pointerMove(handle, {
+        pointerId: 1,
+        clientX: 216,
+        clientY: 370
+      });
+
+      expect(element.style.transform).toBe('rotate(90deg)');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.pointerUp(handle, {
+        pointerId: 1,
+        clientX: 216,
+        clientY: 370
+      });
+
+      expect(element.style.transform).toBe('rotate(90deg)');
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(
+        (expectedX / 1080) * 100
+      );
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 
