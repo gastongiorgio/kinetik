@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.4 |
+| Versión del documento | 1.5 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 18/12/2026 |
 | Estado | Documento vivo |
@@ -218,7 +218,7 @@ automáticamente el roadmap oficial.
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 | PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
 | PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
-| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Aceptada |
+| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Planificada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
 
 ## 10. Detalle de propuestas
@@ -527,9 +527,15 @@ Permitir liberar espacio vertical para el lienzo sin eliminar las pistas ni camb
 
 Mantener una barra inferior compacta cuando la línea temporal esté oculta, conservando el acceso al control que permite restaurarla.
 
-Preservar altura configurada, zoom temporal, selección y preferencias visuales cuando corresponda.
+Preservar altura configurada, zoom temporal, selección, posición de reproducción y preferencias visuales cuando corresponda.
 
-Decisión: aceptada como mejora de usabilidad. Evaluar su implementación junto con la issue #19, sin modificar la composición ni retrasar la reproducción sincronizada.
+Mantener disponibles los controles esenciales de reproducción al ocultar la línea temporal.
+
+La visibilidad constituye una preferencia de interfaz independiente del documento de composición y no debe generar cambios pendientes de guardado.
+
+Decisión inicial: aceptada como mejora de usabilidad vinculada con la issue #19.
+
+Decisión del 18/12/2026: implementación aprobada dentro de la unidad 11.6 de la issue #19, como ampliación acotada y justificada de usabilidad. No introduce cambios en los contratos de composición ni anticipa las capacidades avanzadas de personalización de PB-015.
 
 ### PB-018 — Evaluación incremental de motores multimedia alternativos
 
@@ -593,3 +599,4 @@ Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionad
 | 15/12/2026 | 1.2 | PB-015 registrada y postergada; distribución personalizable del editor. |
 | 16/12/2026 | 1.3 | PB-016 registrada y postergada. Se conserva el diseño del tema oscuro. |
 | 18/12/2026 | 1.4 | PB-017 y PB-018 registradas: ocultación de la línea temporal y evaluación incremental de motores multimedia. |
+| 18/12/2026 | 1.5 | PB-017 planificada dentro de la issue #19; alcance y preferencias de visualización precisados. |

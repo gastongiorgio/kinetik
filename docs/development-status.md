@@ -10,36 +10,38 @@
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #18 — Herramientas de zonas seguras |
+| Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
-| Rama activa | feature/safe-area-tools |
+| Rama activa | feature/composition-preview |
 | Último commit funcional verificado | 4f98b06 |
 | Última unidad funcional implementada | 10.8.3 — Simulación visual de zonas seguras |
-| Última unidad validada | 10.9 — Validación integral |
-| Unidad actual | 10.10 — Documentación e integración |
-| Próxima acción | Revisar la documentación, confirmar cambios y publicar la rama |
-| Siguiente issue funcional | #19 — Previsualización y fidelidad |
+| Última unidad validada | 11.1 — Continuidad y preparación |
+| Unidad actual | 11.2 — Evaluación temporal de composiciones, pendiente de inicio |
+| Próxima acción | Iniciar la evaluación temporal de composiciones tras confirmar el commit de continuidad |
+| Siguiente issue funcional | #20 — Narración y subtítulos |
 | Pruebas web verificadas | 1296/1296, en 33 archivos |
 | Inventario acumulado de pruebas de aplicación | 2980 |
 | Última validación integral de aplicación | 18/12/2026, aprobada |
 | Último commit funcional validado | 4f98b06 |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua de la issue #18 | Pendiente |
-| Commit base local de main | f57f3fd |
-| Última issue integrada | #17, PR #31 |
+| Integración continua de la issue #18 | Aprobada en PR #33 y main |
+| Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
+| Última issue integrada | #18, PR #33 |
 | Estado del MVP | Editor visual, temporal y herramientas espaciales operativos; reproducción sincronizada y renderizado pendientes |
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/17
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/18
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/19
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/19
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/20
 
-La implementación funcional de la issue #18 está completada y validada localmente.
+La issue #18 está completada, validada, documentada e integrada en main mediante el PR #33.
 
-Resta confirmar la documentación, publicar la rama, aprobar el Pull Request, verificar CI y comprobar la integración en main.
+El último commit funcional validado es `4f98b06`. El commit documental de cierre es `b310468` y el commit de integración es `ff64f32`.
 
-No iniciar nuevas funcionalidades antes de completar el cierre.
+La CI del Pull Request y la CI posterior al merge finalizaron correctamente. La rama feature/safe-area-tools fue eliminada local y remotamente.
+
+La issue #19 continúa desde esta base integrada. El inventario de 2980 pruebas corresponde a la validación acumulada anterior y no representa una nueva ejecución.
 
 ## 2. Visión del producto
 
@@ -344,6 +346,8 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | 4f29896 | Perfiles orgánicos de historias y carruseles |
 | 239fc4f | Recuperación del reordenamiento global y regresiones |
 | 4f98b06 | Sombreado visual opcional |
+| b310468 | Consolidación documental de la issue #18 |
+| ff64f32 | Integración de la issue #18 mediante PR #33 |
 
 ## 6. Archivos relevantes para continuar
 
@@ -475,7 +479,7 @@ Antes de consolidar la integración audiovisual de las issues #19, #20 y #22, co
 
 Realizar comparaciones acotadas de calidad, rendimiento, recursos, licencias, costos y compatibilidad. No repetir la POC general ni sustituir motores sin evidencia y decisión documentada.
 
-La ocultación de la línea temporal queda registrada como PB-017. La evaluación incremental de motores queda registrada como PB-018.
+La ocultación de la línea temporal, registrada como PB-017, está planificada dentro de la unidad 11.6 de la issue #19. La evaluación incremental de motores conserva el criterio establecido en PB-018.
 
 ## 8. Roadmap funcional pendiente
 
@@ -579,7 +583,7 @@ La reproducción sincronizada y la comprobación sonora del volumen corresponden
 
 ### Issue #18 — Herramientas de zonas seguras
 
-Implementación funcional completada y validada localmente.
+Implementación completada, validada, documentada e integrada en main mediante el PR #33. Issue cerrada.
 
 - [x] Márgenes configurables mediante campos numéricos.
 - [x] Reglas espaciales y guías arrastrables.
@@ -592,15 +596,43 @@ La ausencia de guías en un archivo multimedia exportado deberá comprobarse dur
 
 - [x] Implementación funcional hasta 10.8.3.
 - [x] 10.9 — Validación integral local.
-- [ ] 10.10 — Confirmación documental, publicación, Pull Request, CI, merge y cierre.
+- [x] 10.10 — Confirmación documental, publicación, Pull Request, CI, merge y cierre.
 
 ### Issue #19 — Previsualización y fidelidad
 
-- Composiciones estáticas y temporales.
-- Reproducción, pausa y desplazamiento temporal.
-- Sincronización de elementos visuales y audio.
-- Comparación con HyperFrames.
-- Documentación de tolerancias y limitaciones.
+Rama funcional: `feature/composition-preview`.
+
+Criterios de aceptación:
+
+- [ ] Representar composiciones estáticas y temporales.
+- [ ] Incorporar reproducción, pausa y desplazamiento temporal.
+- [ ] Sincronizar elementos visuales y audio.
+- [ ] Comparar resultados representativos con HyperFrames.
+- [ ] Documentar tolerancias y limitaciones de fidelidad.
+
+Plan interno aprobado:
+
+- [x] 11.1 — Continuidad y preparación.
+- [ ] 11.2 — Evaluación temporal de composiciones.
+- [ ] 11.3 — Previsualización visual estática y temporal.
+- [ ] 11.4 — Controlador de reproducción.
+- [ ] 11.5 — Cabezal de reproducción y desplazamiento temporal.
+- [ ] 11.6 — Mostrar y ocultar la línea temporal (PB-017).
+- [ ] 11.7 — Reproducción sincronizada de videos.
+- [ ] 11.8 — Reproducción y mezcla de audio.
+- [ ] 11.9 — Previsualización de subtítulos existentes.
+- [ ] 11.10 — Robustez y rendimiento audiovisual.
+- [ ] 11.11 — Comparación de fidelidad con HyperFrames.
+- [ ] 11.12 — Validación integral.
+- [ ] 11.13 — Documentación, integración y cierre.
+
+La representación utilizada para la edición y la evaluación temporal precisa de la composición tienen responsabilidades diferentes. Ambas deben conservar el mismo documento de composición y reutilizar la interpretación de sus propiedades.
+
+PB-017 se incorpora como preferencia visual independiente del documento. PB-018 establece la consulta y evaluación incremental de alternativas antes de consolidar las integraciones multimedia correspondientes.
+
+La generación de narración y subtítulos, el versionado, los trabajos persistentes de renderizado, la exportación y la automatización por lotes permanecen en sus issues y versiones correspondientes.
+
+No incorporar miniaturas reales, transiciones avanzadas ni otras ampliaciones del editor que no resulten necesarias para cumplir los criterios de aceptación.
 
 ### Issue #20 — Narración y subtítulos
 
@@ -684,7 +716,23 @@ La POC permanece intacta. Sus pruebas no se ejecutaron nuevamente.
 
 La compilación web registró 971,45 kB de JavaScript minificado y 289,64 kB comprimidos mediante gzip. El CSS alcanzó 305,84 kB y 57,82 kB comprimidos. La advertencia de tamaño del bundle continúa como deuda técnica, sin impedir la compilación.
 
-La CI de la issue #18 permanece pendiente del Pull Request.
+Cierre verificado el 18/12/2026:
+
+- Pull Request #33 integrado.
+- Commit documental: `b310468`.
+- Commit de integración: `ff64f322d6a2e36b721d7c1e7a693b3cf0febce0`.
+- CI del Pull Request: aprobada, ejecución 50292875550.
+- CI posterior al merge: aprobada, ejecución 50294010913.
+- Issue #18 cerrada.
+- Rama feature/safe-area-tools eliminada local y remotamente.
+
+Referencias:
+
+- https://github.com/gastongiorgio/kinetik/pull/33
+- https://github.com/gastongiorgio/kinetik/actions/runs/50292875550
+- https://github.com/gastongiorgio/kinetik/actions/runs/50294010913
+
+La evidencia de cierre no implica una nueva ejecución local de las suites.
 
 ### Validación integral de la issue #17
 
@@ -824,23 +872,18 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Completar el cierre de la issue #18 en la rama feature/safe-area-tools.
+La unidad 11.1 ha sido validada documentalmente en la rama feature/composition-preview. Una vez confirmado el commit de continuidad, iniciar la unidad 11.2.
 
-1. Verificar los cambios documentales.
-2. Confirmar el commit de documentación.
-3. Publicar la rama.
-4. Preparar el Pull Request con título en inglés y descripción en español.
-5. Verificar la integración continua.
-6. Integrar en main y comprobar CI y cierre de la issue.
-7. Sincronizar la rama local y confirmar el estado final.
-8. Registrar la evidencia de integración en la siguiente unidad documental correspondiente.
-9. Continuar con la issue #19 mediante una rama funcional propia.
+1. Revisar los cambios documentales de continuidad y Product Backlog.
+2. Validar los cambios y preparar el commit de continuidad.
+3. Confirmar la unidad 11.1 antes de iniciar cambios funcionales.
+4. Continuar con la unidad 11.2: evaluación temporal de composiciones.
 
-Al iniciar la issue #19, revisar PB-017 para incorporar el control de mostrar y ocultar la línea temporal.
+La evaluación temporal deberá respetar los intervalos absolutos de las pistas globales, las escenas, el orden de las capas, los recortes y los estados de visibilidad y activación.
 
-Antes de integrar los motores de previsualización, narración, subtítulos o renderizado, consultar PB-018 y las alternativas propuestas para su evaluación incremental.
+Antes de consolidar las integraciones multimedia correspondientes, consultar PB-018 y las alternativas propuestas por el responsable del producto.
 
-No repetir la POC general ni ampliar innecesariamente el editor manual.
+No repetir la POC general ni ejecutar validaciones funcionales innecesarias sobre capacidades completadas sin cambios.
 
 Mantener como prioridad el primer flujo completo de producción multimedia utilizable.
 
