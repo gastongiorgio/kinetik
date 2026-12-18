@@ -7128,6 +7128,320 @@ describe('EditorWorkspace', () => {
     }
   });
 
+  function createSafeAreaCorrectionComposition(
+    policy: 'ENFORCE' | 'WARN' | 'FREE' = 'ENFORCE',
+    width = 216,
+    x = 40,
+    y = 60,
+    locked = false
+  ): StaticCompositionDocument {
+    const composition = createSafeAreaTransformComposition(policy);
+
+    return {
+      ...composition,
+      pages: composition.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.element.id === shapeId
+            ? {
+                ...layer,
+                element: {
+                  ...layer.element,
+                  locked,
+                  transform: {
+                    ...layer.element.transform,
+                    width,
+                    x,
+                    y
+                  }
+                }
+              }
+            : layer
+        )
+      }))
+    };
+  }
+
+  it.each(['ENFORCE', 'WARN'] as const)(
+    'offers safe area correction without changing the inherited %s policy',
+    async (policy) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createSafeAreaCorrectionComposition(policy));
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      await user.click(element);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      expect(
+        screen.getByRole('radio', {
+          name: 'Usar regla general'
+        })
+      ).toBeChecked();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      );
+
+      expect(parseFloat(element.style.left)).toBeCloseTo(10);
+      expect(parseFloat(element.style.top)).toBeCloseTo(10);
+      expect(parseFloat(element.style.width)).toBeCloseTo(20);
+
+      expect(
+        screen.getByRole('radio', {
+          name: 'Usar regla general'
+        })
+      ).toBeChecked();
+
+      expect(
+        screen.queryByTestId('element-safe-area-diagnostic')
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    }
+  );
+
+  it('proportionally corrects an oversized shape inside the safe area', async () => {
+    const user = userEvent.setup();
+
+    renderWorkspace(
+      createSafeAreaCorrectionComposition('ENFORCE', 1000, 108, 135)
+    );
+
+    const element = screen.getByRole('button', {
+      name: 'Seleccionar en lienzo: Rectángulo'
+    });
+
+    await user.click(element);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Más opciones del elemento'
+      })
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajustar a los márgenes'
+      })
+    );
+
+    expect(parseFloat(element.style.width)).toBeCloseTo(80);
+
+    expect(parseFloat(element.style.height)).toBeCloseTo(
+      ((270 * 0.864) / 1350) * 100
+    );
+
+    expect(parseFloat(element.style.left)).toBeCloseTo(10);
+
+    expect(
+      screen.queryByTestId('element-safe-area-diagnostic')
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['FREE', 40, 60, false],
+    ['ENFORCE', 108, 135, false],
+    ['ENFORCE', 40, 60, true]
+  ] as const)(
+    'does not expose unnecessary or unavailable safe area correction for %s at %i,%i with lock %s',
+    async (policy, x, y, locked) => {
+      const user = userEvent.setup();
+
+      renderWorkspace(
+        createSafeAreaCorrectionComposition(policy, 216, x, y, locked)
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Rectángulo'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it('corrects oversized text without losing its content', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTextComposition();
+
+    const measurement = mockSafeAreaTextMeasurement();
+
+    measurement.mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.editorTextNaturalWidth !== undefined) {
+        return new DOMRect(0, 0, 1200, 80);
+      }
+
+      if (this.dataset.editorTextMeasure !== undefined) {
+        return new DOMRect(
+          0,
+          0,
+          parseFloat(this.style.width),
+          Math.round(parseFloat(this.style.fontSize) * 37.5)
+        );
+      }
+
+      return new DOMRect(0, 0, 0, 0);
+    });
+
+    try {
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.element.type === 'TEXT' &&
+            layer.element.name === 'Texto de prueba'
+              ? {
+                  ...layer,
+                  element: {
+                    ...layer.element,
+                    transform: {
+                      ...layer.element.transform,
+                      height: 1500
+                    }
+                  }
+                }
+              : layer
+          )
+        }))
+      });
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      await user.click(element);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      );
+
+      expect(element).toHaveTextContent('Texto inicial');
+
+      expect(parseFloat(element.style.height)).toBeCloseTo(80);
+      expect(parseFloat(element.style.top)).toBeCloseTo(10);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('28,8');
+
+      expect(
+        screen.queryByTestId('element-safe-area-diagnostic')
+      ).not.toBeInTheDocument();
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
+  it('preserves the original text if safe area correction fails', async () => {
+    const user = userEvent.setup();
+
+    const composition = createSafeAreaTextComposition();
+
+    const measurement = mockSafeAreaTextMeasurement(1500);
+
+    try {
+      renderWorkspace({
+        ...composition,
+        pages: composition.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.element.type === 'TEXT' &&
+            layer.element.name === 'Texto de prueba'
+              ? {
+                  ...layer,
+                  element: {
+                    ...layer.element,
+                    transform: {
+                      ...layer.element.transform,
+                      height: 1500
+                    }
+                  }
+                }
+              : layer
+          )
+        }))
+      });
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Texto de prueba'
+      });
+
+      await user.click(element);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Más opciones del elemento'
+        })
+      );
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ajustar a los márgenes'
+        })
+      );
+
+      expect(
+        screen.getByText(
+          /No se pudo ajustar el elemento sin conservar un conflicto/
+        )
+      ).toBeVisible();
+
+      expect(element).toHaveTextContent('Texto inicial');
+
+      expect(parseFloat(element.style.height)).toBeCloseTo((1500 / 1350) * 100);
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Tamaño de letra (px)'
+        })
+      ).toHaveValue('40');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      measurement.mockRestore();
+    }
+  });
+
   it('starts with the automatic canvas fit', () => {
     renderWorkspace();
 

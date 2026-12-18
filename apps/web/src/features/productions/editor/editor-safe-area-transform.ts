@@ -1,6 +1,7 @@
 import {
   evaluateSafeArea,
   resolveSafeAreaPolicy,
+  suggestSafeAreaCorrection,
   type CompositionCanvas,
   type CompositionSafeArea,
   type CompositionTemporalElement,
@@ -18,6 +19,8 @@ import {
   createElementResizeUpdate,
   type ResizeHandle
 } from './editor-element-resize';
+
+import { measureTextHeight } from './editor-text-layout';
 
 export function constrainSafeAreaTransform(
   canvas: CompositionCanvas,
@@ -234,4 +237,149 @@ export function resolveSafeAreaResizePreview(
   }
 
   return accepted;
+}
+
+export function createSafeAreaCorrectionUpdate(
+  canvas: CompositionCanvas,
+  safeArea: CompositionSafeArea,
+  element: CompositionTemporalElement
+): ElementUpdate | null {
+  if (element.locked || !element.visible || element.opacity <= 0) {
+    return null;
+  }
+
+  const policy = resolveSafeAreaPolicy(
+    element.type,
+    element.safeAreaPolicy,
+    safeArea.defaultPolicy
+  );
+
+  let correction = suggestSafeAreaCorrection({
+    canvas,
+    safeArea,
+    transform: element.transform,
+    policy
+  });
+
+  if (!correction) {
+    return null;
+  }
+
+  function validate(changes: ElementUpdate): ElementUpdate | null {
+    const candidate = applyElementUpdate(element, changes);
+
+    if (!candidate) {
+      return null;
+    }
+
+    const verification = evaluateSafeArea({
+      canvas,
+      safeArea,
+      transform: candidate.transform,
+      policy: 'ENFORCE'
+    });
+
+    return verification.status === 'WITHIN' ? changes : null;
+  }
+
+  if (correction.scale === 1) {
+    return validate({
+      type: element.type,
+      transform: correction.transform
+    });
+  }
+
+  if (element.type === 'TEXT') {
+    let currentFontSize = element.properties.fontSize;
+    let currentLetterSpacing = element.properties.letterSpacing;
+
+    // Comprobar el texto real despues de cada reduccion,
+    // incluyendo diferencias de medicion y redistribucion.
+    for (let iteration = 0; iteration < 6; iteration += 1) {
+      const fontSize = currentFontSize * correction.scale;
+      const letterSpacing = currentLetterSpacing * correction.scale;
+
+      const changes: ElementUpdate = {
+        type: 'TEXT',
+        transform: correction.transform,
+        properties: {
+          fontSize,
+          letterSpacing,
+          widthMode: element.properties.widthMode ?? 'FIXED'
+        }
+      };
+
+      const candidate = applyElementUpdate(element, changes);
+
+      if (!candidate || candidate.type !== 'TEXT') {
+        return null;
+      }
+
+      const measuredHeight = measureTextHeight(candidate);
+
+      if (measuredHeight === null) {
+        return null;
+      }
+
+      const transform = {
+        ...candidate.transform,
+        height: Math.max(candidate.transform.height, measuredHeight)
+      };
+
+      const evaluation = evaluateSafeArea({
+        canvas,
+        safeArea,
+        transform,
+        policy: 'ENFORCE'
+      });
+
+      if (evaluation.status === 'WITHIN') {
+        return validate({
+          ...changes,
+          transform
+        });
+      }
+
+      if (evaluation.status === 'ADJUSTABLE' && evaluation.suggestedTransform) {
+        return validate({
+          ...changes,
+          transform: evaluation.suggestedTransform
+        });
+      }
+
+      const next = suggestSafeAreaCorrection({
+        canvas,
+        safeArea,
+        transform,
+        policy
+      });
+
+      if (!next || next.scale >= 1) {
+        return null;
+      }
+
+      correction = next;
+      currentFontSize = fontSize;
+      currentLetterSpacing = letterSpacing;
+    }
+
+    // No aplicar cambios parciales si el texto completo
+    // no puede acomodarse correctamente.
+    return null;
+  }
+
+  if (element.type === 'SHAPE' && element.properties.shape === 'RECTANGLE') {
+    return validate({
+      type: 'SHAPE',
+      transform: correction.transform,
+      properties: {
+        cornerRadius: element.properties.cornerRadius * correction.scale
+      }
+    });
+  }
+
+  return validate({
+    type: element.type,
+    transform: correction.transform
+  });
 }

@@ -1,8 +1,11 @@
+import { useState } from 'react';
+
 import { contextualMenuTriggerClassName } from '@/components/ui/contextual-menu-trigger';
 
 import {
   evaluateSafeArea,
   resolveSafeAreaPolicy,
+  suggestSafeAreaCorrection,
   type CompositionCanvas,
   type CompositionSafeArea,
   type CompositionSafeAreaPolicy,
@@ -33,6 +36,8 @@ import { EditorTextTools } from './editor-text-tools';
 import { EditorMediaTools } from './editor-media-tools';
 
 import type { ElementUpdate } from '../editor-element-update';
+
+import { createSafeAreaCorrectionUpdate } from './editor-safe-area-transform';
 
 interface EditorContextToolbarProps {
   element: CompositionTemporalElement;
@@ -93,6 +98,8 @@ export function EditorContextToolbar({
   onToggleProperties,
   onClearSelection
 }: EditorContextToolbarProps) {
+  const [correctionFailed, setCorrectionFailed] = useState(false);
+
   const appearance =
     element.type === 'SHAPE'
       ? element.properties.shape === 'ELLIPSE'
@@ -135,6 +142,30 @@ export function EditorContextToolbar({
           : safeAreaEvaluation.status === 'ADJUSTABLE'
             ? 'Ajustá la posición del elemento para respetar la zona segura.'
             : null;
+
+  const safeAreaCorrection =
+    safeAreaMessage &&
+    canEdit &&
+    canActivateSafeArea &&
+    !element.locked &&
+    !editingText
+      ? suggestSafeAreaCorrection({
+          canvas,
+          safeArea,
+          transform: safeAreaTransform,
+          policy: safeAreaPolicy
+        })
+      : null;
+
+  function correctSafeArea() {
+    if (!safeAreaCorrection) {
+      return;
+    }
+
+    const changes = createSafeAreaCorrectionUpdate(canvas, safeArea, element);
+
+    setCorrectionFailed(!changes || !onUpdateElement(changes));
+  }
 
   const warningColor =
     safeAreaEvaluation.status === 'WARNING'
@@ -230,7 +261,11 @@ export function EditorContextToolbar({
 
         <span aria-hidden="true" className="h-5 w-px bg-border" />
 
-        <Popover.Root key={element.id} modal={false}>
+        <Popover.Root
+          key={element.id}
+          modal={false}
+          onOpenChange={() => setCorrectionFailed(false)}
+        >
           <Popover.Trigger asChild>
             <Button
               type="button"
@@ -330,6 +365,8 @@ export function EditorContextToolbar({
                                 return;
                               }
 
+                              setCorrectionFailed(false);
+
                               onUpdateElement({
                                 type: element.type,
                                 safeAreaPolicy:
@@ -373,6 +410,34 @@ export function EditorContextToolbar({
                         />
 
                         <span>{safeAreaMessage}</span>
+                      </div>
+                    )}
+
+                    {safeAreaCorrection && (
+                      <div className="space-y-1.5">
+                        {element.type === 'TEXT' &&
+                          safeAreaCorrection.scale < 1 && (
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              También se ajustará el tamaño de letra.
+                            </p>
+                          )}
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={correctSafeArea}
+                        >
+                          Ajustar a los márgenes
+                        </Button>
+
+                        {correctionFailed && (
+                          <p role="alert" className="text-xs text-destructive">
+                            No se pudo ajustar el elemento sin conservar un
+                            conflicto. Revisá su tamaño o contenido.
+                          </p>
+                        )}
                       </div>
                     )}
                   </>
