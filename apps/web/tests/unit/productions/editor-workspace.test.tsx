@@ -13445,7 +13445,7 @@ describe('EditorWorkspace', () => {
   });
 
   it.each(['STATIC', 'TEMPORAL'] as const)(
-    'spans the full workspace width with the bottom panel in %s mode',
+    'keeps the resource panel full height beside the bottom panel in %s mode',
     (mode) => {
       renderWorkspace(
         mode === 'STATIC'
@@ -13475,8 +13475,8 @@ describe('EditorWorkspace', () => {
       const structure = document.getElementById('editor-structure-panel');
 
       expect(structure).toHaveClass(
-        'desktop:col-span-3',
-        'desktop:col-start-1',
+        'desktop:col-span-2',
+        'desktop:col-start-2',
         'desktop:row-start-2'
       );
 
@@ -13495,7 +13495,7 @@ describe('EditorWorkspace', () => {
         'desktop:row-start-1'
       );
 
-      expect(resources.parentElement).not.toHaveClass('desktop:row-span-2');
+      expect(resources.parentElement).toHaveClass('desktop:row-span-2');
 
       expect(properties.parentElement).not.toHaveClass('desktop:row-span-2');
 
