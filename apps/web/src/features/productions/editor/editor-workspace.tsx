@@ -1586,6 +1586,11 @@ export function EditorWorkspace({
     playback.seek(positionMs);
   }
 
+  function seekTimelinePlayback(positionMs: number) {
+    playback.pause();
+    seekPlayback(positionMs);
+  }
+
   function selectElement(id: string | null) {
     setAudioSelection(null);
     if (id !== state.selectedElementId) {
@@ -2060,6 +2065,7 @@ export function EditorWorkspace({
               onTogglePlayback: togglePlayback,
               onSeek: seekPlayback
             }}
+            onSeekTimeline={seekTimelinePlayback}
             canvasZoom={canvasZoom}
             onCanvasZoomChange={setCanvasZoom}
             requestedTimelineZoom={requestedTimelineZoom}

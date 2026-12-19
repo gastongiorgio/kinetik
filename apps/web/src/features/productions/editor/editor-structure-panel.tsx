@@ -37,6 +37,7 @@ import {
 } from '../editor-scene-duration';
 
 import { EditorTimelineRuler } from './editor-timeline-ruler';
+import { EditorTimelineContent } from './editor-timeline-content';
 import { EditorTimelineLayers } from './editor-timeline-layers';
 import type { AudioClipDestination } from '../editor-audio-tracks';
 
@@ -158,6 +159,7 @@ function SceneDurationForm({
 
 interface EditorStructurePanelProps {
   playback: Omit<EditorPlaybackControlsProps, 'durationMs' | 'disabled'>;
+  onSeekTimeline: (positionMs: number) => void;
   onEditAudioClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
   canvasZoom: number;
@@ -195,6 +197,7 @@ interface EditorStructurePanelProps {
 
 export function EditorStructurePanel({
   playback,
+  onSeekTimeline,
   onEditAudioClip,
   trackActions = null,
   canvasZoom,
@@ -229,6 +232,8 @@ export function EditorStructurePanel({
   const lastContainerId = containers[containers.length - 1].id;
 
   const containerListRef = useRef<HTMLDivElement>(null);
+
+  const wasPlaybackPlaying = useRef(false);
 
   const previousContainerCount = useRef(containers.length);
 
@@ -330,6 +335,46 @@ export function EditorStructurePanel({
     (activeResize
       ? activeResize.durationMs - activeResize.originalDurationMs
       : 0);
+
+  const playbackPositionMs = Math.min(
+    playback.positionMs,
+    previewTotalDurationMs
+  );
+
+  const playbackPositionPx = (playbackPositionMs / 1000) * pixelsPerSecond;
+
+  // Alinear únicamente la representación visual del cabezal con
+  // los píxeles físicos para evitar variaciones de antialiasing.
+  const pixelRatio = window.devicePixelRatio || 1;
+
+  const displayedPlayheadPositionPx =
+    Math.round(playbackPositionPx * pixelRatio) / pixelRatio;
+
+  useEffect(() => {
+    const shouldFollow = playback.isPlaying || wasPlaybackPlaying.current;
+
+    wasPlaybackPlaying.current = playback.isPlaying;
+
+    const viewport = containerListRef.current;
+
+    if (isStatic || !shouldFollow || !viewport || viewport.clientWidth <= 0) {
+      return;
+    }
+
+    const visibleStart = viewport.scrollLeft;
+
+    const visibleEnd = visibleStart + viewport.clientWidth;
+
+    if (
+      playbackPositionPx < visibleStart ||
+      playbackPositionPx >= visibleEnd - 8
+    ) {
+      viewport.scrollLeft = Math.max(
+        0,
+        playbackPositionPx - viewport.clientWidth * 0.2
+      );
+    }
+  }, [isStatic, playback.isPlaying, playbackPositionPx]);
 
   const hasCompactScene =
     composition.mode === 'TEMPORAL' &&
@@ -544,546 +589,566 @@ export function EditorStructurePanel({
               : 'kinetik-editor-scroll overflow-auto desktop:min-h-0 desktop:flex-1'
           }`}
         >
-          {!isStatic && (
-            <EditorTimelineRuler
-              durationMs={previewTotalDurationMs}
-              pixelsPerSecond={pixelsPerSecond}
-            />
-          )}
-
-          {composition.mode === 'TEMPORAL' && (
-            <EditorTimelineSubtitles
-              trackActions={
-                canChangeLayerTiming && activeResize === null
-                  ? trackActions
-                  : null
-              }
-              composition={composition}
-              durationMs={previewTotalDurationMs}
-              pixelsPerSecond={pixelsPerSecond}
-            />
-          )}
-
-          {composition.mode === 'TEMPORAL' && (
-            <EditorTimelineLayers
-              trackActions={
-                canChangeLayerTiming && activeResize === null
-                  ? trackActions
-                  : null
-              }
-              composition={composition}
-              canEdit={canChangeLayerTiming}
-              onChangeLayerTiming={onChangeLayerTiming}
-              pixelsPerSecond={pixelsPerSecond}
-              activeSceneId={state.activeContainerId}
-              selectedElementId={state.selectedElementId}
-              sceneDurationPreview={activeResize}
-              selectionDisabled={activeResize !== null}
-              onSelectLayer={onSelectLayer}
-            />
-          )}
-          <div
-            data-timeline-main-row={isStatic ? undefined : ''}
-            className={`flex w-max min-w-full items-center px-0.5 pb-2 ${
-              isStatic
-                ? 'gap-2 pt-0.5'
-                : hasCompactScene
-                  ? 'gap-0 pt-6'
-                  : 'gap-0 pt-0.5'
-            }`}
+          <EditorTimelineContent
+            temporal={!isStatic}
+            positionMs={playbackPositionMs}
+            positionPx={displayedPlayheadPositionPx}
+            durationMs={previewTotalDurationMs}
+            pixelsPerSecond={pixelsPerSecond}
+            disabled={activeResize !== null}
+            onSeek={onSeekTimeline}
           >
-            {containers.map((container, index) => {
-              const positionLabel = getContainerPositionLabel(
-                composition.mode,
-                index
-              );
-              const selected = container.id === state.activeContainerId;
+            {!isStatic && (
+              <EditorTimelineRuler
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
+                positionMs={playbackPositionMs}
+                positionPx={displayedPlayheadPositionPx}
+                disabled={activeResize !== null}
+                onSeek={onSeekTimeline}
+              />
+            )}
 
-              const displayDurationMs =
-                'durationMs' in container
-                  ? activeResize?.sceneId === container.id
-                    ? activeResize.durationMs
-                    : container.durationMs
-                  : null;
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineSubtitles
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                composition={composition}
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
+              />
+            )}
 
-              const canDuplicate = canDuplicateContainer(container.id);
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineLayers
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                composition={composition}
+                canEdit={canChangeLayerTiming}
+                onChangeLayerTiming={onChangeLayerTiming}
+                pixelsPerSecond={pixelsPerSecond}
+                activeSceneId={state.activeContainerId}
+                selectedElementId={state.selectedElementId}
+                sceneDurationPreview={activeResize}
+                selectionDisabled={activeResize !== null}
+                onSelectLayer={onSelectLayer}
+              />
+            )}
+            <div
+              data-timeline-main-row={isStatic ? undefined : ''}
+              className={`flex w-max min-w-full items-center px-0.5 pb-2 ${
+                isStatic
+                  ? 'gap-2 pt-0.5'
+                  : hasCompactScene
+                    ? 'gap-0 pt-6'
+                    : 'gap-0 pt-0.5'
+              }`}
+            >
+              {containers.map((container, index) => {
+                const positionLabel = getContainerPositionLabel(
+                  composition.mode,
+                  index
+                );
+                const selected = container.id === state.activeContainerId;
 
-              const canDelete = canDeleteContainer(container.id);
+                const displayDurationMs =
+                  'durationMs' in container
+                    ? activeResize?.sceneId === container.id
+                      ? activeResize.durationMs
+                      : container.durationMs
+                    : null;
 
-              const previous = containers[index - 1];
-              const next = containers[index + 1];
+                const canDuplicate = canDuplicateContainer(container.id);
 
-              const canMoveLeft =
-                previous !== undefined &&
-                canMoveContainer(container.id, previous.id);
+                const canDelete = canDeleteContainer(container.id);
 
-              const canMoveRight =
-                next !== undefined && canMoveContainer(container.id, next.id);
+                const previous = containers[index - 1];
+                const next = containers[index + 1];
 
-              const canDrag = canMoveLeft || canMoveRight;
+                const canMoveLeft =
+                  previous !== undefined &&
+                  canMoveContainer(container.id, previous.id);
 
-              const isDropTarget =
-                dropTargetId === container.id && draggedIndex !== -1;
+                const canMoveRight =
+                  next !== undefined && canMoveContainer(container.id, next.id);
 
-              return (
-                <div
-                  key={container.id}
-                  className="group/scene relative shrink-0"
-                  data-scene-id={
-                    'durationMs' in container ? container.id : undefined
-                  }
-                  style={{
-                    width:
-                      'durationMs' in container
-                        ? ((displayDurationMs ?? container.durationMs) / 1000) *
-                          pixelsPerSecond
-                        : cardWidth,
-                    opacity: draggedId === container.id ? 0.5 : 1
-                  }}
-                  onDragOver={(event) => {
-                    const sourceId = dragSourceRef.current;
+                const canDrag = canMoveLeft || canMoveRight;
 
-                    if (
-                      !sourceId ||
-                      !canMoveContainer(sourceId, container.id)
-                    ) {
-                      setDropTargetId(null);
-                      return;
+                const isDropTarget =
+                  dropTargetId === container.id && draggedIndex !== -1;
+
+                return (
+                  <div
+                    key={container.id}
+                    className="group/scene relative shrink-0"
+                    data-scene-id={
+                      'durationMs' in container ? container.id : undefined
                     }
+                    style={{
+                      width:
+                        'durationMs' in container
+                          ? ((displayDurationMs ?? container.durationMs) /
+                              1000) *
+                            pixelsPerSecond
+                          : cardWidth,
+                      opacity: draggedId === container.id ? 0.5 : 1
+                    }}
+                    onDragOver={(event) => {
+                      const sourceId = dragSourceRef.current;
 
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = 'move';
-                    setDropTargetId(container.id);
-                  }}
-                  onDragLeave={(event) => {
-                    const related = event.relatedTarget;
-
-                    if (
-                      related instanceof Node &&
-                      event.currentTarget.contains(related)
-                    ) {
-                      return;
-                    }
-
-                    setDropTargetId((current) =>
-                      current === container.id ? null : current
-                    );
-                  }}
-                  onDrop={(event) => {
-                    const sourceId = dragSourceRef.current;
-
-                    if (!sourceId) {
-                      return;
-                    }
-
-                    event.preventDefault();
-
-                    if (canMoveContainer(sourceId, container.id)) {
-                      onMoveContainer(sourceId, container.id);
-                    }
-
-                    resetDrag();
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-label={positionLabel}
-                    data-container-selector=""
-                    aria-pressed={selected}
-                    title={positionLabel}
-                    onClick={() => onSelectContainer(container.id)}
-                    draggable={canDrag}
-                    aria-keyshortcuts={
-                      canDrag ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined
-                    }
-                    onDragStart={(event) => {
-                      if (!canDrag) {
-                        event.preventDefault();
+                      if (
+                        !sourceId ||
+                        !canMoveContainer(sourceId, container.id)
+                      ) {
+                        setDropTargetId(null);
                         return;
                       }
 
-                      event.dataTransfer.effectAllowed = 'move';
-                      event.dataTransfer.setData('text/plain', container.id);
-
-                      dragSourceRef.current = container.id;
-
-                      setDraggedId(container.id);
-                      setDropTargetId(null);
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      setDropTargetId(container.id);
                     }}
-                    onDragEnd={resetDrag}
-                    onKeyDown={(event) => {
+                    onDragLeave={(event) => {
+                      const related = event.relatedTarget;
+
                       if (
-                        !event.altKey ||
-                        event.ctrlKey ||
-                        event.metaKey ||
-                        event.shiftKey
+                        related instanceof Node &&
+                        event.currentTarget.contains(related)
                       ) {
                         return;
                       }
 
-                      if (
-                        event.key === 'ArrowLeft' &&
-                        previous &&
-                        canMoveLeft
-                      ) {
-                        event.preventDefault();
-                        onMoveContainer(container.id, previous.id);
-                      } else if (
-                        event.key === 'ArrowRight' &&
-                        next &&
-                        canMoveRight
-                      ) {
-                        event.preventDefault();
-                        onMoveContainer(container.id, next.id);
-                      }
+                      setDropTargetId((current) =>
+                        current === container.id ? null : current
+                      );
                     }}
-                    className={`relative flex w-full items-center justify-center overflow-hidden rounded-md border bg-field-surface p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
-                      isStatic ? 'h-[5.5rem]' : 'h-12'
-                    } ${
-                      selected ? 'workspace-selected' : 'hover:bg-muted'
-                    } ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                    onDrop={(event) => {
+                      const sourceId = dragSourceRef.current;
+
+                      if (!sourceId) {
+                        return;
+                      }
+
+                      event.preventDefault();
+
+                      if (canMoveContainer(sourceId, container.id)) {
+                        onMoveContainer(sourceId, container.id);
+                      }
+
+                      resetDrag();
+                    }}
                   >
-                    {isStatic ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0"
-                        style={{
-                          backgroundColor: composition.canvas.backgroundColor
-                        }}
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-primary/10"
-                      />
-                    )}
+                    <button
+                      type="button"
+                      aria-label={positionLabel}
+                      data-container-selector=""
+                      aria-pressed={selected}
+                      title={positionLabel}
+                      onClick={() => onSelectContainer(container.id)}
+                      draggable={canDrag}
+                      aria-keyshortcuts={
+                        canDrag ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined
+                      }
+                      onDragStart={(event) => {
+                        if (!canDrag) {
+                          event.preventDefault();
+                          return;
+                        }
 
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1 left-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white"
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', container.id);
+
+                        dragSourceRef.current = container.id;
+
+                        setDraggedId(container.id);
+                        setDropTargetId(null);
+                      }}
+                      onDragEnd={resetDrag}
+                      onKeyDown={(event) => {
+                        if (
+                          !event.altKey ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey
+                        ) {
+                          return;
+                        }
+
+                        if (
+                          event.key === 'ArrowLeft' &&
+                          previous &&
+                          canMoveLeft
+                        ) {
+                          event.preventDefault();
+                          onMoveContainer(container.id, previous.id);
+                        } else if (
+                          event.key === 'ArrowRight' &&
+                          next &&
+                          canMoveRight
+                        ) {
+                          event.preventDefault();
+                          onMoveContainer(container.id, next.id);
+                        }
+                      }}
+                      className={`relative flex w-full items-center justify-center overflow-hidden rounded-md border bg-field-surface p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
+                        isStatic ? 'h-[5.5rem]' : 'h-12'
+                      } ${
+                        selected ? 'workspace-selected' : 'hover:bg-muted'
+                      } ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}`}
                     >
-                      {index + 1}
-                    </span>
+                      {isStatic ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0"
+                          style={{
+                            backgroundColor: composition.canvas.backgroundColor
+                          }}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-primary/10"
+                        />
+                      )}
 
-                    {'durationMs' in container && (
-                      <span className="absolute right-3 bottom-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white">
-                        {`${formatSceneDurationSeconds(displayDurationMs ?? container.durationMs)} s`}
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1 left-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white"
+                      >
+                        {index + 1}
                       </span>
-                    )}
-                  </button>
 
-                  {'durationMs' in container &&
-                    selected &&
-                    canChangeSceneDuration && (
-                      <button
-                        type="button"
-                        aria-label={`Ajustar duración de ${positionLabel}`}
-                        title="Arrastrá para ajustar la duración"
-                        draggable={false}
-                        className="group/resize absolute inset-y-0 right-0 z-20 flex w-3 max-w-full cursor-ew-resize touch-none select-none items-center justify-center rounded-r-md outline-none hover:bg-primary/20 focus-visible:bg-primary/20"
-                        onPointerDown={(event) =>
-                          startSceneResize(
-                            event,
-                            container.id,
-                            container.durationMs
-                          )
-                        }
-                        onPointerMove={moveSceneResize}
-                        onPointerUp={finishSceneResize}
-                        onPointerCancel={(event) =>
-                          clearSceneResize(event.pointerId)
-                        }
-                        onLostPointerCapture={(event) =>
-                          clearSceneResize(event.pointerId)
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') {
+                      {'durationMs' in container && (
+                        <span className="absolute right-3 bottom-1 rounded-sm bg-black/75 px-1 py-0.5 text-[0.625rem] font-medium leading-none text-white">
+                          {`${formatSceneDurationSeconds(displayDurationMs ?? container.durationMs)} s`}
+                        </span>
+                      )}
+                    </button>
+
+                    {'durationMs' in container &&
+                      selected &&
+                      canChangeSceneDuration && (
+                        <button
+                          type="button"
+                          aria-label={`Ajustar duración de ${positionLabel}`}
+                          title="Arrastrá para ajustar la duración"
+                          draggable={false}
+                          className="group/resize absolute inset-y-0 right-0 z-20 flex w-3 max-w-full cursor-ew-resize touch-none select-none items-center justify-center rounded-r-md outline-none hover:bg-primary/20 focus-visible:bg-primary/20"
+                          onPointerDown={(event) =>
+                            startSceneResize(
+                              event,
+                              container.id,
+                              container.durationMs
+                            )
+                          }
+                          onPointerMove={moveSceneResize}
+                          onPointerUp={finishSceneResize}
+                          onPointerCancel={(event) =>
+                            clearSceneResize(event.pointerId)
+                          }
+                          onLostPointerCapture={(event) =>
+                            clearSceneResize(event.pointerId)
+                          }
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') {
+                              event.preventDefault();
+                              event.stopPropagation();
+
+                              const session = sceneResizeSession.current;
+
+                              clearSceneResize();
+
+                              if (
+                                session &&
+                                event.currentTarget.hasPointerCapture?.(
+                                  session.pointerId
+                                )
+                              ) {
+                                event.currentTarget.releasePointerCapture(
+                                  session.pointerId
+                                );
+                              }
+
+                              return;
+                            }
+
+                            if (sceneResizeSession.current) {
+                              return;
+                            }
+
+                            if (
+                              event.key !== 'ArrowLeft' &&
+                              event.key !== 'ArrowRight'
+                            ) {
+                              return;
+                            }
+
                             event.preventDefault();
                             event.stopPropagation();
 
-                            const session = sceneResizeSession.current;
+                            const bounds = getSceneDurationBounds(
+                              composition,
+                              container.id
+                            );
 
-                            clearSceneResize();
+                            if (!bounds) {
+                              return;
+                            }
 
-                            if (
-                              session &&
-                              event.currentTarget.hasPointerCapture?.(
-                                session.pointerId
-                              )
-                            ) {
-                              event.currentTarget.releasePointerCapture(
-                                session.pointerId
+                            const step = event.shiftKey ? 1000 : 100;
+
+                            const nextDurationMs = clampSceneDuration(
+                              container.durationMs +
+                                (event.key === 'ArrowRight' ? step : -step),
+                              bounds
+                            );
+
+                            if (nextDurationMs !== container.durationMs) {
+                              onChangeSceneDuration(
+                                container.id,
+                                nextDurationMs
                               );
                             }
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none h-5 w-1 rounded-full bg-primary group-hover/resize:brightness-125"
+                          />
+                        </button>
+                      )}
 
-                            return;
-                          }
-
-                          if (sceneResizeSession.current) {
-                            return;
-                          }
-
-                          if (
-                            event.key !== 'ArrowLeft' &&
-                            event.key !== 'ArrowRight'
-                          ) {
-                            return;
-                          }
-
-                          event.preventDefault();
-                          event.stopPropagation();
-
-                          const bounds = getSceneDurationBounds(
-                            composition,
-                            container.id
-                          );
-
-                          if (!bounds) {
-                            return;
-                          }
-
-                          const step = event.shiftKey ? 1000 : 100;
-
-                          const nextDurationMs = clampSceneDuration(
-                            container.durationMs +
-                              (event.key === 'ArrowRight' ? step : -step),
-                            bounds
-                          );
-
-                          if (nextDurationMs !== container.durationMs) {
-                            onChangeSceneDuration(container.id, nextDurationMs);
-                          }
-                        }}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none h-5 w-1 rounded-full bg-primary group-hover/resize:brightness-125"
-                        />
-                      </button>
+                    {isDropTarget && (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-y-0 z-10 w-1 rounded-full bg-primary ${
+                          draggedIndex < index ? 'right-0' : 'left-0'
+                        }`}
+                      />
                     )}
 
-                  {isDropTarget && (
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute inset-y-0 z-10 w-1 rounded-full bg-primary ${
-                        draggedIndex < index ? 'right-0' : 'left-0'
-                      }`}
-                    />
-                  )}
-
-                  <Popover.Root
-                    modal={false}
-                    onOpenChange={(open) => {
-                      if (!open) {
-                        setPendingDeletionId((current) =>
-                          current === container.id ? null : current
-                        );
-                      }
-                    }}
-                  >
-                    <Popover.Trigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className={`absolute top-0.5 z-30 size-6 ${isStatic ? contextualMenuOverlayClassName : contextualMenuSceneClassName} ${!isStatic && selected ? 'right-3' : 'right-0.5'}`}
-                        aria-label={`Acciones de ${positionLabel}`}
-                        title={`Acciones de ${positionLabel}`}
-                        style={
-                          !isStatic &&
-                          displayDurationMs !== null &&
-                          (displayDurationMs / 1000) * pixelsPerSecond < 40
-                            ? {
-                                top: -24,
-                                left: 0,
-                                right: 'auto'
-                              }
-                            : undefined
+                    <Popover.Root
+                      modal={false}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          setPendingDeletionId((current) =>
+                            current === container.id ? null : current
+                          );
                         }
-                        data-container-menu={container.id}
-                      >
-                        <Ellipsis aria-hidden="true" className="size-4" />
-                      </Button>
-                    </Popover.Trigger>
-
-                    <Popover.Portal>
-                      <Popover.Content
-                        aria-label={
-                          pendingDeletionId === container.id
-                            ? `¿Eliminar ${positionLabel}?`
-                            : `Acciones de ${positionLabel}`
-                        }
-                        side="top"
-                        align="start"
-                        sideOffset={6}
-                        collisionPadding={8}
-                        className={`z-50 max-w-[calc(100vw-24px)] rounded-lg border bg-card p-1 text-card-foreground shadow-lg outline-none ${
-                          pendingDeletionId === container.id ? 'w-60' : 'w-52'
-                        }`}
-                        onCloseAutoFocus={(event) => {
-                          if (
-                            deletionSourceRef.current !== container.id &&
-                            duplicateSourceRef.current !== container.id
-                          ) {
-                            return;
+                      }}
+                    >
+                      <Popover.Trigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className={`absolute top-0.5 z-30 size-6 ${isStatic ? contextualMenuOverlayClassName : contextualMenuSceneClassName} ${!isStatic && selected ? 'right-3' : 'right-0.5'}`}
+                          aria-label={`Acciones de ${positionLabel}`}
+                          title={`Acciones de ${positionLabel}`}
+                          style={
+                            !isStatic &&
+                            displayDurationMs !== null &&
+                            (displayDurationMs / 1000) * pixelsPerSecond < 40
+                              ? {
+                                  top: -24,
+                                  left: 0,
+                                  right: 'auto'
+                                }
+                              : undefined
                           }
+                          data-container-menu={container.id}
+                        >
+                          <Ellipsis aria-hidden="true" className="size-4" />
+                        </Button>
+                      </Popover.Trigger>
 
-                          deletionSourceRef.current = null;
-                          duplicateSourceRef.current = null;
-
-                          event.preventDefault();
-
-                          containerListRef.current
-                            ?.querySelector<HTMLButtonElement>(
-                              'button[data-container-selector][aria-pressed="true"]'
-                            )
-                            ?.focus({
-                              preventScroll: true
-                            });
-                        }}
-                      >
-                        {pendingDeletionId === container.id ? (
-                          <ContextualDeleteConfirmation
-                            title={`¿Eliminar ${positionLabel}?`}
-                            description={
-                              isStatic
-                                ? 'También se quitarán sus elementos.'
-                                : 'Se quitarán las capas propias de la escena. Las pistas globales se conservarán.'
+                      <Popover.Portal>
+                        <Popover.Content
+                          aria-label={
+                            pendingDeletionId === container.id
+                              ? `¿Eliminar ${positionLabel}?`
+                              : `Acciones de ${positionLabel}`
+                          }
+                          side="top"
+                          align="start"
+                          sideOffset={6}
+                          collisionPadding={8}
+                          className={`z-50 max-w-[calc(100vw-24px)] rounded-lg border bg-card p-1 text-card-foreground shadow-lg outline-none ${
+                            pendingDeletionId === container.id ? 'w-60' : 'w-52'
+                          }`}
+                          onCloseAutoFocus={(event) => {
+                            if (
+                              deletionSourceRef.current !== container.id &&
+                              duplicateSourceRef.current !== container.id
+                            ) {
+                              return;
                             }
-                            confirmLabel={
-                              isStatic ? 'Eliminar página' : 'Eliminar escena'
-                            }
-                            canConfirm={canDelete}
-                            onConfirm={() => {
-                              if (!canDeleteContainer(container.id)) {
-                                return;
+
+                            deletionSourceRef.current = null;
+                            duplicateSourceRef.current = null;
+
+                            event.preventDefault();
+
+                            containerListRef.current
+                              ?.querySelector<HTMLButtonElement>(
+                                'button[data-container-selector][aria-pressed="true"]'
+                              )
+                              ?.focus({
+                                preventScroll: true
+                              });
+                          }}
+                        >
+                          {pendingDeletionId === container.id ? (
+                            <ContextualDeleteConfirmation
+                              title={`¿Eliminar ${positionLabel}?`}
+                              description={
+                                isStatic
+                                  ? 'También se quitarán sus elementos.'
+                                  : 'Se quitarán las capas propias de la escena. Las pistas globales se conservarán.'
                               }
+                              confirmLabel={
+                                isStatic ? 'Eliminar página' : 'Eliminar escena'
+                              }
+                              canConfirm={canDelete}
+                              onConfirm={() => {
+                                if (!canDeleteContainer(container.id)) {
+                                  return;
+                                }
 
-                              deletionSourceRef.current = container.id;
+                                deletionSourceRef.current = container.id;
 
-                              onDeleteContainer(container.id);
-                            }}
-                          />
-                        ) : (
-                          <>
-                            <p
-                              title={positionLabel}
-                              className="truncate px-2 py-1.5 text-xs text-muted-foreground"
-                            >
-                              {positionLabel}
-                            </p>
+                                onDeleteContainer(container.id);
+                              }}
+                            />
+                          ) : (
+                            <>
+                              <p
+                                title={positionLabel}
+                                className="truncate px-2 py-1.5 text-xs text-muted-foreground"
+                              >
+                                {positionLabel}
+                              </p>
 
-                            {'durationMs' in container && (
-                              <>
-                                <SceneDurationForm
-                                  key={`${container.id}:${container.durationMs}`}
-                                  durationMs={container.durationMs}
-                                  disabled={!canChangeSceneDuration}
-                                  onApply={(durationMs) =>
-                                    onChangeSceneDuration(
-                                      container.id,
-                                      durationMs
-                                    )
-                                  }
-                                />
-                                <div className="my-1 border-t" />
-                              </>
-                            )}
+                              {'durationMs' in container && (
+                                <>
+                                  <SceneDurationForm
+                                    key={`${container.id}:${container.durationMs}`}
+                                    durationMs={container.durationMs}
+                                    disabled={!canChangeSceneDuration}
+                                    onApply={(durationMs) =>
+                                      onChangeSceneDuration(
+                                        container.id,
+                                        durationMs
+                                      )
+                                    }
+                                  />
+                                  <div className="my-1 border-t" />
+                                </>
+                              )}
 
-                            <Popover.Close asChild>
+                              <Popover.Close asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="w-full justify-start gap-2"
+                                  disabled={!canDuplicate}
+                                  onClick={() => {
+                                    duplicateSourceRef.current = container.id;
+
+                                    onDuplicateContainer(container.id);
+                                  }}
+                                >
+                                  <Copy aria-hidden="true" className="size-4" />
+
+                                  {isStatic
+                                    ? 'Duplicar página'
+                                    : 'Duplicar escena'}
+                                </Button>
+                              </Popover.Close>
+
+                              {!canDuplicate && (
+                                <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                                  Duplicación no disponible en el estado actual.
+                                </p>
+                              )}
+
+                              <div className="my-1 border-t" />
+
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="w-full justify-start gap-2"
-                                disabled={!canDuplicate}
+                                className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                disabled={!canDelete}
                                 onClick={() => {
-                                  duplicateSourceRef.current = container.id;
-
-                                  onDuplicateContainer(container.id);
+                                  setPendingDeletionId(container.id);
                                 }}
                               >
-                                <Copy aria-hidden="true" className="size-4" />
+                                <Trash2 aria-hidden="true" className="size-4" />
 
                                 {isStatic
-                                  ? 'Duplicar página'
-                                  : 'Duplicar escena'}
+                                  ? 'Eliminar página'
+                                  : 'Eliminar escena'}
                               </Button>
-                            </Popover.Close>
 
-                            {!canDuplicate && (
-                              <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                                Duplicación no disponible en el estado actual.
-                              </p>
-                            )}
+                              {!canDelete && (
+                                <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                                  {containers.length === 1
+                                    ? isStatic
+                                      ? 'Debe quedar al menos una página.'
+                                      : 'Debe quedar al menos una escena.'
+                                    : 'Eliminación no disponible en el estado actual.'}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </Popover.Content>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  </div>
+                );
+              })}
 
-                            <div className="my-1 border-t" />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className={`size-9 shrink-0 ${isStatic ? '' : 'ml-2'}`}
+                aria-label={isStatic ? 'Agregar página' : 'Agregar escena'}
+                title={isStatic ? 'Agregar página' : 'Agregar escena'}
+                disabled={!canAddContainer}
+                onClick={onAddContainer}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
 
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              disabled={!canDelete}
-                              onClick={() => {
-                                setPendingDeletionId(container.id);
-                              }}
-                            >
-                              <Trash2 aria-hidden="true" className="size-4" />
-
-                              {isStatic ? 'Eliminar página' : 'Eliminar escena'}
-                            </Button>
-
-                            {!canDelete && (
-                              <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                                {containers.length === 1
-                                  ? isStatic
-                                    ? 'Debe quedar al menos una página.'
-                                    : 'Debe quedar al menos una escena.'
-                                  : 'Eliminación no disponible en el estado actual.'}
-                              </p>
-                            )}
-                          </>
-                        )}
-                      </Popover.Content>
-                    </Popover.Portal>
-                  </Popover.Root>
-                </div>
-              );
-            })}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className={`size-9 shrink-0 ${isStatic ? '' : 'ml-2'}`}
-              aria-label={isStatic ? 'Agregar página' : 'Agregar escena'}
-              title={isStatic ? 'Agregar página' : 'Agregar escena'}
-              disabled={!canAddContainer}
-              onClick={onAddContainer}
-            >
-              <Plus aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
-
-          {composition.mode === 'TEMPORAL' && (
-            <EditorTimelineAudio
-              trackActions={
-                canChangeLayerTiming && activeResize === null
-                  ? trackActions
-                  : null
-              }
-              canEdit={canChangeLayerTiming}
-              selectionDisabled={activeResize !== null}
-              selectedClipId={selectedAudioClipId}
-              onSelectClip={onSelectAudioClip}
-              onRelocateClip={onRelocateAudioClip}
-              onEditClip={onEditAudioClip}
-              composition={composition}
-              durationMs={previewTotalDurationMs}
-              pixelsPerSecond={pixelsPerSecond}
-            />
-          )}
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineAudio
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                canEdit={canChangeLayerTiming}
+                selectionDisabled={activeResize !== null}
+                selectedClipId={selectedAudioClipId}
+                onSelectClip={onSelectAudioClip}
+                onRelocateClip={onRelocateAudioClip}
+                onEditClip={onEditAudioClip}
+                composition={composition}
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
+              />
+            )}
+          </EditorTimelineContent>
         </div>
 
         <div

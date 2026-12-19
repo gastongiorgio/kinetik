@@ -670,8 +670,373 @@ describe('EditorWorkspace', () => {
       expect(getPlaybackButton('Pausar')).toBeInTheDocument();
     });
 
+    it('synchronizes the playhead and its marker with playback', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+      const marker = screen.getByTestId('timeline-playhead-marker');
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      expect(playhead).toHaveStyle({ left: '0px' });
+
+      expect(marker).toHaveStyle({ left: '0px' });
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      expect(playhead).toHaveStyle({ left: '40px' });
+
+      expect(marker).toHaveStyle({ left: '40px' });
+
+      expect(slider).toHaveAttribute('aria-valuenow', '1000');
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+    });
+
+    it('aligns the playhead with physical pixels without rounding playback time', () => {
+      vi.stubGlobal('devicePixelRatio', 1.25);
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const marker = screen.getByTestId('timeline-playhead-marker');
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(113);
+
+      expect(slider).toHaveAttribute('aria-valuenow', '113');
+
+      expect(playhead).toHaveStyle({ left: '4.8px' });
+
+      expect(marker).toHaveStyle({ left: '4.8px' });
+
+      advancePlaybackClock(101);
+
+      expect(slider).toHaveAttribute('aria-valuenow', '214');
+
+      expect(playhead).toHaveStyle({ left: '8.8px' });
+
+      expect(marker).toHaveStyle({ left: '8.8px' });
+    });
+
+    it('seeks by pressing the ruler and dragging the playhead', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 140, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      elementPointer(slider, 'pointermove', 200, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.5');
+
+      elementPointer(slider, 'pointerup', 220, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:03.0');
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      expect(screen.getByTestId('timeline-playhead')).toHaveStyle({
+        left: '120px'
+      });
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('pauses playback when manually seeking on the ruler', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 180, 10);
+      elementPointer(slider, 'pointerup', 180, 10);
+
+      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+    });
+
+    it('seeks correctly with temporal zoom and a scrolled ruler', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a línea de tiempo'));
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: '200' }
+        }
+      );
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: -40
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 120, 10);
+      elementPointer(slider, 'pointerup', 120, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      expect(screen.getByTestId('timeline-playhead')).toHaveStyle({
+        left: '160px'
+      });
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+    });
+
+    it('allows seeking with keyboard controls and clamps the position', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      fireEvent.keyDown(slider, { key: 'ArrowRight' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.1');
+
+      fireEvent.keyDown(slider, {
+        key: 'ArrowRight',
+        shiftKey: true
+      });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.1');
+
+      fireEvent.keyDown(slider, { key: 'End' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+
+      expect(slider).toHaveAttribute('aria-valuenow', '10000');
+
+      fireEvent.keyDown(slider, { key: 'Home' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('follows the playhead horizontally while playing', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      Object.defineProperty(viewport, 'clientWidth', {
+        configurable: true,
+        value: 100
+      });
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(3500);
+
+      expect(viewport.scrollLeft).toBeGreaterThan(0);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      const pausedScrollLeft = viewport.scrollLeft;
+
+      advancePlaybackClock(1000);
+
+      expect(viewport.scrollLeft).toBe(pausedScrollLeft);
+    });
+
+    it('allows dragging the entire playhead with a narrow interactive area', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const line = screen.getByTestId('timeline-playhead-line');
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      expect(playhead).toHaveClass('w-2', 'cursor-col-resize');
+
+      expect(line).toHaveClass('w-px', 'group-hover/playhead:w-[3px]');
+
+      fireEvent.keyDown(slider, {
+        key: 'ArrowRight',
+        shiftKey: true
+      });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointerdown', 200, 350);
+
+      expect(playhead).toHaveAttribute('data-dragging', 'true');
+
+      expect(line).toHaveClass('w-[3px]');
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointermove', 240, 350);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      expect(playhead).toHaveStyle({ left: '80px' });
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      elementPointer(playhead, 'pointerup', 240, 350);
+
+      expect(playhead).not.toHaveAttribute('data-dragging');
+
+      expect(line).toHaveClass('w-px');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves the drag position with temporal zoom and horizontal scrolling', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a línea de tiempo'));
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: '200' }
+        }
+      );
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      fireEvent.keyDown(slider, {
+        key: 'ArrowRight',
+        shiftKey: true
+      });
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      viewport.scrollLeft = 20;
+
+      elementPointer(playhead, 'pointerdown', 200, 400);
+
+      viewport.scrollLeft = 60;
+
+      elementPointer(playhead, 'pointermove', 240, 400);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      expect(playhead).toHaveStyle({ left: '160px' });
+
+      elementPointer(playhead, 'pointerup', 240, 400);
+
+      expect(playhead).not.toHaveAttribute('data-dragging');
+    });
+
+    it('ends playhead dragging when the pointer is cancelled', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const line = screen.getByTestId('timeline-playhead-line');
+
+      elementPointer(playhead, 'pointerdown', 200, 350);
+
+      elementPointer(playhead, 'pointermove', 240, 350);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointercancel', 240, 350);
+
+      expect(playhead).not.toHaveAttribute('data-dragging');
+
+      expect(line).toHaveClass('w-px');
+
+      elementPointer(playhead, 'pointermove', 320, 350);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+    });
+
+    it('pauses playback when grabbing the body of the playhead', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      elementPointer(playhead, 'pointerdown', 200, 350);
+
+      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointerup', 200, 350);
+    });
+
     it('does not show playback controls in static compositions', () => {
       renderWorkspace();
+
+      expect(screen.queryByTestId('timeline-playhead')).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('slider', {
+          name: 'Posición de reproducción'
+        })
+      ).not.toBeInTheDocument();
 
       expect(
         screen.queryByRole('group', {
@@ -3112,9 +3477,15 @@ describe('EditorWorkspace', () => {
       throw new Error('Expected main timeline row.');
     }
 
-    expect(ruler.parentElement).toBe(viewport);
-    expect(layers.parentElement).toBe(viewport);
-    expect(mainRow.parentElement).toBe(viewport);
+    const content = viewport.querySelector('[data-timeline-content]');
+
+    expect(content?.parentElement).toBe(viewport);
+
+    expect(ruler.parentElement).toBe(content);
+    expect(layers.parentElement).toBe(content);
+    expect(mainRow.parentElement).toBe(content);
+
+    expect(content).toContainElement(screen.getByTestId('timeline-playhead'));
 
     expect(ruler).toHaveClass('sticky', 'top-0');
     expect(viewport).toHaveClass('overflow-auto');

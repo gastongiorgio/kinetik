@@ -1,10 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent
+} from 'react';
 
 import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
 interface EditorTimelineRulerProps {
   durationMs: number;
   pixelsPerSecond: number;
+  positionMs: number;
+  positionPx: number;
+  disabled?: boolean;
+  onSeek: (positionMs: number) => void;
 }
 
 interface RulerTick {
@@ -72,14 +83,23 @@ function createRulerTicks(width: number, pixelsPerSecond: number): RulerTick[] {
 
 export function EditorTimelineRuler({
   durationMs,
-  pixelsPerSecond
+  pixelsPerSecond,
+  positionMs,
+  positionPx,
+  disabled = false,
+  onSeek
 }: EditorTimelineRulerProps) {
+  const activePointerId = useRef<number | null>(null);
+
+  const unavailable = disabled || durationMs <= 0;
   const rulerRef = useRef<HTMLDivElement>(null);
 
   const [viewportWidth, setViewportWidth] = useState(0);
 
   useEffect(() => {
-    const viewport = rulerRef.current?.parentElement;
+    const viewport = rulerRef.current?.closest<HTMLElement>(
+      '[data-timeline-viewport]'
+    );
 
     if (!viewport) {
       return;
@@ -113,7 +133,118 @@ export function EditorTimelineRuler({
 
   const width = Math.max(viewportWidth, timelineWidth + ADD_CONTAINER_WIDTH);
 
-  const ticks = createRulerTicks(width, pixelsPerSecond);
+  const ticks = useMemo(
+    () => createRulerTicks(width, pixelsPerSecond),
+    [width, pixelsPerSecond]
+  );
+
+  function seekTo(position: number) {
+    if (unavailable) {
+      return;
+    }
+
+    onSeek(Math.max(0, Math.min(durationMs, Math.round(position))));
+  }
+
+  function seekAtPointer(event: PointerEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+
+    const position = ((event.clientX - bounds.left) / pixelsPerSecond) * 1000;
+
+    seekTo(position);
+  }
+
+  function startSeeking(event: PointerEvent<HTMLDivElement>) {
+    if (
+      unavailable ||
+      event.button !== 0 ||
+      event.isPrimary === false ||
+      activePointerId.current !== null
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+
+    activePointerId.current = event.pointerId;
+
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+
+    seekAtPointer(event);
+  }
+
+  function moveSeeking(event: PointerEvent<HTMLDivElement>) {
+    if (unavailable || activePointerId.current !== event.pointerId) {
+      return;
+    }
+
+    event.preventDefault();
+
+    seekAtPointer(event);
+  }
+
+  function finishSeeking(event: PointerEvent<HTMLDivElement>) {
+    if (activePointerId.current !== event.pointerId) {
+      return;
+    }
+
+    activePointerId.current = null;
+
+    seekAtPointer(event);
+  }
+
+  function cancelSeeking(event: PointerEvent<HTMLDivElement>) {
+    if (activePointerId.current === event.pointerId) {
+      activePointerId.current = null;
+    }
+  }
+
+  function handleKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (unavailable) {
+      return;
+    }
+
+    const stepMs = event.shiftKey ? 1000 : 100;
+
+    let nextPosition: number;
+
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+        nextPosition = positionMs + stepMs;
+        break;
+
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        nextPosition = positionMs - stepMs;
+        break;
+
+      case 'Home':
+        nextPosition = 0;
+        break;
+
+      case 'End':
+        nextPosition = durationMs;
+        break;
+
+      case 'PageUp':
+        nextPosition = positionMs + 1000;
+        break;
+
+      case 'PageDown':
+        nextPosition = positionMs - 1000;
+        break;
+
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    seekTo(nextPosition);
+  }
 
   return (
     <div
@@ -151,6 +282,37 @@ export function EditorTimelineRuler({
           />
         </div>
       ))}
+
+      <div
+        role="slider"
+        aria-label="Posición de reproducción"
+        aria-orientation="horizontal"
+        aria-valuemin={0}
+        aria-valuemax={durationMs}
+        aria-valuenow={positionMs}
+        aria-valuetext={`${formatSceneDurationSeconds(positionMs)} s de ${formatSceneDurationSeconds(durationMs)} s`}
+        aria-disabled={unavailable}
+        tabIndex={unavailable ? -1 : 0}
+        className={`absolute inset-0 z-10 touch-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring ${
+          unavailable ? 'cursor-default' : 'cursor-col-resize'
+        }`}
+        onPointerDown={startSeeking}
+        onPointerMove={moveSeeking}
+        onPointerUp={finishSeeking}
+        onPointerCancel={cancelSeeking}
+        onLostPointerCapture={cancelSeeking}
+        onKeyDown={handleKeyboard}
+      >
+        <div
+          aria-hidden="true"
+          data-testid="timeline-playhead-marker"
+          className="pointer-events-none absolute bottom-0 h-2.5 w-3 -translate-x-1/2 bg-primary"
+          style={{
+            left: positionPx,
+            clipPath: 'polygon(0 0, 100% 0, 50% 100%)'
+          }}
+        />
+      </div>
     </div>
   );
 }
