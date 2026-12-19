@@ -98,6 +98,7 @@ function ResourceItem({
   const Icon = resourceIcons[mediaType];
   const available = asset.file.availability === 'AVAILABLE';
   const canInsert = blockReason === null;
+  const insertionTemporarilyBlocked = blockReason === 'Edición no disponible';
 
   const isAudio = mediaType === 'AUDIO';
 
@@ -171,7 +172,7 @@ function ResourceItem({
             <span className="block text-xs text-warning">No disponible</span>
           )}
 
-          {available && blockReason && (
+          {available && blockReason && !insertionTemporarilyBlocked && (
             <span className="block text-[10px] leading-tight text-muted-foreground">
               {blockReason}
             </span>
@@ -179,10 +180,11 @@ function ResourceItem({
         </span>
       </button>
 
-      {canInsert && (
+      {(canInsert || insertionTemporarilyBlocked) && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1.5 right-1.5 z-10 flex size-6 items-center justify-center rounded-md border bg-card text-foreground shadow-sm transition-colors peer-hover:bg-primary peer-hover:text-primary-foreground"
+          data-resource-insertion-indicator=""
+          className={`pointer-events-none absolute top-1.5 right-1.5 z-10 flex size-6 items-center justify-center rounded-md border bg-card shadow-sm transition-colors ${canInsert ? 'text-foreground peer-hover:bg-primary peer-hover:text-primary-foreground' : 'text-muted-foreground opacity-50'}`}
         >
           <Plus className="size-3.5" />
         </span>

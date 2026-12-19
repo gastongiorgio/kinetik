@@ -128,6 +128,7 @@ interface EditorCanvasProps {
   assets: readonly MediaAsset[];
   onSelectElement: (id: string | null) => void;
   canEdit: boolean;
+  canPauseToEdit?: boolean;
   onAddElement: (kind: InitialElementKind) => void;
   draggedAssetId: string | null;
   onDropAsset: (assetId: string, point: MediaInsertionPoint) => void;
@@ -153,6 +154,7 @@ export function EditorCanvas({
   assets,
   onSelectElement,
   canEdit,
+  canPauseToEdit = false,
   onAddElement,
   draggedAssetId,
   onDropAsset
@@ -507,7 +509,7 @@ export function EditorCanvas({
     element: CompositionTemporalElement
   ) {
     if (
-      !canEdit ||
+      (!canEdit && !canPauseToEdit) ||
       !element.visible ||
       element.locked ||
       event.button !== 0 ||
@@ -775,11 +777,7 @@ export function EditorCanvas({
       <h2 className="sr-only">Lienzo</h2>
 
       <div className="flex min-w-0 flex-col sm:flex-row desktop:min-h-0 desktop:flex-1">
-        <EditorInsertionTools
-          key={canEdit ? 'editable' : 'read-only'}
-          canEdit={canEdit}
-          onAddElement={onAddElement}
-        />
+        <EditorInsertionTools canEdit={canEdit} onAddElement={onAddElement} />
 
         <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
           <div
@@ -1024,7 +1022,7 @@ export function EditorCanvas({
                         aria-pressed={selected}
                         data-editor-element-selection={element.id}
                         className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
-                          canEdit && !element.locked
+                          (canEdit || canPauseToEdit) && !element.locked
                             ? dragging
                               ? 'touch-none cursor-grabbing select-none'
                               : 'touch-none cursor-grab select-none'

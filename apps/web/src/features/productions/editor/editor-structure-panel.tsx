@@ -193,6 +193,7 @@ interface EditorStructurePanelProps {
   onSelectContainer: (id: string) => void;
   onSelectLayer: (ownerId: string, elementId: string) => void;
   canChangeLayerTiming: boolean;
+  canPauseToEdit: boolean;
   selectedAudioClipId: string | null;
   onSelectAudioClip: (id: string | null) => void;
   onRelocateAudioClip: (
@@ -235,6 +236,7 @@ export function EditorStructurePanel({
   onSelectContainer,
   onSelectLayer,
   canChangeLayerTiming,
+  canPauseToEdit,
   onChangeLayerTiming,
   selectedAudioClipId,
   onSelectAudioClip,
@@ -683,6 +685,7 @@ export function EditorStructurePanel({
                 }
                 composition={composition}
                 canEdit={canChangeLayerTiming}
+                canPauseToEdit={canPauseToEdit}
                 onChangeLayerTiming={onChangeLayerTiming}
                 pixelsPerSecond={pixelsPerSecond}
                 activeSceneId={state.activeContainerId}

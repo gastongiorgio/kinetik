@@ -659,13 +659,22 @@ describe('EditorWorkspace', () => {
     }
 
     function getPreviewElementIds() {
-      const preview = screen.getByRole('region', {
+      const preview = screen.queryByRole('region', {
         name: 'Previsualización de la composición'
       });
 
+      if (preview) {
+        return Array.from(
+          preview.querySelectorAll('[data-composition-preview-element]'),
+          (element) => element.getAttribute('data-composition-preview-element')
+        );
+      }
+
+      const canvas = screen.getByTestId('composition-content-clip');
+
       return Array.from(
-        preview.querySelectorAll('[data-composition-preview-element]'),
-        (element) => element.getAttribute('data-composition-preview-element')
+        canvas.querySelectorAll('[data-editor-element-selection]'),
+        (element) => element.getAttribute('data-editor-element-selection')
       );
     }
 
@@ -992,13 +1001,19 @@ describe('EditorWorkspace', () => {
       expect(screen.getByTestId('canvas-rulers')).toBeVisible();
       expect(screen.getByTestId('safe-area-shading')).toBeVisible();
 
+      const canvas = screen.getByTestId('composition-canvas');
+      const stage = screen.getByTestId('composition-stage');
+      const rulers = screen.getByTestId('canvas-rulers');
+      const textTool = getPlaybackButton('Textos');
+
       fireEvent.click(getPlaybackButton('Reproducir'));
 
-      const previewCanvas = screen.getByTestId('composition-preview-canvas');
+      expect(screen.getByTestId('composition-canvas')).toBe(canvas);
+      expect(screen.getByTestId('composition-stage')).toBe(stage);
+      expect(screen.getByTestId('canvas-rulers')).toBe(rulers);
+      expect(getPlaybackButton('Textos')).toBe(textTool);
 
-      expect(previewCanvas).toContainElement(
-        screen.getByTestId('safe-area-guides')
-      );
+      expect(canvas).toContainElement(screen.getByTestId('safe-area-guides'));
 
       expect(screen.getByTestId('canvas-rulers')).toBeVisible();
       expect(screen.getByTestId('safe-area-shade-top')).toHaveStyle({
@@ -1072,7 +1087,7 @@ describe('EditorWorkspace', () => {
       expect(snapping).toHaveAttribute('aria-pressed', 'false');
       expect(localStorage.getItem(storageKey)).toBe('false');
 
-      fireEvent.click(getPlaybackButton('Vista previa'));
+      expect(getPlaybackButton('Textos')).toBeEnabled();
 
       expect(snapping).toBeEnabled();
       expect(snapping).toHaveAttribute('aria-pressed', 'false');
@@ -1163,7 +1178,7 @@ describe('EditorWorkspace', () => {
         expect(getPreviewElementIds()).toEqual([shapeId]);
 
         expect(
-          screen.queryByTestId('composition-preview-canvas')
+          screen.queryByTestId('composition-canvas')
         ).not.toBeInTheDocument();
 
         expect(
@@ -1279,10 +1294,11 @@ describe('EditorWorkspace', () => {
 
       fireEvent.click(getPlaybackButton('Reproducir'));
 
-      expect(getPlaybackButton('Vista previa')).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
+      expect(
+        screen.queryByRole('button', {
+          name: 'Vista previa'
+        })
+      ).not.toBeInTheDocument();
 
       expect(getPlaybackButton('Pausar')).toBeInTheDocument();
 
@@ -1310,7 +1326,7 @@ describe('EditorWorkspace', () => {
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
 
-    it('pauses and resumes without leaving preview mode', () => {
+    it('pauses and resumes with the current editable frame', () => {
       renderWorkspace(createLayerTimelineComposition());
 
       fireEvent.click(getPlaybackButton('Reproducir'));
@@ -1416,26 +1432,252 @@ describe('EditorWorkspace', () => {
       expect(getPlaybackPosition()).toHaveTextContent('00:05.0');
     });
 
-    it('stops playback when returning to editing mode', () => {
+    it('restores editing after pausing without losing the playback position', () => {
       renderWorkspace(createLayerTimelineComposition());
 
       fireEvent.click(getPlaybackButton('Reproducir'));
 
       advancePlaybackClock(1500);
 
-      fireEvent.click(getPlaybackButton('Vista previa'));
+      const canvas = screen.getByTestId('composition-canvas');
 
-      expect(
-        screen.queryByTestId('composition-preview-canvas')
-      ).not.toBeInTheDocument();
+      fireEvent.click(getPlaybackButton('Pausar'));
 
-      expect(screen.getByTestId('composition-canvas')).toBeInTheDocument();
+      expect(screen.getByTestId('composition-canvas')).toBe(canvas);
 
-      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      expect(getPlaybackButton('Textos')).toBeEnabled();
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      fireEvent.click(element);
+
+      expect(element).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.keyDown(element, {
+        key: 'ArrowRight'
+      });
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
 
       advancePlaybackClock(1000);
 
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+    });
+
+    it('synchronizes the selected scene when playback pauses in another scene', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(5500);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.5');
+
+      expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(getPreviewElementIds()).toEqual([id(91)]);
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Segunda forma'
+        })
+      ).toBeVisible();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('selects an inactive timeline layer without moving the playback position', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1200);
+
+      const layer = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+      });
+
+      fireEvent.click(layer);
+
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+      expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+      expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(300);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('starts a timeline layer drag during playback without seeking', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+      advancePlaybackClock(1200);
+
+      const layer = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+      });
+
+      elementPointer(layer, 'pointerdown', 220, 100);
+
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      elementPointer(layer, 'pointermove', 260, 100);
+      elementPointer(layer, 'pointerup', 260, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '6500');
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    });
+
+    it('starts a canvas drag during playback and retains the current frame', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 480)
+      );
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+      advancePlaybackClock(1500);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      elementPointer(element, 'pointerdown', 135, 95);
+
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      elementPointer(element, 'pointermove', 155, 95);
+      elementPointer(element, 'pointerup', 155, 95);
+
+      expect(screen.getByTestId('composition-canvas')).toBe(canvas);
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    });
+
+    it('closes insertion popovers during playback without remounting controls', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const shapesTool = getPlaybackButton('Formas');
+
+      fireEvent.click(shapesTool);
+
+      expect(
+        screen.getByRole('dialog', { name: 'Insertar formas' })
+      ).toBeVisible();
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Insertar formas' })
+      ).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Formas')).toBe(shapesTool);
+      expect(shapesTool).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(getPlaybackButton('Formas')).toBe(shapesTool);
+      expect(shapesTool).toBeEnabled();
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Insertar formas' })
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(shapesTool);
+
+      expect(
+        screen.getByRole('dialog', { name: 'Insertar formas' })
+      ).toBeVisible();
+    });
+
+    it('keeps resource cards and insertion controls stable during playback', async () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const resource = await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      });
+
+      const card = resource.closest('li');
+
+      if (!card) {
+        throw new Error('Expected resource card.');
+      }
+
+      const indicator = card.querySelector(
+        '[data-resource-insertion-indicator]'
+      );
+      const textTool = getPlaybackButton('Textos');
+
+      expect(indicator).not.toBeNull();
+      expect(resource).toBeEnabled();
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(resource).toBeDisabled();
+      expect(resource).toHaveAttribute('title', 'Edición no disponible');
+      expect(
+        within(card).queryByText('Edición no disponible')
+      ).not.toBeInTheDocument();
+      expect(card.querySelector('[data-resource-insertion-indicator]')).toBe(
+        indicator
+      );
+      expect(getPlaybackButton('Textos')).toBe(textTool);
+      expect(textTool).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(resource).toBeEnabled();
+      expect(getPlaybackButton('Textos')).toBe(textTool);
+      expect(textTool).toBeEnabled();
+    });
+
+    it('keeps precise frames while seeking and restores scene editing on explicit scene selection', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Ir al final'));
+      fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      fireEvent.click(getPlaybackButton('Escena 1'));
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
       expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(getPlaybackButton('Textos')).toBeEnabled();
 
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
@@ -1828,112 +2070,113 @@ describe('EditorWorkspace', () => {
     });
   });
 
-  describe('composition preview integration', () => {
-    it('switches between preview and editing while preserving selection and zoom', async () => {
-      const user = userEvent.setup();
+  describe('composition visualization integration', () => {
+    it('preserves selection zoom and visual preferences when returning from fullscreen', () => {
+      const native = mockNativeFullscreen();
 
-      renderWorkspace();
+      try {
+        renderWorkspace();
 
-      const selectionLabel = 'Seleccionar en lienzo: Rectángulo';
+        const selectionLabel = 'Seleccionar en lienzo: Rectángulo';
 
-      await user.click(screen.getByRole('button', { name: selectionLabel }));
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: selectionLabel
+          })
+        );
 
-      await user.click(
-        screen.getByRole('button', {
-          name: 'Mostrar guías de zona segura'
-        })
-      );
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Mostrar guías de zona segura'
+          })
+        );
 
-      fireEvent.change(
-        screen.getByRole('slider', {
-          name: 'Zoom del lienzo'
-        }),
-        {
-          target: {
-            value: '150'
+        fireEvent.change(
+          screen.getByRole('slider', {
+            name: 'Zoom del lienzo'
+          }),
+          {
+            target: {
+              value: '150'
+            }
           }
-        }
-      );
+        );
 
-      const previewToggle = screen.getByRole('button', {
-        name: 'Vista previa'
-      });
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
 
-      await user.click(previewToggle);
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
 
-      expect(previewToggle).toHaveAttribute('aria-pressed', 'true');
+        expect(
+          within(fullscreen).getByRole('region', {
+            name: 'Previsualización de la composición'
+          })
+        ).toBeVisible();
 
-      const preview = screen.getByRole('region', {
-        name: 'Previsualización de la composición'
-      });
+        expect(
+          screen.queryByTestId('composition-canvas')
+        ).not.toBeInTheDocument();
 
-      expect(preview).toBeInTheDocument();
+        expect(
+          screen.queryByTestId('safe-area-guides')
+        ).not.toBeInTheDocument();
 
-      expect(
-        screen
-          .getByTestId('composition-preview-canvas')
-          .style.getPropertyValue('--editor-zoom')
-      ).toBe('1.5');
+        expect(
+          screen.getByRole('button', {
+            name: 'Agregar página'
+          })
+        ).toBeDisabled();
 
-      expect(
-        screen.queryByTestId('composition-canvas')
-      ).not.toBeInTheDocument();
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
 
-      expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', {
+            name: selectionLabel
+          })
+        ).toHaveAttribute('aria-pressed', 'true');
 
-      expect(
-        screen.queryByRole('button', {
-          name: 'Mover guía de margen superior'
-        })
-      ).not.toBeInTheDocument();
+        expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
 
-      expect(
-        screen.queryByRole('button', { name: selectionLabel })
-      ).not.toBeInTheDocument();
+        expect(
+          screen
+            .getByTestId('composition-canvas')
+            .style.getPropertyValue('--editor-zoom')
+        ).toBe('1.5');
 
-      expect(
-        screen.getByRole('button', { name: 'Agregar página' })
-      ).toBeDisabled();
+        expect(
+          screen.getByRole('button', {
+            name: 'Agregar página'
+          })
+        ).toBeEnabled();
 
-      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
-
-      await user.click(previewToggle);
-
-      expect(previewToggle).toHaveAttribute('aria-pressed', 'false');
-
-      expect(
-        screen.queryByTestId('composition-preview-canvas')
-      ).not.toBeInTheDocument();
-
-      expect(
-        screen.getByRole('button', { name: selectionLabel })
-      ).toHaveAttribute('aria-pressed', 'true');
-
-      expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
-
-      expect(
-        screen
-          .getByTestId('composition-canvas')
-          .style.getPropertyValue('--editor-zoom')
-      ).toBe('1.5');
-
-      expect(
-        screen.getByRole('button', { name: 'Agregar página' })
-      ).toBeEnabled();
-
-      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
     });
 
-    it('allows visual shading changes but prevents safe area editing in preview', async () => {
+    it('allows visual shading changes but prevents safe area editing during playback', async () => {
       const user = userEvent.setup();
 
       renderWorkspace(createLayerTimelineComposition());
 
-      await user.click(screen.getByRole('button', { name: 'Ir al final' }));
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Reproducir'
+        })
+      );
 
-      expect(
-        screen.getByTestId('composition-preview-canvas')
-      ).toBeInTheDocument();
+      expect(screen.getByTestId('composition-canvas')).toBeInTheDocument();
 
       await user.click(
         screen.getByRole('button', {
@@ -1974,7 +2217,9 @@ describe('EditorWorkspace', () => {
       await user.click(shading);
 
       expect(shading).toBeChecked();
+
       expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
       expect(screen.getByTestId('safe-area-shading')).toBeVisible();
 
       await user.click(shading);
@@ -1986,32 +2231,45 @@ describe('EditorWorkspace', () => {
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
 
-    it('allows navigation between static pages in preview mode', async () => {
-      const user = userEvent.setup();
+    it('renders static page content when navigating in fullscreen', () => {
+      const native = mockNativeFullscreen();
 
-      renderWorkspace();
+      try {
+        renderWorkspace();
 
-      await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
 
-      const preview = screen.getByRole('region', {
-        name: 'Previsualización de la composición'
-      });
+        const preview = screen.getByRole('region', {
+          name: 'Previsualización de la composición'
+        });
 
-      expect(
-        within(preview).getByText('Aprendé a organizar tus finanzas')
-      ).toBeInTheDocument();
+        expect(
+          within(preview).getByText('Aprendé a organizar tus finanzas')
+        ).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Página 2' }));
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Página siguiente'
+          })
+        );
 
-      expect(
-        preview.querySelectorAll('[data-composition-preview-element]')
-      ).toHaveLength(0);
+        expect(
+          preview.querySelectorAll('[data-composition-preview-element]')
+        ).toHaveLength(0);
 
-      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
     });
 
-    it('renders the exact initial instant of the selected temporal scene', async () => {
-      const user = userEvent.setup();
+    it('renders the exact initial instant of the selected temporal scene in fullscreen', () => {
+      const native = mockNativeFullscreen();
 
       const composition = createLayerTimelineComposition();
 
@@ -2037,77 +2295,118 @@ describe('EditorWorkspace', () => {
         }
       ];
 
-      renderWorkspace(composition);
+      try {
+        renderWorkspace(composition);
 
-      await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
 
-      const preview = screen.getByRole('region', {
-        name: 'Previsualización de la composición'
-      });
+        expect(
+          screen
+            .getByRole('region', {
+              name: 'Previsualización de la composición'
+            })
+            .querySelectorAll('[data-composition-preview-element]')
+        ).toHaveLength(0);
 
-      expect(
-        preview.querySelectorAll('[data-composition-preview-element]')
-      ).toHaveLength(0);
+        act(() => native.externalExit());
 
-      await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Escena 2'
+          })
+        );
 
-      expect(
-        Array.from(
-          preview.querySelectorAll('[data-composition-preview-element]'),
-          (element) => element.getAttribute('data-composition-preview-element')
-        )
-      ).toEqual([id(91), id(94)]);
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
 
-      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
-    });
-
-    it('allows previewing a read-only composition', async () => {
-      const user = userEvent.setup();
-
-      renderWorkspace(createComposition(), false);
-
-      const previewToggle = screen.getByRole('button', {
-        name: 'Vista previa'
-      });
-
-      expect(previewToggle).toBeEnabled();
-
-      await user.click(previewToggle);
-
-      expect(
-        screen.getByRole('region', {
+        const preview = screen.getByRole('region', {
           name: 'Previsualización de la composición'
-        })
-      ).toBeInTheDocument();
+        });
 
-      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+        expect(
+          Array.from(
+            preview.querySelectorAll('[data-composition-preview-element]'),
+            (element) =>
+              element.getAttribute('data-composition-preview-element')
+          )
+        ).toEqual([id(91), id(94)]);
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
     });
 
-    it('preserves unsaved changes when entering and leaving preview mode', async () => {
-      const user = userEvent.setup();
+    it('allows fullscreen visualization of a read-only composition', () => {
+      const native = mockNativeFullscreen();
 
-      renderWorkspace();
+      try {
+        renderWorkspace(createComposition(), false);
 
-      await user.click(screen.getByRole('button', { name: 'Agregar página' }));
+        const fullscreenButton = screen.getByRole('button', {
+          name: 'Pantalla completa'
+        });
 
-      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+        expect(fullscreenButton).toBeEnabled();
 
-      const previewToggle = screen.getByRole('button', {
-        name: 'Vista previa'
-      });
+        fireEvent.click(fullscreenButton);
 
-      await user.click(previewToggle);
+        expect(
+          screen.getByRole('region', {
+            name: 'Previsualización de la composición'
+          })
+        ).toBeVisible();
 
-      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
 
-      await user.click(previewToggle);
+    it('preserves unsaved changes when entering and leaving fullscreen', () => {
+      const native = mockNativeFullscreen();
 
-      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+      try {
+        renderWorkspace();
 
-      expect(screen.getByRole('button', { name: 'Página 3' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Agregar página'
+          })
+        );
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        act(() => native.externalExit());
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        expect(
+          screen.getByRole('button', {
+            name: 'Página 3'
+          })
+        ).toHaveAttribute('aria-pressed', 'true');
+      } finally {
+        cleanup();
+        native.restore();
+      }
     });
   });
 

@@ -19,6 +19,7 @@ import {
   clearSafeAreaPolicyOverrides,
   compositionCanvasSchema,
   compositionSafeAreaSchema,
+  evaluateCompositionVisualFrame,
   type CompositionSafeArea,
   type CompositionTransform,
   type MediaAsset
@@ -34,7 +35,6 @@ import {
   LoaderCircle,
   Lock,
   Magnet,
-  Monitor,
   Save
 } from 'lucide-react';
 
@@ -84,7 +84,6 @@ import {
 } from '../editor-element-update';
 
 import { EditorCanvas } from './editor-canvas';
-import { EditorPreviewCanvas } from './editor-preview-canvas';
 import { EditorFullscreenPreview } from './editor-fullscreen-preview';
 import { useCompositionPlayback } from './use-composition-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
@@ -220,7 +219,9 @@ export function EditorWorkspace({
   dispatch,
   save
 }: EditorWorkspaceProps) {
-  const [previewActive, setPreviewActive] = useState(false);
+  const [temporalFrameActive, setTemporalFrameActive] = useState(false);
+  const [temporalSelectionOverride, setTemporalSelectionOverride] =
+    useState(false);
 
   const fullscreenTargetRef = useRef<HTMLDivElement>(null);
   const fullscreenTriggerRef = useRef<HTMLElement | null>(null);
@@ -271,15 +272,6 @@ export function EditorWorkspace({
     selectedAssetIds.has(asset.id.toLowerCase())
   );
 
-  const canRemoveResources =
-    canEdit &&
-    !previewActive &&
-    !fullscreenActive &&
-    !resources.isError &&
-    !resourceSelection.isError &&
-    !resourceSelection.isPending &&
-    !removal.isPending;
-
   const [geometryPreview, setGeometryPreview] = useState<{
     elementId: string;
     transform: CompositionTransform;
@@ -320,6 +312,15 @@ export function EditorWorkspace({
   const playback = useCompositionPlayback(
     composition.mode === 'TEMPORAL' ? getTotalDurationMs(composition.scenes) : 0
   );
+
+  const canRemoveResources =
+    canEdit &&
+    !playback.isPlaying &&
+    !fullscreenActive &&
+    !resources.isError &&
+    !resourceSelection.isError &&
+    !resourceSelection.isPending &&
+    !removal.isPending;
 
   const [audioSelection, setAudioSelection] = useState<string | null>(null);
 
@@ -517,14 +518,60 @@ export function EditorWorkspace({
 
   const elements = getActiveVisualLayers(state).map((layer) => layer.element);
 
+  const temporalFrame =
+    temporalFrameActive &&
+    composition.mode === 'TEMPORAL' &&
+    !fullscreenActive &&
+    playback.frameTimeMs !== null
+      ? evaluateCompositionVisualFrame(composition, playback.frameTimeMs)
+      : null;
+
+  const frameSceneId = temporalFrame?.scene.sceneId;
+
+  const sceneMatchesFrame =
+    temporalSelectionOverride ||
+    frameSceneId === undefined ||
+    activeContainer.id === frameSceneId;
+
+  useEffect(() => {
+    if (
+      !playback.isPlaying &&
+      !temporalSelectionOverride &&
+      frameSceneId !== undefined &&
+      frameSceneId !== activeContainer.id
+    ) {
+      dispatch({
+        type: 'select-container',
+        containerId: frameSceneId
+      });
+    }
+  }, [
+    activeContainer.id,
+    dispatch,
+    frameSceneId,
+    playback.isPlaying,
+    temporalSelectionOverride
+  ]);
+
+  const canvasElements =
+    temporalFrame?.layers.map((layer) => layer.element) ?? elements;
+
   const activeFonts = useActiveEditorFonts(elements);
 
   const pendingChanges = hasUnsavedChanges(state);
 
+  const canPauseToEdit =
+    canEdit &&
+    playback.isPlaying &&
+    !fullscreenActive &&
+    !save?.pending &&
+    !activeFonts.pending;
+
   const canModifyComposition =
     canEdit &&
-    !previewActive &&
+    !playback.isPlaying &&
     !fullscreenActive &&
+    sceneMatchesFrame &&
     !save?.pending &&
     !activeFonts.pending;
 
@@ -731,10 +778,6 @@ export function EditorWorkspace({
       return 'Solo en contenido temporal';
     }
 
-    if (!canModifyComposition) {
-      return 'Edición no disponible';
-    }
-
     if (resources.isError || resourceSelection.isError) {
       return 'Recursos sin actualizar';
     }
@@ -758,7 +801,7 @@ export function EditorWorkspace({
       return 'Fuera del ámbito';
     }
 
-    return null;
+    return canModifyComposition ? null : 'Edición no disponible';
   }
 
   const draggedAsset = mediaDrag
@@ -845,6 +888,19 @@ export function EditorWorkspace({
       return;
     }
 
+    const metadata = asset.file.metadata;
+
+    if (
+      temporalFrameActive &&
+      isTemporal &&
+      metadata.mediaType === 'VIDEO' &&
+      typeof metadata.durationMs === 'number' &&
+      playback.frameTimeMs !== null &&
+      playback.frameTimeMs >= selectedSceneStartMs + metadata.durationMs
+    ) {
+      playback.seek(selectedSceneStartMs);
+    }
+
     dispatch({
       type: 'add-media-element',
       asset,
@@ -884,6 +940,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'add-container',
       containerId: crypto.randomUUID()
@@ -904,6 +962,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'duplicate-container',
       containerId: source.id,
@@ -917,6 +977,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'delete-container',
       containerId: id
@@ -928,6 +990,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'move-container',
       containerId: id,
@@ -936,7 +1000,7 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
-    if (previewActive && composition.mode === 'TEMPORAL') {
+    if (composition.mode === 'TEMPORAL') {
       const positionMs = getGlobalTimeMs(
         getSceneTimeRanges(composition.scenes),
         id,
@@ -946,6 +1010,7 @@ export function EditorWorkspace({
       if (positionMs !== null) {
         playback.pause();
         playback.seek(positionMs);
+        setTemporalFrameActive(false);
       }
     }
 
@@ -1420,7 +1485,7 @@ export function EditorWorkspace({
       return;
     }
 
-    if (ownerId !== state.activeContainerId) {
+    if (!temporalFrameActive && ownerId !== state.activeContainerId) {
       selectContainer(ownerId);
     }
 
@@ -1428,6 +1493,10 @@ export function EditorWorkspace({
   }
 
   function selectAudioClip(id: string | null) {
+    if (id !== null) {
+      pauseForEditing();
+    }
+
     selectElement(null);
     setAudioSelection(id);
   }
@@ -1637,26 +1706,12 @@ export function EditorWorkspace({
     }
   }
 
-  function activateCompositionPreview() {
-    if (previewActive) {
-      return;
-    }
-
+  function activateTemporalFrame() {
     setGeometryPreview(null);
     setMediaDrag(null);
     setPreviewBackground(null);
-    setPreviewActive(true);
-  }
-
-  function toggleCompositionPreview() {
-    if (previewActive) {
-      playback.pause();
-      setPreviewActive(false);
-      return;
-    }
-
-    playback.seek(selectedSceneStartMs);
-    activateCompositionPreview();
+    setTemporalSelectionOverride(false);
+    setTemporalFrameActive(true);
   }
 
   function togglePlayback() {
@@ -1669,11 +1724,11 @@ export function EditorWorkspace({
       return;
     }
 
-    if (!previewActive) {
+    if (!temporalFrameActive) {
       playback.seek(selectedSceneStartMs);
-      activateCompositionPreview();
     }
 
+    activateTemporalFrame();
     playback.play();
   }
 
@@ -1682,7 +1737,7 @@ export function EditorWorkspace({
       return;
     }
 
-    activateCompositionPreview();
+    activateTemporalFrame();
     playback.seek(positionMs);
   }
 
@@ -1691,11 +1746,56 @@ export function EditorWorkspace({
     seekPlayback(positionMs);
   }
 
+  function pauseForEditing() {
+    if (playback.isPlaying) {
+      playback.pause();
+      playback.seek(playback.positionMs);
+    }
+  }
+
+  function focusTemporalElement(elementId: string) {
+    if (
+      !temporalFrameActive ||
+      fullscreenActive ||
+      composition.mode !== 'TEMPORAL'
+    ) {
+      return;
+    }
+
+    pauseForEditing();
+    setTemporalSelectionOverride(true);
+
+    const localScene = composition.scenes.find((scene) =>
+      scene.layers.some((layer) => layer.element.id === elementId)
+    );
+
+    const visibleAtFrame = temporalFrame?.layers.some(
+      (layer) => layer.element.id === elementId
+    );
+
+    const sceneId =
+      localScene?.id ??
+      (visibleAtFrame ? temporalFrame?.scene.sceneId : undefined);
+
+    if (sceneId && sceneId !== state.activeContainerId) {
+      dispatch({
+        type: 'select-container',
+        containerId: sceneId
+      });
+    }
+  }
+
   function selectElement(id: string | null) {
+    if (id !== null) {
+      focusTemporalElement(id);
+    }
+
     setAudioSelection(null);
+
     if (id !== state.selectedElementId) {
       setContextPanel(null);
     }
+
     dispatch({
       type: 'select-element',
       elementId: id
@@ -1802,26 +1902,6 @@ export function EditorWorkspace({
           aria-label="Herramientas de visualización"
           className="ml-auto flex shrink-0 items-center gap-0.5"
         >
-          <button
-            type="button"
-            aria-label="Vista previa"
-            aria-pressed={previewActive}
-            title={
-              previewActive
-                ? 'Volver a la edición'
-                : 'Previsualizar composición'
-            }
-            className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-              previewActive
-                ? 'bg-primary/15 text-primary'
-                : 'text-muted-foreground'
-            }`}
-            onClick={toggleCompositionPreview}
-          >
-            <Monitor aria-hidden="true" className="size-4" />
-            Vista previa
-          </button>
-
           <button
             type="button"
             aria-label="Mostrar guías de zona segura"
@@ -2005,11 +2085,13 @@ export function EditorWorkspace({
               composition={composition}
               activeContainerId={activeContainer.id}
               timeMs={
-                previewActive ? playback.frameTimeMs : selectedSceneStartMs
+                temporalFrameActive
+                  ? playback.frameTimeMs
+                  : selectedSceneStartMs
               }
               assets={assets}
               playback={{
-                positionMs: previewActive
+                positionMs: temporalFrameActive
                   ? playback.positionMs
                   : selectedSceneStartMs,
                 durationMs: playback.durationMs,
@@ -2021,17 +2103,6 @@ export function EditorWorkspace({
               onSelectContainer={selectContainer}
               onExitFullscreen={() => void exitFullscreen()}
             />
-          ) : previewActive ? (
-            <EditorPreviewCanvas
-              composition={composition}
-              activeContainerId={activeContainer.id}
-              timeMs={playback.frameTimeMs}
-              zoom={canvasZoom}
-              assets={assets}
-              safeAreaGuidesVisible={safeAreaGuidesVisible}
-              safeAreaShadingEnabled={safeAreaShadingEnabled}
-              rulersVisible={rulersVisible}
-            />
           ) : (
             <EditorCanvas
               safeAreaGuidesVisible={safeAreaGuidesVisible}
@@ -2042,8 +2113,10 @@ export function EditorWorkspace({
               zoom={canvasZoom}
               onGeometryPreview={setGeometryPreview}
               composition={previewComposition}
-              elements={elements}
-              selectedElementId={state.selectedElementId}
+              elements={canvasElements}
+              selectedElementId={
+                playback.isPlaying ? null : state.selectedElementId
+              }
               onUpdateElement={updateSelectedElement}
               onUpdateElementById={updateElement}
               propertiesOpen={propertiesOpen}
@@ -2053,6 +2126,7 @@ export function EditorWorkspace({
               assets={assets}
               onSelectElement={selectElement}
               canEdit={canModifyComposition}
+              canPauseToEdit={canPauseToEdit}
               onAddElement={addElement}
               draggedAssetId={draggedAssetId}
               onDropAsset={dropMediaAsset}
@@ -2199,7 +2273,7 @@ export function EditorWorkspace({
             fullscreenActive={fullscreenActive}
             onEnterFullscreen={() => void enterFullscreen()}
             playback={{
-              positionMs: previewActive
+              positionMs: temporalFrameActive
                 ? playback.positionMs
                 : selectedSceneStartMs,
               isPlaying: playback.isPlaying,
@@ -2233,6 +2307,7 @@ export function EditorWorkspace({
             onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
             onSelectLayer={selectTimelineLayer}
+            canPauseToEdit={canPauseToEdit}
             canChangeLayerTiming={
               canModifyComposition && !activeGeometryPreview
             }

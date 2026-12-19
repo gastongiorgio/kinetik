@@ -1,5 +1,6 @@
 import { Circle, Shapes, Square, Type } from 'lucide-react';
 import { Popover } from 'radix-ui';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -46,6 +47,14 @@ export function EditorInsertionTools({
   canEdit,
   onAddElement
 }: EditorInsertionToolsProps) {
+  const [openTool, setOpenTool] = useState<
+    (typeof insertionTools)[number]['label'] | null
+  >(null);
+
+  if (!canEdit && openTool !== null) {
+    setOpenTool(null);
+  }
+
   return (
     <div
       role="group"
@@ -56,7 +65,20 @@ export function EditorInsertionTools({
         const Icon = tool.icon;
 
         return (
-          <Popover.Root key={tool.label} modal={false}>
+          <Popover.Root
+            key={tool.label}
+            modal={false}
+            open={canEdit && openTool === tool.label}
+            onOpenChange={(open) => {
+              if (open && canEdit) {
+                setOpenTool(tool.label);
+              } else {
+                setOpenTool((current) =>
+                  current === tool.label ? null : current
+                );
+              }
+            }}
+          >
             <Popover.Trigger asChild>
               <Button
                 type="button"
