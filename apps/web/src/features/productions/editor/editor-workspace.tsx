@@ -34,6 +34,7 @@ import {
   LoaderCircle,
   Lock,
   Magnet,
+  Monitor,
   Save
 } from 'lucide-react';
 
@@ -83,6 +84,7 @@ import {
 } from '../editor-element-update';
 
 import { EditorCanvas } from './editor-canvas';
+import { EditorPreviewCanvas } from './editor-preview-canvas';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
 import { constrainSafeAreaTransform } from './editor-safe-area-transform';
 
@@ -211,6 +213,8 @@ export function EditorWorkspace({
   dispatch,
   save
 }: EditorWorkspaceProps) {
+  const [previewActive, setPreviewActive] = useState(false);
+
   const resources = useMediaAssets({
     projectId,
     productionId: state.productionId
@@ -232,6 +236,7 @@ export function EditorWorkspace({
 
   const canRemoveResources =
     canEdit &&
+    !previewActive &&
     !resources.isError &&
     !resourceSelection.isError &&
     !resourceSelection.isPending &&
@@ -446,7 +451,7 @@ export function EditorWorkspace({
   const pendingChanges = hasUnsavedChanges(state);
 
   const canModifyComposition =
-    canEdit && !save?.pending && !activeFonts.pending;
+    canEdit && !previewActive && !save?.pending && !activeFonts.pending;
 
   const activeGeometryPreview =
     canModifyComposition &&
@@ -1499,6 +1504,13 @@ export function EditorWorkspace({
     }
   }
 
+  function toggleCompositionPreview() {
+    setGeometryPreview(null);
+    setMediaDrag(null);
+    setPreviewBackground(null);
+    setPreviewActive((active) => !active);
+  }
+
   function selectElement(id: string | null) {
     setAudioSelection(null);
     if (id !== state.selectedElementId) {
@@ -1603,68 +1615,94 @@ export function EditorWorkspace({
         >
           <button
             type="button"
-            aria-label="Mostrar guías de zona segura"
-            aria-pressed={safeAreaGuidesVisible}
-            title={safeAreaGuidesVisible ? 'Ocultar guías' : 'Mostrar guías'}
-            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-              safeAreaGuidesVisible
-                ? 'bg-primary/15 text-primary'
-                : 'text-muted-foreground'
-            }`}
-            onClick={toggleGuidesVisibility}
-          >
-            {safeAreaGuidesVisible ? (
-              <Eye aria-hidden="true" className="size-4" />
-            ) : (
-              <EyeOff aria-hidden="true" className="size-4" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            aria-label="Mostrar reglas del lienzo"
-            aria-pressed={rulersVisible}
-            title={rulersVisible ? 'Ocultar reglas' : 'Mostrar reglas'}
-            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-              rulersVisible
-                ? 'bg-primary/15 text-primary'
-                : 'text-muted-foreground'
-            }`}
-            onClick={toggleRulersVisibility}
-          >
-            <Ruler aria-hidden="true" className="size-4" />
-          </button>
-
-          <button
-            type="button"
-            aria-label="Alineación magnética"
-            aria-pressed={snappingEnabled}
+            aria-label="Vista previa"
+            aria-pressed={previewActive}
             title={
-              snappingEnabled
-                ? 'Desactivar alineación magnética'
-                : 'Activar alineación magnética'
+              previewActive
+                ? 'Volver a la edición'
+                : 'Previsualizar composición'
             }
-            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-              snappingEnabled
+            className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              previewActive
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground'
             }`}
-            onClick={toggleSnapping}
+            onClick={toggleCompositionPreview}
           >
-            <Magnet aria-hidden="true" className="size-4" />
+            <Monitor aria-hidden="true" className="size-4" />
+            Vista previa
           </button>
 
-          <EditorSafeAreaMenu
-            canvas={composition.canvas}
-            contentType={composition.contentType}
-            safeArea={composition.safeArea}
-            guidesVisible={safeAreaGuidesVisible}
-            shadingEnabled={safeAreaShadingEnabled}
-            onChangeShading={changeSafeAreaShading}
-            canEdit={canModifyComposition && !activeGeometryPreview}
-            onChange={changeSafeArea}
-            onResetOverrides={resetSafeAreaOverrides}
-          />
+          {!previewActive && (
+            <>
+              <button
+                type="button"
+                aria-label="Mostrar guías de zona segura"
+                aria-pressed={safeAreaGuidesVisible}
+                title={
+                  safeAreaGuidesVisible ? 'Ocultar guías' : 'Mostrar guías'
+                }
+                className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+                  safeAreaGuidesVisible
+                    ? 'bg-primary/15 text-primary'
+                    : 'text-muted-foreground'
+                }`}
+                onClick={toggleGuidesVisibility}
+              >
+                {safeAreaGuidesVisible ? (
+                  <Eye aria-hidden="true" className="size-4" />
+                ) : (
+                  <EyeOff aria-hidden="true" className="size-4" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                aria-label="Mostrar reglas del lienzo"
+                aria-pressed={rulersVisible}
+                title={rulersVisible ? 'Ocultar reglas' : 'Mostrar reglas'}
+                className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+                  rulersVisible
+                    ? 'bg-primary/15 text-primary'
+                    : 'text-muted-foreground'
+                }`}
+                onClick={toggleRulersVisibility}
+              >
+                <Ruler aria-hidden="true" className="size-4" />
+              </button>
+
+              <button
+                type="button"
+                aria-label="Alineación magnética"
+                aria-pressed={snappingEnabled}
+                title={
+                  snappingEnabled
+                    ? 'Desactivar alineación magnética'
+                    : 'Activar alineación magnética'
+                }
+                className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+                  snappingEnabled
+                    ? 'bg-primary/15 text-primary'
+                    : 'text-muted-foreground'
+                }`}
+                onClick={toggleSnapping}
+              >
+                <Magnet aria-hidden="true" className="size-4" />
+              </button>
+
+              <EditorSafeAreaMenu
+                canvas={composition.canvas}
+                contentType={composition.contentType}
+                safeArea={composition.safeArea}
+                guidesVisible={safeAreaGuidesVisible}
+                shadingEnabled={safeAreaShadingEnabled}
+                onChangeShading={changeSafeAreaShading}
+                canEdit={canModifyComposition && !activeGeometryPreview}
+                onChange={changeSafeArea}
+                onResetOverrides={resetSafeAreaOverrides}
+              />
+            </>
+          )}
         </div>
 
         <details className="relative shrink-0">
@@ -1774,30 +1812,39 @@ export function EditorWorkspace({
         </div>
 
         <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
-          <EditorCanvas
-            safeAreaGuidesVisible={safeAreaGuidesVisible}
-            safeAreaShadingEnabled={safeAreaShadingEnabled}
-            rulersVisible={rulersVisible}
-            snappingEnabled={snappingEnabled}
-            onChangeSafeArea={changeSafeArea}
-            zoom={canvasZoom}
-            onGeometryPreview={setGeometryPreview}
-            composition={previewComposition}
-            elements={elements}
-            selectedElementId={state.selectedElementId}
-            onUpdateElement={updateSelectedElement}
-            onUpdateElementById={updateElement}
-            propertiesOpen={propertiesOpen}
-            onToggleProperties={() => toggleContextPanel('properties')}
-            positionOpen={positionOpen}
-            onTogglePosition={() => toggleContextPanel('position')}
-            assets={assets}
-            onSelectElement={selectElement}
-            canEdit={canModifyComposition}
-            onAddElement={addElement}
-            draggedAssetId={draggedAssetId}
-            onDropAsset={dropMediaAsset}
-          />
+          {previewActive ? (
+            <EditorPreviewCanvas
+              composition={composition}
+              activeContainerId={activeContainer.id}
+              zoom={canvasZoom}
+              assets={assets}
+            />
+          ) : (
+            <EditorCanvas
+              safeAreaGuidesVisible={safeAreaGuidesVisible}
+              safeAreaShadingEnabled={safeAreaShadingEnabled}
+              rulersVisible={rulersVisible}
+              snappingEnabled={snappingEnabled}
+              onChangeSafeArea={changeSafeArea}
+              zoom={canvasZoom}
+              onGeometryPreview={setGeometryPreview}
+              composition={previewComposition}
+              elements={elements}
+              selectedElementId={state.selectedElementId}
+              onUpdateElement={updateSelectedElement}
+              onUpdateElementById={updateElement}
+              propertiesOpen={propertiesOpen}
+              onToggleProperties={() => toggleContextPanel('properties')}
+              positionOpen={positionOpen}
+              onTogglePosition={() => toggleContextPanel('position')}
+              assets={assets}
+              onSelectElement={selectElement}
+              canEdit={canModifyComposition}
+              onAddElement={addElement}
+              draggedAssetId={draggedAssetId}
+              onDropAsset={dropMediaAsset}
+            />
+          )}
         </div>
 
         <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-start-1 desktop:min-h-0">

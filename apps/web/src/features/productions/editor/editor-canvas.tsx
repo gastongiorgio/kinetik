@@ -1,10 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent
-} from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
@@ -73,10 +67,9 @@ import { CompositionElementContent } from './composition-element-content';
 
 import {
   canvasUnit,
+  getCompositionCanvasStyle,
   getCompositionElementPosition
 } from './composition-visual-layout';
-
-const FIT_ZOOM = 100;
 
 interface ElementDrag {
   snapLines?: SnapLines;
@@ -164,7 +157,7 @@ export function EditorCanvas({
   draggedAssetId,
   onDropAsset
 }: EditorCanvasProps) {
-  const { width, height, backgroundColor } = composition.canvas;
+  const { width, height } = composition.canvas;
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -303,17 +296,7 @@ export function EditorCanvas({
     onGeometryPreview
   ]);
 
-  const previewMaxHeight = 520;
-
-  const canvasStyle: CSSProperties & {
-    '--editor-zoom': number;
-  } = {
-    '--editor-zoom': zoom / FIT_ZOOM,
-    width: `calc(min(100cqw, calc(var(--editor-stage-height, ${previewMaxHeight}px) * ${width / height})) * var(--editor-zoom))`,
-    aspectRatio: `${width} / ${height}`,
-    containerType: 'inline-size',
-    backgroundColor
-  };
+  const canvasStyle = getCompositionCanvasStyle(composition.canvas, zoom);
 
   function getDisplayedTransform(
     element: CompositionTemporalElement

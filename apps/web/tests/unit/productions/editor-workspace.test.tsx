@@ -391,6 +391,221 @@ describe('EditorWorkspace', () => {
     );
   }
 
+  describe('composition preview integration', () => {
+    it('switches between preview and editing while preserving selection and zoom', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      const selectionLabel = 'Seleccionar en lienzo: Rectángulo';
+
+      await user.click(screen.getByRole('button', { name: selectionLabel }));
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Mostrar guías de zona segura'
+        })
+      );
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: {
+            value: '150'
+          }
+        }
+      );
+
+      const previewToggle = screen.getByRole('button', {
+        name: 'Vista previa'
+      });
+
+      await user.click(previewToggle);
+
+      expect(previewToggle).toHaveAttribute('aria-pressed', 'true');
+
+      const preview = screen.getByRole('region', {
+        name: 'Previsualización de la composición'
+      });
+
+      expect(preview).toBeInTheDocument();
+
+      expect(
+        screen
+          .getByTestId('composition-preview-canvas')
+          .style.getPropertyValue('--editor-zoom')
+      ).toBe('1.5');
+
+      expect(
+        screen.queryByTestId('composition-canvas')
+      ).not.toBeInTheDocument();
+
+      expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('button', { name: selectionLabel })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', { name: 'Agregar página' })
+      ).toBeDisabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      await user.click(previewToggle);
+
+      expect(previewToggle).toHaveAttribute('aria-pressed', 'false');
+
+      expect(
+        screen.queryByTestId('composition-preview-canvas')
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', { name: selectionLabel })
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+      expect(
+        screen
+          .getByTestId('composition-canvas')
+          .style.getPropertyValue('--editor-zoom')
+      ).toBe('1.5');
+
+      expect(
+        screen.getByRole('button', { name: 'Agregar página' })
+      ).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('allows navigation between static pages in preview mode', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+
+      const preview = screen.getByRole('region', {
+        name: 'Previsualización de la composición'
+      });
+
+      expect(
+        within(preview).getByText('Aprendé a organizar tus finanzas')
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Página 2' }));
+
+      expect(
+        preview.querySelectorAll('[data-composition-preview-element]')
+      ).toHaveLength(0);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('renders the exact initial instant of the selected temporal scene', async () => {
+      const user = userEvent.setup();
+
+      const composition = createLayerTimelineComposition();
+
+      composition.scenes[1].layers[0].startMs = 0;
+
+      composition.tracks = [
+        {
+          id: id(93),
+          name: 'Superposición global',
+          type: 'OVERLAY',
+          enabled: true,
+          items: [
+            {
+              element: {
+                ...structuredClone(shape),
+                id: id(94),
+                name: 'Forma global'
+              },
+              startMs: 4500,
+              durationMs: 1000
+            }
+          ]
+        }
+      ];
+
+      renderWorkspace(composition);
+
+      await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+
+      const preview = screen.getByRole('region', {
+        name: 'Previsualización de la composición'
+      });
+
+      expect(
+        preview.querySelectorAll('[data-composition-preview-element]')
+      ).toHaveLength(0);
+
+      await user.click(screen.getByRole('button', { name: 'Escena 2' }));
+
+      expect(
+        Array.from(
+          preview.querySelectorAll('[data-composition-preview-element]'),
+          (element) => element.getAttribute('data-composition-preview-element')
+        )
+      ).toEqual([id(91), id(94)]);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('allows previewing a read-only composition', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createComposition(), false);
+
+      const previewToggle = screen.getByRole('button', {
+        name: 'Vista previa'
+      });
+
+      expect(previewToggle).toBeEnabled();
+
+      await user.click(previewToggle);
+
+      expect(
+        screen.getByRole('region', {
+          name: 'Previsualización de la composición'
+        })
+      ).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves unsaved changes when entering and leaving preview mode', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace();
+
+      await user.click(screen.getByRole('button', { name: 'Agregar página' }));
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      const previewToggle = screen.getByRole('button', {
+        name: 'Vista previa'
+      });
+
+      await user.click(previewToggle);
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      await user.click(previewToggle);
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      expect(screen.getByRole('button', { name: 'Página 3' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+    });
+  });
+
   it.each([
     {
       contentType: 'REEL',
