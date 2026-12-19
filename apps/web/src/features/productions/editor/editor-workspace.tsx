@@ -1732,76 +1732,70 @@ export function EditorWorkspace({
             Vista previa
           </button>
 
-          {!previewActive && (
-            <>
-              <button
-                type="button"
-                aria-label="Mostrar guías de zona segura"
-                aria-pressed={safeAreaGuidesVisible}
-                title={
-                  safeAreaGuidesVisible ? 'Ocultar guías' : 'Mostrar guías'
-                }
-                className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-                  safeAreaGuidesVisible
-                    ? 'bg-primary/15 text-primary'
-                    : 'text-muted-foreground'
-                }`}
-                onClick={toggleGuidesVisibility}
-              >
-                {safeAreaGuidesVisible ? (
-                  <Eye aria-hidden="true" className="size-4" />
-                ) : (
-                  <EyeOff aria-hidden="true" className="size-4" />
-                )}
-              </button>
+          <button
+            type="button"
+            aria-label="Mostrar guías de zona segura"
+            aria-pressed={safeAreaGuidesVisible}
+            title={safeAreaGuidesVisible ? 'Ocultar guías' : 'Mostrar guías'}
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              safeAreaGuidesVisible
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleGuidesVisibility}
+          >
+            {safeAreaGuidesVisible ? (
+              <Eye aria-hidden="true" className="size-4" />
+            ) : (
+              <EyeOff aria-hidden="true" className="size-4" />
+            )}
+          </button>
 
-              <button
-                type="button"
-                aria-label="Mostrar reglas del lienzo"
-                aria-pressed={rulersVisible}
-                title={rulersVisible ? 'Ocultar reglas' : 'Mostrar reglas'}
-                className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-                  rulersVisible
-                    ? 'bg-primary/15 text-primary'
-                    : 'text-muted-foreground'
-                }`}
-                onClick={toggleRulersVisibility}
-              >
-                <Ruler aria-hidden="true" className="size-4" />
-              </button>
+          <button
+            type="button"
+            aria-label="Mostrar reglas del lienzo"
+            aria-pressed={rulersVisible}
+            title={rulersVisible ? 'Ocultar reglas' : 'Mostrar reglas'}
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              rulersVisible
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleRulersVisibility}
+          >
+            <Ruler aria-hidden="true" className="size-4" />
+          </button>
 
-              <button
-                type="button"
-                aria-label="Alineación magnética"
-                aria-pressed={snappingEnabled}
-                title={
-                  snappingEnabled
-                    ? 'Desactivar alineación magnética'
-                    : 'Activar alineación magnética'
-                }
-                className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
-                  snappingEnabled
-                    ? 'bg-primary/15 text-primary'
-                    : 'text-muted-foreground'
-                }`}
-                onClick={toggleSnapping}
-              >
-                <Magnet aria-hidden="true" className="size-4" />
-              </button>
+          <button
+            type="button"
+            aria-label="Alineación magnética"
+            aria-pressed={snappingEnabled}
+            title={
+              snappingEnabled
+                ? 'Desactivar alineación magnética'
+                : 'Activar alineación magnética'
+            }
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${
+              snappingEnabled
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground'
+            }`}
+            onClick={toggleSnapping}
+          >
+            <Magnet aria-hidden="true" className="size-4" />
+          </button>
 
-              <EditorSafeAreaMenu
-                canvas={composition.canvas}
-                contentType={composition.contentType}
-                safeArea={composition.safeArea}
-                guidesVisible={safeAreaGuidesVisible}
-                shadingEnabled={safeAreaShadingEnabled}
-                onChangeShading={changeSafeAreaShading}
-                canEdit={canModifyComposition && !activeGeometryPreview}
-                onChange={changeSafeArea}
-                onResetOverrides={resetSafeAreaOverrides}
-              />
-            </>
-          )}
+          <EditorSafeAreaMenu
+            canvas={composition.canvas}
+            contentType={composition.contentType}
+            safeArea={composition.safeArea}
+            guidesVisible={safeAreaGuidesVisible}
+            shadingEnabled={safeAreaShadingEnabled}
+            onChangeShading={changeSafeAreaShading}
+            canEdit={canModifyComposition && !activeGeometryPreview}
+            onChange={changeSafeArea}
+            onResetOverrides={resetSafeAreaOverrides}
+          />
         </div>
 
         <details className="relative shrink-0">
@@ -1920,6 +1914,9 @@ export function EditorWorkspace({
               timeMs={playback.frameTimeMs}
               zoom={canvasZoom}
               assets={assets}
+              safeAreaGuidesVisible={safeAreaGuidesVisible}
+              safeAreaShadingEnabled={safeAreaShadingEnabled}
+              rulersVisible={rulersVisible}
             />
           ) : (
             <EditorCanvas

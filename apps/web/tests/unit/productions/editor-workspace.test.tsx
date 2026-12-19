@@ -325,6 +325,7 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
     localStorage.removeItem('kinetik.editor.timelineCollapsed.v1');
+    localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -376,6 +377,7 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
     localStorage.removeItem('kinetik.editor.timelineCollapsed.v1');
+    localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
     restoreFontSet?.();
     restoreFontSet = undefined;
     queryClient.clear();
@@ -758,6 +760,171 @@ describe('EditorWorkspace', () => {
           name: /^(Mostrar|Ocultar) línea temporal$/
         })
       ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves visible guides and rulers during temporal playback', () => {
+      localStorage.setItem('kinetik.editor.guidesVisible.v1', 'true');
+      localStorage.setItem('kinetik.editor.rulersVisible.v1', 'true');
+      localStorage.setItem('kinetik.editor.safeAreaShading.v1', 'true');
+
+      const composition = createLayerTimelineComposition();
+
+      composition.safeArea = {
+        ...composition.safeArea,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.05,
+          right: 0.15
+        }
+      };
+
+      renderWorkspace(composition);
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+      expect(screen.getByTestId('safe-area-shading')).toBeVisible();
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      const previewCanvas = screen.getByTestId('composition-preview-canvas');
+
+      expect(previewCanvas).toContainElement(
+        screen.getByTestId('safe-area-guides')
+      );
+
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+      expect(screen.getByTestId('safe-area-shade-top')).toHaveStyle({
+        height: '10%'
+      });
+
+      expect(getPlaybackButton('Mostrar guías de zona segura')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(getPlaybackButton('Mostrar reglas del lienzo')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Mover guía de margen superior'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Alineación magnética')).toBeEnabled();
+      expect(getPlaybackButton('Textos')).toBeDisabled();
+      expect(getPlaybackButton('Formas')).toBeDisabled();
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('toggles magnetic snapping preference while playing and paused', () => {
+      const storageKey = 'kinetik.editor.snappingEnabled.v1';
+
+      localStorage.setItem(storageKey, 'true');
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      const snapping = getPlaybackButton('Alineación magnética');
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(snapping).toBeEnabled();
+
+      fireEvent.click(snapping);
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'false');
+      expect(localStorage.getItem(storageKey)).toBe('false');
+
+      fireEvent.click(snapping);
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'true');
+      expect(localStorage.getItem(storageKey)).toBe('true');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(getPlaybackButton('Pausar')).toBeVisible();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(snapping).toBeEnabled();
+
+      fireEvent.click(snapping);
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'false');
+      expect(localStorage.getItem(storageKey)).toBe('false');
+
+      fireEvent.click(getPlaybackButton('Vista previa'));
+
+      expect(snapping).toBeEnabled();
+      expect(snapping).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('toggles visual aids independently without interrupting playback', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+      expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+      const guides = getPlaybackButton('Mostrar guías de zona segura');
+      const rulers = getPlaybackButton('Mostrar reglas del lienzo');
+
+      fireEvent.click(guides);
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+      expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      fireEvent.click(rulers);
+
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+      fireEvent.click(guides);
+
+      expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(getPlaybackButton('Pausar')).toBeVisible();
+
+      fireEvent.click(rulers);
+
+      expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Pausar')).toBeVisible();
+
+      expect(localStorage.getItem('kinetik.editor.guidesVisible.v1')).toBe(
+        'false'
+      );
+
+      expect(localStorage.getItem('kinetik.editor.rulersVisible.v1')).toBe(
+        'false'
+      );
 
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
@@ -1367,7 +1534,13 @@ describe('EditorWorkspace', () => {
         screen.queryByTestId('composition-canvas')
       ).not.toBeInTheDocument();
 
-      expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+      expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Mover guía de margen superior'
+        })
+      ).not.toBeInTheDocument();
 
       expect(
         screen.queryByRole('button', { name: selectionLabel })
@@ -1402,6 +1575,68 @@ describe('EditorWorkspace', () => {
       expect(
         screen.getByRole('button', { name: 'Agregar página' })
       ).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('allows visual shading changes but prevents safe area editing in preview', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      await user.click(screen.getByRole('button', { name: 'Ir al final' }));
+
+      expect(
+        screen.getByTestId('composition-preview-canvas')
+      ).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Configurar zona segura'
+        })
+      );
+
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Activar zona segura'
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByRole('combobox', {
+          name: 'Perfil de márgenes'
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Editar margen superior'
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByRole('combobox', {
+          name: 'Regla general de zona segura'
+        })
+      ).toBeDisabled();
+
+      const shading = screen.getByRole('checkbox', {
+        name: 'Sombrear márgenes'
+      });
+
+      expect(shading).toBeEnabled();
+
+      await user.click(shading);
+
+      expect(shading).toBeChecked();
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+      expect(screen.getByTestId('safe-area-shading')).toBeVisible();
+
+      await user.click(shading);
+
+      expect(screen.queryByTestId('safe-area-shading')).not.toBeInTheDocument();
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
 
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
