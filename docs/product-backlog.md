@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.6 |
+| Versión del documento | 1.7 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 18/12/2026 |
+| Última actualización | 19/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -560,7 +560,7 @@ el alcance de la issue #17.
 
 Fecha de registro: 18/12/2026.
 
-Incorporar un control discreto junto al indicador de duración total, en la parte inferior de la línea temporal.
+Incorporar un control discreto en la barra inferior, junto a los controles de zoom, que permita mostrar y ocultar la línea temporal.
 
 Permitir liberar espacio vertical para el lienzo sin eliminar las pistas ni cambiar los intervalos multimedia.
 
@@ -569,6 +569,20 @@ Mantener una barra inferior compacta cuando la línea temporal esté oculta, con
 Preservar altura configurada, zoom temporal, selección, posición de reproducción y preferencias visuales cuando corresponda.
 
 Mantener disponibles los controles esenciales de reproducción al ocultar la línea temporal.
+
+Distribución acordada:
+
+- Con la línea temporal visible, conservar los controles de reproducción centrados encima de la regla temporal.
+- Con la línea temporal oculta, mantener una barra inferior compacta con el reproductor centrado.
+- Conservar en ambos estados el acceso a reproducción, pausa, inicio, final, tiempo actual y duración total.
+- Mantener a la derecha el control para restaurar la línea temporal y el zoom del lienzo.
+- Conservar internamente el zoom temporal y restaurarlo al volver a mostrar las pistas.
+- No interrumpir la reproducción ni modificar el documento al contraer o restaurar el panel.
+- Mantener la identidad visual de Kinetik y evitar duplicar los controles.
+
+Referencias de interacción: Canva y Clipchamp permiten contraer la línea temporal. Adobe Premiere mantiene los controles de reproducción asociados al monitor de previsualización.
+
+Esta distribución se implementará en la unidad 11.6, sin adelantar las capacidades de personalización de PB-015.
 
 La visibilidad constituye una preferencia de interfaz independiente del documento de composición y no debe generar cambios pendientes de guardado.
 
@@ -640,3 +654,4 @@ Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionad
 | 18/12/2026 | 1.4 | PB-017 y PB-018 registradas: ocultación de la línea temporal y evaluación incremental de motores multimedia. |
 | 18/12/2026 | 1.5 | PB-017 planificada dentro de la issue #19; alcance y preferencias de visualización precisados. |
 | 18/12/2026 | 1.6 | PB-015 refinada con la propuesta de panel derecho contextual y plegable. |
+| 19/12/2026 | 1.7 | PB-017 refinada: conservación del reproductor en la barra inferior al ocultar la línea temporal. |
