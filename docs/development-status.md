@@ -13,21 +13,22 @@
 | Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
 | Rama activa | feature/composition-preview |
-| Último commit funcional verificado | 4f98b06 |
-| Última unidad funcional implementada | 10.8.3 — Simulación visual de zonas seguras |
-| Última unidad validada | 11.1 — Continuidad y preparación |
-| Unidad actual | 11.2 — Evaluación temporal de composiciones, pendiente de inicio |
-| Próxima acción | Iniciar la evaluación temporal de composiciones tras confirmar el commit de continuidad |
+| Último commit funcional verificado | 0a0113b |
+| Última unidad funcional implementada | 11.3.3b — Integración de la previsualización |
+| Última unidad validada | 11.3 — Previsualización visual; validaciones automatizadas aprobadas |
+| Unidad actual | 11.4.1 — Reloj y estado del reproductor |
+| Próxima acción | Implementar el controlador independiente de reproducción |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
-| Pruebas web verificadas | 1296/1296, en 33 archivos |
+| Última validación web integral | 1296/1296, en 33 archivos |
+| Validaciones específicas de la issue #19 | 111/111 Contracts y 501/501 Web |
 | Inventario acumulado de pruebas de aplicación | 2980 |
 | Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | 4f98b06 |
+| Último commit funcional validado | 0a0113b, mediante validación específica |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
 | Integración continua de la issue #18 | Aprobada en PR #33 y main |
 | Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
 | Última issue integrada | #18, PR #33 |
-| Estado del MVP | Editor visual, temporal y herramientas espaciales operativos; reproducción sincronizada y renderizado pendientes |
+| Estado del MVP | Editor y previsualización visual operativos; controlador de reproducción, sincronización audiovisual y renderizado pendientes |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
@@ -37,7 +38,7 @@ Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/20
 
 La issue #18 está completada, validada, documentada e integrada en main mediante el PR #33.
 
-El último commit funcional validado es `4f98b06`. El commit documental de cierre es `b310468` y el commit de integración es `ff64f32`.
+El último commit funcional validado de la issue #18 es `4f98b06`. El commit documental de cierre es `b310468` y el commit de integración es `ff64f32`.
 
 La CI del Pull Request y la CI posterior al merge finalizaron correctamente. La rama feature/safe-area-tools fue eliminada local y remotamente.
 
@@ -613,9 +614,11 @@ Criterios de aceptación:
 Plan interno aprobado:
 
 - [x] 11.1 — Continuidad y preparación.
-- [ ] 11.2 — Evaluación temporal de composiciones.
-- [ ] 11.3 — Previsualización visual estática y temporal.
+- [x] 11.2 — Evaluación temporal de composiciones.
+- [x] 11.3 — Previsualización visual estática y temporal.
 - [ ] 11.4 — Controlador de reproducción.
+  - [ ] 11.4.1 — Reloj y estado del reproductor.
+  - [ ] 11.4.2 — Integración del reproductor y controles.
 - [ ] 11.5 — Cabezal de reproducción y desplazamiento temporal.
 - [ ] 11.6 — Mostrar y ocultar la línea temporal (PB-017).
 - [ ] 11.7 — Reproducción sincronizada de videos.
@@ -627,6 +630,34 @@ Plan interno aprobado:
 - [ ] 11.13 — Documentación, integración y cierre.
 
 La representación utilizada para la edición y la evaluación temporal precisa de la composición tienen responsabilidades diferentes. Ambas deben conservar el mismo documento de composición y reutilizar la interpretación de sus propiedades.
+
+#### Avance consolidado de las unidades 11.2 y 11.3
+
+- `a049f48`: utilidades temporales compartidas.
+- `3e7a8ab`: evaluación de fotogramas visuales.
+- `ec53e06`: evaluación audiovisual de composiciones.
+- `727972e`: representación visual compartida.
+- `5068c85`: previsualización visual estática y temporal.
+- `31d0b10`: distribución con Recursos a altura completa.
+- `883968b`: refinamiento de PB-015.
+- `0a0113b`: integración de la previsualización en el editor.
+
+Validaciones específicas: 111 pruebas de Contracts y 501 pruebas web aprobadas.
+La comprobación integral del monorepositorio continúa pendiente para el cierre
+de la issue #19.
+
+La nueva distribución conserva Recursos a la izquierda durante toda la altura
+del espacio de trabajo. El panel inferior ocupa las columnas central y derecha.
+
+La previsualización visual utiliza el documento compartido y excluye los
+controles de edición. La reproducción sincronizada de medios y subtítulos
+todavía no está implementada.
+
+Los controles de reproducción se ubicarán centrados encima de la línea
+temporal, fuera del desplazamiento horizontal de sus pistas.
+
+PB-015 queda pendiente de evaluación durante la unidad 11.6 mediante una
+posible ampliación acotada para contraer el panel derecho.
 
 PB-017 se incorpora como preferencia visual independiente del documento. PB-018 establece la consulta y evaluación incremental de alternativas antes de consolidar las integraciones multimedia correspondientes.
 
@@ -872,14 +903,17 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-La unidad 11.1 ha sido validada documentalmente en la rama feature/composition-preview. Una vez confirmado el commit de continuidad, iniciar la unidad 11.2.
+Las unidades 11.2 y 11.3 han sido implementadas y validadas mediante
+pruebas automatizadas en la rama feature/composition-preview, con último
+commit funcional verificado `0a0113b`.
 
-1. Revisar los cambios documentales de continuidad y Product Backlog.
-2. Validar los cambios y preparar el commit de continuidad.
-3. Confirmar la unidad 11.1 antes de iniciar cambios funcionales.
-4. Continuar con la unidad 11.2: evaluación temporal de composiciones.
+1. Implementar y validar el reloj independiente de reproducción.
+2. Integrarlo con la previsualización temporal.
+3. Incorporar controles de reproducción centrados encima de la línea temporal.
+4. Continuar con el cabezal de reproducción y desplazamiento temporal.
 
-La evaluación temporal deberá respetar los intervalos absolutos de las pistas globales, las escenas, el orden de las capas, los recortes y los estados de visibilidad y activación.
+La posición de reproducción debe permanecer independiente del documento
+de composición y no debe generar cambios pendientes de guardado.
 
 Antes de consolidar las integraciones multimedia correspondientes, consultar PB-018 y las alternativas propuestas por el responsable del producto.
 
