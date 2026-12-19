@@ -13,22 +13,22 @@
 | Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
 | Rama activa | feature/composition-preview |
-| Último commit funcional verificado | 27c94ba |
-| Última unidad funcional implementada | 11.5 — Cabezal de reproducción interactivo |
-| Última unidad validada | 11.5 — Cabezal interactivo; validaciones específicas y comprobación visual aprobadas |
-| Unidad actual | 11.6.1 — Mostrar y ocultar la línea temporal |
-| Próxima acción | Implementar la ocultación de la línea temporal conservando el reproductor |
+| Último commit funcional verificado | d3bac92 |
+| Última unidad funcional implementada | 11.6 — Controles de visualización y reproducción |
+| Última unidad validada | 11.6 — Reproducción integrada y pantalla completa; comprobación visual aprobada |
+| Unidad actual | 11.7 — Reproducción sincronizada de videos |
+| Próxima acción | Evaluar alternativas de integración y sincronizar videos con el reloj de la composición |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
 | Última validación web integral | 1296/1296, en 33 archivos |
-| Validaciones específicas de la issue #19 | 111/111 Contracts; 532/532 Web antes de los últimos refinamientos; 22/22 Web específicas finales |
+| Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 558/558 Web en 3 archivos; 3/3 regresiones específicas |
 | Inventario acumulado de pruebas de aplicación | 2980 |
 | Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | 27c94ba, mediante validación específica y manual |
+| Último commit funcional validado | d3bac92, mediante validación específica y manual |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
 | Integración continua de la issue #18 | Aprobada en PR #33 y main |
 | Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
 | Última issue integrada | #18, PR #33 |
-| Estado del MVP | Editor, previsualización visual, controlador de reproducción y cabezal interactivo operativos; sincronización audiovisual y renderizado pendientes |
+| Estado del MVP | Editor, reproducción visual integrada, cabezal interactivo y pantalla completa operativos; sincronización de video y audio, fidelidad y renderizado pendientes |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
@@ -458,7 +458,7 @@ Las escenas determinan la duración total. Los intervalos globales conservan sus
 
 Los elementos visuales y audios pueden desplazarse entre pistas compatibles. El editor evita solapamientos dentro de una misma pista y retira las pistas visuales y de audio que quedan vacías.
 
-La reproducción sincronizada, el cabezal de reproducción, el ajuste durante la previsualización y las transiciones se incorporarán conforme al roadmap vigente.
+El cabezal interactivo y la reproducción visual están implementados. La sincronización de video y audio y las transiciones se incorporarán conforme al roadmap vigente.
 
 La edición manual y los futuros procesos automatizados compartirán el mismo documento de composición.
 
@@ -620,10 +620,10 @@ Plan interno aprobado:
   - [x] 11.4.1 — Reloj y estado del reproductor.
   - [x] 11.4.2 — Integración del reproductor y controles.
 - [x] 11.5 — Cabezal de reproducción y desplazamiento temporal.
-- [ ] 11.6 — Controles de visualización y reproducción (PB-017 y PB-019).
-  - [ ] 11.6.1 — Mostrar y ocultar la línea temporal conservando el reproductor.
-  - [ ] 11.6.2 — Independizar la reproducción de las ayudas visuales.
-  - [ ] 11.6.3 — Sustituir el modo de vista previa independiente por la visualización en pantalla completa.
+- [x] 11.6 — Controles de visualización y reproducción (PB-017 y PB-019).
+  - [x] 11.6.1 — Mostrar y ocultar la línea temporal conservando el reproductor.
+  - [x] 11.6.2 — Independizar la reproducción de las ayudas visuales.
+  - [x] 11.6.3 — Sustituir el modo de vista previa independiente por la visualización en pantalla completa.
 - [ ] 11.7 — Reproducción sincronizada de videos.
 - [ ] 11.8 — Reproducción y mezcla de audio.
 - [ ] 11.9 — Previsualización de subtítulos existentes.
@@ -673,6 +673,30 @@ cuerpo, mostrando el contenido correspondiente al instante seleccionado.
 
 La comprobación visual confirmó el funcionamiento del arrastre y la
 corrección del titileo observado durante la reproducción.
+
+#### Avance consolidado de la unidad 11.6
+
+- `cb21a0f`: línea temporal contraíble con reproductor persistente.
+- `6cdb2bf`: preferencias de ayudas visuales independientes de la reproducción.
+- `7cb2255`: visualización en pantalla completa.
+- `d3bac92`: lienzo compartido entre edición y reproducción.
+
+La reproducción mantiene las dimensiones de los paneles y la identidad del
+lienzo y sus reglas. Seleccionar o arrastrar una capa pausa la reproducción
+sin trasladar el cabezal al inicio de esa capa. Se conservan las
+preferencias visuales y las operaciones de navegación temporal explícitas.
+
+Se corrigió además el cierre de los menús de inserción al deshabilitar la
+edición, sin desmontar los botones de herramientas.
+
+Validaciones del 19/12/2026: Prettier, ESLint, TypeScript, 3/3 pruebas
+específicas, 558/558 pruebas en tres archivos y pnpm git:check aprobados.
+La comprobación manual confirmó la resolución de las inconsistencias de
+distribución, parpadeo de reglas y desplazamiento del cabezal.
+
+La sincronización real de video y audio y la comparación con el motor de
+renderizado permanecen pendientes. No se ejecutó una nueva validación
+integral del monorepositorio.
 
 #### Decisión de alcance para la unidad 11.6
 
@@ -885,10 +909,9 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - La optimización mediante división de código se evaluará en una unidad apropiada, sin ocultar la advertencia.
 - Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
 - La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
-- La evaluación del lienzo en un instante temporal exacto permanece pendiente.
-- No existe todavía reproducción sincronizada de composiciones.
+- La evaluación temporal visual está implementada; todavía debe contrastarse su fidelidad con HyperFrames.
+- La reproducción sincronizada de videos y audio permanece pendiente.
 - No existe todavía renderizado ni exportación desde el flujo web.
-- La línea temporal editable todavía no dispone de cabezal de reproducción.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
 - Repetir la comprobación visual del arrastre con escenas y páginas que tengan contenido distinguible.
@@ -938,19 +961,24 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Las unidades 11.2 a 11.5 han sido implementadas en la rama
+Las unidades 11.2 a 11.6 han sido implementadas en la rama
 feature/composition-preview, con último commit funcional verificado
-`27c94ba`.
+`d3bac92`.
 
-Continuar con la unidad 11.6.1:
+Continuar con la unidad 11.7 — Reproducción sincronizada de videos:
 
-1. Incorporar el control de visibilidad de la línea temporal.
-2. Conservar el reproductor en la barra inferior cuando las pistas estén ocultas.
-3. Preservar altura, zoom temporal, selección y posición de reproducción.
-4. Validar el comportamiento mediante pruebas automatizadas y comprobación visual.
+1. Revisar la representación actual de los elementos de video, los contratos
+   de evaluación temporal y la entrega de recursos multimedia.
+2. Consultar PB-018 y evaluar alternativas concretas antes de consolidar la
+   integración, sin repetir la POC general.
+3. Sincronizar los videos con la posición del reproductor y sus operaciones
+   de reproducción, pausa y desplazamiento temporal.
+4. Validar intervalos, recortes, cambios de escena, pantalla completa y
+   recuperación ante recursos no disponibles.
+5. Incorporar pruebas automatizadas y comprobaciones con videos reales.
 
-Después continuar con las unidades 11.6.2 y 11.6.3, sin implementar una
-vista previa intermedia ni ampliar el alcance de PB-015.
+No ampliar el alcance de PB-015 ni incorporar otra modalidad de
+previsualización. La mezcla de audio corresponde a la unidad 11.8.
 
 La posición de reproducción debe permanecer independiente del documento
 de composición y no debe generar cambios pendientes de guardado.

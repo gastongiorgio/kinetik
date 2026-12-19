@@ -517,7 +517,43 @@ no constituye una validación de todos los dispositivos y densidades de pantalla
 
 Evidencia: commit `27c94ba`.
 
-## 16. Seguimiento del aprendizaje
+## 16. Estabilidad del editor durante la reproducción
+
+### Problema
+
+Durante la reproducción, los paneles cambiaban de tamaño, las reglas
+parpadeaban y seleccionar o arrastrar una capa podía desplazar
+involuntariamente el cabezal al inicio de esa capa.
+
+### Solución
+
+Se sustituyó el intercambio de componentes de edición y previsualización
+por un único lienzo persistente en el editor, reutilizando la evaluación
+temporal compartida. Los controles permanecen montados y se deshabilitan
+cuando corresponde, sin alterar las dimensiones de los paneles.
+
+La selección y el arrastre de capas pausan el reloj sin cambiar su
+posición visible. La selección de una capa no activa artificialmente su
+contenido fuera de su intervalo temporal.
+
+Las pruebas detectaron una regresión en el cierre de menús de inserción
+durante el guardado. Se corrigió mediante el control explícito de su
+estado de apertura, sin desmontar las herramientas.
+
+### Resultado y aprendizajes
+
+- 558/558 pruebas aprobadas en tres archivos y comprobación manual exitosa.
+- Preservar la identidad de un componente evita reinicializaciones y
+  cálculos de geometría innecesarios.
+- Separar el tiempo de reproducción de la selección y la edición.
+- Mantener las pruebas de regresión al sustituir componentes y sus estados.
+- Las comprobaciones visuales complementan las pruebas automatizadas.
+
+La sincronización efectiva de videos y audio todavía no está implementada.
+
+Evidencia: commit `d3bac92`.
+
+## 17. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 

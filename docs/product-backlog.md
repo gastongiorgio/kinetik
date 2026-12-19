@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.9 |
+| Versión del documento | 1.10 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 19/12/2026 |
 | Estado | Documento vivo |
@@ -218,9 +218,9 @@ automáticamente el roadmap oficial.
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 | PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
 | PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
-| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Planificada |
+| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Implementada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
-| PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Planificada |
+| PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
 
 ## 10. Detalle de propuestas
 
@@ -615,6 +615,9 @@ Decisión inicial: aceptada como mejora de usabilidad vinculada con la issue #19
 
 Decisión del 18/12/2026: implementación aprobada dentro de la unidad 11.6 de la issue #19, como ampliación acotada y justificada de usabilidad. No introduce cambios en los contratos de composición ni anticipa las capacidades avanzadas de personalización de PB-015.
 
+Resultado del 19/12/2026: implementada y validada en la unidad 11.6.1.
+Evidencia: commits `cb21a0f` y `d3bac92`.
+
 ### PB-018 — Evaluación incremental de motores multimedia alternativos
 
 Fecha de registro: 18/12/2026.
@@ -675,6 +678,12 @@ Decisión: implementación acotada aprobada dentro de las unidades 11.6.2
 y 11.6.3 de la issue #19. Priorizar la sincronización audiovisual y la
 fidelidad del resultado antes que las ampliaciones del editor manual.
 
+Resultado del 19/12/2026: implementada y validada en las unidades 11.6.2
+y 11.6.3. La sincronización de video y audio sigue pendiente en las
+unidades 11.7 y 11.8.
+
+Evidencia: commits `6cdb2bf`, `7cb2255` y `d3bac92`.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -716,3 +725,4 @@ fidelidad del resultado antes que las ampliaciones del editor manual.
 | 19/12/2026 | 1.7 | PB-017 refinada: conservación del reproductor en la barra inferior al ocultar la línea temporal. |
 | 19/12/2026 | 1.8 | PB-019 registrada; simplificación a dos experiencias de visualización y aplazamiento de PB-015. |
 | 19/12/2026 | 1.9 | PB-015 refinada con controles globales e individuales de visibilidad de paneles, independientes de la línea temporal. |
+| 19/12/2026 | 1.10 | PB-017 y PB-019 implementadas y validadas; sincronización audiovisual pendiente. |
