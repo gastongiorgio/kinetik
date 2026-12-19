@@ -1,9 +1,4 @@
-import {
-  getGlobalTimeMs,
-  getSceneTimeRanges,
-  type CompositionDocument,
-  type MediaAsset
-} from '@kinetik/contracts';
+import type { CompositionDocument, MediaAsset } from '@kinetik/contracts';
 
 import { CompositionVisualPreview } from './composition-visual-preview';
 
@@ -12,6 +7,7 @@ import { getCompositionCanvasStyle } from './composition-visual-layout';
 interface EditorPreviewCanvasProps {
   composition: CompositionDocument;
   activeContainerId: string;
+  timeMs: number | null;
   zoom: number;
   assets: readonly MediaAsset[];
 }
@@ -19,18 +15,10 @@ interface EditorPreviewCanvasProps {
 export function EditorPreviewCanvas({
   composition,
   activeContainerId,
+  timeMs,
   zoom,
   assets
 }: EditorPreviewCanvasProps) {
-  const timeMs =
-    composition.mode === 'TEMPORAL'
-      ? getGlobalTimeMs(
-          getSceneTimeRanges(composition.scenes),
-          activeContainerId,
-          0
-        )
-      : null;
-
   return (
     <section
       aria-label="Lienzo de previsualización"

@@ -50,6 +50,11 @@ import type { TimelineLayerChange } from '../editor-layer-timing';
 
 import { EditorZoomControl } from './editor-zoom-control';
 
+import {
+  EditorPlaybackControls,
+  type EditorPlaybackControlsProps
+} from './editor-playback-controls';
+
 const DEFAULT_TIMELINE_PIXELS_PER_SECOND = 40;
 const MAX_TIMELINE_WIDTH = 20000;
 
@@ -152,6 +157,7 @@ function SceneDurationForm({
 }
 
 interface EditorStructurePanelProps {
+  playback: Omit<EditorPlaybackControlsProps, 'durationMs' | 'disabled'>;
   onEditAudioClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
   canvasZoom: number;
@@ -188,6 +194,7 @@ interface EditorStructurePanelProps {
 }
 
 export function EditorStructurePanel({
+  playback,
   onEditAudioClip,
   trackActions = null,
   canvasZoom,
@@ -499,6 +506,14 @@ export function EditorStructurePanel({
       className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent"
     >
       <div className="relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
+        {!isStatic && (
+          <EditorPlaybackControls
+            {...playback}
+            durationMs={previewTotalDurationMs}
+            disabled={activeResize !== null}
+          />
+        )}
+
         <div
           ref={containerListRef}
           data-timeline-viewport={isStatic ? undefined : ''}
@@ -1088,20 +1103,10 @@ export function EditorStructurePanel({
             </header>
           )}
 
-          {!isStatic && (
-            <>
-              {activeResize?.limited && (
-                <span role="status" className="mr-auto text-warning">
-                  Límite de duración
-                </span>
-              )}
-
-              <span className="shrink-0 tabular-nums">
-                Total: {formatSceneDurationSeconds(previewTotalDurationMs)} s
-              </span>
-
-              <div aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
-            </>
+          {!isStatic && activeResize?.limited && (
+            <span role="status" className="mr-auto text-warning">
+              Límite de duración
+            </span>
           )}
 
           <EditorZoomControl

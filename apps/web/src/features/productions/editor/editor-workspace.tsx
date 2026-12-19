@@ -85,6 +85,7 @@ import {
 
 import { EditorCanvas } from './editor-canvas';
 import { EditorPreviewCanvas } from './editor-preview-canvas';
+import { useCompositionPlayback } from './use-composition-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
 import { constrainSafeAreaTransform } from './editor-safe-area-transform';
 
@@ -119,7 +120,11 @@ import {
   type AudioClipDestination
 } from '../editor-audio-tracks';
 
-import { getSceneTimeRanges } from '../editor-time';
+import {
+  getGlobalTimeMs,
+  getSceneTimeRanges,
+  getTotalDurationMs
+} from '../editor-time';
 
 import {
   moveGlobalLayer,
@@ -165,8 +170,8 @@ function clampStructureHeight(height: number, max: number) {
   return Math.min(max, Math.max(MIN_STRUCTURE_HEIGHT, Math.round(height)));
 }
 
-function getDefaultStructureHeight() {
-  return 160;
+function getDefaultStructureHeight(isTemporal: boolean) {
+  return isTemporal ? 196 : 160;
 }
 
 function readStructureHeight(): number | null {
@@ -271,6 +276,12 @@ export function EditorWorkspace({
 
   const { composition, revision } = state;
 
+  const isTemporal = composition.mode === 'TEMPORAL';
+
+  const playback = useCompositionPlayback(
+    composition.mode === 'TEMPORAL' ? getTotalDurationMs(composition.scenes) : 0
+  );
+
   const [audioSelection, setAudioSelection] = useState<string | null>(null);
 
   const selectedAudioClipId =
@@ -363,7 +374,7 @@ export function EditorWorkspace({
 
   const [structureBounds, setStructureBounds] = useState(() => ({
     max: MAX_STRUCTURE_HEIGHT,
-    defaultHeight: getDefaultStructureHeight()
+    defaultHeight: getDefaultStructureHeight(isTemporal)
   }));
 
   const resizeSession = useRef<{
@@ -397,7 +408,7 @@ export function EditorWorkspace({
 
       setStructureBounds({
         max,
-        defaultHeight: getDefaultStructureHeight()
+        defaultHeight: getDefaultStructureHeight(isTemporal)
       });
     }
 
@@ -415,7 +426,7 @@ export function EditorWorkspace({
 
       window.removeEventListener('resize', updateBounds);
     };
-  }, []);
+  }, [isTemporal]);
 
   useEffect(() => {
     try {
@@ -434,6 +445,15 @@ export function EditorWorkspace({
   }
 
   const activeContainer = getActiveContainer(state);
+
+  const selectedSceneStartMs =
+    composition.mode === 'TEMPORAL'
+      ? (getGlobalTimeMs(
+          getSceneTimeRanges(composition.scenes),
+          activeContainer.id,
+          0
+        ) ?? 0)
+      : 0;
 
   const selectedElement = getSelectedElement(state);
 
@@ -861,6 +881,19 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
+    if (previewActive && composition.mode === 'TEMPORAL') {
+      const positionMs = getGlobalTimeMs(
+        getSceneTimeRanges(composition.scenes),
+        id,
+        0
+      );
+
+      if (positionMs !== null) {
+        playback.pause();
+        playback.seek(positionMs);
+      }
+    }
+
     setAudioSelection(null);
     setContextPanel(null);
     endMediaDrag();
@@ -1504,11 +1537,53 @@ export function EditorWorkspace({
     }
   }
 
-  function toggleCompositionPreview() {
+  function activateCompositionPreview() {
+    if (previewActive) {
+      return;
+    }
+
     setGeometryPreview(null);
     setMediaDrag(null);
     setPreviewBackground(null);
-    setPreviewActive((active) => !active);
+    setPreviewActive(true);
+  }
+
+  function toggleCompositionPreview() {
+    if (previewActive) {
+      playback.pause();
+      setPreviewActive(false);
+      return;
+    }
+
+    playback.seek(selectedSceneStartMs);
+    activateCompositionPreview();
+  }
+
+  function togglePlayback() {
+    if (!isTemporal || playback.durationMs === 0) {
+      return;
+    }
+
+    if (playback.isPlaying) {
+      playback.pause();
+      return;
+    }
+
+    if (!previewActive) {
+      playback.seek(selectedSceneStartMs);
+      activateCompositionPreview();
+    }
+
+    playback.play();
+  }
+
+  function seekPlayback(positionMs: number) {
+    if (!isTemporal || playback.durationMs === 0) {
+      return;
+    }
+
+    activateCompositionPreview();
+    playback.seek(positionMs);
   }
 
   function selectElement(id: string | null) {
@@ -1816,6 +1891,7 @@ export function EditorWorkspace({
             <EditorPreviewCanvas
               composition={composition}
               activeContainerId={activeContainer.id}
+              timeMs={playback.frameTimeMs}
               zoom={canvasZoom}
               assets={assets}
             />
@@ -1976,6 +2052,14 @@ export function EditorWorkspace({
           </div>
 
           <EditorStructurePanel
+            playback={{
+              positionMs: previewActive
+                ? playback.positionMs
+                : selectedSceneStartMs,
+              isPlaying: playback.isPlaying,
+              onTogglePlayback: togglePlayback,
+              onSeek: seekPlayback
+            }}
             canvasZoom={canvasZoom}
             onCanvasZoomChange={setCanvasZoom}
             requestedTimelineZoom={requestedTimelineZoom}
