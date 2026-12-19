@@ -136,6 +136,7 @@ import {
 } from '../editor-layer-timing';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
+const TIMELINE_COLLAPSED_KEY = 'kinetik.editor.timelineCollapsed.v1';
 
 const GUIDES_VISIBILITY_KEY = 'kinetik.editor.guidesVisible.v1';
 const SAFE_AREA_SHADING_KEY = 'kinetik.editor.safeAreaShading.v1';
@@ -277,6 +278,12 @@ export function EditorWorkspace({
   const { composition, revision } = state;
 
   const isTemporal = composition.mode === 'TEMPORAL';
+
+  const [timelineCollapsed, setTimelineCollapsed] = useState(() =>
+    readVisualPreference(TIMELINE_COLLAPSED_KEY)
+  );
+
+  const isTimelineCollapsed = isTemporal && timelineCollapsed;
 
   const playback = useCompositionPlayback(
     composition.mode === 'TEMPORAL' ? getTotalDurationMs(composition.scenes) : 0
@@ -442,6 +449,18 @@ export function EditorWorkspace({
 
   function resizeStructure(height: number) {
     setPreferredHeight(clampStructureHeight(height, structureBounds.max));
+  }
+
+  function toggleTimelineVisibility() {
+    if (!isTemporal) {
+      return;
+    }
+
+    const collapsed = !timelineCollapsed;
+
+    resizeSession.current = null;
+    setTimelineCollapsed(collapsed);
+    writeVisualPreference(TIMELINE_COLLAPSED_KEY, collapsed);
   }
 
   const activeContainer = getActiveContainer(state);
@@ -1851,7 +1870,9 @@ export function EditorWorkspace({
         ref={workspaceRef}
         style={
           {
-            '--editor-structure-height': `${structureHeight}px`
+            '--editor-structure-height': isTimelineCollapsed
+              ? 'auto'
+              : `${structureHeight}px`
           } as CSSProperties
         }
         className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_var(--editor-structure-height)] desktop:items-stretch desktop:gap-0 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]"
@@ -1963,6 +1984,7 @@ export function EditorWorkspace({
         >
           <div
             role="separator"
+            hidden={isTimelineCollapsed}
             aria-label="Ajustar altura del panel inferior"
             aria-orientation="horizontal"
             aria-controls="editor-structure-panel"
@@ -1971,8 +1993,12 @@ export function EditorWorkspace({
             aria-valuenow={structureHeight}
             aria-valuetext={`${structureHeight} píxeles`}
             title="Arrastrá para ajustar la altura. Doble clic para restablecer."
-            tabIndex={0}
-            className="group absolute -top-1.5 right-0 left-0 z-10 hidden h-3 cursor-row-resize touch-none select-none items-center justify-center outline-none desktop:flex focus-visible:bg-primary/20"
+            tabIndex={isTimelineCollapsed ? -1 : 0}
+            className={
+              isTimelineCollapsed
+                ? 'hidden'
+                : 'group absolute -top-1.5 right-0 left-0 z-10 hidden h-3 cursor-row-resize touch-none select-none items-center justify-center outline-none desktop:flex focus-visible:bg-primary/20'
+            }
             onPointerDown={(event) => {
               if (event.button !== 0) {
                 return;
@@ -2057,6 +2083,8 @@ export function EditorWorkspace({
           </div>
 
           <EditorStructurePanel
+            timelineCollapsed={isTimelineCollapsed}
+            onToggleTimeline={toggleTimelineVisibility}
             playback={{
               positionMs: previewActive
                 ? playback.positionMs

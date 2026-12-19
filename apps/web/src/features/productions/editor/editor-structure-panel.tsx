@@ -11,7 +11,14 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent
 } from 'react';
-import { Copy, Ellipsis, Plus, Trash2 } from 'lucide-react';
+import {
+  Copy,
+  Ellipsis,
+  PanelBottomClose,
+  PanelBottomOpen,
+  Plus,
+  Trash2
+} from 'lucide-react';
 import { Popover } from 'radix-ui';
 
 import { Button } from '@/components/ui/button';
@@ -158,7 +165,12 @@ function SceneDurationForm({
 }
 
 interface EditorStructurePanelProps {
-  playback: Omit<EditorPlaybackControlsProps, 'durationMs' | 'disabled'>;
+  timelineCollapsed: boolean;
+  onToggleTimeline: () => void;
+  playback: Omit<
+    EditorPlaybackControlsProps,
+    'durationMs' | 'disabled' | 'className'
+  >;
   onSeekTimeline: (positionMs: number) => void;
   onEditAudioClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
@@ -196,6 +208,8 @@ interface EditorStructurePanelProps {
 }
 
 export function EditorStructurePanel({
+  timelineCollapsed,
+  onToggleTimeline,
   playback,
   onSeekTimeline,
   onEditAudioClip,
@@ -234,6 +248,7 @@ export function EditorStructurePanel({
   const containerListRef = useRef<HTMLDivElement>(null);
 
   const wasPlaybackPlaying = useRef(false);
+  const wasTimelineCollapsed = useRef(timelineCollapsed);
 
   const previousContainerCount = useRef(containers.length);
 
@@ -351,13 +366,23 @@ export function EditorStructurePanel({
     Math.round(playbackPositionPx * pixelRatio) / pixelRatio;
 
   useEffect(() => {
-    const shouldFollow = playback.isPlaying || wasPlaybackPlaying.current;
+    const restoredTimeline = wasTimelineCollapsed.current && !timelineCollapsed;
+
+    const shouldFollow =
+      playback.isPlaying || wasPlaybackPlaying.current || restoredTimeline;
 
     wasPlaybackPlaying.current = playback.isPlaying;
+    wasTimelineCollapsed.current = timelineCollapsed;
 
     const viewport = containerListRef.current;
 
-    if (isStatic || !shouldFollow || !viewport || viewport.clientWidth <= 0) {
+    if (
+      isStatic ||
+      timelineCollapsed ||
+      !shouldFollow ||
+      !viewport ||
+      viewport.clientWidth <= 0
+    ) {
       return;
     }
 
@@ -374,7 +399,7 @@ export function EditorStructurePanel({
         playbackPositionPx - viewport.clientWidth * 0.2
       );
     }
-  }, [isStatic, playback.isPlaying, playbackPositionPx]);
+  }, [isStatic, timelineCollapsed, playback.isPlaying, playbackPositionPx]);
 
   const hasCompactScene =
     composition.mode === 'TEMPORAL' &&
@@ -510,7 +535,11 @@ export function EditorStructurePanel({
   useEffect(() => {
     const list = containerListRef.current;
 
-    if (list && containers.length !== previousContainerCount.current) {
+    if (
+      !timelineCollapsed &&
+      list &&
+      containers.length !== previousContainerCount.current
+    ) {
       if (
         containers.length > previousContainerCount.current &&
         state.activeContainerId === lastContainerId
@@ -535,7 +564,12 @@ export function EditorStructurePanel({
     }
 
     previousContainerCount.current = containers.length;
-  }, [containers.length, lastContainerId, state.activeContainerId]);
+  }, [
+    containers.length,
+    lastContainerId,
+    state.activeContainerId,
+    timelineCollapsed
+  ]);
 
   const containerLabel = isStatic
     ? containers.length === 1
@@ -548,12 +582,21 @@ export function EditorStructurePanel({
   return (
     <section
       aria-label={isStatic ? 'Páginas' : 'Escenas'}
-      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent"
+      className={`min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-t desktop:bg-transparent ${
+        timelineCollapsed ? '@container' : 'desktop:h-full'
+      }`}
     >
-      <div className="relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1 desktop:px-2.5 desktop:py-1.5">
+      <div
+        className={
+          timelineCollapsed
+            ? 'grid min-w-0 grid-cols-1 items-center gap-1 px-2.5 py-1 @min-[52rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'
+            : 'relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1 desktop:px-2.5 desktop:py-1.5'
+        }
+      >
         {!isStatic && (
           <EditorPlaybackControls
             {...playback}
+            className={timelineCollapsed ? '@min-[52rem]:col-start-2' : ''}
             durationMs={previewTotalDurationMs}
             disabled={activeResize !== null}
           />
@@ -561,6 +604,8 @@ export function EditorStructurePanel({
 
         <div
           ref={containerListRef}
+          id={isStatic ? undefined : 'editor-timeline-tracks'}
+          hidden={timelineCollapsed}
           data-timeline-viewport={isStatic ? undefined : ''}
           onDragOver={(event) => {
             if (!dragSourceRef.current) {
@@ -584,9 +629,11 @@ export function EditorStructurePanel({
           role="group"
           aria-label={isStatic ? 'Lista de páginas' : 'Lista de escenas'}
           className={`kinetik-editor-horizontal-scroll min-w-0 ${
-            isStatic
-              ? 'shrink-0 overflow-x-auto overflow-y-hidden'
-              : 'kinetik-editor-scroll overflow-auto desktop:min-h-0 desktop:flex-1'
+            timelineCollapsed
+              ? 'hidden'
+              : isStatic
+                ? 'shrink-0 overflow-x-auto overflow-y-hidden'
+                : 'kinetik-editor-scroll overflow-auto desktop:min-h-0 desktop:flex-1'
           }`}
         >
           <EditorTimelineContent
@@ -1156,7 +1203,9 @@ export function EditorStructurePanel({
           aria-label={
             isStatic ? 'Controles de visualización' : 'Controles temporales'
           }
-          className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground desktop:mt-auto"
+          className={`flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground ${
+            timelineCollapsed ? '@min-[52rem]:col-start-3' : 'desktop:mt-auto'
+          }`}
         >
           {isStatic && (
             <header className="mr-auto flex shrink-0 items-center gap-2">
@@ -1174,11 +1223,40 @@ export function EditorStructurePanel({
             </span>
           )}
 
+          {!isStatic && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+              aria-label={
+                timelineCollapsed
+                  ? 'Mostrar línea temporal'
+                  : 'Ocultar línea temporal'
+              }
+              title={
+                timelineCollapsed
+                  ? 'Mostrar línea temporal'
+                  : 'Ocultar línea temporal'
+              }
+              aria-controls="editor-timeline-tracks"
+              aria-expanded={!timelineCollapsed}
+              disabled={activeResize !== null || draggedId !== null}
+              onClick={onToggleTimeline}
+            >
+              {timelineCollapsed ? (
+                <PanelBottomOpen aria-hidden="true" className="size-4" />
+              ) : (
+                <PanelBottomClose aria-hidden="true" className="size-4" />
+              )}
+            </Button>
+          )}
+
           <EditorZoomControl
             canvasZoom={canvasZoom}
             onCanvasZoomChange={onCanvasZoomChange}
             timeline={
-              isStatic
+              isStatic || timelineCollapsed
                 ? undefined
                 : {
                     value: timelineZoom,

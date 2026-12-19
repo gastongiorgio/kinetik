@@ -3,6 +3,7 @@ import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export interface EditorPlaybackControlsProps {
+  className?: string;
   positionMs: number;
   durationMs: number;
   isPlaying: boolean;
@@ -21,6 +22,7 @@ function formatPlaybackTime(timeMs: number): string {
 }
 
 export function EditorPlaybackControls({
+  className = '',
   positionMs,
   durationMs,
   isPlaying,
@@ -38,7 +40,7 @@ export function EditorPlaybackControls({
     <div
       role="group"
       aria-label="Controles de reproducción"
-      className="grid min-w-0 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2"
+      className={`grid min-w-0 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 ${className}`}
     >
       <div className="justify-self-end whitespace-nowrap text-xs font-medium tabular-nums text-foreground">
         <span className="sr-only">Tiempo actual: </span>

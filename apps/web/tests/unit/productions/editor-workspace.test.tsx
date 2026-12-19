@@ -324,6 +324,7 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.editor.guidesVisible.v1');
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
+    localStorage.removeItem('kinetik.editor.timelineCollapsed.v1');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -374,6 +375,7 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.editor.guidesVisible.v1');
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
+    localStorage.removeItem('kinetik.editor.timelineCollapsed.v1');
     restoreFontSet?.();
     restoreFontSet = undefined;
     queryClient.clear();
@@ -490,6 +492,274 @@ describe('EditorWorkspace', () => {
 
       expect(getPlaybackButton('Ir al inicio')).toBeDisabled();
       expect(getPlaybackButton('Reproducir')).toBeEnabled();
+    });
+
+    it('collapses the timeline while keeping a single playback control group', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      const controls = screen.getByRole('group', {
+        name: 'Controles de reproducción'
+      });
+
+      const toggle = getPlaybackButton('Ocultar línea temporal');
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(viewport).toBeVisible();
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).toHaveAccessibleName('Mostrar línea temporal');
+      expect(viewport).not.toBeVisible();
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Lista de escenas'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(controls).toBeVisible();
+
+      expect(
+        screen.getAllByRole('group', {
+          name: 'Controles de reproducción'
+        })
+      ).toHaveLength(1);
+
+      expect(getPlaybackButton('Reproducir')).toBeEnabled();
+
+      expect(
+        screen.queryByRole('separator', {
+          name: 'Ajustar altura del panel inferior'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(viewport).toBeVisible();
+      expect(controls).toBeVisible();
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('continues playback when the timeline is collapsed', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1200);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      expect(getPlaybackButton('Pausar')).toBeEnabled();
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.7');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+      expect(getPlaybackButton('Pausar')).toBeEnabled();
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.2');
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.2');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('supports playback boundary navigation with the timeline collapsed', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      fireEvent.click(getPlaybackButton('Ir al final'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+      expect(getPlaybackButton('Ir al final')).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+      expect(getPlaybackButton('Ir al inicio')).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves canvas and temporal zoom when collapsing the timeline', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: '150' }
+        }
+      );
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a línea de tiempo'));
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: '200' }
+        }
+      );
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      expect(
+        screen.queryByRole('slider', {
+          name: 'Zoom temporal'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        })
+      ).toHaveValue('150');
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: '125' }
+        }
+      );
+
+      fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        })
+      ).toHaveValue('200');
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a lienzo'));
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        })
+      ).toHaveValue('125');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('restores the selected scene and preferred panel height', () => {
+      const storageKey = 'kinetik.editor.structureHeight.v1';
+
+      localStorage.setItem(storageKey, '212');
+
+      try {
+        renderWorkspace(createLayerTimelineComposition());
+
+        const structure = document.getElementById('editor-structure-panel');
+
+        const workspace = structure?.parentElement;
+
+        fireEvent.click(getPlaybackButton('Escena 2'));
+
+        expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        );
+
+        expect(
+          workspace?.style.getPropertyValue('--editor-structure-height')
+        ).toBe('212px');
+
+        fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+        expect(
+          workspace?.style.getPropertyValue('--editor-structure-height')
+        ).toBe('auto');
+
+        expect(localStorage.getItem(storageKey)).toBe('212');
+
+        fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+        expect(
+          workspace?.style.getPropertyValue('--editor-structure-height')
+        ).toBe('212px');
+
+        expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        );
+
+        expect(
+          screen.getByRole('separator', {
+            name: 'Ajustar altura del panel inferior'
+          })
+        ).toHaveAttribute('aria-valuenow', '212');
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        localStorage.removeItem(storageKey);
+      }
+    });
+
+    it('persists timeline visibility without affecting static compositions', () => {
+      const storageKey = 'kinetik.editor.timelineCollapsed.v1';
+
+      const first = renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      expect(localStorage.getItem(storageKey)).toBe('true');
+
+      first.unmount();
+
+      const second = renderWorkspace(createLayerTimelineComposition());
+
+      expect(getPlaybackButton('Mostrar línea temporal')).toBeVisible();
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Lista de escenas'
+        })
+      ).not.toBeInTheDocument();
+
+      second.unmount();
+
+      renderWorkspace();
+
+      expect(
+        screen.getByRole('group', {
+          name: 'Lista de páginas'
+        })
+      ).toBeVisible();
+
+      expect(
+        screen.queryByRole('button', {
+          name: /^(Mostrar|Ocultar) línea temporal$/
+        })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
 
     it('activates preview automatically and renders temporal frames while playing', () => {
