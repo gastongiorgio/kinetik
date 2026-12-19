@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react';
+
+import {
+  resolveVideoPlaybackUpdate,
+  type VideoPlaybackTarget
+} from './composition-video-playback';
+
+type VideoPlaybackFailure = 'seek' | 'play' | null;
+
+function createVideoSession(
+  video: HTMLVideoElement,
+  onFailure: (failure: VideoPlaybackFailure) => void
+) {
+  let target: VideoPlaybackTarget | null = null;
+  let pendingPlay: symbol | null = null;
+  let lastHeldSeek: number | null = null;
+  let failure: VideoPlaybackFailure = null;
+  let disposed = false;
+
+  function reportFailure(next: VideoPlaybackFailure) {
+    if (failure !== next) {
+      failure = next;
+      onFailure(next);
+    }
+  }
+
+  function stopPlayback() {
+    const wasPending = pendingPlay !== null;
+    pendingPlay = null;
+
+    if (wasPending || !video.paused) {
+      video.pause();
+    }
+  }
+
+  function fail(next: Exclude<VideoPlaybackFailure, null>) {
+    stopPlayback();
+    reportFailure(next);
+  }
+
+  function synchronize() {
+    if (disposed || target === null) {
+      return;
+    }
+
+    const update = resolveVideoPlaybackUpdate(target, video);
+
+    const holdingFrame =
+      !target.isPlaying ||
+      (Number.isFinite(video.duration) &&
+        target.sourceTimeMs >= video.duration * 1000);
+
+    if (holdingFrame || update.action === 'pause') {
+      stopPlayback();
+    } else {
+      lastHeldSeek = null;
+    }
+
+    if (failure !== null) {
+      return;
+    }
+
+    if (
+      update.seekToSeconds !== null &&
+      (!holdingFrame || lastHeldSeek !== update.seekToSeconds)
+    ) {
+      try {
+        video.currentTime = update.seekToSeconds;
+
+        if (holdingFrame) {
+          lastHeldSeek = update.seekToSeconds;
+        }
+      } catch {
+        fail('seek');
+        return;
+      }
+    }
+
+    if (update.action !== 'play' || pendingPlay !== null) {
+      return;
+    }
+
+    const attempt = Symbol();
+    pendingPlay = attempt;
+
+    try {
+      void video.play().then(
+        () => {
+          if (pendingPlay === attempt) {
+            pendingPlay = null;
+          }
+        },
+        () => {
+          if (!disposed && pendingPlay === attempt) {
+            fail('play');
+          }
+        }
+      );
+    } catch {
+      fail('play');
+    }
+  }
+
+  const events = ['loadedmetadata', 'canplay', 'seeked'] as const;
+
+  for (const event of events) {
+    video.addEventListener(event, synchronize);
+  }
+
+  return {
+    update(next: VideoPlaybackTarget) {
+      if (disposed) {
+        return;
+      }
+
+      const intentChanged =
+        target === null ||
+        target.isPlaying !== next.isPlaying ||
+        (!next.isPlaying && target.sourceTimeMs !== next.sourceTimeMs);
+
+      target = next;
+
+      if (intentChanged) {
+        lastHeldSeek = null;
+        reportFailure(null);
+      }
+
+      synchronize();
+    },
+
+    dispose() {
+      if (disposed) {
+        return;
+      }
+
+      disposed = true;
+
+      for (const event of events) {
+        video.removeEventListener(event, synchronize);
+      }
+
+      stopPlayback();
+    }
+  };
+}
+
+interface CompositionVideoPreviewProps {
+  source: string;
+  objectFit: 'contain' | 'cover' | 'fill';
+  target: VideoPlaybackTarget;
+  onError: () => void;
+}
+
+function NativeVideoSession({
+  source,
+  objectFit,
+  target: { sourceTimeMs, isPlaying },
+  onError
+}: CompositionVideoPreviewProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const sessionRef = useRef<ReturnType<typeof createVideoSession> | null>(null);
+  const [failure, setFailure] = useState<VideoPlaybackFailure>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+
+    if (!video) {
+      return;
+    }
+
+    const session = createVideoSession(video, setFailure);
+    sessionRef.current = session;
+
+    return () => {
+      session.dispose();
+      sessionRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    sessionRef.current?.update({ sourceTimeMs, isPlaying });
+  }, [sourceTimeMs, isPlaying]);
+
+  return (
+    <div className="relative size-full overflow-hidden">
+      <video
+        ref={videoRef}
+        src={source}
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        className="pointer-events-none size-full"
+        style={{ objectFit }}
+        onError={() => {
+          sessionRef.current?.dispose();
+          onError();
+        }}
+      />
+
+      {failure !== null && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-900/70 p-1 text-center text-[2cqw] text-white"
+        >
+          {failure === 'play'
+            ? 'No se pudo reproducir el video'
+            : 'No se pudo posicionar el video'}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Mantiene el mismo elemento multimedia durante las actualizaciones del reloj.
+ * Solo reinicia la sesión cuando cambia el recurso de origen.
+ */
+export function CompositionVideoPreview(props: CompositionVideoPreviewProps) {
+  return <NativeVideoSession key={props.source} {...props} />;
+}
