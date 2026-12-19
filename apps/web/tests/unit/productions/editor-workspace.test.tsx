@@ -3941,6 +3941,27 @@ describe('EditorWorkspace', () => {
 
     expect(majorTick).toHaveAttribute('data-major-tick', 'true');
 
+    expect(firstTick).toHaveClass('w-px');
+
+    expect(firstTick?.firstElementChild).toHaveTextContent('0s');
+
+    expect(firstTick?.firstElementChild).toHaveClass('left-0');
+
+    expect(firstTick?.firstElementChild).not.toHaveClass('-translate-x-1/2');
+
+    expect(majorTick).toHaveClass('w-px');
+
+    expect(majorTick?.firstElementChild).toHaveTextContent('2s');
+
+    expect(majorTick?.firstElementChild).toHaveClass(
+      'left-1/2',
+      '-translate-x-1/2'
+    );
+
+    expect(majorTick?.lastElementChild).toHaveClass('left-0', 'w-px');
+
+    expect(minorTick?.children).toHaveLength(1);
+
     expect(
       screen.queryByRole('heading', {
         name: 'Línea de tiempo'

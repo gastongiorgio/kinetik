@@ -129,17 +129,21 @@ export function EditorTimelineRuler({
           data-time-ms={tick.timeMs}
           data-major-tick={tick.major}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0"
+          className="pointer-events-none absolute inset-y-0 w-px"
           style={{ left: tick.position }}
         >
           {tick.major && (
-            <span className="absolute top-0 left-1 whitespace-nowrap text-[0.625rem] leading-none tabular-nums text-muted-foreground">
+            <span
+              className={`absolute top-0 whitespace-nowrap text-[0.625rem] leading-none tabular-nums text-muted-foreground ${
+                tick.timeMs === 0 ? 'left-0' : 'left-1/2 -translate-x-1/2'
+              }`}
+            >
               {formatSceneDurationSeconds(tick.timeMs)}s
             </span>
           )}
 
           <span
-            className={`absolute bottom-0 w-px ${
+            className={`absolute bottom-0 left-0 w-px ${
               tick.major
                 ? 'h-2.5 bg-muted-foreground/70'
                 : 'h-1.5 bg-muted-foreground/40'
