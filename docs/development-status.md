@@ -6,29 +6,29 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 18/12/2026 |
+| Última actualización | 19/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
 | Rama activa | feature/composition-preview |
-| Último commit funcional verificado | 0a0113b |
-| Última unidad funcional implementada | 11.3.3b — Integración de la previsualización |
-| Última unidad validada | 11.3 — Previsualización visual; validaciones automatizadas aprobadas |
-| Unidad actual | 11.4.1 — Reloj y estado del reproductor |
-| Próxima acción | Implementar el controlador independiente de reproducción |
+| Último commit funcional verificado | 27c94ba |
+| Última unidad funcional implementada | 11.5 — Cabezal de reproducción interactivo |
+| Última unidad validada | 11.5 — Cabezal interactivo; validaciones específicas y comprobación visual aprobadas |
+| Unidad actual | 11.6.1 — Mostrar y ocultar la línea temporal |
+| Próxima acción | Implementar la ocultación de la línea temporal conservando el reproductor |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
 | Última validación web integral | 1296/1296, en 33 archivos |
-| Validaciones específicas de la issue #19 | 111/111 Contracts y 501/501 Web |
+| Validaciones específicas de la issue #19 | 111/111 Contracts; 532/532 Web antes de los últimos refinamientos; 22/22 Web específicas finales |
 | Inventario acumulado de pruebas de aplicación | 2980 |
 | Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | 0a0113b, mediante validación específica |
+| Último commit funcional validado | 27c94ba, mediante validación específica y manual |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
 | Integración continua de la issue #18 | Aprobada en PR #33 y main |
 | Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
 | Última issue integrada | #18, PR #33 |
-| Estado del MVP | Editor y previsualización visual operativos; controlador de reproducción, sincronización audiovisual y renderizado pendientes |
+| Estado del MVP | Editor, previsualización visual, controlador de reproducción y cabezal interactivo operativos; sincronización audiovisual y renderizado pendientes |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
@@ -616,11 +616,14 @@ Plan interno aprobado:
 - [x] 11.1 — Continuidad y preparación.
 - [x] 11.2 — Evaluación temporal de composiciones.
 - [x] 11.3 — Previsualización visual estática y temporal.
-- [ ] 11.4 — Controlador de reproducción.
-  - [ ] 11.4.1 — Reloj y estado del reproductor.
-  - [ ] 11.4.2 — Integración del reproductor y controles.
-- [ ] 11.5 — Cabezal de reproducción y desplazamiento temporal.
-- [ ] 11.6 — Mostrar y ocultar la línea temporal (PB-017).
+- [x] 11.4 — Controlador de reproducción.
+  - [x] 11.4.1 — Reloj y estado del reproductor.
+  - [x] 11.4.2 — Integración del reproductor y controles.
+- [x] 11.5 — Cabezal de reproducción y desplazamiento temporal.
+- [ ] 11.6 — Controles de visualización y reproducción (PB-017 y PB-019).
+  - [ ] 11.6.1 — Mostrar y ocultar la línea temporal conservando el reproductor.
+  - [ ] 11.6.2 — Independizar la reproducción de las ayudas visuales.
+  - [ ] 11.6.3 — Sustituir el modo de vista previa independiente por la visualización en pantalla completa.
 - [ ] 11.7 — Reproducción sincronizada de videos.
 - [ ] 11.8 — Reproducción y mezcla de audio.
 - [ ] 11.9 — Previsualización de subtítulos existentes.
@@ -653,11 +656,43 @@ La previsualización visual utiliza el documento compartido y excluye los
 controles de edición. La reproducción sincronizada de medios y subtítulos
 todavía no está implementada.
 
-Los controles de reproducción se ubicarán centrados encima de la línea
+Los controles de reproducción se ubican centrados encima de la línea
 temporal, fuera del desplazamiento horizontal de sus pistas.
 
-PB-015 queda pendiente de evaluación durante la unidad 11.6 mediante una
-posible ampliación acotada para contraer el panel derecho.
+#### Avance consolidado de las unidades 11.4 y 11.5
+
+- `a7c38f7`: controlador independiente de reproducción.
+- `4dbde3c`: integración de los controles de reproducción.
+- `2f80e0d`: alineación de las etiquetas de la regla temporal.
+- `4add279`: refinamiento de la propuesta PB-017.
+- `27c94ba`: cabezal interactivo, desplazamiento temporal, arrastre y refinamientos visuales.
+
+La posición de reproducción permanece independiente del documento de
+composición. El cabezal puede desplazarse desde la regla y desde su
+cuerpo, mostrando el contenido correspondiente al instante seleccionado.
+
+La comprobación visual confirmó el funcionamiento del arrastre y la
+corrección del titileo observado durante la reproducción.
+
+#### Decisión de alcance para la unidad 11.6
+
+Mantener únicamente dos experiencias de visualización:
+
+1. Reproducción integrada en el editor, conservando las preferencias de
+   ayudas visuales y la distribución del espacio de trabajo.
+2. Visualización limpia en pantalla completa, sin herramientas de edición
+   ni ayudas visuales.
+
+Reutilizar el controlador y la evaluación temporal existentes. Evitar
+reproductores adicionales y preservar la posición de reproducción al
+cambiar de presentación.
+
+Descartar la vista previa ampliada intermedia por resultar redundante.
+La previsualización audiovisual continúa siendo una capacidad central
+de la issue #19.
+
+PB-015 permanece postergada. No incorporar la contracción independiente
+del panel derecho ni la personalización avanzada de paneles en esta issue.
 
 PB-017 se incorpora como preferencia visual independiente del documento. PB-018 establece la consulta y evaluación incremental de alternativas antes de consolidar las integraciones multimedia correspondientes.
 
@@ -903,14 +938,19 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Las unidades 11.2 y 11.3 han sido implementadas y validadas mediante
-pruebas automatizadas en la rama feature/composition-preview, con último
-commit funcional verificado `0a0113b`.
+Las unidades 11.2 a 11.5 han sido implementadas en la rama
+feature/composition-preview, con último commit funcional verificado
+`27c94ba`.
 
-1. Implementar y validar el reloj independiente de reproducción.
-2. Integrarlo con la previsualización temporal.
-3. Incorporar controles de reproducción centrados encima de la línea temporal.
-4. Continuar con el cabezal de reproducción y desplazamiento temporal.
+Continuar con la unidad 11.6.1:
+
+1. Incorporar el control de visibilidad de la línea temporal.
+2. Conservar el reproductor en la barra inferior cuando las pistas estén ocultas.
+3. Preservar altura, zoom temporal, selección y posición de reproducción.
+4. Validar el comportamiento mediante pruebas automatizadas y comprobación visual.
+
+Después continuar con las unidades 11.6.2 y 11.6.3, sin implementar una
+vista previa intermedia ni ampliar el alcance de PB-015.
 
 La posición de reproducción debe permanecer independiente del documento
 de composición y no debe generar cambios pendientes de guardado.

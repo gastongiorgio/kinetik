@@ -479,7 +479,45 @@ El cierre funcional de la issue #18 aprobó 1296 pruebas web en 33 archivos.
 
 Evidencia: commit `239fc4f`.
 
-## 15. Seguimiento del aprendizaje
+## 15. Estabilidad visual del cabezal durante la reproducción
+
+### Problema
+
+Durante la reproducción continua se observó un ligero titileo del
+cabezal temporal. El problema no se manifestaba con el cabezal detenido.
+
+### Solución
+
+Se ajustó la posición visual del cabezal a la cuadrícula de píxeles
+físicos de la pantalla, considerando la densidad de píxeles del dispositivo.
+
+El ajuste afecta únicamente su representación gráfica y no redondea
+la posición temporal utilizada para evaluar la composición.
+
+También se refinó la superficie interactiva para permitir arrastrar
+el cuerpo del cabezal y no solamente su indicador superior.
+
+### Resultado
+
+La comprobación manual confirmó la desaparición del titileo observado
+y el correcto funcionamiento del arrastre.
+
+Las 22 pruebas específicas finales fueron aprobadas.
+
+### Aprendizajes
+
+- Diferenciar las coordenadas temporales de las coordenadas visuales.
+- Considerar el antialiasing como posible causa de variaciones perceptibles
+  al desplazar líneas delgadas por posiciones fraccionarias.
+- Complementar las pruebas automatizadas con observación visual de
+  interfaces animadas.
+
+La corrección fue confirmada en el entorno utilizado para el desarrollo;
+no constituye una validación de todos los dispositivos y densidades de pantalla.
+
+Evidencia: commit `27c94ba`.
+
+## 16. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 

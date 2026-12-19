@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.7 |
+| Versión del documento | 1.9 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 19/12/2026 |
 | Estado | Documento vivo |
@@ -220,6 +220,7 @@ automáticamente el roadmap oficial.
 | PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
 | PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Planificada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
+| PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Planificada |
 
 ## 10. Detalle de propuestas
 
@@ -516,13 +517,10 @@ Evaluar una implementación acotada en Kinetik:
 La preferencia no debe modificar el documento de composición
 ni generar cambios pendientes de guardado.
 
-Evaluar su incorporación durante la unidad 11.6 de la issue #19,
-junto con la gestión de visibilidad de la línea temporal, únicamente
-si resulta una ampliación acotada y no retrasa la reproducción
-audiovisual ni las comprobaciones de fidelidad.
-
-Si requiere una reorganización significativa del editor,
-postergar su implementación para una entrega específica de UX/UI.
+Decisión del 19/12/2026: postergar su implementación hasta una entrega
+específica de UX/UI. La unidad 11.6 se limita a las capacidades necesarias
+de visualización y reproducción, sin incorporar la personalización
+independiente de los paneles laterales.
 
 Referencias:
 
@@ -532,6 +530,33 @@ Referencias:
 
 Decisión: conservar la propuesta para su evaluación posterior.
 No adelantar la personalización avanzada de espacios de trabajo.
+
+#### Refinamiento — Visibilidad global e individual de paneles
+
+Fecha de registro: 19/12/2026.
+
+Permitir personalizar el espacio disponible para el lienzo sin abandonar
+el modo de edición ni activar la pantalla completa.
+
+Evaluar las siguientes capacidades:
+
+- Control general para contraer los paneles laterales conjuntamente.
+- Restauración de la distribución anterior mediante el mismo control.
+- Controles individuales para mostrar y ocultar cada panel lateral.
+- Conservación de un acceso visible y accesible para restaurar los paneles.
+- Independencia de la visibilidad de la línea temporal.
+- Conservación de la edición, selección, zoom y posición de reproducción.
+- Conservación de las preferencias visuales del usuario.
+
+Estas operaciones representan cambios de distribución del editor,
+no modos adicionales de reproducción ni modificaciones del documento
+de composición.
+
+Reutilizar los componentes existentes y evitar sistemas avanzados
+de gestión de ventanas mientras no exista una necesidad comprobada.
+
+Decisión: mantener la propuesta postergada para una futura entrega de UX/UI.
+No implementar estas capacidades dentro de la issue #19.
 
 ### PB-016 — Rediseño de la paleta del tema claro
 
@@ -616,6 +641,40 @@ Conservar los contratos de composición, la independencia de motores y las decis
 
 Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionado motores alternativos adicionales. Consultar las propuestas disponibles al iniciar cada integración.
 
+### PB-019 — Reproducción integrada y pantalla completa
+
+Fecha de registro: 19/12/2026.
+
+Simplificar la experiencia de previsualización mediante dos formas de
+presentación del mismo reproductor:
+
+- Reproducción dentro del editor, conservando las preferencias de reglas,
+  guías y zonas seguras.
+- Visualización en pantalla completa, sin ayudas visuales ni herramientas
+  de edición, con controles de reproducción y salida accesible.
+
+Mantener el tiempo de reproducción al cambiar de presentación y preservar
+las preferencias del editor. No modificar el documento de composición.
+
+Reutilizar el controlador de reproducción y la evaluación audiovisual.
+No incorporar sesiones multimedia independientes para cada presentación.
+
+Sustituir el botón de vista previa actual por un control de pantalla
+completa asociado al reproductor.
+
+Descartar la vista previa ampliada intermedia por resultar redundante.
+No adelantar la personalización avanzada de paneles prevista en PB-015.
+
+Referencias:
+
+- https://www.canva.com/help/creating-and-editing-videos/
+- https://www.capcut.com/resource/capcut-desktop-tutorial
+- https://support.microsoft.com/en-us/clipchamp/how-to-preview-a-video-in-full-screen-mode
+
+Decisión: implementación acotada aprobada dentro de las unidades 11.6.2
+y 11.6.3 de la issue #19. Priorizar la sincronización audiovisual y la
+fidelidad del resultado antes que las ampliaciones del editor manual.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -655,3 +714,5 @@ Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionad
 | 18/12/2026 | 1.5 | PB-017 planificada dentro de la issue #19; alcance y preferencias de visualización precisados. |
 | 18/12/2026 | 1.6 | PB-015 refinada con la propuesta de panel derecho contextual y plegable. |
 | 19/12/2026 | 1.7 | PB-017 refinada: conservación del reproductor en la barra inferior al ocultar la línea temporal. |
+| 19/12/2026 | 1.8 | PB-019 registrada; simplificación a dos experiencias de visualización y aplazamiento de PB-015. |
+| 19/12/2026 | 1.9 | PB-015 refinada con controles globales e individuales de visibilidad de paneles, independientes de la línea temporal. |
