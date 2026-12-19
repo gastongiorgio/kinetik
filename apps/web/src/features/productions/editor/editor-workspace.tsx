@@ -85,6 +85,7 @@ import {
 
 import { EditorCanvas } from './editor-canvas';
 import { EditorPreviewCanvas } from './editor-preview-canvas';
+import { EditorFullscreenPreview } from './editor-fullscreen-preview';
 import { useCompositionPlayback } from './use-composition-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
 import { constrainSafeAreaTransform } from './editor-safe-area-transform';
@@ -221,6 +222,36 @@ export function EditorWorkspace({
 }: EditorWorkspaceProps) {
   const [previewActive, setPreviewActive] = useState(false);
 
+  const fullscreenTargetRef = useRef<HTMLDivElement>(null);
+  const fullscreenTriggerRef = useRef<HTMLElement | null>(null);
+
+  const [fullscreenActive, setFullscreenActive] = useState(false);
+
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function synchronizeFullscreen() {
+      const target = fullscreenTargetRef.current;
+
+      setFullscreenActive(
+        target !== null && document.fullscreenElement === target
+      );
+    }
+
+    document.addEventListener('fullscreenchange', synchronizeFullscreen);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', synchronizeFullscreen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreenActive) {
+      fullscreenTriggerRef.current?.focus();
+      fullscreenTriggerRef.current = null;
+    }
+  }, [fullscreenActive]);
+
   const resources = useMediaAssets({
     projectId,
     productionId: state.productionId
@@ -243,6 +274,7 @@ export function EditorWorkspace({
   const canRemoveResources =
     canEdit &&
     !previewActive &&
+    !fullscreenActive &&
     !resources.isError &&
     !resourceSelection.isError &&
     !resourceSelection.isPending &&
@@ -490,7 +522,11 @@ export function EditorWorkspace({
   const pendingChanges = hasUnsavedChanges(state);
 
   const canModifyComposition =
-    canEdit && !previewActive && !save?.pending && !activeFonts.pending;
+    canEdit &&
+    !previewActive &&
+    !fullscreenActive &&
+    !save?.pending &&
+    !activeFonts.pending;
 
   const activeGeometryPreview =
     canModifyComposition &&
@@ -1556,6 +1592,51 @@ export function EditorWorkspace({
     }
   }
 
+  async function enterFullscreen() {
+    const target = fullscreenTargetRef.current;
+
+    setFullscreenError(null);
+
+    if (!target || typeof target.requestFullscreen !== 'function') {
+      setFullscreenError(
+        'La pantalla completa no está disponible en este navegador.'
+      );
+
+      return;
+    }
+
+    const focusedElement = document.activeElement;
+
+    fullscreenTriggerRef.current =
+      focusedElement instanceof HTMLElement ? focusedElement : null;
+
+    try {
+      await target.requestFullscreen();
+    } catch {
+      fullscreenTriggerRef.current = null;
+
+      setFullscreenError('No se pudo abrir la pantalla completa.');
+    }
+  }
+
+  async function exitFullscreen() {
+    const target = fullscreenTargetRef.current;
+
+    setFullscreenError(null);
+
+    if (!target || document.fullscreenElement !== target) {
+      return;
+    }
+
+    try {
+      await document.exitFullscreen();
+    } catch {
+      setFullscreenError(
+        'No se pudo salir de la pantalla completa. Intentá con Escape.'
+      );
+    }
+  }
+
   function activateCompositionPreview() {
     if (previewActive) {
       return;
@@ -1627,6 +1708,15 @@ export function EditorWorkspace({
       onKeyDown={handleElementKeyboard}
     >
       <EditorQueryNotifications failures={failures} />
+
+      {fullscreenError && !fullscreenActive && (
+        <NotificationToast
+          tone="error"
+          title="Pantalla completa"
+          message={fullscreenError}
+          onDismiss={() => setFullscreenError(null)}
+        />
+      )}
 
       {removal.isError && (
         <NotificationToast
@@ -1906,8 +1996,32 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
-          {previewActive ? (
+        <div
+          ref={fullscreenTargetRef}
+          className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0"
+        >
+          {fullscreenActive ? (
+            <EditorFullscreenPreview
+              composition={composition}
+              activeContainerId={activeContainer.id}
+              timeMs={
+                previewActive ? playback.frameTimeMs : selectedSceneStartMs
+              }
+              assets={assets}
+              playback={{
+                positionMs: previewActive
+                  ? playback.positionMs
+                  : selectedSceneStartMs,
+                durationMs: playback.durationMs,
+                isPlaying: playback.isPlaying,
+                onTogglePlayback: togglePlayback,
+                onSeek: seekPlayback
+              }}
+              error={fullscreenError}
+              onSelectContainer={selectContainer}
+              onExitFullscreen={() => void exitFullscreen()}
+            />
+          ) : previewActive ? (
             <EditorPreviewCanvas
               composition={composition}
               activeContainerId={activeContainer.id}
@@ -2082,6 +2196,8 @@ export function EditorWorkspace({
           <EditorStructurePanel
             timelineCollapsed={isTimelineCollapsed}
             onToggleTimeline={toggleTimelineVisibility}
+            fullscreenActive={fullscreenActive}
+            onEnterFullscreen={() => void enterFullscreen()}
             playback={{
               positionMs: previewActive
                 ? playback.positionMs

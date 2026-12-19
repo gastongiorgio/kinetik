@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Scan } from 'lucide-react';
+import { Frame } from 'lucide-react';
 import { Popover } from 'radix-ui';
 
 import {
@@ -84,7 +84,7 @@ export function EditorSafeAreaMenu({
               : 'text-muted-foreground'
           }
         >
-          <Scan aria-hidden="true" className="size-4" />
+          <Frame aria-hidden="true" className="size-4" />
         </Button>
       </Popover.Trigger>
 

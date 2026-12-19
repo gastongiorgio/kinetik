@@ -395,6 +395,211 @@ describe('EditorWorkspace', () => {
     );
   }
 
+  function mockNativeFullscreen() {
+    const originalRequest = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'requestFullscreen'
+    );
+
+    const originalElement = Object.getOwnPropertyDescriptor(
+      document,
+      'fullscreenElement'
+    );
+
+    const originalExit = Object.getOwnPropertyDescriptor(
+      document,
+      'exitFullscreen'
+    );
+
+    let fullscreenElement: Element | null = null;
+
+    function changeFullscreen(element: Element | null) {
+      fullscreenElement = element;
+
+      document.dispatchEvent(new Event('fullscreenchange'));
+    }
+
+    const requestFullscreen = vi.fn(function (this: HTMLElement) {
+      changeFullscreen(this);
+
+      return Promise.resolve();
+    });
+
+    const exitFullscreen = vi.fn(() => {
+      changeFullscreen(null);
+
+      return Promise.resolve();
+    });
+
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: requestFullscreen
+    });
+
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreenElement
+    });
+
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      value: exitFullscreen
+    });
+
+    function restoreProperty(
+      target: object,
+      key: string,
+      descriptor: PropertyDescriptor | undefined
+    ) {
+      if (descriptor) {
+        Object.defineProperty(target, key, descriptor);
+      } else {
+        Reflect.deleteProperty(target, key);
+      }
+    }
+
+    return {
+      requestFullscreen,
+      exitFullscreen,
+
+      externalExit: () => changeFullscreen(null),
+
+      restore: () => {
+        restoreProperty(
+          HTMLElement.prototype,
+          'requestFullscreen',
+          originalRequest
+        );
+
+        restoreProperty(document, 'fullscreenElement', originalElement);
+
+        restoreProperty(document, 'exitFullscreen', originalExit);
+      }
+    };
+  }
+
+  it('renders static compositions in fullscreen and navigates pages', () => {
+    const native = mockNativeFullscreen();
+
+    try {
+      renderWorkspace();
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      );
+
+      const fullscreen = screen.getByRole('region', {
+        name: 'Pantalla completa'
+      });
+
+      expect(document.fullscreenElement).toBe(fullscreen.parentElement);
+
+      expect(within(fullscreen).getByText('1 / 2')).toBeVisible();
+
+      expect(
+        within(fullscreen).queryByTestId('safe-area-guides')
+      ).not.toBeInTheDocument();
+
+      expect(
+        within(fullscreen).queryByTestId('canvas-rulers')
+      ).not.toBeInTheDocument();
+
+      expect(
+        within(fullscreen).getByRole('button', {
+          name: 'Página anterior'
+        })
+      ).toBeDisabled();
+
+      fireEvent.click(
+        within(fullscreen).getByRole('button', {
+          name: 'Página siguiente'
+        })
+      );
+
+      expect(within(fullscreen).getByText('2 / 2')).toBeVisible();
+
+      expect(
+        within(fullscreen).getByRole('button', {
+          name: 'Página siguiente'
+        })
+      ).toBeDisabled();
+
+      fireEvent.click(
+        within(fullscreen).getByRole('button', {
+          name: 'Página anterior'
+        })
+      );
+
+      expect(within(fullscreen).getByText('1 / 2')).toBeVisible();
+
+      act(() => {
+        native.externalExit();
+      });
+
+      expect(
+        screen.queryByRole('region', {
+          name: 'Pantalla completa'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      ).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      native.restore();
+    }
+  });
+
+  it('preserves the editor when fullscreen is rejected', async () => {
+    const native = mockNativeFullscreen();
+
+    native.requestFullscreen.mockRejectedValueOnce(
+      new Error('Fullscreen denied.')
+    );
+
+    try {
+      renderWorkspace();
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('No se pudo abrir la pantalla completa.')
+        ).toBeInTheDocument();
+      });
+
+      expect(document.fullscreenElement).toBeNull();
+
+      expect(
+        screen.queryByRole('region', {
+          name: 'Pantalla completa'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      ).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      native.restore();
+    }
+  });
+
   describe('composition playback integration', () => {
     let nowMs: number;
     let nextFrameId: number;
@@ -927,6 +1132,146 @@ describe('EditorWorkspace', () => {
       );
 
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves the playback clock when entering and exiting fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      localStorage.setItem('kinetik.editor.guidesVisible.v1', 'true');
+
+      localStorage.setItem('kinetik.editor.rulersVisible.v1', 'true');
+
+      try {
+        renderWorkspace(createLayerTimelineComposition());
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(1000);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        expect(document.fullscreenElement).toBe(fullscreen.parentElement);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+        expect(getPreviewElementIds()).toEqual([shapeId]);
+
+        expect(
+          screen.queryByTestId('composition-preview-canvas')
+        ).not.toBeInTheDocument();
+
+        expect(
+          within(fullscreen).queryByTestId('safe-area-guides')
+        ).not.toBeInTheDocument();
+
+        expect(
+          within(fullscreen).queryByTestId('canvas-rulers')
+        ).not.toBeInTheDocument();
+
+        expect(screen.getAllByTestId('playback-position')).toHaveLength(1);
+
+        advancePlaybackClock(500);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(native.exitFullscreen).toHaveBeenCalledTimes(1);
+
+        expect(
+          screen.queryByRole('region', {
+            name: 'Pantalla completa'
+          })
+        ).not.toBeInTheDocument();
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+        expect(getPlaybackButton('Pausar')).toBeVisible();
+
+        expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+        expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+
+        advancePlaybackClock(500);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('opens fullscreen paused and preserves playback controls when the timeline is collapsed', () => {
+      const native = mockNativeFullscreen();
+
+      localStorage.setItem('kinetik.editor.timelineCollapsed.v1', 'true');
+
+      try {
+        renderWorkspace(createLayerTimelineComposition());
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+        expect(
+          within(fullscreen).getByRole('button', {
+            name: 'Reproducir'
+          })
+        ).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(1200);
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+        advancePlaybackClock(500);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+        act(() => {
+          native.externalExit();
+        });
+
+        expect(
+          screen.queryByRole('region', {
+            name: 'Pantalla completa'
+          })
+        ).not.toBeInTheDocument();
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+        expect(getPlaybackButton('Mostrar línea temporal')).toBeVisible();
+
+        expect(getPlaybackButton('Reproducir')).toBeVisible();
+
+        expect(
+          localStorage.getItem('kinetik.editor.timelineCollapsed.v1')
+        ).toBe('true');
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
     });
 
     it('activates preview automatically and renders temporal frames while playing', () => {

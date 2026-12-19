@@ -14,6 +14,7 @@ import {
 import {
   Copy,
   Ellipsis,
+  Maximize,
   PanelBottomClose,
   PanelBottomOpen,
   Plus,
@@ -167,6 +168,8 @@ function SceneDurationForm({
 interface EditorStructurePanelProps {
   timelineCollapsed: boolean;
   onToggleTimeline: () => void;
+  fullscreenActive: boolean;
+  onEnterFullscreen: () => void;
   playback: Omit<
     EditorPlaybackControlsProps,
     'durationMs' | 'disabled' | 'className'
@@ -210,6 +213,8 @@ interface EditorStructurePanelProps {
 export function EditorStructurePanel({
   timelineCollapsed,
   onToggleTimeline,
+  fullscreenActive,
+  onEnterFullscreen,
   playback,
   onSeekTimeline,
   onEditAudioClip,
@@ -593,7 +598,7 @@ export function EditorStructurePanel({
             : 'relative flex min-w-0 flex-col gap-2 p-3 desktop:min-h-0 desktop:flex-1 desktop:gap-1 desktop:px-2.5 desktop:py-1.5'
         }
       >
-        {!isStatic && (
+        {!isStatic && !fullscreenActive && (
           <EditorPlaybackControls
             {...playback}
             className={timelineCollapsed ? '@min-[52rem]:col-start-2' : ''}
@@ -1251,6 +1256,21 @@ export function EditorStructurePanel({
               )}
             </Button>
           )}
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Pantalla completa"
+            title="Ver en pantalla completa"
+            className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+            disabled={
+              fullscreenActive || activeResize !== null || draggedId !== null
+            }
+            onClick={onEnterFullscreen}
+          >
+            <Maximize aria-hidden="true" className="size-4" />
+          </Button>
 
           <EditorZoomControl
             canvasZoom={canvasZoom}
