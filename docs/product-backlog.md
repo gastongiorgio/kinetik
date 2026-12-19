@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.5 |
+| Versión del documento | 1.6 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 18/12/2026 |
 | Estado | Documento vivo |
@@ -494,6 +494,45 @@ multimedia individual mediante contenidos reales.
 No incorporar dependencias de gestión avanzada de
 ventanas ni modificar el alcance de v0.2.0.
 
+#### Refinamiento — Panel derecho contextual y plegable
+
+Fecha de registro: 18/12/2026.
+
+La revisión de las distribuciones de Canva, CapCut y Clipchamp
+identificó la utilidad de liberar espacio del lienzo mediante
+paneles de edición contextuales o plegables.
+
+Evaluar una implementación acotada en Kinetik:
+
+- Permitir contraer completamente el panel derecho.
+- Ofrecer un control accesible para mostrar las capas.
+- Abrir las propiedades y la posición mediante acciones explícitas.
+- Conservar la selección al abrir o cerrar el panel.
+- Recordar la preferencia visual del usuario.
+- Ampliar el espacio disponible para el lienzo cuando el panel esté oculto.
+- Mantener la biblioteca de recursos y la línea temporal independientes
+  de la visibilidad del panel derecho.
+
+La preferencia no debe modificar el documento de composición
+ni generar cambios pendientes de guardado.
+
+Evaluar su incorporación durante la unidad 11.6 de la issue #19,
+junto con la gestión de visibilidad de la línea temporal, únicamente
+si resulta una ampliación acotada y no retrasa la reproducción
+audiovisual ni las comprobaciones de fidelidad.
+
+Si requiere una reorganización significativa del editor,
+postergar su implementación para una entrega específica de UX/UI.
+
+Referencias:
+
+- https://www.canva.com/help/glow-up/
+- https://www.capcut.com/resource/capcut-desktop-tutorial
+- https://support.microsoft.com/en-us/clipchamp/how-to-preview-a-video-in-full-screen-mode
+
+Decisión: conservar la propuesta para su evaluación posterior.
+No adelantar la personalización avanzada de espacios de trabajo.
+
 ### PB-016 — Rediseño de la paleta del tema claro
 
 Fecha de registro: 16/12/2026.
@@ -600,3 +639,4 @@ Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionad
 | 16/12/2026 | 1.3 | PB-016 registrada y postergada. Se conserva el diseño del tema oscuro. |
 | 18/12/2026 | 1.4 | PB-017 y PB-018 registradas: ocultación de la línea temporal y evaluación incremental de motores multimedia. |
 | 18/12/2026 | 1.5 | PB-017 planificada dentro de la issue #19; alcance y preferencias de visualización precisados. |
+| 18/12/2026 | 1.6 | PB-015 refinada con la propuesta de panel derecho contextual y plegable. |
