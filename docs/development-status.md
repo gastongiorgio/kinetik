@@ -6,29 +6,30 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 19/12/2026 |
+| Última actualización | 20/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
 | Rama activa | feature/composition-preview |
-| Último commit funcional verificado | a55cfd8 |
-| Última unidad funcional implementada | 11.8 — Reproducción y mezcla de audio |
-| Última unidad validada | 11.8 — Reproducción audiovisual con pruebas automatizadas y composición real |
-| Unidad actual | 11.9 — Previsualización de subtítulos existentes |
-| Próxima acción | Revisar e implementar la previsualización temporal de subtítulos existentes |
+| Último commit funcional verificado | eb432bd |
+| Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
+| Última unidad validada | 11.12 — Validación integral |
+| Unidad actual | 11.13 — Documentación, integración y cierre |
+| Próxima acción | Validar documentación, confirmar cambios, publicar la rama y preparar Pull Request |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
-| Última validación web integral | 1296/1296, en 33 archivos |
-| Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 674/674 Web en 8 archivos; validación audiovisual manual aprobada |
-| Inventario acumulado de pruebas de aplicación | 2980 |
-| Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | a55cfd8, mediante validación específica y reproducción audiovisual de una composición real |
-| Integridad de la POC | Verificada respecto de v0.1.0 |
+| Última validación web integral | 1528/1528, en 41 archivos |
+| Pruebas de EditorWorkspace | 517/517 |
+| Inventario acumulado de pruebas de aplicación | 3323 |
+| Inventario total de suites con POC | 3511 |
+| Última validación integral | 20/12/2026, aprobada |
+| Último commit funcional validado | eb432bd |
+| Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #18 | Aprobada en PR #33 y main |
 | Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
 | Última issue integrada | #18, PR #33 |
-| Estado del MVP | Editor, reproducción audiovisual sincronizada, mezcla de audio, cabezal interactivo y pantalla completa operativos; subtítulos, fidelidad y renderizado pendientes |
+| Estado del MVP | Previsualización audiovisual, subtítulos existentes y fidelidad representativa validadas; generación de narración, render definitivo y exportación pendientes |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
@@ -36,13 +37,16 @@ Issue activa: https://github.com/gastongiorgio/kinetik/issues/19
 
 Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/20
 
-La issue #18 está completada, validada, documentada e integrada en main mediante el PR #33.
+La issue #18 permanece integrada mediante PR #33.
 
-El último commit funcional validado de la issue #18 es `4f98b06`. El commit documental de cierre es `b310468` y el commit de integración es `ff64f32`.
+La issue #19 está implementada y validada localmente.
+Su integración y cierre permanecen pendientes.
 
-La CI del Pull Request y la CI posterior al merge finalizaron correctamente. La rama feature/safe-area-tools fue eliminada local y remotamente.
+Los recuentos de Web y POC están confirmados directamente
+por el extracto final de terminal. Los demás recuentos son
+inventarios reconstruidos de las validaciones registradas.
 
-La issue #19 continúa desde esta base integrada. El inventario de 2980 pruebas corresponde a la validación acumulada anterior y no representa una nueva ejecución.
+No se ha generado todavía el commit documental de cierre.
 
 ## 2. Visión del producto
 
@@ -608,8 +612,8 @@ Criterios de aceptación:
 - [x] Representar composiciones estáticas y temporales.
 - [x] Incorporar reproducción, pausa y desplazamiento temporal.
 - [x] Sincronizar elementos visuales y audio.
-- [ ] Comparar resultados representativos con HyperFrames.
-- [ ] Documentar tolerancias y limitaciones de fidelidad.
+- [x] Comparar resultados representativos con HyperFrames.
+- [x] Documentar tolerancias y limitaciones de fidelidad.
 
 Plan interno aprobado:
 
@@ -635,10 +639,14 @@ Plan interno aprobado:
   - [x] 11.8.3 — Controlador de reproducción y mezcla simultánea.
   - [x] 11.8.4 — Integración en el editor y pantalla completa.
   - [x] 11.8.5 — Validación automatizada y reproducción con recursos reales.
-- [ ] 11.9 — Previsualización de subtítulos existentes.
-- [ ] 11.10 — Robustez y rendimiento audiovisual.
-- [ ] 11.11 — Comparación de fidelidad con HyperFrames.
-- [ ] 11.12 — Validación integral.
+- [x] 11.9 — Previsualización de subtítulos existentes.
+- [x] 11.10 — Robustez y rendimiento audiovisual.
+- [x] 11.11 — Comparación de fidelidad con HyperFrames.
+  - [x] 11.11.1 — Preparación de referencia.
+  - [x] 11.11.2 — Renderizado experimental.
+  - [x] 11.11.3 — Comparación audiovisual y temporal.
+  - [x] 11.11.4 — Tolerancias y limitaciones.
+- [x] 11.12 — Validación integral.
 - [ ] 11.13 — Documentación, integración y cierre.
 
 La representación utilizada para la edición y la evaluación temporal precisa de la composición tienen responsabilidades diferentes. Ambas deben conservar el mismo documento de composición y reutilizar la interpretación de sus propiedades.
@@ -936,6 +944,51 @@ acreditados por estas comprobaciones.
 
 Unidad 11.8 completada. Continuar con la unidad 11.9.
 
+#### Avance consolidado de las unidades 11.9 a 11.12
+
+- `d8786ca`: representación sincronizada de subtítulos.
+- `b8452bf`: pausa al ocultar el editor.
+- `be824cf`: eliminación de evaluaciones redundantes.
+- `eb432bd`: liberación de sesiones multimedia retiradas.
+
+Las validaciones específicas de robustez aprobaron 689 pruebas
+en ocho archivos.
+
+La comparación experimental con HyperFrames confirmó la
+correspondencia audiovisual de una composición representativa.
+
+Los 47 estados temporales y los 21 clips fueron verificados.
+El SSIM de los 18 fotogramas comparados superó el umbral
+provisional de 0,95.
+
+La validación de audio mediante una referencia independiente
+y la revisión manual fueron aprobadas.
+
+Consultar [fidelidad de HyperFrames](integrations/hyperframes.md)
+para metodología, resultados, tolerancias y limitaciones.
+
+La validación integral del 20/12/2026 concluyó correctamente.
+
+#### Decisión sobre autonomía de motores
+
+El funcionamiento completamente sin conexión no es un
+requisito del MVP local.
+
+Se autorizan las descargas, instalaciones y actualizaciones
+gratuitas necesarias de motores autorizados.
+
+Se conserva la autorización expresa para generar cargos,
+sustituir motores y transmitir datos del usuario o proyecto
+a terceros.
+
+Las actualizaciones se aplicarán fuera de trabajos activos
+y deberán preservar la compatibilidad y el registro de versiones.
+
+Consultar ADR-006, ADR-007 y RN-22/RN-27.
+
+No se implementó un gestor automático de actualizaciones
+durante esta issue.
+
 ### Issue #20 — Narración y subtítulos
 
 - Importación o generación de narraciones.
@@ -982,7 +1035,49 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ## 10. Validaciones y limitaciones actuales
 
-### Última validación web registrada
+### Validación integral de la issue #19
+
+Validación integral local del 20/12/2026 sobre `eb432bd`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1127 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1528 |
+| Total de la aplicación | 3323 |
+| POC | 188 |
+| Total de suites | 3511 |
+
+El extracto final de terminal confirma directamente 1528 pruebas
+web aprobadas en 41 archivos, incluidas 517 de EditorWorkspace,
+y 188 pruebas de la POC aprobadas.
+
+Los inventarios de Contracts y API se reconstruyen a partir
+de los registros previos y las 111 pruebas de contratos
+incorporadas durante la issue #19. Sus resúmenes individuales
+no se encuentran en el extracto final disponible.
+
+El procedimiento `pnpm check` concluyó correctamente, incluidos
+los controles de formato, lint, tipos, compilación y pruebas
+de los paquetes correspondientes.
+
+- Duración total registrada: 00:03:12.
+- Integridad de la POC respecto de v0.1.0: aprobada.
+- Comprobaciones Git: aprobadas.
+- Cambios pendientes: exclusivamente documentación.
+
+La compilación web registró 1001,96 kB de JavaScript minificado
+y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
+307,05 kB y 58,04 kB comprimidos.
+
+La advertencia de tamaño del bundle continúa como deuda
+técnica no bloqueante.
+
+La publicación de la rama, integración continua y merge
+de la issue #19 permanecen pendientes.
+
+### Validación web histórica de la issue #18
 
 Validación ejecutada el 18 de diciembre de 2026.
 
@@ -1120,9 +1215,9 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - El bundle JavaScript supera el umbral de advertencia de Vite de 500 kB; medición del 15/12/2026: 866,83 kB minificados y 261,15 kB comprimidos con gzip. El CSS alcanza 289,36 kB y 55,28 kB con gzip. La compilación finalizó correctamente.
 - La optimización mediante división de código se evaluará en una unidad apropiada, sin ocultar la advertencia.
 - Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
-- La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
-- La evaluación temporal visual está implementada; todavía debe contrastarse su fidelidad con HyperFrames.
-- La reproducción y mezcla de audio sincronizadas están implementadas; su fidelidad frente al render definitivo permanece pendiente.
+- La fidelidad tipográfica se comprobó visualmente en la composición representativa; falta una evaluación universal de estilos y tipografías.
+- La correspondencia visual y temporal con HyperFrames está validada para la composición representativa; no se garantiza equivalencia universal.
+- La reproducción y mezcla de audio superaron la comparación experimental; la integración del render definitivo permanece pendiente.
 - No existe todavía renderizado ni exportación desde el flujo web.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
@@ -1131,7 +1226,7 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - La interacción táctil de reordenamiento y el historial de deshacer y rehacer quedan pendientes.
 - Las operaciones de actualización de proyectos y recursos están pendientes.
 - La validación móvil integral está pendiente.
-- La comprobación sonora del volumen fue aprobada en el entorno local. La visualización temporal con subtítulos reales permanece pendiente.
+- La comprobación sonora del volumen y la representación temporal de subtítulos existentes fueron aprobadas.
 - El rediseño de la paleta del tema claro está registrado en el Product Backlog.
 - El origen exacto de una regresión anterior en los clics de edición de dimensiones no quedó determinado. La interacción se corrigió y validó utilizando controles nativos y manejo de eventos en captura. Evitar modificar este comportamiento sin pruebas y comprobación real en el navegador.
 
@@ -1173,39 +1268,32 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Las unidades 11.2 a 11.8 están implementadas y validadas
-en la rama feature/composition-preview.
+El código de la issue #19 está implementado y validado
+localmente sobre `eb432bd`.
 
-Último commit funcional verificado: `a55cfd8`.
+Completar la unidad 11.13:
 
-Continuar con la unidad 11.9 — Previsualización de subtítulos
-existentes:
+1. Validar la documentación de cierre.
+2. Confirmar los cambios mediante un commit documental.
+3. Publicar feature/composition-preview.
+4. Crear el Pull Request hacia main.
+5. Verificar la integración continua.
+6. Integrar y comprobar main.
+7. Cerrar la issue #19.
+8. Registrar el cierre y preparar la issue #20.
 
-1. Revisar los contratos y el evaluador audiovisual compartido.
-2. Revisar la representación actual de bloques de subtítulos.
-3. Determinar las modificaciones necesarias para representar
-   los subtítulos correspondientes a la posición de reproducción.
-4. Reutilizar la representación visual en el editor y
-   pantalla completa cuando corresponda.
-5. Validar intervalos temporales, estilos, límites y sincronización.
-6. Incorporar pruebas automatizadas y comprobaciones manuales.
+No asumir que la rama ya está integrada ni que la CI fue
+aprobada antes de disponer de evidencia.
 
-La generación de narración, transcripción y segmentación
-automática corresponde a la issue #20.
+La siguiente unidad funcional corresponde a la generación
+de narración y subtítulos automáticos.
 
-No adelantar esas capacidades durante la unidad 11.9.
+Mantener PB-015, PB-020 y PB-021 postergadas.
+Priorizar el historial de deshacer y rehacer antes de
+introducir operaciones automáticas de edición.
 
-Posteriormente, completar las unidades 11.10 a 11.13,
-incluidas la evaluación de robustez, la comparación de
-fidelidad con HyperFrames y la validación integral.
-
-PB-015, PB-020 y PB-021 permanecen postergadas.
-
-El historial de deshacer y rehacer deberá priorizarse antes
-de incorporar operaciones automáticas de edición.
-
-Mantener como prioridad el primer flujo completo de producción
-multimedia utilizable, sin repetir la POC general.
+Conservar como objetivo el primer flujo completo de
+producción multimedia, sin repetir la POC general.
 
 ### Historial de cierre de la issue #15
 

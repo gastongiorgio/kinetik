@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.16 — seguimiento de implementación | Herramientas espaciales, zonas seguras y políticas compartidas; issue #18 validada localmente | 18 de diciembre de 2026 |
+| 1.17 — seguimiento de implementación | Previsualización audiovisual, fidelidad representativa y autonomía de motores; issue #19 validada localmente | 20 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. La issue #17 está integrada mediante el PR #31. La issue #18 incorpora las herramientas de zonas seguras, alineación espacial y políticas compartidas de posicionamiento, validadas localmente sobre `4f98b06`. La reproducción sincronizada, la generación, la exportación y la aceptación integral permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. La issue #17 está integrada mediante el PR #31. La issue #18 incorpora las herramientas de zonas seguras, alineación espacial y políticas compartidas de posicionamiento, validadas localmente sobre `4f98b06`. La issue #19 incorpora la previsualización audiovisual sincronizada, los subtítulos existentes, la robustez multimedia y la comparación experimental de fidelidad. Su código está validado localmente sobre `eb432bd`. La generación de narración y subtítulos, el render definitivo, la exportación y la aceptación integral del MVP permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -49,6 +49,8 @@ Edición 1.14 | 15/12/2026 | Seguimiento de la issue #16: operaciones sobre esce
 Edición 1.15 | 16/12/2026 | Seguimiento de la issue #17: edición temporal multipista, normalización de borradores anteriores, intervalos globales, desplazamiento horizontal y vertical, recortes no destructivos, administración de pistas y volumen de audio. Se registra la validación integral local y se actualizan los diagramas afectados. Se conservan los requisitos, identificadores, decisiones generales y roadmap aprobados.
 
 Edición 1.16 | 18/12/2026 | Seguimiento de la issue #18: geometría de zonas seguras, reglas espaciales, alineación magnética, políticas generales e individuales, corrección proporcional, perfiles por formato y sombreado orientativo. Se registra la corrección del reordenamiento de capas globales y la validación integral local. Se conserva el roadmap, los identificadores de requisitos y la independencia de los motores multimedia.
+
+Edición 1.17 | 20/12/2026 | Seguimiento de la issue #19: evaluación audiovisual compartida, reproducción sincronizada, mezcla de audio, subtítulos existentes, pantalla completa, robustez y fidelidad representativa frente a HyperFrames. Se registra la validación integral local y se precisa la política de autonomía, descargas y actualización de motores autorizados en RNF-09, RN-22 y RN-27. Se conservan el roadmap y los identificadores existentes.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -146,7 +148,7 @@ No se exige edición fotograma a fotograma, equivalencia entre todos los motores
 
 | Modalidad | Ejecución y acceso |
 | --- | --- |
-| Local | Frontend, API, PostgreSQL, almacenamiento y coordinación de motores en el equipo anfitrión; navegador local. Puede operar sin Internet cuando todas las dependencias requeridas estén disponibles localmente. |
+| Local | Frontend, API, PostgreSQL, almacenamiento y coordinación de motores en el equipo anfitrión; navegador local. Puede utilizar Internet para obtener recursos, instalar dependencias y actualizar los motores autorizados. El funcionamiento completamente sin conexión no constituye un requisito obligatorio del MVP. |
 | Cloud | Frontend web, API, PostgreSQL, almacenamiento gestionado y capacidad de procesamiento remota desplegados independientemente de equipos personales. Acceso desde cualquier dispositivo y navegador compatible autorizado, mediante Internet y HTTPS. El navegador puede realizar operaciones ligeras cuando sus capacidades lo permitan; las operaciones pesadas se ejecutan en infraestructura remota adecuada. |
 
 Ambas modalidades comparten código, contratos y reglas de negocio. No se contempla una modalidad híbrida que requiera mantener una computadora personal encendida para utilizar Kinetik desde otro dispositivo. Consumir proveedores externos autorizados desde la instalación local no constituye esa modalidad híbrida. No se exige sincronización automática entre instalaciones local y cloud, ni funcionamiento offline de cloud; una eventual transferencia de datos deberá diseñarse y validarse explícitamente. No se promete igualdad de tiempos de procesamiento, gratuidad permanente ni disponibilidad universal de motores.
@@ -252,7 +254,7 @@ RF-18 y RF-20 continúan siendo condiciones expresas del MVP. RF-08 y RF-31 son 
 | RNF-06 | Integridad | Validar formato, tamaño, ruta y hash; salidas finales independientes; migraciones y transacciones donde correspondan. |
 | RNF-07 | Recuperación | Conservar borradores y resultados válidos, detectar trabajos interrumpidos, recuperar lotes mediante acción explícita, documentar respaldo/restauración coherente de BD y archivos. |
 | RNF-08 | Seguridad | Localhost en modalidad local; en cloud, HTTPS, autenticación, autorización del lado servidor y aislamiento de usuarios/proyectos/recursos, sesiones y credenciales seguras, límites de solicitudes y recursos. Credenciales fuera de Git, cliente y exportaciones; rutas contenidas, argumentos sin shell, no código generado arbitrario; enviar solo datos pertinentes y autorizados a proveedores externos. |
-| RNF-09 | Costo | Sin compras, descargas ni sustituciones automáticas; estimar y limitar costos cuando sea posible, exigir autorización individual o por lote con límites verificables y autorización específica cuando no sea posible estimar o limitar el consumo. |
+| RNF-09 | Costo | Sin compras ni sustituciones automáticas no autorizadas. Permitir descargas, instalaciones y actualizaciones gratuitas de motores autorizados sin aprobación individual. Estimar y limitar costos cuando sea posible, exigir autorización individual o por lote con límites verificables y autorización específica cuando no sea posible estimar o limitar el consumo. |
 | RNF-10 | Portabilidad | Windows primero en local; lógica de dominio independiente del sistema operativo y del alojamiento, rutas configurables, adaptadores de almacenamiento y ejecución, PostgreSQL local o gestionado; Docker/WSL opcionales según entorno. No acoplar contratos ni datos a un proveedor cloud. |
 | RNF-11 | Trazabilidad | Registrar versiones, configuración histórica, errores y procedencia; logs sin datos privados innecesarios. Excluir de Git nombres personales, rutas absolutas personales, identificadores concretos de equipos y procesos, detalles del hardware particular y recursos privados. Documentar resultados técnicos y metodología; conservar informes detallados del entorno fuera del repositorio. |
 | RNF-12 | Licencias | Revisar licencia de motor, modelos, fuentes, recursos y condiciones de redistribución antes del uso correspondiente. |
@@ -311,12 +313,12 @@ El histórico conserva la evidencia de configuración, no garantiza que todos lo
 | RN-19 | Reutilizar si hash de entradas/configuración relevante, versión de motor y archivos existentes/integridad coinciden. Forzar regeneración es una elección explícita. |
 | RN-20 | Dependencias por etapa: cambios de voz o texto pueden invalidar subtítulos y tiempos; cambios exclusivamente visuales de subtítulos no invalidan transcripción ni segmentación compatible; cambios de volumen o música no invalidan la voz original, transcripción ni video si se conservan sus tiempos y demás entradas relevantes; cambios de copy no renderizado no afectan video. Verificar compatibilidad conforme a RN-19. |
 | RN-21 | Reutilizar entre producciones de forma explícita al inicio; no deduplicación global obligatoria ni equivalencia automática entre motores. |
-| RN-22 | No gastar, descargar, transmitir datos privados ni cambiar proveedor sin la autorización correspondiente. Permitir autorización de pago individual o por lote con límites verificables; si no se puede estimar o limitar, exigir autorización específica. Informar incompatibilidad y requerir elección. |
+| RN-22 | Permitir descargas, instalaciones y actualizaciones gratuitas para la ejecución de motores autorizados, respetando procedencia y licencias. Requerir autorización expresa para contratar servicios pagos o generar cargos, sustituir motores o transmitir datos del usuario, proyectos y composiciones a terceros. Permitir autorización de pago individual o por lote con límites verificables; si no se puede estimar o limitar, exigir autorización específica. Informar incompatibilidad y requerir elección. |
 | RN-23 | La ejecución independiente usa los mismos servicios/adaptadores, requiere autorización de generación, pero no aprobación de una producción completa para exportar. |
 | RN-24 | Exportar sin recodificar si compatible; convertir a archivo nuevo cuando corresponda. No sobrescribir una salida aprobada. |
 | RN-25 | La configuración histórica facilita regenerar, pero faltantes de archivos, modelos o versiones pueden exigir sustitución y nueva revisión. |
 | RN-26 | Las operaciones de almacenamiento (sistema de archivos u objetos) y BD no forman una transacción atómica: registrar intención, coordinar bloqueo y reconciliar fallos. |
-| RN-27 | La instalación y actualización son deliberadas. No modificar motores/modelos en uso activo; diagnosticar faltantes sin impedir otras operaciones. |
+| RN-27 | Permitir la instalación y actualización automática gratuita de componentes y modelos de motores autorizados. Aplicar actualizaciones fuera de trabajos activos, comprobar compatibilidad, registrar versiones y diagnosticar faltantes sin impedir otras operaciones. |
 | RN-28 | Una zona segura define cuatro márgenes independientes, relativos a las dimensiones del lienzo. Los márgenes deben ser no negativos y conservar un área útil válida. Los perfiles pueden seleccionarse, personalizarse, guardarse, duplicarse y desactivarse. |
 | RN-29 | Los elementos podrán respetar obligatoriamente la zona segura, generar una advertencia al excederla o posicionarse libremente. Los fondos y elementos decorativos podrán ocupar todo el lienzo. Las guías y controles simulados nunca se incluirán en la exportación. Si un elemento restringido no puede ajustarse sin comprometer su contenido, informar el conflicto y solicitar corrección antes de generar. |
 | RN-30 | Modificar la zona segura invalida únicamente las etapas de composición afectadas. No obliga a regenerar narración, transcripción ni recursos visuales compatibles. Las versiones anteriores conservan el snapshot de su configuración original. |
@@ -1025,6 +1027,50 @@ La corrección del reordenamiento global permite preservar los intervalos y prop
 
 Las ayudas de visualización permanecen fuera del documento de composición.
 
+#### Validación integral de la issue #19
+
+Validación integral local del 20/12/2026 sobre `eb432bd`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1127 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1528 |
+| Total de la aplicación | 3323 |
+| POC | 188 |
+| Total de suites | 3511 |
+
+El extracto final de terminal confirma directamente 1528 pruebas
+web aprobadas en 41 archivos, incluidas 517 de EditorWorkspace,
+y 188 pruebas de la POC aprobadas.
+
+Los inventarios de Contracts y API se reconstruyen a partir
+de los registros previos y las 111 pruebas de contratos
+incorporadas durante la issue #19. Sus resúmenes individuales
+no se encuentran en el extracto final disponible.
+
+El procedimiento `pnpm check` concluyó correctamente, incluidos
+los controles de formato, lint, tipos, compilación y pruebas
+de los paquetes correspondientes.
+
+- Duración total registrada: 00:03:12.
+- Integridad de la POC respecto de v0.1.0: aprobada.
+- Comprobaciones Git: aprobadas.
+- Cambios pendientes: exclusivamente documentación.
+
+La compilación web registró 1001,96 kB de JavaScript minificado
+y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
+307,05 kB y 58,04 kB comprimidos.
+
+La advertencia de tamaño del bundle continúa como deuda
+técnica no bloqueante.
+
+La publicación de la rama, integración continua y merge
+de la issue #19 permanecen pendientes.
+
+La fidelidad representativa y sus limitaciones se documentan en [HyperFrames](integrations/hyperframes.md).
+
 #### Validación integral de la issue #18
 
 Validación local completada el 18 de diciembre de 2026 sobre `4f98b06`.
@@ -1049,9 +1095,9 @@ La reproducción sincronizada, la composición automática por lotes y la verifi
 
 Las instrucciones generales se mantienen en `AGENTS.md`. El estado operativo, los commits relevantes, las limitaciones y el siguiente paso se registran en `docs/development-status.md`.
 
-Las issues #15, #16 y #17 están integradas. La implementación funcional de la issue #18 está completada y validada localmente. Después de su integración, continuar con la issue #19, previsualización y fidelidad.
+Las issues #15 a #18 están integradas. La implementación funcional de la issue #19 está completada y validada localmente. Después de su integración, continuar con la issue #20, narración y subtítulos.
 
-PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no descargar/actualizar automáticamente.
+PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no modificar automáticamente la infraestructura anfitriona. Las descargas y actualizaciones de motores autorizados se rigen por RN-22 y RN-27.
 
 <a id="sec-11"></a>
 
@@ -1694,4 +1740,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con la edición visual, las pistas temporales y las herramientas espaciales implementadas, completar la integración de la issue #18, validada localmente sobre `4f98b06`. Continuar v0.2.0 con la issue #19 para previsualización y fidelidad, seguida de narración, subtítulos, renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con la edición visual y temporal, las herramientas espaciales y la previsualización audiovisual implementadas, completar la integración de la issue #19, validada localmente sobre `eb432bd`. Continuar v0.2.0 con la issue #20 para narración y subtítulos, seguida de renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

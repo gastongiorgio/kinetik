@@ -61,6 +61,16 @@ No modificar las prioridades del roadmap sin una decisión explícita y document
 ## Alcance y restricciones
 
 - Priorizar el MVP local.
+- No exigir funcionamiento completamente sin conexión.
+- Favorecer la autonomía de los motores autorizados para descargar,
+  instalar y actualizar gratuitamente sus componentes, modelos,
+  dependencias, fuentes y recursos necesarios.
+- No exigir autorizaciones individuales para estas operaciones.
+- Requerir autorización expresa para generar cargos, sustituir
+  motores o transmitir datos del usuario o del proyecto a terceros.
+- Preservar la compatibilidad, integridad, procedencia y licencias.
+- Aplicar las actualizaciones de motores fuera de trabajos activos,
+  conservando la identificación de las versiones utilizadas.
 - Mantener una única aplicación web.
 - Preservar la independencia de marcas, productos y nichos.
 - Evitar servicios pagos obligatorios y nuevos gastos no autorizados.

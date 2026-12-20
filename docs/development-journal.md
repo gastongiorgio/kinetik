@@ -690,7 +690,70 @@ La fidelidad frente a HyperFrames permanece pendiente.
 Evidencia: commits `65098a3`, `782ce9b`, `73b1b72`,
 `0240b39` y `a55cfd8`.
 
-## 19. Seguimiento del aprendizaje
+## 19. Previsualización audiovisual y fidelidad de renderizado
+
+### Problema
+
+La representación editable y el motor de renderizado utilizan
+mecanismos diferentes. Era necesario comprobar que una misma
+composición mantuviera sus propiedades visuales, temporales
+y sonoras.
+
+### Solución
+
+Se reutilizó el contrato común de composición mediante
+evaluación temporal compartida, reproducción sincronizada,
+mezcla de audio y representación visual de subtítulos.
+
+Se mantuvo un único reloj de composición y se eliminaron
+evaluaciones redundantes.
+
+Se corrigió el ciclo de vida de las sesiones multimedia
+al retirar elementos y ocultar el editor.
+
+### Validación
+
+Se preparó una composición real de seis escenas y 36 segundos,
+con videos, imágenes, textos, subtítulos y música.
+
+HyperFrames generó un video experimental Full HD vertical
+a 30 FPS.
+
+La comparación verificó:
+
+- 21 clips.
+- 47 estados temporales.
+- 18 fotogramas representativos.
+- SSIM mínimo de 0,986141.
+- SSIM promedio de 0,991181.
+- Mezcla sonora contrastada mediante FFmpeg.
+- Revisión audiovisual manual aprobada.
+
+La validación integral de la aplicación finalizó correctamente
+el 20/12/2026. Web aprobó 1528 pruebas y la POC aprobó 188.
+
+### Aprendizajes
+
+- Separar la fidelidad del modelo de la igualdad de píxeles.
+- Complementar la evaluación visual manual con mediciones.
+- Diferenciar sincronización interactiva y precisión del render.
+- Evitar evaluaciones y sesiones multimedia innecesarias.
+- Utilizar pruebas representativas sin prometer equivalencia universal.
+- Separar ejecución local de funcionamiento completamente offline.
+- Permitir la autonomía de los motores conservando el control
+  de costos, sustitución de motores y transferencia de datos.
+
+Durante la comprobación documental y experimental se corrigió
+una incompatibilidad de lectura de arreglos JSON entre
+PowerShell 5.1 y versiones posteriores. La corrección afectó
+al script de validación, no al funcionamiento de Kinetik.
+
+Evidencia funcional: `d8786ca`, `b8452bf`, `be824cf` y `eb432bd`.
+
+Consultar `docs/integrations/hyperframes.md` y los ADR
+de integración de proveedores y estrategia de despliegue.
+
+## 20. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 
