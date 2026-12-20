@@ -35,6 +35,8 @@ import {
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 
 import { mockMedia } from './mock-composition-video';
+import * as audioMixer from '@/features/productions/editor/composition-audio-mixer';
+import * as audioController from '@/features/productions/editor/composition-audio-controller';
 
 import { EDITOR_MEDIA_DRAG_TYPE } from '@/features/productions/editor/editor-media-drag';
 
@@ -861,6 +863,192 @@ describe('EditorWorkspace', () => {
         cleanup();
         native.restore();
       }
+    });
+
+    it('keeps audio tracks synchronized across editor and fullscreen playback', async () => {
+      const native = mockNativeFullscreen();
+      const mixer = {
+        resume: vi.fn(async () => true),
+        isRunning: vi.fn(() => true),
+        connect: vi.fn(() => null),
+        dispose: vi.fn(async () => true)
+      };
+      const controller = {
+        update: vi.fn(),
+        dispose: vi.fn()
+      };
+      const createMixer = vi
+        .spyOn(audioMixer, 'createCompositionAudioMixer')
+        .mockReturnValue(mixer);
+      const createController = vi
+        .spyOn(audioController, 'createCompositionAudioController')
+        .mockReturnValue(controller);
+
+      const composition = createLayerTimelineComposition();
+      const resourceId = id(193);
+      const clipResourceId = resourceId.toUpperCase();
+      const firstClipId = id(194);
+      const secondClipId = id(195);
+      const lastClipId = id(196);
+
+      composition.resources.push({
+        id: resourceId,
+        assetFileId: audioAsset.file.id,
+        name: audioAsset.name,
+        checksum: audioAsset.file.checksum,
+        mediaType: 'AUDIO',
+        durationMs: 5000
+      });
+
+      composition.tracks.push(
+        {
+          id: id(197),
+          name: 'Música',
+          type: 'AUDIO',
+          purpose: 'MUSIC',
+          enabled: true,
+          items: [
+            {
+              id: firstClipId,
+              resourceId: clipResourceId,
+              startMs: 0,
+              durationMs: 5000,
+              sourceStartMs: 0,
+              gain: 0.5
+            },
+            {
+              id: lastClipId,
+              resourceId: clipResourceId,
+              startMs: 5000,
+              durationMs: 5000,
+              sourceStartMs: 0,
+              gain: 1
+            }
+          ]
+        },
+        {
+          id: id(198),
+          name: 'Narración',
+          type: 'AUDIO',
+          purpose: 'NARRATION',
+          enabled: true,
+          items: [
+            {
+              id: secondClipId,
+              resourceId: clipResourceId,
+              startMs: 1000,
+              durationMs: 3000,
+              sourceStartMs: 500,
+              gain: 2
+            }
+          ]
+        }
+      );
+
+      const sources = new Map([
+        [clipResourceId, getMediaAssetContentUrl(audioAsset.id)]
+      ]);
+
+      function target(sourceTimeMs: number, gain: number, isPlaying = true) {
+        return { resourceId: clipResourceId, sourceTimeMs, gain, isPlaying };
+      }
+
+      try {
+        renderWorkspace(composition);
+        await screen.findByText(imageAsset.name);
+
+        expect(mixer.resume).not.toHaveBeenCalled();
+        expect(controller.update).not.toHaveBeenCalled();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        expect(mixer.resume).toHaveBeenCalledTimes(1);
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([[firstClipId, target(0, 0.5)]]),
+          sources
+        );
+
+        advancePlaybackClock(2000);
+
+        const simultaneous = new Map([
+          [firstClipId, target(2000, 0.5)],
+          [secondClipId, target(1500, 2)]
+        ]);
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          simultaneous,
+          sources
+        );
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          simultaneous,
+          sources
+        );
+        expect(createMixer).toHaveBeenCalledTimes(1);
+        expect(createController).toHaveBeenCalledTimes(1);
+        expect(controller.dispose).not.toHaveBeenCalled();
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', { name: 'Pausar' })
+        );
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([
+            [firstClipId, target(2000, 0.5, false)],
+            [secondClipId, target(1500, 2, false)]
+          ]),
+          sources
+        );
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', { name: 'Reproducir' })
+        );
+
+        advancePlaybackClock(3000);
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([[lastClipId, target(0, 1)]]),
+          sources
+        );
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(createController).toHaveBeenCalledTimes(1);
+        expect(controller.dispose).not.toHaveBeenCalled();
+
+        advancePlaybackClock(5000);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map(),
+          new Map()
+        );
+
+        fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([[firstClipId, target(0, 0.5, false)]]),
+          sources
+        );
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+
+      expect(controller.dispose).toHaveBeenCalledTimes(1);
+      expect(mixer.dispose).toHaveBeenCalledTimes(1);
     });
 
     it('centers playback controls above the scrollable timeline', () => {

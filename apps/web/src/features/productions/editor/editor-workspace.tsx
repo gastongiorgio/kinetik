@@ -86,6 +86,7 @@ import {
 import { EditorCanvas } from './editor-canvas';
 import { EditorFullscreenPreview } from './editor-fullscreen-preview';
 import { useCompositionPlayback } from './use-composition-playback';
+import { useCompositionAudioPlayback } from './use-composition-audio-playback';
 
 import { createCompositionVideoPlaybackTargets } from './composition-video-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
@@ -520,13 +521,21 @@ export function EditorWorkspace({
 
   const elements = getActiveVisualLayers(state).map((layer) => layer.element);
 
-  const temporalFrame =
+  const evaluatedFrame =
     temporalFrameActive &&
     composition.mode === 'TEMPORAL' &&
-    !fullscreenActive &&
     playback.frameTimeMs !== null
       ? evaluateCompositionFrame(composition, playback.frameTimeMs)
       : null;
+
+  const temporalFrame = fullscreenActive ? null : evaluatedFrame;
+  const audioPlayback = useCompositionAudioPlayback({
+    productionId: state.productionId,
+    composition,
+    assets,
+    frame: playback.positionMs < playback.durationMs ? evaluatedFrame : null,
+    isPlaying: playback.isPlaying
+  });
 
   const frameSceneId = temporalFrame?.scene.sceneId;
 
@@ -1735,6 +1744,7 @@ export function EditorWorkspace({
       playback.seek(selectedSceneStartMs);
     }
 
+    audioPlayback.activate();
     activateTemporalFrame();
     playback.play();
   }
@@ -1815,6 +1825,15 @@ export function EditorWorkspace({
       onKeyDown={handleElementKeyboard}
     >
       <EditorQueryNotifications failures={failures} />
+
+      {audioPlayback.error && !fullscreenActive && (
+        <NotificationToast
+          tone="warning"
+          title="Reproducción de audio"
+          message={audioPlayback.error}
+          onDismiss={audioPlayback.dismissError}
+        />
+      )}
 
       {fullscreenError && !fullscreenActive && (
         <NotificationToast
@@ -2106,7 +2125,7 @@ export function EditorWorkspace({
                 onTogglePlayback: togglePlayback,
                 onSeek: seekPlayback
               }}
-              error={fullscreenError}
+              error={fullscreenError ?? audioPlayback.error}
               onSelectContainer={selectContainer}
               onExitFullscreen={() => void exitFullscreen()}
             />
