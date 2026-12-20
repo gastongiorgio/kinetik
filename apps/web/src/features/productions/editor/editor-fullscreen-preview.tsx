@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 
-import type { CompositionDocument, MediaAsset } from '@kinetik/contracts';
+import type {
+  CompositionDocument,
+  CompositionFrame,
+  MediaAsset
+} from '@kinetik/contracts';
 
 import { ChevronLeft, ChevronRight, Minimize } from 'lucide-react';
 
@@ -16,7 +20,7 @@ import {
 interface EditorFullscreenPreviewProps {
   composition: CompositionDocument;
   activeContainerId: string;
-  timeMs: number | null;
+  frame: CompositionFrame | null;
   assets: readonly MediaAsset[];
   playback: EditorPlaybackControlsProps;
   error: string | null;
@@ -27,7 +31,7 @@ interface EditorFullscreenPreviewProps {
 export function EditorFullscreenPreview({
   composition,
   activeContainerId,
-  timeMs,
+  frame,
   assets,
   playback,
   error,
@@ -69,10 +73,10 @@ export function EditorFullscreenPreview({
               pageId={activeContainerId}
               assets={assets}
             />
-          ) : timeMs !== null ? (
+          ) : frame !== null ? (
             <CompositionVisualPreview
               composition={composition}
-              timeMs={timeMs}
+              frame={frame}
               assets={assets}
               isPlaying={playback.isPlaying}
             />

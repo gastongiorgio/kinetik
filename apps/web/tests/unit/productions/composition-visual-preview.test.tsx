@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  evaluateCompositionFrame,
   staticCompositionDocumentSchema,
   temporalCompositionDocumentSchema,
   type CompositionShapeElement,
@@ -559,6 +560,46 @@ describe('CompositionVisualPreview', () => {
         expect(renderedElementIds(container)).toEqual(expected.map(id));
       }
     );
+
+    it('renders evaluated frames with the same visual and media timing', () => {
+      const composition = createSubtitleComposition();
+      const view = (timeMs: number) => (
+        <CompositionVisualPreview
+          composition={composition}
+          frame={evaluateCompositionFrame(composition, timeMs)}
+          assets={[videoAsset]}
+        />
+      );
+
+      const { container, rerender } = render(view(1200));
+
+      expect(renderedElementIds(container)).toEqual([id(32), id(33), id(41)]);
+
+      expect(screen.getByText('Hola, mundo')).toBeVisible();
+      expect(
+        screen.queryByText('Subtítulo desactivado')
+      ).not.toBeInTheDocument();
+
+      const video = container.querySelector('video')!;
+      const media = mockMedia(video);
+
+      media.loadMetadata();
+
+      expect(media.seek).toHaveBeenLastCalledWith(0.5);
+      expect(media.play).not.toHaveBeenCalled();
+
+      rerender(view(1250));
+
+      expect(renderedElementIds(container)).toEqual([id(32), id(33)]);
+      expect(screen.getByText('Segundo subtítulo')).toBeVisible();
+      expect(screen.queryByText('Hola, mundo')).not.toBeInTheDocument();
+      expect(container.querySelector('video')).toBe(video);
+      expect(media.seek).toHaveBeenLastCalledWith(0.55);
+
+      rerender(view(2000));
+
+      expect(container).toBeEmptyDOMElement();
+    });
 
     it('preserves global elements across scene boundaries', () => {
       const composition = createTemporalComposition();

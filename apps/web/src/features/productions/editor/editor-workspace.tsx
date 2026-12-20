@@ -8,6 +8,7 @@ import {
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -520,14 +521,37 @@ export function EditorWorkspace({
 
   const positionOpen = activeContextPanel?.kind === 'position';
 
-  const elements = getActiveVisualLayers(state).map((layer) => layer.element);
+  const elements = useMemo(
+    () => getActiveVisualLayers(state).map((layer) => layer.element),
+    [state]
+  );
 
-  const evaluatedFrame =
-    temporalFrameActive &&
-    composition.mode === 'TEMPORAL' &&
-    playback.frameTimeMs !== null
-      ? evaluateCompositionFrame(composition, playback.frameTimeMs)
-      : null;
+  // El editor y la pantalla completa comparten el fotograma evaluado.
+  const evaluatedFrame = useMemo(
+    () =>
+      temporalFrameActive &&
+      composition.mode === 'TEMPORAL' &&
+      playback.frameTimeMs !== null
+        ? evaluateCompositionFrame(composition, playback.frameTimeMs)
+        : null,
+    [composition, playback.frameTimeMs, temporalFrameActive]
+  );
+
+  const fullscreenFrame = useMemo(
+    () =>
+      fullscreenActive &&
+      !temporalFrameActive &&
+      composition.mode === 'TEMPORAL'
+        ? evaluateCompositionFrame(composition, selectedSceneStartMs)
+        : evaluatedFrame,
+    [
+      composition,
+      evaluatedFrame,
+      fullscreenActive,
+      selectedSceneStartMs,
+      temporalFrameActive
+    ]
+  );
 
   const temporalFrame = fullscreenActive ? null : evaluatedFrame;
   const audioPlayback = useCompositionAudioPlayback({
@@ -588,7 +612,7 @@ export function EditorWorkspace({
 
   const activeFonts = useActiveEditorFonts(elements);
 
-  const pendingChanges = hasUnsavedChanges(state);
+  const pendingChanges = useMemo(() => hasUnsavedChanges(state), [state]);
 
   const canPauseToEdit =
     canEdit &&
@@ -2128,11 +2152,7 @@ export function EditorWorkspace({
               <EditorFullscreenPreview
                 composition={composition}
                 activeContainerId={activeContainer.id}
-                timeMs={
-                  temporalFrameActive
-                    ? playback.frameTimeMs
-                    : selectedSceneStartMs
-                }
+                frame={fullscreenFrame}
                 assets={assets}
                 playback={{
                   positionMs: temporalFrameActive

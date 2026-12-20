@@ -32,6 +32,7 @@ import {
   editorReducer
 } from '@/features/productions/editor-state';
 
+import * as editorState from '@/features/productions/editor-state';
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 
 import { mockMedia } from './mock-composition-video';
@@ -2074,6 +2075,39 @@ describe('EditorWorkspace', () => {
       advancePlaybackClock(1000);
 
       expect(getPlaybackPosition()).toHaveTextContent('00:05.0');
+    });
+
+    it('reuses the saved-state comparison during playback and invalidates it after editing', () => {
+      const dirtyCheck = vi.spyOn(editorState, 'hasUnsavedChanges');
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      dirtyCheck.mockClear();
+
+      for (let index = 0; index < 3; index++) {
+        advancePlaybackClock(500);
+      }
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(dirtyCheck).not.toHaveBeenCalled();
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      fireEvent.click(element);
+      dirtyCheck.mockClear();
+
+      fireEvent.keyDown(element, { key: 'ArrowRight' });
+
+      expect(dirtyCheck).toHaveBeenCalled();
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
     });
 
     it('restores editing after pausing without losing the playback position', () => {

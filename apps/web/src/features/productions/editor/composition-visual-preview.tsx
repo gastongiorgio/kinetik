@@ -1,5 +1,6 @@
 import {
   evaluateCompositionFrame,
+  type CompositionFrame,
   type CompositionTemporalElement,
   type EvaluatedCompositionSubtitle,
   type MediaAsset,
@@ -25,12 +26,15 @@ type CompositionVisualPreviewProps = {
       composition: StaticCompositionDocument;
       pageId: string;
       timeMs?: never;
+      frame?: never;
     }
-  | {
+  | ({
       composition: TemporalCompositionDocument;
-      timeMs: number;
       pageId?: never;
-    }
+    } & (
+      | { timeMs: number; frame?: never }
+      | { frame: CompositionFrame | null; timeMs?: never }
+    ))
 );
 
 interface PreviewContent {
@@ -62,11 +66,12 @@ function resolvePreviewContent(
     };
   }
 
-  if (props.timeMs === undefined) {
-    return null;
-  }
-
-  const frame = evaluateCompositionFrame(composition, props.timeMs);
+  const frame =
+    props.frame !== undefined
+      ? props.frame
+      : props.timeMs !== undefined
+        ? evaluateCompositionFrame(composition, props.timeMs)
+        : null;
 
   if (frame === null) {
     return null;
