@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CompositionVideoPreview } from '@/features/productions/editor/composition-video-preview';
 
 import { mockMedia } from './mock-composition-video';
+import { CompositionVideoAudioContext } from '@/features/productions/editor/composition-video-audio';
 
 const source = '/api/resources/video/content';
 
@@ -29,6 +30,145 @@ function createView(onError = vi.fn()) {
 }
 
 describe('CompositionVideoPreview', () => {
+  it('routes video sound through the shared mixer only while playing', async () => {
+    const connection = {
+      setGain: vi.fn(() => true),
+      dispose: vi.fn()
+    };
+    let running = false;
+    const mixer = {
+      resume: vi.fn(async () => true),
+      isRunning: vi.fn(() => running),
+      connect: vi.fn(() => connection),
+      dispose: vi.fn(async () => true)
+    };
+    const access = { getMixer: () => mixer, onFailure: vi.fn() };
+
+    function view(sourceTimeMs: number, isPlaying: boolean, audioGain: number) {
+      return (
+        <CompositionVideoAudioContext.Provider value={access}>
+          <CompositionVideoPreview
+            source={source}
+            objectFit="cover"
+            target={{ sourceTimeMs, isPlaying }}
+            audioGain={audioGain}
+            onError={vi.fn()}
+          />
+        </CompositionVideoAudioContext.Provider>
+      );
+    }
+
+    const { container, rerender, unmount } = render(view(500, false, 2.5));
+    const video = getVideo(container);
+    const media = mockMedia(video);
+
+    media.loadMetadata();
+
+    expect(video.muted).toBe(true);
+    expect(mixer.connect).not.toHaveBeenCalled();
+
+    await act(async () => {
+      rerender(view(500, true, 2.5));
+    });
+
+    expect(media.play).toHaveBeenCalledTimes(1);
+    expect(video.muted).toBe(true);
+    expect(mixer.connect).not.toHaveBeenCalled();
+
+    running = true;
+    rerender(view(550, true, 2.5));
+
+    expect(mixer.connect).toHaveBeenCalledExactlyOnceWith(video);
+    expect(connection.setGain).toHaveBeenLastCalledWith(2.5);
+    expect(video.muted).toBe(false);
+
+    media.state.seeking = true;
+    fireEvent.seeking(video);
+
+    expect(video.muted).toBe(true);
+    expect(connection.setGain).toHaveBeenLastCalledWith(0);
+
+    media.state.seeking = false;
+    fireEvent.seeked(video);
+
+    expect(video.muted).toBe(false);
+
+    rerender(view(550, true, 0));
+
+    expect(video.muted).toBe(true);
+    expect(connection.setGain).toHaveBeenLastCalledWith(0);
+
+    rerender(view(550, true, 0.7));
+
+    expect(video.muted).toBe(false);
+    expect(connection.setGain).toHaveBeenLastCalledWith(0.7);
+    expect(mixer.connect).toHaveBeenCalledTimes(1);
+
+    rerender(view(700, false, 0.7));
+
+    expect(video.muted).toBe(true);
+    expect(media.pause).toHaveBeenCalledTimes(1);
+    expect(connection.setGain).toHaveBeenLastCalledWith(0);
+
+    await act(async () => {
+      rerender(view(700, true, 0.7));
+    });
+
+    expect(video.muted).toBe(false);
+    expect(getVideo(container)).toBe(video);
+
+    rerender(view(12000, true, 0.7));
+
+    expect(video.muted).toBe(true);
+    expect(connection.setGain).toHaveBeenLastCalledWith(0);
+
+    unmount();
+
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(video.muted).toBe(true);
+    expect(access.onFailure).not.toHaveBeenCalled();
+  });
+
+  it('keeps playing video silently when the audio connection fails', async () => {
+    const mixer = {
+      resume: vi.fn(async () => true),
+      isRunning: vi.fn(() => true),
+      connect: vi.fn(() => null),
+      dispose: vi.fn(async () => true)
+    };
+    const access = { getMixer: () => mixer, onFailure: vi.fn() };
+    const onError = vi.fn();
+
+    const { container } = render(
+      <CompositionVideoAudioContext.Provider value={access}>
+        <CompositionVideoPreview
+          source={source}
+          objectFit="cover"
+          target={{ sourceTimeMs: 0, isPlaying: true }}
+          audioGain={1}
+          onError={onError}
+        />
+      </CompositionVideoAudioContext.Provider>
+    );
+
+    const video = getVideo(container);
+    const media = mockMedia(video);
+
+    await act(async () => {
+      media.loadMetadata();
+    });
+
+    expect(media.play).toHaveBeenCalledTimes(1);
+    expect(video.muted).toBe(true);
+    expect(access.onFailure).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    fireEvent.canPlay(video);
+
+    expect(access.onFailure).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for metadata and starts at the requested source time', () => {
     const view = createView();
     const { container } = render(view(3500, true));

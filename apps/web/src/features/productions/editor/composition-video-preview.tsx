@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import {
   resolveVideoPlaybackUpdate,
   type VideoPlaybackTarget
 } from './composition-video-playback';
 
+import {
+  CompositionVideoAudioContext,
+  createCompositionVideoAudioSession,
+  type CompositionVideoAudioAccess
+} from './composition-video-audio';
+
 type VideoPlaybackFailure = 'seek' | 'play' | null;
 
 function createVideoSession(
   video: HTMLVideoElement,
-  onFailure: (failure: VideoPlaybackFailure) => void
+  onFailure: (failure: VideoPlaybackFailure) => void,
+  audioAccess: CompositionVideoAudioAccess | null
 ) {
+  const audio = createCompositionVideoAudioSession(video, audioAccess);
   let target: VideoPlaybackTarget | null = null;
+  let audioGain = 0;
   let pendingPlay: symbol | null = null;
   let lastHeldSeek: number | null = null;
   let failure: VideoPlaybackFailure = null;
@@ -24,7 +33,25 @@ function createVideoSession(
     }
   }
 
+  function synchronizeAudio() {
+    const audible =
+      !disposed &&
+      target !== null &&
+      target.isPlaying &&
+      failure === null &&
+      pendingPlay === null &&
+      !video.paused &&
+      !video.seeking &&
+      !video.ended &&
+      video.readyState >= 1 &&
+      Number.isFinite(video.duration) &&
+      target.sourceTimeMs < video.duration * 1000;
+
+    audio.update(audible ? audioGain : 0);
+  }
+
   function stopPlayback() {
+    audio.update(0);
     const wasPending = pendingPlay !== null;
     pendingPlay = null;
 
@@ -64,6 +91,8 @@ function createVideoSession(
       update.seekToSeconds !== null &&
       (!holdingFrame || lastHeldSeek !== update.seekToSeconds)
     ) {
+      audio.update(0);
+
       try {
         video.currentTime = update.seekToSeconds;
 
@@ -77,6 +106,7 @@ function createVideoSession(
     }
 
     if (update.action !== 'play' || pendingPlay !== null) {
+      synchronizeAudio();
       return;
     }
 
@@ -88,6 +118,9 @@ function createVideoSession(
         () => {
           if (pendingPlay === attempt) {
             pendingPlay = null;
+            synchronizeAudio();
+          } else if (disposed || !target?.isPlaying) {
+            stopPlayback();
           }
         },
         () => {
@@ -107,8 +140,14 @@ function createVideoSession(
     video.addEventListener(event, synchronize);
   }
 
+  const audioEvents = ['playing', 'pause', 'seeking', 'ended'] as const;
+
+  for (const event of audioEvents) {
+    video.addEventListener(event, synchronizeAudio);
+  }
+
   return {
-    update(next: VideoPlaybackTarget) {
+    update(next: VideoPlaybackTarget, gain: number) {
       if (disposed) {
         return;
       }
@@ -119,6 +158,7 @@ function createVideoSession(
         (!next.isPlaying && target.sourceTimeMs !== next.sourceTimeMs);
 
       target = next;
+      audioGain = gain;
 
       if (intentChanged) {
         lastHeldSeek = null;
@@ -139,7 +179,12 @@ function createVideoSession(
         video.removeEventListener(event, synchronize);
       }
 
+      for (const event of audioEvents) {
+        video.removeEventListener(event, synchronizeAudio);
+      }
+
       stopPlayback();
+      audio.dispose();
     }
   };
 }
@@ -148,6 +193,7 @@ interface CompositionVideoPreviewProps {
   source: string;
   objectFit: 'contain' | 'cover' | 'fill';
   target: VideoPlaybackTarget;
+  audioGain?: number;
   onError: () => void;
 }
 
@@ -155,8 +201,10 @@ function NativeVideoSession({
   source,
   objectFit,
   target: { sourceTimeMs, isPlaying },
+  audioGain = 0,
   onError
 }: CompositionVideoPreviewProps) {
+  const audioAccess = useContext(CompositionVideoAudioContext);
   const videoRef = useRef<HTMLVideoElement>(null);
   const sessionRef = useRef<ReturnType<typeof createVideoSession> | null>(null);
   const [failure, setFailure] = useState<VideoPlaybackFailure>(null);
@@ -168,18 +216,18 @@ function NativeVideoSession({
       return;
     }
 
-    const session = createVideoSession(video, setFailure);
+    const session = createVideoSession(video, setFailure, audioAccess);
     sessionRef.current = session;
 
     return () => {
       session.dispose();
       sessionRef.current = null;
     };
-  }, []);
+  }, [audioAccess]);
 
   useEffect(() => {
-    sessionRef.current?.update({ sourceTimeMs, isPlaying });
-  }, [sourceTimeMs, isPlaying]);
+    sessionRef.current?.update({ sourceTimeMs, isPlaying }, audioGain);
+  }, [audioAccess, sourceTimeMs, isPlaying, audioGain]);
 
   return (
     <div className="relative size-full overflow-hidden">

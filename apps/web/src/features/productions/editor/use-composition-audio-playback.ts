@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   CompositionDocument,
@@ -20,6 +20,8 @@ import {
   createCompositionAudioPlaybackTargets,
   type AudioPlaybackTarget
 } from './composition-audio-playback';
+
+import type { CompositionVideoAudioAccess } from './composition-video-audio';
 
 const AUDIO_ACTIVATION_ERROR = 'No se pudo activar la reproducción de audio.';
 
@@ -93,10 +95,30 @@ export function useCompositionAudioPlayback({
 
   const hasAudio =
     composition.mode === 'TEMPORAL' &&
-    composition.tracks.some(
+    (composition.tracks.some(
       (track) =>
         track.type === 'AUDIO' && track.enabled && track.items.length > 0
-    );
+    ) ||
+      composition.resources.some((resource) => {
+        if (resource.mediaType !== 'VIDEO' || !resource.assetFileId) {
+          return false;
+        }
+
+        const asset = assets.find(
+          (candidate) =>
+            candidate.file.id.toLowerCase() ===
+              resource.assetFileId?.toLowerCase() &&
+            candidate.file.checksum.toLowerCase() ===
+              resource.checksum.toLowerCase()
+        );
+
+        // Si todavía no llegó el recurso, reservar la activación del contexto.
+        return (
+          !asset ||
+          (asset.file.metadata.mediaType === 'VIDEO' &&
+            asset.file.metadata.audioCodec !== null)
+        );
+      }));
 
   useEffect(() => {
     const mixer = createCompositionAudioMixer();
@@ -158,5 +180,14 @@ export function useCompositionAudioPlayback({
     });
   }, [hasAudio]);
 
-  return { activate, error, dismissError: () => setError(null) };
+  const videoAudio = useMemo<CompositionVideoAudioAccess>(
+    () => ({
+      getMixer: () => runtimeRef.current?.mixer ?? null,
+      onFailure: () =>
+        setError('No se pudo reproducir el audio original de un video.')
+    }),
+    []
+  );
+
+  return { activate, videoAudio, error, dismissError: () => setError(null) };
 }

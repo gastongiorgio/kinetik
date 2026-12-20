@@ -59,10 +59,16 @@ function MediaPlaceholder() {
 interface MediaPreviewProps {
   source: string;
   videoTarget?: VideoPlaybackTarget;
+  audioGain?: number;
   fit: 'CONTAIN' | 'COVER' | 'STRETCH';
 }
 
-function MediaPreview({ source, videoTarget, fit }: MediaPreviewProps) {
+function MediaPreview({
+  source,
+  videoTarget,
+  audioGain,
+  fit
+}: MediaPreviewProps) {
   const [failed, setFailed] = useState(false);
 
   const objectFit = {
@@ -95,6 +101,7 @@ function MediaPreview({ source, videoTarget, fit }: MediaPreviewProps) {
       source={source}
       objectFit={objectFit[fit]}
       target={videoTarget}
+      audioGain={audioGain}
       onError={() => setFailed(true)}
     />
   );
@@ -202,6 +209,13 @@ export function CompositionElementContent({
                   isPlaying: false
                 })
               : undefined
+          }
+          audioGain={
+            element.type === 'VIDEO' &&
+            asset.file.metadata.mediaType === 'VIDEO' &&
+            asset.file.metadata.audioCodec !== null
+              ? element.properties.audioGain
+              : 0
           }
           fit={element.properties.fit}
         />

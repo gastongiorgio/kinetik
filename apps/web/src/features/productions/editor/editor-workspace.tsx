@@ -87,6 +87,7 @@ import { EditorCanvas } from './editor-canvas';
 import { EditorFullscreenPreview } from './editor-fullscreen-preview';
 import { useCompositionPlayback } from './use-composition-playback';
 import { useCompositionAudioPlayback } from './use-composition-audio-playback';
+import { CompositionVideoAudioContext } from './composition-video-audio';
 
 import { createCompositionVideoPlaybackTargets } from './composition-video-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
@@ -2106,59 +2107,64 @@ export function EditorWorkspace({
           ref={fullscreenTargetRef}
           className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0"
         >
-          {fullscreenActive ? (
-            <EditorFullscreenPreview
-              composition={composition}
-              activeContainerId={activeContainer.id}
-              timeMs={
-                temporalFrameActive
-                  ? playback.frameTimeMs
-                  : selectedSceneStartMs
-              }
-              assets={assets}
-              playback={{
-                positionMs: temporalFrameActive
-                  ? playback.positionMs
-                  : selectedSceneStartMs,
-                durationMs: playback.durationMs,
-                isPlaying: playback.isPlaying,
-                onTogglePlayback: togglePlayback,
-                onSeek: seekPlayback
-              }}
-              error={fullscreenError ?? audioPlayback.error}
-              onSelectContainer={selectContainer}
-              onExitFullscreen={() => void exitFullscreen()}
-            />
-          ) : (
-            <EditorCanvas
-              safeAreaGuidesVisible={safeAreaGuidesVisible}
-              safeAreaShadingEnabled={safeAreaShadingEnabled}
-              rulersVisible={rulersVisible}
-              snappingEnabled={snappingEnabled}
-              onChangeSafeArea={changeSafeArea}
-              zoom={canvasZoom}
-              onGeometryPreview={setGeometryPreview}
-              composition={previewComposition}
-              elements={canvasElements}
-              videoPlaybackTargets={videoPlaybackTargets}
-              selectedElementId={
-                playback.isPlaying ? null : state.selectedElementId
-              }
-              onUpdateElement={updateSelectedElement}
-              onUpdateElementById={updateElement}
-              propertiesOpen={propertiesOpen}
-              onToggleProperties={() => toggleContextPanel('properties')}
-              positionOpen={positionOpen}
-              onTogglePosition={() => toggleContextPanel('position')}
-              assets={assets}
-              onSelectElement={selectElement}
-              canEdit={canModifyComposition}
-              canPauseToEdit={canPauseToEdit}
-              onAddElement={addElement}
-              draggedAssetId={draggedAssetId}
-              onDropAsset={dropMediaAsset}
-            />
-          )}
+          <CompositionVideoAudioContext.Provider
+            key={state.productionId}
+            value={audioPlayback.videoAudio}
+          >
+            {fullscreenActive ? (
+              <EditorFullscreenPreview
+                composition={composition}
+                activeContainerId={activeContainer.id}
+                timeMs={
+                  temporalFrameActive
+                    ? playback.frameTimeMs
+                    : selectedSceneStartMs
+                }
+                assets={assets}
+                playback={{
+                  positionMs: temporalFrameActive
+                    ? playback.positionMs
+                    : selectedSceneStartMs,
+                  durationMs: playback.durationMs,
+                  isPlaying: playback.isPlaying,
+                  onTogglePlayback: togglePlayback,
+                  onSeek: seekPlayback
+                }}
+                error={fullscreenError ?? audioPlayback.error}
+                onSelectContainer={selectContainer}
+                onExitFullscreen={() => void exitFullscreen()}
+              />
+            ) : (
+              <EditorCanvas
+                safeAreaGuidesVisible={safeAreaGuidesVisible}
+                safeAreaShadingEnabled={safeAreaShadingEnabled}
+                rulersVisible={rulersVisible}
+                snappingEnabled={snappingEnabled}
+                onChangeSafeArea={changeSafeArea}
+                zoom={canvasZoom}
+                onGeometryPreview={setGeometryPreview}
+                composition={previewComposition}
+                elements={canvasElements}
+                videoPlaybackTargets={videoPlaybackTargets}
+                selectedElementId={
+                  playback.isPlaying ? null : state.selectedElementId
+                }
+                onUpdateElement={updateSelectedElement}
+                onUpdateElementById={updateElement}
+                propertiesOpen={propertiesOpen}
+                onToggleProperties={() => toggleContextPanel('properties')}
+                positionOpen={positionOpen}
+                onTogglePosition={() => toggleContextPanel('position')}
+                assets={assets}
+                onSelectElement={selectElement}
+                canEdit={canModifyComposition}
+                canPauseToEdit={canPauseToEdit}
+                onAddElement={addElement}
+                draggedAssetId={draggedAssetId}
+                onDropAsset={dropMediaAsset}
+              />
+            )}
+          </CompositionVideoAudioContext.Provider>
         </div>
 
         <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-start-1 desktop:min-h-0">

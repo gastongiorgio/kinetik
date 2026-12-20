@@ -782,10 +782,47 @@ describe('EditorWorkspace', () => {
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
 
-    it('synchronizes video when moving between the editor and fullscreen', async () => {
+    it('synchronizes video and its original audio between the editor and fullscreen', async () => {
       const native = mockNativeFullscreen();
+      const connections = Array.from({ length: 3 }, () => ({
+        setGain: vi.fn(() => true),
+        dispose: vi.fn()
+      }));
+      const mixer = {
+        resume: vi.fn(async () => true),
+        isRunning: vi.fn(() => true),
+        connect: vi
+          .fn()
+          .mockReturnValueOnce(connections[0])
+          .mockReturnValueOnce(connections[1])
+          .mockReturnValueOnce(connections[2]),
+        dispose: vi.fn(async () => true)
+      };
+      const createMixer = vi
+        .spyOn(audioMixer, 'createCompositionAudioMixer')
+        .mockReturnValue(mixer);
+      const createController = vi.spyOn(
+        audioController,
+        'createCompositionAudioController'
+      );
 
       try {
+        if (videoAsset.file.metadata.mediaType !== 'VIDEO') {
+          throw new Error('Expected video metadata.');
+        }
+
+        mockWorkspaceAssets([
+          imageAsset,
+          audioAsset,
+          {
+            ...videoAsset,
+            file: {
+              ...videoAsset.file,
+              metadata: { ...videoAsset.file.metadata, audioCodec: 'aac' }
+            }
+          }
+        ]);
+
         renderWorkspace(createVideoPlaybackComposition());
 
         const editorVideo = await findCompositionVideo(
@@ -796,9 +833,22 @@ describe('EditorWorkspace', () => {
 
         editorMedia.loadMetadata();
 
+        expect(editorVideo.muted).toBe(true);
+        expect(mixer.resume).not.toHaveBeenCalled();
+        expect(mixer.connect).not.toHaveBeenCalled();
+
         await act(async () => {
           fireEvent.click(getPlaybackButton('Reproducir'));
         });
+
+        expect(mixer.resume).toHaveBeenCalledTimes(1);
+        expect(createController).toHaveBeenCalledWith(
+          mixer,
+          expect.objectContaining({ onFailure: expect.any(Function) })
+        );
+        expect(mixer.connect).toHaveBeenCalledExactlyOnceWith(editorVideo);
+        expect(connections[0].setGain).toHaveBeenLastCalledWith(1);
+        expect(editorVideo.muted).toBe(false);
 
         advancePlaybackClock(1500);
 
@@ -807,6 +857,8 @@ describe('EditorWorkspace', () => {
         fireEvent.click(getPlaybackButton('Pantalla completa'));
 
         expect(editorMedia.pause).toHaveBeenCalledTimes(1);
+        expect(editorVideo.muted).toBe(true);
+        expect(connections[0].dispose).toHaveBeenCalledTimes(1);
 
         const fullscreen = screen.getByRole('region', {
           name: 'Pantalla completa'
@@ -824,6 +876,9 @@ describe('EditorWorkspace', () => {
 
         expect(fullscreenMedia.seek).toHaveBeenLastCalledWith(2);
         expect(fullscreenMedia.play).toHaveBeenCalledTimes(1);
+        expect(mixer.connect).toHaveBeenNthCalledWith(2, fullscreenVideo);
+        expect(fullscreenVideo.muted).toBe(false);
+        expect(connections[1].setGain).toHaveBeenLastCalledWith(1);
 
         expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
 
@@ -838,6 +893,8 @@ describe('EditorWorkspace', () => {
         );
 
         expect(fullscreenMedia.pause).toHaveBeenCalledTimes(1);
+        expect(fullscreenVideo.muted).toBe(true);
+        expect(connections[1].dispose).toHaveBeenCalledTimes(1);
 
         const restoredVideo = await findCompositionVideo(
           screen.getByTestId('composition-content-clip')
@@ -851,18 +908,27 @@ describe('EditorWorkspace', () => {
 
         expect(restoredMedia.seek).toHaveBeenLastCalledWith(2.5);
         expect(restoredMedia.play).toHaveBeenCalledTimes(1);
-
+        expect(mixer.connect).toHaveBeenNthCalledWith(3, restoredVideo);
+        expect(restoredVideo.muted).toBe(false);
+        expect(connections[2].setGain).toHaveBeenLastCalledWith(1);
+        expect(createMixer).toHaveBeenCalledTimes(1);
+        expect(createController).toHaveBeenCalledTimes(1);
+        expect(mixer.resume).toHaveBeenCalledTimes(1);
         expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
 
         fireEvent.click(getPlaybackButton('Pausar'));
 
         expect(restoredMedia.pause).toHaveBeenCalledTimes(1);
-
+        expect(restoredVideo.muted).toBe(true);
+        expect(connections[2].setGain).toHaveBeenLastCalledWith(0);
         expect(screen.getByText('Todo guardado')).toBeInTheDocument();
       } finally {
         cleanup();
         native.restore();
       }
+
+      expect(connections[2].dispose).toHaveBeenCalledTimes(1);
+      expect(mixer.dispose).toHaveBeenCalledTimes(1);
     });
 
     it('keeps audio tracks synchronized across editor and fullscreen playback', async () => {
