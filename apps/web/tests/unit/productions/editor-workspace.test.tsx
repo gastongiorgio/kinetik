@@ -919,6 +919,8 @@ describe('EditorWorkspace', () => {
 
         expect(editorMedia.pause).toHaveBeenCalledTimes(1);
         expect(editorVideo.muted).toBe(true);
+        expect(editorVideo).not.toHaveAttribute('src');
+        expect(editorMedia.load).toHaveBeenCalledTimes(1);
         expect(connections[0].dispose).toHaveBeenCalledTimes(1);
 
         const fullscreen = screen.getByRole('region', {
@@ -955,6 +957,8 @@ describe('EditorWorkspace', () => {
 
         expect(fullscreenMedia.pause).toHaveBeenCalledTimes(1);
         expect(fullscreenVideo.muted).toBe(true);
+        expect(fullscreenVideo).not.toHaveAttribute('src');
+        expect(fullscreenMedia.load).toHaveBeenCalledTimes(1);
         expect(connections[1].dispose).toHaveBeenCalledTimes(1);
 
         const restoredVideo = await findCompositionVideo(

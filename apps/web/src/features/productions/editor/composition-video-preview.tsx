@@ -116,10 +116,18 @@ function createVideoSession(
     try {
       void video.play().then(
         () => {
+          if (disposed) {
+            // Una sesión posterior puede haber reutilizado el mismo elemento.
+            if (!video.hasAttribute('src') && !video.paused) {
+              video.pause();
+            }
+            return;
+          }
+
           if (pendingPlay === attempt) {
             pendingPlay = null;
             synchronizeAudio();
-          } else if (disposed || !target?.isPlaying) {
+          } else if (!target?.isPlaying) {
             stopPlayback();
           }
         },
@@ -185,6 +193,10 @@ function createVideoSession(
 
       stopPlayback();
       audio.dispose();
+
+      // Cancelar la carga y liberar la fuente multimedia retirada.
+      video.removeAttribute('src');
+      video.load();
     }
   };
 }
@@ -218,22 +230,22 @@ function NativeVideoSession({
 
     const session = createVideoSession(video, setFailure, audioAccess);
     sessionRef.current = session;
+    video.src = source;
 
     return () => {
-      session.dispose();
       sessionRef.current = null;
+      session.dispose();
     };
-  }, [audioAccess]);
+  }, [audioAccess, source]);
 
   useEffect(() => {
     sessionRef.current?.update({ sourceTimeMs, isPlaying }, audioGain);
-  }, [audioAccess, sourceTimeMs, isPlaying, audioGain]);
+  }, [audioAccess, source, sourceTimeMs, isPlaying, audioGain]);
 
   return (
     <div className="relative size-full overflow-hidden">
       <video
         ref={videoRef}
-        src={source}
         muted
         playsInline
         preload="metadata"
@@ -241,7 +253,13 @@ function NativeVideoSession({
         className="pointer-events-none size-full"
         style={{ objectFit }}
         onError={() => {
-          sessionRef.current?.dispose();
+          const session = sessionRef.current;
+          if (!session) {
+            return;
+          }
+
+          sessionRef.current = null;
+          session.dispose();
           onError();
         }}
       />

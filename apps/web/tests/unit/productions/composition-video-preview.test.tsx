@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -384,6 +385,8 @@ describe('CompositionVideoPreview', () => {
     unmount();
 
     expect(media.pause).toHaveBeenCalledTimes(1);
+    expect(media.load).toHaveBeenCalledTimes(1);
+    expect(video).not.toHaveAttribute('src');
 
     media.state.currentTime = 0;
     fireEvent.loadedMetadata(video);
@@ -406,9 +409,12 @@ describe('CompositionVideoPreview', () => {
     rerender(view(2500, true, '/api/resources/second/content'));
 
     expect(media.pause).toHaveBeenCalledTimes(1);
+    expect(media.load).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveAttribute('src');
 
     const second = getVideo(container);
     expect(second).not.toBe(first);
+    expect(second).toHaveAttribute('src', '/api/resources/second/content');
 
     const next = mockMedia(second);
 
@@ -418,6 +424,115 @@ describe('CompositionVideoPreview', () => {
 
     expect(next.seek).toHaveBeenCalledWith(2.5);
     expect(next.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the media source after StrictMode effect cleanup', () => {
+    const view = createView();
+    const { container, unmount } = render(
+      <StrictMode>{view(0, false)}</StrictMode>
+    );
+
+    const video = getVideo(container);
+
+    expect(video).toHaveAttribute('src', source);
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(1);
+
+    unmount();
+
+    expect(video).not.toHaveAttribute('src');
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops a late play completion after the media source has been released', async () => {
+    const view = createView();
+    const { container, unmount } = render(view(1000, true));
+    const video = getVideo(container);
+    const media = mockMedia(video);
+
+    let finish: () => void = () => {
+      throw new Error('Playback was not requested');
+    };
+
+    media.play.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            media.state.paused = false;
+            resolve();
+          };
+        })
+    );
+
+    media.loadMetadata();
+    expect(media.play).toHaveBeenCalledTimes(1);
+
+    unmount();
+
+    await act(async () => {
+      finish();
+    });
+
+    expect(media.state.paused).toBe(true);
+    expect(video).not.toHaveAttribute('src');
+    expect(media.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let a disposed session pause a new session on the same element', async () => {
+    const firstAccess = { getMixer: () => null, onFailure: vi.fn() };
+    const secondAccess = { getMixer: () => null, onFailure: vi.fn() };
+
+    function view(access: typeof firstAccess) {
+      return (
+        <CompositionVideoAudioContext.Provider value={access}>
+          <CompositionVideoPreview
+            source={source}
+            objectFit="cover"
+            target={{ sourceTimeMs: 1000, isPlaying: true }}
+            onError={vi.fn()}
+          />
+        </CompositionVideoAudioContext.Provider>
+      );
+    }
+
+    const { container, rerender } = render(view(firstAccess));
+    const video = getVideo(container);
+    const media = mockMedia(video);
+
+    let finish: () => void = () => {
+      throw new Error('Playback was not requested');
+    };
+
+    media.play.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+
+    media.loadMetadata();
+    expect(media.play).toHaveBeenCalledTimes(1);
+
+    rerender(view(secondAccess));
+
+    expect(getVideo(container)).toBe(video);
+    expect(video).toHaveAttribute('src', source);
+    expect(media.load).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      media.loadMetadata();
+    });
+
+    expect(media.play).toHaveBeenCalledTimes(2);
+    expect(media.state.paused).toBe(false);
+    expect(media.pause).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish();
+    });
+
+    expect(media.state.paused).toBe(false);
+    expect(media.pause).toHaveBeenCalledTimes(1);
+    expect(media.load).toHaveBeenCalledTimes(1);
   });
 
   it('reports a resource error and stops synchronizing the failed video', async () => {
@@ -435,6 +550,12 @@ describe('CompositionVideoPreview', () => {
 
     expect(onError).toHaveBeenCalledTimes(1);
     expect(media.pause).toHaveBeenCalledTimes(1);
+    expect(media.load).toHaveBeenCalledTimes(1);
+    expect(video).not.toHaveAttribute('src');
+
+    fireEvent.error(video);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(media.load).toHaveBeenCalledTimes(1);
 
     rerender(view(1500, true));
     fireEvent.canPlay(video);

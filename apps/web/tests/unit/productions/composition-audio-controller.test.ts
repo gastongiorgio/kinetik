@@ -462,6 +462,39 @@ describe('createCompositionAudioController', () => {
     expect(elements[1].paused).toBe(false);
   });
 
+  it('releases every retired audio session across repeated playback cycles', async () => {
+    const { controller, update, elements, connections, mixer } = setup();
+
+    for (let index = 0; index < 3; index++) {
+      update([['clip', target(0)]]);
+      update([]);
+    }
+
+    await Promise.resolve();
+
+    expect(elements).toHaveLength(3);
+    expect(connections).toHaveLength(3);
+
+    for (const media of elements) {
+      expect(media.src).toBe('');
+      expect(media.paused).toBe(true);
+      expect(media.muted).toBe(true);
+      expect(media.load).toHaveBeenCalledTimes(1);
+    }
+
+    for (const connection of connections) {
+      expect(connection.dispose).toHaveBeenCalledTimes(1);
+    }
+
+    controller.dispose();
+
+    expect(mixer.dispose).not.toHaveBeenCalled();
+
+    for (const media of elements) {
+      expect(media.load).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('disposes sessions without closing the shared mixer', () => {
     const { controller, update, elements, connections, mixer } = setup();
 

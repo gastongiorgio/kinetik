@@ -31,9 +31,18 @@ export function mockMedia(video: HTMLVideoElement) {
     state.paused = true;
   });
 
+  const load = vi.fn(() => {
+    state.readyState = 0;
+    state.currentTime = 0;
+    state.paused = true;
+    state.seeking = false;
+    state.ended = false;
+  });
+
   Object.defineProperties(video, {
     play: { configurable: true, value: play },
-    pause: { configurable: true, value: pause }
+    pause: { configurable: true, value: pause },
+    load: { configurable: true, value: load }
   });
 
   function loadMetadata() {
@@ -41,5 +50,5 @@ export function mockMedia(video: HTMLVideoElement) {
     fireEvent.loadedMetadata(video);
   }
 
-  return { state, seek, play, pause, loadMetadata };
+  return { state, seek, play, pause, load, loadMetadata };
 }
