@@ -10,6 +10,10 @@ import { getMediaAssetContentUrl } from '@/lib/api/resources';
 
 import { canvasUnit } from './composition-visual-layout';
 
+import { CompositionVideoPreview } from './composition-video-preview';
+
+import type { VideoPlaybackTarget } from './composition-video-playback';
+
 function resolveMediaAsset(
   element: CompositionTemporalElement,
   composition: CompositionDocument,
@@ -54,11 +58,11 @@ function MediaPlaceholder() {
 
 interface MediaPreviewProps {
   source: string;
-  mediaType: 'IMAGE' | 'VIDEO';
+  videoTarget?: VideoPlaybackTarget;
   fit: 'CONTAIN' | 'COVER' | 'STRETCH';
 }
 
-function MediaPreview({ source, mediaType, fit }: MediaPreviewProps) {
+function MediaPreview({ source, videoTarget, fit }: MediaPreviewProps) {
   const [failed, setFailed] = useState(false);
 
   const objectFit = {
@@ -71,7 +75,7 @@ function MediaPreview({ source, mediaType, fit }: MediaPreviewProps) {
     return <MediaPlaceholder />;
   }
 
-  if (mediaType === 'IMAGE') {
+  if (!videoTarget) {
     return (
       <img
         src={source}
@@ -87,17 +91,11 @@ function MediaPreview({ source, mediaType, fit }: MediaPreviewProps) {
   }
 
   return (
-    <video
-      src={source}
-      muted
-      playsInline
-      preload="metadata"
-      aria-hidden="true"
+    <CompositionVideoPreview
+      source={source}
+      objectFit={objectFit[fit]}
+      target={videoTarget}
       onError={() => setFailed(true)}
-      className="pointer-events-none size-full"
-      style={{
-        objectFit: objectFit[fit]
-      }}
     />
   );
 }
@@ -105,11 +103,13 @@ function MediaPreview({ source, mediaType, fit }: MediaPreviewProps) {
 export function CompositionElementContent({
   element,
   composition,
-  assets
+  assets,
+  videoTarget
 }: {
   element: CompositionTemporalElement;
   composition: CompositionDocument;
   assets: readonly MediaAsset[];
+  videoTarget?: VideoPlaybackTarget;
 }) {
   const canvasWidth = composition.canvas.width;
 
@@ -195,7 +195,14 @@ export function CompositionElementContent({
         <MediaPreview
           key={source}
           source={source}
-          mediaType={element.type}
+          videoTarget={
+            element.type === 'VIDEO'
+              ? (videoTarget ?? {
+                  sourceTimeMs: element.properties.sourceStartMs,
+                  isPlaying: false
+                })
+              : undefined
+          }
           fit={element.properties.fit}
         />
       );

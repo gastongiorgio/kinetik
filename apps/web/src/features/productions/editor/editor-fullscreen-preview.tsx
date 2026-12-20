@@ -74,6 +74,7 @@ export function EditorFullscreenPreview({
               composition={composition}
               timeMs={timeMs}
               assets={assets}
+              isPlaying={playback.isPlaying}
             />
           ) : null}
         </div>

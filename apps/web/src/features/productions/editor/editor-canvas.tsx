@@ -65,6 +65,8 @@ import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
 
 import { CompositionElementContent } from './composition-element-content';
 
+import type { VideoPlaybackTarget } from './composition-video-playback';
+
 import {
   canvasUnit,
   getCompositionCanvasStyle,
@@ -119,6 +121,7 @@ interface EditorCanvasProps {
   onUpdateElementById: (elementId: string, changes: ElementUpdate) => boolean;
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
+  videoPlaybackTargets: ReadonlyMap<string, VideoPlaybackTarget>;
   selectedElementId: string | null;
   propertiesOpen: boolean;
   onUpdateElement: (changes: ElementUpdate) => boolean;
@@ -144,6 +147,7 @@ export function EditorCanvas({
   onGeometryPreview,
   composition,
   elements,
+  videoPlaybackTargets,
   selectedElementId,
   propertiesOpen,
   onUpdateElement,
@@ -1098,6 +1102,7 @@ export function EditorCanvas({
                             element={previewElement}
                             composition={composition}
                             assets={assets}
+                            videoTarget={videoPlaybackTargets.get(element.id)}
                           />
                         </div>
                       </button>

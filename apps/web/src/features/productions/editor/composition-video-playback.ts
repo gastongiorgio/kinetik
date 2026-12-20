@@ -1,6 +1,24 @@
+import type { CompositionFrame } from '@kinetik/contracts';
+
 export interface VideoPlaybackTarget {
   readonly sourceTimeMs: number;
   readonly isPlaying: boolean;
+}
+
+/**
+ * Convierte los videos activos del fotograma evaluado en objetivos
+ * de reproduccion independientes para cada elemento.
+ */
+export function createCompositionVideoPlaybackTargets(
+  frame: CompositionFrame | null,
+  isPlaying: boolean
+): ReadonlyMap<string, VideoPlaybackTarget> {
+  return new Map(
+    frame?.videos.map(
+      ({ element, sourceTimeMs }) =>
+        [element.id, { sourceTimeMs, isPlaying }] as const
+    ) ?? []
+  );
 }
 
 export interface VideoPlaybackSnapshot {

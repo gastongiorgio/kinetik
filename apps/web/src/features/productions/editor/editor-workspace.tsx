@@ -19,7 +19,7 @@ import {
   clearSafeAreaPolicyOverrides,
   compositionCanvasSchema,
   compositionSafeAreaSchema,
-  evaluateCompositionVisualFrame,
+  evaluateCompositionFrame,
   type CompositionSafeArea,
   type CompositionTransform,
   type MediaAsset
@@ -86,6 +86,8 @@ import {
 import { EditorCanvas } from './editor-canvas';
 import { EditorFullscreenPreview } from './editor-fullscreen-preview';
 import { useCompositionPlayback } from './use-composition-playback';
+
+import { createCompositionVideoPlaybackTargets } from './composition-video-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
 import { constrainSafeAreaTransform } from './editor-safe-area-transform';
 
@@ -523,7 +525,7 @@ export function EditorWorkspace({
     composition.mode === 'TEMPORAL' &&
     !fullscreenActive &&
     playback.frameTimeMs !== null
-      ? evaluateCompositionVisualFrame(composition, playback.frameTimeMs)
+      ? evaluateCompositionFrame(composition, playback.frameTimeMs)
       : null;
 
   const frameSceneId = temporalFrame?.scene.sceneId;
@@ -555,6 +557,11 @@ export function EditorWorkspace({
 
   const canvasElements =
     temporalFrame?.layers.map((layer) => layer.element) ?? elements;
+
+  const videoPlaybackTargets = createCompositionVideoPlaybackTargets(
+    temporalFrame,
+    playback.isPlaying
+  );
 
   const activeFonts = useActiveEditorFonts(elements);
 
@@ -2114,6 +2121,7 @@ export function EditorWorkspace({
               onGeometryPreview={setGeometryPreview}
               composition={previewComposition}
               elements={canvasElements}
+              videoPlaybackTargets={videoPlaybackTargets}
               selectedElementId={
                 playback.isPlaying ? null : state.selectedElementId
               }

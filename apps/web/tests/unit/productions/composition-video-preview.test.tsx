@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CompositionVideoPreview } from '@/features/productions/editor/composition-video-preview';
 
+import { mockMedia } from './mock-composition-video';
+
 const source = '/api/resources/video/content';
 
 function getVideo(container: HTMLElement): HTMLVideoElement {
@@ -13,49 +15,6 @@ function getVideo(container: HTMLElement): HTMLVideoElement {
   }
 
   return video;
-}
-
-function mockMedia(video: HTMLVideoElement) {
-  const state = {
-    currentTime: 0,
-    duration: 10,
-    readyState: 0,
-    paused: true,
-    seeking: false,
-    ended: false
-  };
-
-  const seek = vi.fn((position: number) => {
-    state.currentTime = position;
-  });
-
-  for (const key of Object.keys(state) as (keyof typeof state)[]) {
-    Object.defineProperty(video, key, {
-      configurable: true,
-      get: () => state[key],
-      ...(key === 'currentTime' ? { set: seek } : {})
-    });
-  }
-
-  const play = vi.fn(async () => {
-    state.paused = false;
-  });
-
-  const pause = vi.fn(() => {
-    state.paused = true;
-  });
-
-  Object.defineProperties(video, {
-    play: { configurable: true, value: play },
-    pause: { configurable: true, value: pause }
-  });
-
-  function loadMetadata() {
-    state.readyState = 1;
-    fireEvent.loadedMetadata(video);
-  }
-
-  return { state, seek, play, pause, loadMetadata };
 }
 
 function createView(onError = vi.fn()) {

@@ -1,5 +1,5 @@
 import {
-  evaluateCompositionVisualFrame,
+  evaluateCompositionFrame,
   type CompositionTemporalElement,
   type MediaAsset,
   type StaticCompositionDocument,
@@ -10,8 +10,14 @@ import { CompositionElementContent } from './composition-element-content';
 
 import { getCompositionElementPosition } from './composition-visual-layout';
 
+import {
+  createCompositionVideoPlaybackTargets,
+  type VideoPlaybackTarget
+} from './composition-video-playback';
+
 type CompositionVisualPreviewProps = {
   assets: readonly MediaAsset[];
+  isPlaying?: boolean;
 } & (
   | {
       composition: StaticCompositionDocument;
@@ -25,9 +31,14 @@ type CompositionVisualPreviewProps = {
     }
 );
 
-function resolvePreviewElements(
+interface PreviewContent {
+  elements: readonly CompositionTemporalElement[];
+  videoPlaybackTargets: ReadonlyMap<string, VideoPlaybackTarget>;
+}
+
+function resolvePreviewContent(
   props: CompositionVisualPreviewProps
-): readonly CompositionTemporalElement[] | null {
+): PreviewContent | null {
   const { composition } = props;
 
   if (composition.mode === 'STATIC') {
@@ -39,18 +50,31 @@ function resolvePreviewElements(
       return null;
     }
 
-    return page.layers
-      .map((layer) => layer.element)
-      .filter((element) => element.visible);
+    return {
+      elements: page.layers
+        .map((layer) => layer.element)
+        .filter((element) => element.visible),
+      videoPlaybackTargets: new Map<string, VideoPlaybackTarget>()
+    };
   }
 
   if (props.timeMs === undefined) {
     return null;
   }
 
-  const frame = evaluateCompositionVisualFrame(composition, props.timeMs);
+  const frame = evaluateCompositionFrame(composition, props.timeMs);
 
-  return frame?.layers.map((layer) => layer.element) ?? null;
+  if (frame === null) {
+    return null;
+  }
+
+  return {
+    elements: frame.layers.map((layer) => layer.element),
+    videoPlaybackTargets: createCompositionVideoPlaybackTargets(
+      frame,
+      props.isPlaying ?? false
+    )
+  };
 }
 
 /**
@@ -60,11 +84,13 @@ function resolvePreviewElements(
 export function CompositionVisualPreview(props: CompositionVisualPreviewProps) {
   const { composition, assets } = props;
 
-  const elements = resolvePreviewElements(props);
+  const content = resolvePreviewContent(props);
 
-  if (elements === null) {
+  if (content === null) {
     return null;
   }
+
+  const { elements, videoPlaybackTargets } = content;
 
   const { width, height, backgroundColor } = composition.canvas;
 
@@ -93,6 +119,7 @@ export function CompositionVisualPreview(props: CompositionVisualPreviewProps) {
             element={element}
             composition={composition}
             assets={assets}
+            videoTarget={videoPlaybackTargets.get(element.id)}
           />
         </div>
       ))}

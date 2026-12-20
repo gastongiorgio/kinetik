@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import { describe, expect, it } from 'vitest';
 
@@ -13,6 +13,8 @@ import {
 import { CompositionVisualPreview } from '@/features/productions/editor/composition-visual-preview';
 
 import { getMediaAssetContentUrl } from '@/lib/api/resources';
+
+import { mockMedia } from './mock-composition-video';
 
 const id = (value: number) =>
   `550e8400-e29b-41d4-a716-${String(value).padStart(12, '0')}`;
@@ -531,6 +533,125 @@ describe('CompositionVisualPreview', () => {
       expect(video?.muted).toBe(true);
 
       expect(video?.paused).toBe(true);
+    });
+
+    it('synchronizes a trimmed video with the composition clock', async () => {
+      const composition = createTemporalComposition();
+
+      const view = (timeMs: number, isPlaying: boolean) => (
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={timeMs}
+          assets={[videoAsset]}
+          isPlaying={isPlaying}
+        />
+      );
+
+      const { container, rerender } = render(view(1250, false));
+
+      const video = container.querySelector('video')!;
+
+      expect(video).toBeInTheDocument();
+
+      const media = mockMedia(video);
+
+      media.loadMetadata();
+
+      expect(media.seek).toHaveBeenLastCalledWith(0.55);
+
+      expect(media.play).not.toHaveBeenCalled();
+
+      await act(async () => {
+        rerender(view(1250, true));
+      });
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('video')).toBe(video);
+
+      rerender(view(1450, true));
+
+      expect(media.seek).toHaveBeenLastCalledWith(0.75);
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+
+      rerender(view(1500, false));
+
+      expect(media.pause).toHaveBeenCalledTimes(1);
+      expect(media.seek).toHaveBeenLastCalledWith(0.8);
+
+      expect(container.querySelector('video')).toBe(video);
+
+      rerender(view(1700, false));
+
+      expect(container.querySelector('video')).toBeNull();
+    });
+
+    it('preserves a global video across scene boundaries', async () => {
+      const composition = createTemporalComposition();
+
+      const videoLayer = composition.scenes[1].layers.find(
+        (layer) => layer.element.type === 'VIDEO'
+      );
+
+      if (!videoLayer || videoLayer.element.type !== 'VIDEO') {
+        throw new Error('Expected a video layer.');
+      }
+
+      composition.tracks.push({
+        id: id(44),
+        name: 'Global video',
+        type: 'OVERLAY',
+        enabled: true,
+        items: [
+          {
+            startMs: 750,
+            durationMs: 1000,
+            element: {
+              ...structuredClone(videoLayer.element),
+              id: id(45),
+              properties: {
+                ...videoLayer.element.properties,
+                sourceStartMs: 1000
+              }
+            }
+          }
+        ]
+      });
+
+      const view = (timeMs: number) => (
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={timeMs}
+          assets={[videoAsset]}
+          isPlaying
+        />
+      );
+
+      const { container, rerender } = render(view(900));
+
+      const video = container.querySelector('video')!;
+
+      const media = mockMedia(video);
+
+      await act(async () => {
+        media.loadMetadata();
+      });
+
+      expect(media.seek).toHaveBeenLastCalledWith(1.15);
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+
+      expect(screen.getByText('Primera escena')).toBeInTheDocument();
+
+      rerender(view(1100));
+
+      expect(screen.getByText('Segunda escena')).toBeInTheDocument();
+
+      expect(container.querySelector('video')).toBe(video);
+
+      expect(media.seek).toHaveBeenLastCalledWith(1.35);
+
+      expect(media.play).toHaveBeenCalledTimes(1);
     });
 
     it.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2000, 2001])(

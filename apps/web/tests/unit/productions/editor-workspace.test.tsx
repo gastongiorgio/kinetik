@@ -34,6 +34,8 @@ import {
 
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
 
+import { mockMedia } from './mock-composition-video';
+
 import { EDITOR_MEDIA_DRAG_TYPE } from '@/features/productions/editor/editor-media-drag';
 
 import { apiClient } from '@/lib/api/client';
@@ -677,6 +679,189 @@ describe('EditorWorkspace', () => {
         (element) => element.getAttribute('data-editor-element-selection')
       );
     }
+
+    function createVideoPlaybackComposition() {
+      const composition = createLayerTimelineComposition();
+
+      const resourceId = id(190);
+
+      composition.resources.push({
+        id: resourceId,
+        assetFileId: videoAsset.file.id,
+        name: videoAsset.name,
+        checksum: videoAsset.file.checksum,
+        mediaType: 'VIDEO',
+        durationMs: 5000
+      });
+
+      composition.scenes[0].layers.push({
+        startMs: 0,
+        durationMs: 3000,
+        element: {
+          id: id(192),
+          name: 'Video de prueba',
+          type: 'VIDEO',
+          transform: structuredClone(shape.transform),
+          visible: true,
+          opacity: 1,
+          properties: {
+            resourceId,
+            fit: 'COVER',
+            sourceStartMs: 500,
+            audioGain: 1
+          }
+        }
+      });
+
+      return composition;
+    }
+
+    async function findCompositionVideo(container: HTMLElement) {
+      return waitFor(() => {
+        const video = container.querySelector('video');
+
+        if (!video) {
+          throw new Error('Expected a composition video.');
+        }
+
+        return video;
+      });
+    }
+
+    it('synchronizes video playback in the editable canvas', async () => {
+      renderWorkspace(createVideoPlaybackComposition());
+
+      const canvas = screen.getByTestId('composition-content-clip');
+
+      const video = await findCompositionVideo(canvas);
+
+      const media = mockMedia(video);
+
+      media.loadMetadata();
+
+      expect(media.seek).toHaveBeenLastCalledWith(0.5);
+
+      expect(media.play).not.toHaveBeenCalled();
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+
+      expect(canvas.querySelector('video')).toBe(video);
+
+      advancePlaybackClock(1500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      expect(media.seek).toHaveBeenLastCalledWith(2);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(media.pause).toHaveBeenCalledTimes(1);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      expect(canvas.querySelector('video')).toBe(video);
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      advancePlaybackClock(1600);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:03.1');
+
+      expect(canvas.querySelector('video')).toBeNull();
+
+      expect(media.pause).toHaveBeenCalledTimes(2);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('synchronizes video when moving between the editor and fullscreen', async () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace(createVideoPlaybackComposition());
+
+        const editorVideo = await findCompositionVideo(
+          screen.getByTestId('composition-content-clip')
+        );
+
+        const editorMedia = mockMedia(editorVideo);
+
+        editorMedia.loadMetadata();
+
+        await act(async () => {
+          fireEvent.click(getPlaybackButton('Reproducir'));
+        });
+
+        advancePlaybackClock(1500);
+
+        expect(editorMedia.seek).toHaveBeenLastCalledWith(2);
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        expect(editorMedia.pause).toHaveBeenCalledTimes(1);
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        const fullscreenVideo = await findCompositionVideo(fullscreen);
+
+        expect(fullscreenVideo).not.toBe(editorVideo);
+
+        const fullscreenMedia = mockMedia(fullscreenVideo);
+
+        await act(async () => {
+          fullscreenMedia.loadMetadata();
+        });
+
+        expect(fullscreenMedia.seek).toHaveBeenLastCalledWith(2);
+        expect(fullscreenMedia.play).toHaveBeenCalledTimes(1);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+        advancePlaybackClock(500);
+
+        expect(fullscreenMedia.seek).toHaveBeenLastCalledWith(2.5);
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(fullscreenMedia.pause).toHaveBeenCalledTimes(1);
+
+        const restoredVideo = await findCompositionVideo(
+          screen.getByTestId('composition-content-clip')
+        );
+
+        const restoredMedia = mockMedia(restoredVideo);
+
+        await act(async () => {
+          restoredMedia.loadMetadata();
+        });
+
+        expect(restoredMedia.seek).toHaveBeenLastCalledWith(2.5);
+        expect(restoredMedia.play).toHaveBeenCalledTimes(1);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        expect(restoredMedia.pause).toHaveBeenCalledTimes(1);
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
 
     it('centers playback controls above the scrollable timeline', () => {
       renderWorkspace(createLayerTimelineComposition());
