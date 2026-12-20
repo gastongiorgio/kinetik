@@ -13,22 +13,22 @@
 | Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
 | Rama activa | feature/composition-preview |
-| Último commit funcional verificado | d3bac92 |
-| Última unidad funcional implementada | 11.6 — Controles de visualización y reproducción |
-| Última unidad validada | 11.6 — Reproducción integrada y pantalla completa; comprobación visual aprobada |
-| Unidad actual | 11.7 — Reproducción sincronizada de videos |
-| Próxima acción | Evaluar alternativas de integración y sincronizar videos con el reloj de la composición |
+| Último commit funcional verificado | 2b0227c |
+| Última unidad funcional implementada | 11.7 — Reproducción sincronizada de videos |
+| Última unidad validada | 11.7 — Reproducción de videos con pruebas automatizadas y composición real |
+| Unidad actual | 11.8 — Reproducción y mezcla de audio |
+| Próxima acción | Evaluar alternativas e implementar reproducción y mezcla de audio sincronizadas |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
 | Última validación web integral | 1296/1296, en 33 archivos |
-| Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 558/558 Web en 3 archivos; 3/3 regresiones específicas |
+| Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 601/601 Web en 5 archivos, incluidas 4 pruebas nuevas de integración de video |
 | Inventario acumulado de pruebas de aplicación | 2980 |
 | Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | d3bac92, mediante validación específica y manual |
+| Último commit funcional validado | 2b0227c, mediante validación específica y reproducción de una composición real |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
 | Integración continua de la issue #18 | Aprobada en PR #33 y main |
 | Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
 | Última issue integrada | #18, PR #33 |
-| Estado del MVP | Editor, reproducción visual integrada, cabezal interactivo y pantalla completa operativos; sincronización de video y audio, fidelidad y renderizado pendientes |
+| Estado del MVP | Editor, reproducción visual y video sincronizado, cabezal interactivo y pantalla completa operativos; mezcla de audio, fidelidad y renderizado pendientes |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
@@ -458,7 +458,7 @@ Las escenas determinan la duración total. Los intervalos globales conservan sus
 
 Los elementos visuales y audios pueden desplazarse entre pistas compatibles. El editor evita solapamientos dentro de una misma pista y retira las pistas visuales y de audio que quedan vacías.
 
-El cabezal interactivo y la reproducción visual están implementados. La sincronización de video y audio y las transiciones se incorporarán conforme al roadmap vigente.
+El cabezal interactivo, la reproducción visual y la sincronización de video están implementados. La reproducción y mezcla de audio y las transiciones se incorporarán conforme al roadmap vigente.
 
 La edición manual y los futuros procesos automatizados compartirán el mismo documento de composición.
 
@@ -624,7 +624,11 @@ Plan interno aprobado:
   - [x] 11.6.1 — Mostrar y ocultar la línea temporal conservando el reproductor.
   - [x] 11.6.2 — Independizar la reproducción de las ayudas visuales.
   - [x] 11.6.3 — Sustituir el modo de vista previa independiente por la visualización en pantalla completa.
-- [ ] 11.7 — Reproducción sincronizada de videos.
+- [x] 11.7 — Reproducción sincronizada de videos.
+  - [x] 11.7.1 — Utilidades de sincronización.
+  - [x] 11.7.2 — Componente de video sincronizado.
+  - [x] 11.7.3 — Integración en el editor y pantalla completa.
+  - [x] 11.7.4 — Validación de reproducción con videos reales.
 - [ ] 11.8 — Reproducción y mezcla de audio.
 - [ ] 11.9 — Previsualización de subtítulos existentes.
 - [ ] 11.10 — Robustez y rendimiento audiovisual.
@@ -694,9 +698,9 @@ específicas, 558/558 pruebas en tres archivos y pnpm git:check aprobados.
 La comprobación manual confirmó la resolución de las inconsistencias de
 distribución, parpadeo de reglas y desplazamiento del cabezal.
 
-La sincronización real de video y audio y la comparación con el motor de
-renderizado permanecen pendientes. No se ejecutó una nueva validación
-integral del monorepositorio.
+Al cierre de la unidad 11.6 permanecían pendientes la sincronización
+de video y audio y la comparación con el motor de renderizado.
+No se ejecutó una nueva validación integral del monorepositorio.
 
 #### Decisión de alcance para la unidad 11.6
 
@@ -723,6 +727,41 @@ PB-017 se incorpora como preferencia visual independiente del documento. PB-018 
 La generación de narración y subtítulos, el versionado, los trabajos persistentes de renderizado, la exportación y la automatización por lotes permanecen en sus issues y versiones correspondientes.
 
 No incorporar miniaturas reales, transiciones avanzadas ni otras ampliaciones del editor que no resulten necesarias para cumplir los criterios de aceptación.
+
+#### Avance consolidado de la unidad 11.7
+
+- `1721a80`: utilidades de sincronización de video.
+- `eaaa18c`: componente multimedia sincronizado.
+- `2b0227c`: integración en el lienzo editable y pantalla completa.
+
+Se utiliza la reproducción nativa mediante HTMLVideoElement,
+manteniendo el reloj de composición como referencia temporal.
+
+La evaluación audiovisual compartida determina el tiempo de origen,
+incluidos los recortes y los intervalos locales y globales.
+
+Se incorporaron mecanismos de sincronización, corrección de deriva,
+espera de metadatos, manejo de errores y liberación de sesiones.
+
+Los videos permanecen silenciados hasta implementar la unidad 11.8.
+El cambio entre el editor y pantalla completa conserva la posición
+del reloj, aunque puede requerir la carga de una nueva sesión nativa.
+
+Validaciones del 19/12/2026: Prettier, ESLint, TypeScript, 4/4 pruebas
+específicas de integración, 601/601 pruebas en cinco archivos y
+pnpm git:check aprobados.
+
+La reproducción manual de un reel de educación financiera de
+seis escenas y 32 segundos confirmó la presentación de videos,
+imágenes y textos en sus intervalos correspondientes.
+
+Las operaciones de pausa, recorte, continuidad de elementos globales
+y cambio de presentación se encuentran cubiertas por las pruebas
+automatizadas. La validación de fidelidad y rendimiento integral
+continúa pendiente.
+
+La experiencia de edición manual motivó el registro de PB-020.
+No incorporar estas ampliaciones a la issue #19.
 
 ### Issue #20 — Narración y subtítulos
 
@@ -910,7 +949,7 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
 - La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
 - La evaluación temporal visual está implementada; todavía debe contrastarse su fidelidad con HyperFrames.
-- La reproducción sincronizada de videos y audio permanece pendiente.
+- La reproducción y mezcla de audio sincronizadas permanecen pendientes.
 - No existe todavía renderizado ni exportación desde el flujo web.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
@@ -961,33 +1000,38 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Las unidades 11.2 a 11.6 han sido implementadas en la rama
+Las unidades 11.2 a 11.7 han sido implementadas en la rama
 feature/composition-preview, con último commit funcional verificado
-`d3bac92`.
+`2b0227c`.
 
-Continuar con la unidad 11.7 — Reproducción sincronizada de videos:
+Continuar con la unidad 11.8 — Reproducción y mezcla de audio:
 
-1. Revisar la representación actual de los elementos de video, los contratos
-   de evaluación temporal y la entrega de recursos multimedia.
-2. Consultar PB-018 y evaluar alternativas concretas antes de consolidar la
-   integración, sin repetir la POC general.
-3. Sincronizar los videos con la posición del reproductor y sus operaciones
-   de reproducción, pausa y desplazamiento temporal.
-4. Validar intervalos, recortes, cambios de escena, pantalla completa y
-   recuperación ante recursos no disponibles.
-5. Incorporar pruebas automatizadas y comprobaciones con videos reales.
+1. Revisar los contratos audiovisuales existentes, las pistas de audio,
+   los tiempos de origen y las propiedades de volumen.
+2. Consultar PB-018 y comparar alternativas acotadas de reproducción
+   y mezcla de audio, sin repetir la POC general.
+3. Sincronizar los clips de audio con el reloj de composición.
+4. Validar reproducción simultánea, pausa, desplazamiento temporal,
+   volumen, intervalos, recortes y recursos no disponibles.
+5. Integrar el audio con el editor y la pantalla completa, evitando
+   sesiones sonoras duplicadas.
+6. Incorporar pruebas automatizadas y comprobar los resultados
+   mediante los recursos musicales reales ya importados.
 
-No ampliar el alcance de PB-015 ni incorporar otra modalidad de
-previsualización. La mezcla de audio corresponde a la unidad 11.8.
+Mantener el reloj, las preferencias visuales y la posición de
+reproducción independientes del documento de composición.
 
-La posición de reproducción debe permanecer independiente del documento
-de composición y no debe generar cambios pendientes de guardado.
+La generación de narración corresponde a la issue #20.
 
-Antes de consolidar las integraciones multimedia correspondientes, consultar PB-018 y las alternativas propuestas por el responsable del producto.
+PB-015 y PB-020 permanecen postergadas. El historial de deshacer
+y rehacer constituye un requisito existente que deberá priorizarse
+en una futura unidad de edición manual.
 
-No repetir la POC general ni ejecutar validaciones funcionales innecesarias sobre capacidades completadas sin cambios.
+No ejecutar una nueva POC general ni ampliar innecesariamente
+el alcance del desarrollo.
 
-Mantener como prioridad el primer flujo completo de producción multimedia utilizable.
+Mantener como prioridad el primer flujo completo de producción
+multimedia utilizable.
 
 ### Historial de cierre de la issue #15
 

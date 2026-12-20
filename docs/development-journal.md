@@ -549,11 +549,67 @@ estado de apertura, sin desmontar las herramientas.
 - Mantener las pruebas de regresión al sustituir componentes y sus estados.
 - Las comprobaciones visuales complementan las pruebas automatizadas.
 
-La sincronización efectiva de videos y audio todavía no está implementada.
+Al cierre de esta unidad todavía no se había implementado la sincronización efectiva de videos y audio.
 
 Evidencia: commit `d3bac92`.
 
-## 17. Seguimiento del aprendizaje
+## 17. Sincronización de video y validación con contenido real
+
+### Problema
+
+La representación visual de videos no garantizaba que su
+reproducción nativa coincidiera con el tiempo de la composición.
+Era necesario controlar intervalos, recortes, deriva temporal,
+pausa y cambios de presentación.
+
+### Solución
+
+Se incorporó un componente nativo de reproducción de video
+que recibe objetivos temporales calculados por el evaluador
+audiovisual compartido.
+
+El reloj de composición permanece como referencia temporal.
+
+Las sesiones multimedia sincronizan el tiempo de origen,
+esperan metadatos, corrigen desviaciones y liberan la
+reproducción al desmontarse.
+
+El editor y la presentación en pantalla completa utilizan
+la misma lógica audiovisual.
+
+El audio permanece silenciado hasta la unidad 11.8.
+
+### Resultado
+
+- 601/601 pruebas aprobadas en cinco archivos.
+- Cuatro pruebas específicas de integración de video aprobadas.
+- Prettier, ESLint, TypeScript y comprobaciones Git aprobados.
+
+Se preparó una composición real de seis escenas y 32 segundos,
+utilizando cuatro videos, dos imágenes y textos superpuestos.
+
+El responsable del producto confirmó que los recursos visuales
+se mostraron en el momento correspondiente.
+
+### Aprendizajes y mejoras detectadas
+
+El uso real reveló operaciones repetitivas y dificultades
+que no se habían identificado mediante pruebas automatizadas.
+
+Se registró PB-020, incluyendo portapapeles de elementos,
+deshacer y rehacer, edición de textos, menús compactos,
+alineación magnética temporal y recorte inteligente.
+
+No debilitar las restricciones del modelo temporal para mejorar
+la interacción del usuario. Aplicar tolerancias en la propuesta
+de movimiento y confirmar únicamente intervalos válidos.
+
+La fidelidad frente al motor de renderizado y la sincronización
+sonora permanecen pendientes.
+
+Evidencia: commits `1721a80`, `eaaa18c` y `2b0227c`.
+
+## 18. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 

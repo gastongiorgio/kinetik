@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.10 |
+| Versión del documento | 1.11 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 19/12/2026 |
 | Estado | Documento vivo |
@@ -221,6 +221,7 @@ automáticamente el roadmap oficial.
 | PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Implementada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
 | PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
+| PB-020 | Agilidad y precisión de la edición manual | Editor y UX/UI | Alta | Por evaluar | Por definir | Postergada |
 
 ## 10. Detalle de propuestas
 
@@ -679,10 +680,198 @@ y 11.6.3 de la issue #19. Priorizar la sincronización audiovisual y la
 fidelidad del resultado antes que las ampliaciones del editor manual.
 
 Resultado del 19/12/2026: implementada y validada en las unidades 11.6.2
-y 11.6.3. La sincronización de video y audio sigue pendiente en las
-unidades 11.7 y 11.8.
+y 11.6.3. La sincronización de video se completó posteriormente en
+la unidad 11.7. La reproducción y mezcla de audio permanecen pendientes.
 
 Evidencia: commits `6cdb2bf`, `7cb2255` y `d3bac92`.
+
+### PB-020 — Agilidad y precisión de la edición manual
+
+Fecha de registro: 19/12/2026.
+
+Estado: postergada.
+Prioridad: alta.
+Complejidad: por evaluar.
+
+#### Problema observado
+
+Durante la preparación manual de un reel real de educación financiera,
+compuesto por seis escenas y 32 segundos, se identificaron operaciones
+repetitivas y dificultades para organizar elementos visuales.
+
+La experiencia confirmó la necesidad de facilitar las correcciones
+manuales de composiciones generadas automáticamente por Kinetik,
+sin convertir el editor en un sistema avanzado de edición profesional.
+
+#### 1. Historial de deshacer y rehacer
+
+Priorizar la implementación del requisito RF-07 existente,
+registrado también en CP-032 y ADR-004.
+
+Incorporar:
+
+- Controles discretos de deshacer y rehacer en la barra superior.
+- Atajos Ctrl+Z, Ctrl+Y y Ctrl+Shift+Z.
+- Historial de modificaciones del documento durante la sesión.
+- Agrupación de cada arrastre, transformación o recorte completo
+  en una única operación reversible.
+- Restauración coherente de propiedades, intervalos y organización
+  de los elementos afectados.
+- Invalidación de las operaciones de rehacer cuando se realiza
+  una nueva modificación después de deshacer.
+- Conservación de los atajos nativos durante la edición de texto
+  y otros campos de entrada.
+
+Excluir del historial la reproducción, pausa, navegación temporal,
+selección, zoom y las preferencias visuales de interfaz.
+
+Distinguir el historial de edición del control de concurrencia,
+guardado, recuperación y versionado persistente.
+
+Implementar esta capacidad antes de incorporar operaciones de
+ajuste automático que modifiquen el documento.
+
+#### 2. Copiar, pegar y duplicar elementos
+
+Reutilizar la duplicación de capas ya implementada.
+
+Agregar:
+
+- Copiar mediante Ctrl+C.
+- Pegar mediante Ctrl+V.
+- Duplicar mediante Ctrl+D.
+- Reutilización de elementos entre escenas y páginas compatibles.
+- Conservación de propiedades visuales, estilos y referencias
+  multimedia.
+- Identificadores independientes para los elementos duplicados.
+- Reutilización de archivos originales sin duplicarlos físicamente.
+
+Definir la ubicación y los intervalos de los elementos pegados
+de acuerdo con el contexto de edición y las restricciones vigentes.
+
+No interferir con las operaciones nativas del portapapeles
+durante la edición de texto y formularios.
+
+#### 3. Menús temporales compactos
+
+Reducir las dimensiones de los menús contextuales y campos
+numéricos de las pistas cuando no sean necesarias.
+
+Conservar etiquetas, unidades, contraste, accesibilidad,
+validación y confirmación de valores.
+
+Reutilizar los componentes compartidos de edición temporal.
+
+#### 4. Inserción y edición de textos
+
+Evaluar un tamaño inicial más cómodo para la edición directa.
+
+El tamaño actual utiliza el 6 % del lado menor del lienzo.
+Probar inicialmente el 9 %, equivalente a 97,2 píxeles para
+un lienzo de 1080 por 1920.
+
+Evaluar el inicio inmediato de la edición del texto recién
+insertado, con su contenido inicial seleccionado.
+
+Conservar el comportamiento proporcional en distintos formatos
+y verificar las restricciones de geometría y zonas seguras.
+
+La proporción inicial es una propuesta experimental,
+no un valor definitivo.
+
+#### 5. Movimiento y alineación magnética temporal
+
+Facilitar el desplazamiento horizontal y vertical de elementos
+entre pistas compatibles.
+
+- Preservar el tiempo original durante movimientos principalmente
+  verticales.
+- Evitar que pequeños desplazamientos involuntarios del puntero
+  impidan colocar elementos en intervalos disponibles.
+- Incorporar alineación magnética con los extremos de elementos,
+  límites de escenas y composición, y posición del cabezal.
+- Utilizar tolerancias visuales dependientes del zoom temporal,
+  con límites temporales razonables.
+- Permitir activar o desactivar la alineación magnética temporal
+  independientemente de la alineación espacial del lienzo.
+- Preservar y comprobar la eliminación de pistas vacías existente.
+
+No permitir solapamientos incompatibles dentro de una pista.
+
+#### 6. Ajuste inteligente a intervalos disponibles
+
+Cuando un elemento se aproxima a un intervalo disponible,
+priorizar su alineación magnética sin modificar su duración.
+
+Si la duración del elemento excede el espacio disponible,
+permitir un recorte no destructivo del elemento arrastrado.
+
+El ajuste debe:
+
+- Preservar los archivos originales.
+- Conservar la posibilidad de recuperar la porción recortada.
+- Mantener la posición y duración de los elementos vecinos.
+- Preservar la sincronización de videos, textos, audio y subtítulos.
+- Respetar las restricciones temporales y los límites de origen.
+- Mantener la duración total de la composición.
+- Aplicarse únicamente al confirmar el arrastre.
+- Integrarse con deshacer y rehacer.
+
+No desplazar, sobrescribir ni recortar automáticamente otros
+elementos para crear espacio.
+
+#### 7. Previsualización visual del recorte
+
+Durante el arrastre, representar visualmente la porción
+del elemento que quedaría fuera del intervalo disponible.
+
+Para recortes significativos, evaluar inicialmente un umbral
+superior a 500 milisegundos.
+
+Representar la región que se recortaría mediante:
+
+- Sombreado semitransparente.
+- Rayado diagonal discreto.
+- Contorno diferenciado.
+- Apariencia adaptada a los temas claro y oscuro.
+
+No incorporar mensajes visibles ni ventanas de confirmación
+que interrumpan el arrastre.
+
+Actualizar la representación en tiempo real y restaurar
+el estado original si se cancela la operación.
+
+El umbral inicial deberá validarse mediante composiciones reales,
+sin ocultar ajustes perceptibles en elementos de corta duración.
+
+#### Referencias exploradas
+
+- https://helpx.adobe.com/premiere/desktop/edit-projects/change-clip-sequence/snap-clips.html
+- https://www.capcut.com/resource/capcut-desktop-tutorial
+- https://support.microsoft.com/en-us/clipchamp/how-to-remove-gaps-on-the-timeline
+- https://support.apple.com/en-bw/guide/final-cut-pro/verc147f195/mac
+- https://www.canva.com/help/creating-and-editing-videos/
+
+Las referencias sirven para evaluar patrones consolidados
+de interacción, no para reproducir íntegramente otros editores.
+
+#### Evaluación de alcance y decisión
+
+Adoptar soluciones de alineación y organización sencillas,
+orientadas a reducir el tiempo de corrección manual.
+
+Postergar los sistemas avanzados de inserción, sobrescritura,
+edición ripple, modificación automática de velocidad y
+gestión compleja de modos de edición.
+
+No ampliar la issue #19 con estas capacidades.
+
+Completar primero la reproducción audiovisual, la evaluación
+de fidelidad y las validaciones comprometidas.
+
+Definir posteriormente una issue acotada para implementar
+estas mejoras, priorizando deshacer y rehacer y la precisión
+de las operaciones temporales.
 
 ## 11. Plantilla para nuevas propuestas
 
@@ -726,3 +915,4 @@ Evidencia: commits `6cdb2bf`, `7cb2255` y `d3bac92`.
 | 19/12/2026 | 1.8 | PB-019 registrada; simplificación a dos experiencias de visualización y aplazamiento de PB-015. |
 | 19/12/2026 | 1.9 | PB-015 refinada con controles globales e individuales de visibilidad de paneles, independientes de la línea temporal. |
 | 19/12/2026 | 1.10 | PB-017 y PB-019 implementadas y validadas; sincronización audiovisual pendiente. |
+| 19/12/2026 | 1.11 | PB-020 registrada y postergada a partir de pruebas reales; priorización del historial de edición, alineación temporal y recorte inteligente. |
