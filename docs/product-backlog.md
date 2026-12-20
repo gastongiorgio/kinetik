@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.11 |
+| Versión del documento | 1.12 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 19/12/2026 |
 | Estado | Documento vivo |
@@ -222,6 +222,7 @@ automáticamente el roadmap oficial.
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
 | PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
 | PB-020 | Agilidad y precisión de la edición manual | Editor y UX/UI | Alta | Por evaluar | Por definir | Postergada |
+| PB-021 | Proxies multimedia y calidad de previsualización | Producción multimedia | Alta | Por evaluar | Por definir | Postergada |
 
 ## 10. Detalle de propuestas
 
@@ -762,6 +763,20 @@ validación y confirmación de valores.
 
 Reutilizar los componentes compartidos de edición temporal.
 
+Durante las pruebas reales también se observó que el
+menú de edición temporal puede abrirse incorrectamente
+en la esquina superior izquierda del editor.
+
+Corregir el posicionamiento para que el menú permanezca
+anclado al botón contextual que lo abre.
+
+Adaptar su ubicación al espacio disponible y evitar
+desbordamientos, incluso con desplazamiento y zoom
+de la línea temporal.
+
+Comprobar el posicionamiento junto con la compactación
+de estos menús.
+
 #### 4. Inserción y edición de textos
 
 Evaluar un tamaño inicial más cómodo para la edición directa.
@@ -873,6 +888,76 @@ Definir posteriormente una issue acotada para implementar
 estas mejoras, priorizando deshacer y rehacer y la precisión
 de las operaciones temporales.
 
+### PB-021 — Proxies multimedia y calidad de previsualización
+
+Fecha de registro: 19/12/2026.
+
+Estado: postergada.
+Prioridad: alta.
+Complejidad: por evaluar.
+
+#### Problema observado
+
+Durante la reproducción de una composición real,
+un video vertical de resolución 2160 x 3840
+presentó interrupciones perceptibles.
+
+Una copia optimizada a 1080 x 1920 permitió
+reproducir el contenido de manera fluida.
+
+La prueba no aisló la resolución, la tasa de bits
+ni otras características de codificación como
+causa exclusiva del problema.
+
+#### Propuesta
+
+Evaluar la generación de representaciones multimedia
+optimizadas para la edición y reproducción interactiva.
+
+Conservar siempre los archivos originales.
+
+Permitir que el reproductor utilice una representación
+de menor costo de decodificación cuando sea necesario.
+
+Mantener independientes:
+
+- Resolución original del recurso.
+- Resolución de trabajo de la composición.
+- Resolución de previsualización.
+- Perfil y calidad de exportación.
+
+#### Capacidades por evaluar
+
+- Generación de proxies mediante FFmpeg.
+- Reutilización y almacenamiento de representaciones optimizadas.
+- Selección automática según características del recurso
+  y rendimiento comprobado.
+- Control opcional de calidad de previsualización.
+- Correspondencia temporal entre proxy y original.
+- Conservación de recortes, duración y propiedades audiovisuales.
+- Uso de los recursos originales para el render definitivo.
+
+Las representaciones optimizadas no deben reemplazar
+los originales ni reducir silenciosamente la calidad
+del resultado exportado.
+
+#### Requisitos relacionados
+
+- RNF-16: interactividad.
+- RNF-18: calidad y rendimiento por entorno.
+- RN-46: independencia entre previsualización y exportación.
+
+#### Decisión
+
+Conservar la propuesta para una futura unidad de
+optimización multimedia.
+
+No ampliar la issue #19 con un sistema completo
+de generación y gestión de proxies.
+
+La fluidez, compatibilidad y consumo de recursos
+deberán medirse antes de seleccionar una solución definitiva.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -916,3 +1001,4 @@ de las operaciones temporales.
 | 19/12/2026 | 1.9 | PB-015 refinada con controles globales e individuales de visibilidad de paneles, independientes de la línea temporal. |
 | 19/12/2026 | 1.10 | PB-017 y PB-019 implementadas y validadas; sincronización audiovisual pendiente. |
 | 19/12/2026 | 1.11 | PB-020 registrada y postergada a partir de pruebas reales; priorización del historial de edición, alineación temporal y recorte inteligente. |
+| 19/12/2026 | 1.12 | PB-020 refinada con corrección del posicionamiento de menús; PB-021 registrada para optimización multimedia mediante proxies. |

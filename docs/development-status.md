@@ -13,22 +13,22 @@
 | Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
 | Rama activa | feature/composition-preview |
-| Último commit funcional verificado | 2b0227c |
-| Última unidad funcional implementada | 11.7 — Reproducción sincronizada de videos |
-| Última unidad validada | 11.7 — Reproducción de videos con pruebas automatizadas y composición real |
-| Unidad actual | 11.8 — Reproducción y mezcla de audio |
-| Próxima acción | Implementar las utilidades de sincronización y ganancia de audio (11.8.2) |
+| Último commit funcional verificado | a55cfd8 |
+| Última unidad funcional implementada | 11.8 — Reproducción y mezcla de audio |
+| Última unidad validada | 11.8 — Reproducción audiovisual con pruebas automatizadas y composición real |
+| Unidad actual | 11.9 — Previsualización de subtítulos existentes |
+| Próxima acción | Revisar e implementar la previsualización temporal de subtítulos existentes |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
 | Última validación web integral | 1296/1296, en 33 archivos |
-| Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 601/601 Web en 5 archivos, incluidas 4 pruebas nuevas de integración de video |
+| Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 674/674 Web en 8 archivos; validación audiovisual manual aprobada |
 | Inventario acumulado de pruebas de aplicación | 2980 |
 | Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | 2b0227c, mediante validación específica y reproducción de una composición real |
+| Último commit funcional validado | a55cfd8, mediante validación específica y reproducción audiovisual de una composición real |
 | Integridad de la POC | Verificada respecto de v0.1.0 |
 | Integración continua de la issue #18 | Aprobada en PR #33 y main |
 | Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
 | Última issue integrada | #18, PR #33 |
-| Estado del MVP | Editor, reproducción visual y video sincronizado, cabezal interactivo y pantalla completa operativos; mezcla de audio, fidelidad y renderizado pendientes |
+| Estado del MVP | Editor, reproducción audiovisual sincronizada, mezcla de audio, cabezal interactivo y pantalla completa operativos; subtítulos, fidelidad y renderizado pendientes |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
@@ -243,7 +243,7 @@ El guardado automático y el historial de versiones siguen pendientes.
 - Validación de límites temporales y compatibilidad con borradores anteriores.
 - Colores e iconos diferenciados y menús contextuales compartidos.
 
-La línea temporal es editable, pero todavía no incorpora un cabezal de reproducción ni reproducción audiovisual sincronizada.
+La línea temporal es editable e incorpora un cabezal interactivo y reproducción audiovisual sincronizada.
 
 Las miniaturas reales de escenas, páginas y videos permanecen pendientes. La fidelidad entre las fuentes del editor y el motor de renderizado deberá comprobarse durante la integración audiovisual.
 
@@ -458,7 +458,7 @@ Las escenas determinan la duración total. Los intervalos globales conservan sus
 
 Los elementos visuales y audios pueden desplazarse entre pistas compatibles. El editor evita solapamientos dentro de una misma pista y retira las pistas visuales y de audio que quedan vacías.
 
-El cabezal interactivo, la reproducción visual y la sincronización de video están implementados. La reproducción y mezcla de audio y las transiciones se incorporarán conforme al roadmap vigente.
+El cabezal interactivo, la reproducción visual, la sincronización de video y la mezcla de audio están implementados. Las transiciones se incorporarán conforme al roadmap vigente.
 
 La edición manual y los futuros procesos automatizados compartirán el mismo documento de composición.
 
@@ -605,9 +605,9 @@ Rama funcional: `feature/composition-preview`.
 
 Criterios de aceptación:
 
-- [ ] Representar composiciones estáticas y temporales.
-- [ ] Incorporar reproducción, pausa y desplazamiento temporal.
-- [ ] Sincronizar elementos visuales y audio.
+- [x] Representar composiciones estáticas y temporales.
+- [x] Incorporar reproducción, pausa y desplazamiento temporal.
+- [x] Sincronizar elementos visuales y audio.
 - [ ] Comparar resultados representativos con HyperFrames.
 - [ ] Documentar tolerancias y limitaciones de fidelidad.
 
@@ -629,12 +629,12 @@ Plan interno aprobado:
   - [x] 11.7.2 — Componente de video sincronizado.
   - [x] 11.7.3 — Integración en el editor y pantalla completa.
   - [x] 11.7.4 — Validación de reproducción con videos reales.
-- [ ] 11.8 — Reproducción y mezcla de audio.
+- [x] 11.8 — Reproducción y mezcla de audio.
   - [x] 11.8.1 — Evaluación de alternativas y selección de estrategia técnica.
-  - [ ] 11.8.2 — Utilidades de sincronización, recortes y ganancia.
-  - [ ] 11.8.3 — Controlador de reproducción y mezcla simultánea.
-  - [ ] 11.8.4 — Integración en el editor y pantalla completa.
-  - [ ] 11.8.5 — Validación automatizada y reproducción con recursos reales.
+  - [x] 11.8.2 — Utilidades de sincronización, recortes y ganancia.
+  - [x] 11.8.3 — Controlador de reproducción y mezcla simultánea.
+  - [x] 11.8.4 — Integración en el editor y pantalla completa.
+  - [x] 11.8.5 — Validación automatizada y reproducción con recursos reales.
 - [ ] 11.9 — Previsualización de subtítulos existentes.
 - [ ] 11.10 — Robustez y rendimiento audiovisual.
 - [ ] 11.11 — Comparación de fidelidad con HyperFrames.
@@ -748,7 +748,7 @@ incluidos los recortes y los intervalos locales y globales.
 Se incorporaron mecanismos de sincronización, corrección de deriva,
 espera de metadatos, manejo de errores y liberación de sesiones.
 
-Los videos permanecen silenciados hasta implementar la unidad 11.8.
+Al finalizar la unidad 11.7, los videos permanecían silenciados. Su audio original se integró posteriormente durante la unidad 11.8.
 El cambio entre el editor y pantalla completa conserva la posición
 del reloj, aunque puede requerir la carga de una nueva sesión nativa.
 
@@ -818,8 +818,13 @@ La mezcla de fuentes con ganancias elevadas puede producir
 distorsión. Su comportamiento deberá comprobarse durante
 las validaciones de audio y fidelidad.
 
-La precisión temporal, continuidad sonora, compatibilidad
-y consumo de recursos permanecen pendientes de validación.
+La sincronización temporal y la continuidad sonora fueron
+validadas mediante pruebas automatizadas y una composición
+real en el entorno local.
+
+La compatibilidad entre dispositivos, las mediciones de
+consumo de recursos y la fidelidad frente al render definitivo
+permanecen pendientes de evaluación.
 
 No se modifica la selección de HyperFrames como motor de
 renderizado ni se repite la POC general.
@@ -832,7 +837,7 @@ Referencias técnicas:
 - https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode
 - https://github.com/goldfire/howler.js
 
-Estado: estrategia seleccionada. Implementación y validación pendientes.
+Estado: estrategia implementada y validada en el entorno local. La fidelidad frente al render definitivo y la evaluación amplia de rendimiento permanecen pendientes.
 
 #### Composición real para las pruebas audiovisuales
 
@@ -853,9 +858,83 @@ Configuración actual:
 Conservar el registro histórico de la validación realizada
 con la composición original de 32 segundos.
 
-La composición ampliada se utilizará para las próximas
-validaciones audiovisuales. Su reproducción sonora
-todavía no ha sido validada.
+La composición ampliada de 36 segundos fue utilizada
+para validar la reproducción audiovisual integrada.
+
+Se comprobó manualmente:
+
+- Reproducción sincronizada de videos, imágenes y textos.
+- Reproducción simultánea de pistas musicales.
+- Reproducción del audio original de video.
+- Pausa, reanudación y desplazamiento temporal.
+- Reproducción en el editor y pantalla completa.
+- Control independiente del volumen de las fuentes.
+- Silenciamiento y reactivación de pistas.
+- Persistencia de los cambios de volumen.
+- Finalización de la reproducción.
+
+El responsable del producto confirmó el funcionamiento
+correcto de las operaciones comprobadas.
+
+Un recurso vertical de video de 2160 x 3840 píxeles
+presentó reproducción entrecortada. Una copia optimizada
+a 1080 x 1920 permitió reproducirlo correctamente.
+
+El original se conservó sin modificaciones.
+
+La prueba cambió tanto la resolución como las características
+de codificación. No permite atribuir el problema exclusivamente
+a la resolución ni establecer un límite general de reproducción.
+
+La calidad de previsualización no debe determinar la calidad
+del resultado exportado. Evaluar posteriormente representaciones
+multimedia optimizadas conforme a RNF-16, RNF-18 y RN-46.
+
+La propuesta queda registrada en PB-021.
+
+#### Implementación y cierre de la unidad 11.8
+
+Componentes incorporados:
+
+- `composition-media-playback.ts`: utilidades multimedia compartidas.
+- `composition-audio-playback.ts`: evaluación de objetivos de audio.
+- `composition-audio-mixer.ts`: mezclador compartido mediante Web Audio API.
+- `composition-audio-controller.ts`: control de sesiones de audio.
+- `use-composition-audio-playback.ts`: integración con el reloj de composición.
+- `composition-video-audio.ts`: integración del audio original de video.
+
+La reproducción reutiliza los tiempos y propiedades definidos
+en el documento de composición.
+
+Las sesiones multimedia se gestionan individualmente y
+comparten el sistema de mezcla audiovisual.
+
+No se incorporaron dependencias adicionales ni se modificó
+la selección de HyperFrames como motor de renderizado.
+
+Evidencia:
+
+- `7a28ebd`: estrategia técnica de audio.
+- `65098a3`: utilidades de sincronización.
+- `782ce9b`: mezclador compartido.
+- `73b1b72`: controlador de audio sincronizado.
+- `0240b39`: integración de pistas de audio.
+- `a55cfd8`: integración del audio original de video.
+
+Validaciones específicas finales:
+
+- Prettier, ESLint y TypeScript aprobados.
+- 674/674 pruebas aprobadas en ocho archivos.
+- Comprobaciones Git aprobadas.
+- Validación manual con composición audiovisual real aprobada.
+
+No se ejecutó una nueva validación integral del monorepositorio.
+
+La fidelidad frente a HyperFrames, el rendimiento en diferentes
+equipos y la calidad del render definitivo todavía no están
+acreditados por estas comprobaciones.
+
+Unidad 11.8 completada. Continuar con la unidad 11.9.
 
 ### Issue #20 — Narración y subtítulos
 
@@ -1043,7 +1122,7 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
 - La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
 - La evaluación temporal visual está implementada; todavía debe contrastarse su fidelidad con HyperFrames.
-- La reproducción y mezcla de audio sincronizadas permanecen pendientes.
+- La reproducción y mezcla de audio sincronizadas están implementadas; su fidelidad frente al render definitivo permanece pendiente.
 - No existe todavía renderizado ni exportación desde el flujo web.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
@@ -1052,7 +1131,7 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - La interacción táctil de reordenamiento y el historial de deshacer y rehacer quedan pendientes.
 - Las operaciones de actualización de proyectos y recursos están pendientes.
 - La validación móvil integral está pendiente.
-- La comprobación sonora del volumen y la visualización con subtítulos reales están pendientes.
+- La comprobación sonora del volumen fue aprobada en el entorno local. La visualización temporal con subtítulos reales permanece pendiente.
 - El rediseño de la paleta del tema claro está registrado en el Product Backlog.
 - El origen exacto de una regresión anterior en los clics de edición de dimensiones no quedó determinado. La interacción se corrigió y validó utilizando controles nativos y manejo de eventos en captura. Evitar modificar este comportamiento sin pruebas y comprobación real en el navegador.
 
@@ -1094,42 +1173,39 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Las unidades 11.2 a 11.7 han sido implementadas en la rama
-feature/composition-preview, con último commit funcional verificado
-`2b0227c`.
+Las unidades 11.2 a 11.8 están implementadas y validadas
+en la rama feature/composition-preview.
 
-La unidad 11.8.1 ha concluido con la selección de Web Audio API
-y reproducción multimedia nativa del navegador.
+Último commit funcional verificado: `a55cfd8`.
 
-Continuar con la unidad 11.8.2:
+Continuar con la unidad 11.9 — Previsualización de subtítulos
+existentes:
 
-1. Implementar utilidades independientes de sincronización
-   temporal, recortes y ganancia de audio.
-2. Reutilizar los contratos audiovisuales existentes.
-3. Validar los comportamientos mediante pruebas unitarias.
+1. Revisar los contratos y el evaluador audiovisual compartido.
+2. Revisar la representación actual de bloques de subtítulos.
+3. Determinar las modificaciones necesarias para representar
+   los subtítulos correspondientes a la posición de reproducción.
+4. Reutilizar la representación visual en el editor y
+   pantalla completa cuando corresponda.
+5. Validar intervalos temporales, estilos, límites y sincronización.
+6. Incorporar pruebas automatizadas y comprobaciones manuales.
 
-Posteriormente, completar el controlador de mezcla (11.8.3),
-la integración en el editor y pantalla completa (11.8.4)
-y las comprobaciones automatizadas y manuales (11.8.5).
+La generación de narración, transcripción y segmentación
+automática corresponde a la issue #20.
 
-Utilizar la composición real de educación financiera de
-36 segundos y los recursos musicales ya importados
-durante la validación de la reproducción audiovisual.
+No adelantar esas capacidades durante la unidad 11.9.
 
-Mantener el reloj, las preferencias visuales y la posición de
-reproducción independientes del documento de composición.
+Posteriormente, completar las unidades 11.10 a 11.13,
+incluidas la evaluación de robustez, la comparación de
+fidelidad con HyperFrames y la validación integral.
 
-La generación de narración corresponde a la issue #20.
+PB-015, PB-020 y PB-021 permanecen postergadas.
 
-PB-015 y PB-020 permanecen postergadas. El historial de deshacer
-y rehacer constituye un requisito existente que deberá priorizarse
-en una futura unidad de edición manual.
-
-No ejecutar una nueva POC general ni ampliar innecesariamente
-el alcance del desarrollo.
+El historial de deshacer y rehacer deberá priorizarse antes
+de incorporar operaciones automáticas de edición.
 
 Mantener como prioridad el primer flujo completo de producción
-multimedia utilizable.
+multimedia utilizable, sin repetir la POC general.
 
 ### Historial de cierre de la issue #15
 

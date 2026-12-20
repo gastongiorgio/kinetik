@@ -609,7 +609,88 @@ sonora permanecen pendientes.
 
 Evidencia: commits `1721a80`, `eaaa18c` y `2b0227c`.
 
-## 18. Seguimiento del aprendizaje
+## 18. Reproducción audiovisual y mezcla de audio
+
+### Problema
+
+La reproducción visual sincronizada no era suficiente
+para previsualizar una composición multimedia completa.
+
+Era necesario combinar pistas musicales, narraciones,
+efectos y audio original de video, respetando intervalos,
+recortes, ganancias y el reloj de composición.
+
+### Evaluación técnica
+
+Se compararon elementos multimedia nativos, Web Audio API,
+audio decodificado en memoria, Howler.js y procesamiento
+mediante FFmpeg.
+
+Se seleccionó Web Audio API combinada con elementos
+multimedia nativos para reutilizar la reproducción existente,
+gestionar ganancias independientes y mezclar fuentes
+simultáneas.
+
+No se incorporaron dependencias adicionales.
+
+### Solución
+
+Se separaron las responsabilidades de evaluación temporal,
+mezcla, control de sesiones e integración con el editor.
+
+El reloj de composición conserva la referencia temporal.
+
+El mezclador compartido permite gestionar las pistas de
+audio y el audio original de video sin duplicar
+la reproducción entre superficies visuales.
+
+### Resultado
+
+- 674/674 pruebas específicas aprobadas en ocho archivos.
+- Prettier, ESLint, TypeScript y comprobaciones Git aprobados.
+- Comprobación manual aprobada con un reel de 36 segundos,
+  seis escenas, cuatro videos, dos imágenes, textos y música.
+- Validación del volumen independiente, silenciamiento,
+  persistencia, pausa y desplazamiento temporal.
+
+### Problema detectado durante las pruebas reales
+
+Un video vertical de 2160 x 3840 píxeles, a 30 FPS,
+presentó reproducción entrecortada.
+
+Se generó una copia de prueba a 1080 x 1920 mediante FFmpeg,
+conservando el recurso original.
+
+La reproducción de la copia optimizada fue fluida según
+la comprobación del responsable del producto.
+
+La conversión modificó la resolución y la codificación.
+No se determinó mediante mediciones aisladas la causa
+exacta del problema de rendimiento.
+
+### Aprendizajes y limitaciones
+
+- Separar calidad de previsualización y calidad de exportación.
+- Conservar los archivos multimedia originales.
+- Identificar fuentes por sesión y clip, no solo por archivo.
+- Gestionar el ciclo de vida de las conexiones de audio.
+- Utilizar composiciones reales para observar problemas
+  que no aparecen en pruebas con elementos simulados.
+- Evaluar proxies multimedia cuando el rendimiento lo requiera,
+  sin reducir silenciosamente la calidad del resultado final.
+
+La reproducción correcta de la composición de prueba no
+constituye una garantía general de rendimiento para todos
+los videos 4K o todos los dispositivos.
+
+Se registra PB-021 para la futura evaluación de proxies.
+
+La fidelidad frente a HyperFrames permanece pendiente.
+
+Evidencia: commits `65098a3`, `782ce9b`, `73b1b72`,
+`0240b39` y `a55cfd8`.
+
+## 19. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 
