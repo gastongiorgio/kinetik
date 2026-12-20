@@ -17,7 +17,7 @@
 | Última unidad funcional implementada | 11.7 — Reproducción sincronizada de videos |
 | Última unidad validada | 11.7 — Reproducción de videos con pruebas automatizadas y composición real |
 | Unidad actual | 11.8 — Reproducción y mezcla de audio |
-| Próxima acción | Evaluar alternativas e implementar reproducción y mezcla de audio sincronizadas |
+| Próxima acción | Implementar las utilidades de sincronización y ganancia de audio (11.8.2) |
 | Siguiente issue funcional | #20 — Narración y subtítulos |
 | Última validación web integral | 1296/1296, en 33 archivos |
 | Validaciones específicas de la issue #19 | 111/111 Contracts (validación anterior); 601/601 Web en 5 archivos, incluidas 4 pruebas nuevas de integración de video |
@@ -630,6 +630,11 @@ Plan interno aprobado:
   - [x] 11.7.3 — Integración en el editor y pantalla completa.
   - [x] 11.7.4 — Validación de reproducción con videos reales.
 - [ ] 11.8 — Reproducción y mezcla de audio.
+  - [x] 11.8.1 — Evaluación de alternativas y selección de estrategia técnica.
+  - [ ] 11.8.2 — Utilidades de sincronización, recortes y ganancia.
+  - [ ] 11.8.3 — Controlador de reproducción y mezcla simultánea.
+  - [ ] 11.8.4 — Integración en el editor y pantalla completa.
+  - [ ] 11.8.5 — Validación automatizada y reproducción con recursos reales.
 - [ ] 11.9 — Previsualización de subtítulos existentes.
 - [ ] 11.10 — Robustez y rendimiento audiovisual.
 - [ ] 11.11 — Comparación de fidelidad con HyperFrames.
@@ -762,6 +767,95 @@ continúa pendiente.
 
 La experiencia de edición manual motivó el registro de PB-020.
 No incorporar estas ampliaciones a la issue #19.
+
+#### Estrategia técnica de la unidad 11.8
+
+Fecha de decisión: 19/12/2026.
+
+Evaluación acotada realizada conforme a PB-018.
+
+Los contratos audiovisuales existentes admiten ganancias
+entre 0 y 4, equivalentes al intervalo de 0 % a 400 %.
+El evaluador compartido proporciona los clips activos,
+los tiempos de origen y las propiedades de ganancia.
+
+Alternativas consideradas:
+
+- HTMLAudioElement y HTMLVideoElement sin procesamiento adicional.
+- Web Audio API con elementos multimedia nativos.
+- AudioBufferSourceNode con audio decodificado en memoria.
+- Howler.js.
+- Procesamiento multimedia mediante FFmpeg.
+
+Se selecciona Web Audio API combinada con la reproducción
+multimedia nativa del navegador.
+
+La estrategia permite conservar los elementos multimedia
+existentes, aplicar ganancias superiores a la unidad y
+mezclar varias fuentes simultáneamente, sin incorporar
+dependencias adicionales.
+
+Criterios de implementación:
+
+- Conservar el reloj de composición como referencia temporal.
+- Reutilizar la evaluación audiovisual compartida.
+- Utilizar un AudioContext compartido por el reproductor.
+- Gestionar independientemente las fuentes y sus ganancias.
+- Respetar intervalos, recortes y pistas deshabilitadas.
+- Incorporar música, narración, efectos y audio original de video.
+- Identificar las sesiones por clip y no únicamente por recurso.
+- Evitar duplicaciones sonoras entre las presentaciones.
+- Gestionar la activación del audio mediante interacción del usuario.
+- Liberar conexiones y sesiones multimedia cuando corresponda.
+- Evitar cambios abruptos de ganancia durante la reproducción.
+- Mantener las preferencias de edición independientes del audio.
+
+No introducir normalización automática, compresión ni
+limitación de ganancia que alteren silenciosamente los
+valores establecidos en la composición.
+
+La mezcla de fuentes con ganancias elevadas puede producir
+distorsión. Su comportamiento deberá comprobarse durante
+las validaciones de audio y fidelidad.
+
+La precisión temporal, continuidad sonora, compatibilidad
+y consumo de recursos permanecen pendientes de validación.
+
+No se modifica la selección de HyperFrames como motor de
+renderizado ni se repite la POC general.
+
+Referencias técnicas:
+
+- https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume
+- https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/createMediaElementSource
+- https://developer.mozilla.org/en-US/docs/Web/API/GainNode
+- https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode
+- https://github.com/goldfire/howler.js
+
+Estado: estrategia seleccionada. Implementación y validación pendientes.
+
+#### Composición real para las pruebas audiovisuales
+
+El reel de educación financiera utilizado durante la unidad
+11.7 fue ampliado de 32 a 36 segundos por el responsable
+del producto para las siguientes pruebas.
+
+Configuración actual:
+
+- Formato vertical de 1080 x 1920 píxeles.
+- Frecuencia de 30 FPS.
+- Seis escenas consecutivas de seis segundos.
+- Cuatro recursos de video.
+- Dos recursos de imagen.
+- Textos superpuestos.
+- Dos recursos musicales disponibles para las pruebas de audio.
+
+Conservar el registro histórico de la validación realizada
+con la composición original de 32 segundos.
+
+La composición ampliada se utilizará para las próximas
+validaciones audiovisuales. Su reproducción sonora
+todavía no ha sido validada.
 
 ### Issue #20 — Narración y subtítulos
 
@@ -1004,19 +1098,23 @@ Las unidades 11.2 a 11.7 han sido implementadas en la rama
 feature/composition-preview, con último commit funcional verificado
 `2b0227c`.
 
-Continuar con la unidad 11.8 — Reproducción y mezcla de audio:
+La unidad 11.8.1 ha concluido con la selección de Web Audio API
+y reproducción multimedia nativa del navegador.
 
-1. Revisar los contratos audiovisuales existentes, las pistas de audio,
-   los tiempos de origen y las propiedades de volumen.
-2. Consultar PB-018 y comparar alternativas acotadas de reproducción
-   y mezcla de audio, sin repetir la POC general.
-3. Sincronizar los clips de audio con el reloj de composición.
-4. Validar reproducción simultánea, pausa, desplazamiento temporal,
-   volumen, intervalos, recortes y recursos no disponibles.
-5. Integrar el audio con el editor y la pantalla completa, evitando
-   sesiones sonoras duplicadas.
-6. Incorporar pruebas automatizadas y comprobar los resultados
-   mediante los recursos musicales reales ya importados.
+Continuar con la unidad 11.8.2:
+
+1. Implementar utilidades independientes de sincronización
+   temporal, recortes y ganancia de audio.
+2. Reutilizar los contratos audiovisuales existentes.
+3. Validar los comportamientos mediante pruebas unitarias.
+
+Posteriormente, completar el controlador de mezcla (11.8.3),
+la integración en el editor y pantalla completa (11.8.4)
+y las comprobaciones automatizadas y manuales (11.8.5).
+
+Utilizar la composición real de educación financiera de
+36 segundos y los recursos musicales ya importados
+durante la validación de la reproducción audiovisual.
 
 Mantener el reloj, las preferencias visuales y la posición de
 reproducción independientes del documento de composición.
