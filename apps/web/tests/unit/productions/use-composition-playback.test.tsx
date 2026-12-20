@@ -329,6 +329,107 @@ describe('useCompositionPlayback', () => {
     expect(scheduledFrames.size).toBe(1);
   });
 
+  it('pauses at the current clock time when the document becomes hidden', () => {
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('visible');
+
+    const { result } = renderHook(() => useCompositionPlayback(5000));
+
+    act(() => {
+      result.current.play();
+    });
+
+    advanceClock(250);
+    nowMs += 25;
+
+    act(() => {
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(result.current.positionMs).toBe(275);
+    expect(result.current.frameTimeMs).toBe(275);
+    expect(result.current.isPlaying).toBe(false);
+    expect(scheduledFrames.size).toBe(0);
+
+    advanceClock(10000);
+
+    expect(result.current.positionMs).toBe(275);
+
+    act(() => {
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(result.current.positionMs).toBe(275);
+    expect(result.current.isPlaying).toBe(false);
+    expect(scheduledFrames.size).toBe(0);
+
+    act(() => {
+      result.current.play();
+    });
+
+    advanceClock(200);
+
+    expect(result.current.positionMs).toBe(475);
+    expect(result.current.isPlaying).toBe(true);
+    expect(scheduledFrames.size).toBe(1);
+  });
+
+  it('does not start playback while the document is hidden', () => {
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+
+    const { result } = renderHook(() => useCompositionPlayback(5000));
+
+    act(() => {
+      result.current.seek(1000);
+      result.current.play();
+    });
+
+    expect(result.current.positionMs).toBe(1000);
+    expect(result.current.isPlaying).toBe(false);
+    expect(scheduledFrames.size).toBe(0);
+
+    act(() => {
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(result.current.isPlaying).toBe(false);
+
+    act(() => {
+      result.current.play();
+    });
+
+    advanceClock(500);
+
+    expect(result.current.positionMs).toBe(1500);
+    expect(result.current.isPlaying).toBe(true);
+  });
+
+  it('removes the visibility listener when unmounted', () => {
+    const addListener = vi.spyOn(document, 'addEventListener');
+    const removeListener = vi.spyOn(document, 'removeEventListener');
+
+    const { unmount } = renderHook(() => useCompositionPlayback(5000));
+
+    const registration = addListener.mock.calls.find(
+      ([event]) => event === 'visibilitychange'
+    );
+
+    expect(registration).toBeDefined();
+
+    unmount();
+
+    expect(removeListener).toHaveBeenCalledWith(
+      'visibilitychange',
+      registration?.[1]
+    );
+  });
+
   it('cancels scheduled animation frames when unmounted', () => {
     const { result, unmount } = renderHook(() => useCompositionPlayback(5000));
 

@@ -203,7 +203,28 @@ export function useCompositionPlayback(durationMs: number) {
     };
   }, [isPlaying]);
 
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'hidden') {
+        dispatch({
+          type: 'pause',
+          nowMs: performance.now()
+        });
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   const play = useCallback(() => {
+    if (document.visibilityState === 'hidden') {
+      return;
+    }
+
     dispatch({
       type: 'play',
       nowMs: performance.now()

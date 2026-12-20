@@ -782,6 +782,66 @@ describe('EditorWorkspace', () => {
       expect(screen.getByText('Todo guardado')).toBeInTheDocument();
     });
 
+    it('pauses composition video when the editor becomes hidden', async () => {
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
+
+      renderWorkspace(createVideoPlaybackComposition());
+
+      const canvas = screen.getByTestId('composition-content-clip');
+
+      const video = await findCompositionVideo(canvas);
+      const media = mockMedia(video);
+
+      media.loadMetadata();
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+
+      advancePlaybackClock(1500);
+
+      nowMs += 100;
+
+      visibility.mockReturnValue('hidden');
+
+      fireEvent(document, new Event('visibilitychange'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.6');
+
+      expect(media.pause).toHaveBeenCalledTimes(1);
+      expect(media.state.paused).toBe(true);
+      expect(media.seek).toHaveBeenLastCalledWith(2.1);
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+
+      advancePlaybackClock(5000);
+
+      visibility.mockReturnValue('visible');
+
+      fireEvent(document, new Event('visibilitychange'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.6');
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+      expect(media.state.paused).toBe(true);
+      expect(canvas.querySelector('video')).toBe(video);
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      advancePlaybackClock(200);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.8');
+
+      expect(media.play).toHaveBeenCalledTimes(2);
+      expect(media.state.paused).toBe(false);
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
     it('synchronizes video and its original audio between the editor and fullscreen', async () => {
       const native = mockNativeFullscreen();
       const connections = Array.from({ length: 3 }, () => ({
@@ -1075,6 +1135,42 @@ describe('EditorWorkspace', () => {
         fireEvent.click(
           within(fullscreen).getByRole('button', { name: 'Reproducir' })
         );
+
+        const visibility = vi
+          .spyOn(document, 'visibilityState', 'get')
+          .mockReturnValue('hidden');
+
+        fireEvent(document, new Event('visibilitychange'));
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([
+            [firstClipId, target(2000, 0.5, false)],
+            [secondClipId, target(1500, 2, false)]
+          ]),
+          sources
+        );
+
+        advancePlaybackClock(1000);
+
+        visibility.mockReturnValue('visible');
+
+        fireEvent(document, new Event('visibilitychange'));
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([
+            [firstClipId, target(2000, 0.5, false)],
+            [secondClipId, target(1500, 2, false)]
+          ]),
+          sources
+        );
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', { name: 'Reproducir' })
+        );
+
+        visibility.mockRestore();
 
         advancePlaybackClock(3000);
 
