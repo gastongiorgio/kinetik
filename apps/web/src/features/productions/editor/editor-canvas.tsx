@@ -58,12 +58,14 @@ import type {
   CompositionTemporalElement,
   CompositionTextElement,
   CompositionTransform,
+  EvaluatedCompositionSubtitle,
   MediaAsset
 } from '@kinetik/contracts';
 
 import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
 
 import { CompositionElementContent } from './composition-element-content';
+import { CompositionSubtitlePreview } from './composition-subtitle-preview';
 
 import type { VideoPlaybackTarget } from './composition-video-playback';
 
@@ -121,6 +123,7 @@ interface EditorCanvasProps {
   onUpdateElementById: (elementId: string, changes: ElementUpdate) => boolean;
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
+  subtitles: readonly EvaluatedCompositionSubtitle[];
   videoPlaybackTargets: ReadonlyMap<string, VideoPlaybackTarget>;
   selectedElementId: string | null;
   propertiesOpen: boolean;
@@ -147,6 +150,7 @@ export function EditorCanvas({
   onGeometryPreview,
   composition,
   elements,
+  subtitles,
   videoPlaybackTargets,
   selectedElementId,
   propertiesOpen,
@@ -1108,6 +1112,11 @@ export function EditorCanvas({
                       </button>
                     );
                   })}
+
+                <CompositionSubtitlePreview
+                  subtitles={subtitles}
+                  canvas={composition.canvas}
+                />
 
                 {canEdit && draggedAssetId && (
                   <div

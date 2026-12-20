@@ -7,6 +7,7 @@ import {
   temporalCompositionDocumentSchema,
   type CompositionShapeElement,
   type CompositionTextElement,
+  type CompositionSubtitleTrack,
   type MediaAsset
 } from '@kinetik/contracts';
 
@@ -302,6 +303,83 @@ function createTemporalComposition() {
       }
     ]
   });
+}
+
+function createSubtitleComposition() {
+  const composition = createTemporalComposition();
+
+  const track: CompositionSubtitleTrack = {
+    id: id(60),
+    name: 'Subtítulos',
+    type: 'SUBTITLE',
+    enabled: true,
+    style: {
+      transform: {
+        x: 100,
+        y: 1500,
+        width: 800,
+        height: 300,
+        rotation: 5
+      },
+      opacity: 0.8,
+      textStyle: {
+        fontFamily: 'Arial',
+        fontSize: 48,
+        fontWeight: 600,
+        fontStyle: 'ITALIC',
+        color: '#FFFFFF',
+        alignment: 'CENTER',
+        verticalAlignment: 'MIDDLE',
+        lineHeight: 1.2,
+        letterSpacing: 0
+      }
+    },
+    items: [
+      {
+        id: id(61),
+        text: 'Hola, mundo',
+        startMs: 750,
+        durationMs: 500,
+        words: [
+          {
+            text: 'Hola,',
+            startMs: 0,
+            durationMs: 200
+          },
+          {
+            text: 'mundo',
+            startMs: 200,
+            durationMs: 300
+          }
+        ]
+      },
+      {
+        id: id(62),
+        text: 'Segundo subtítulo',
+        startMs: 1250,
+        durationMs: 250,
+        words: []
+      }
+    ]
+  };
+
+  composition.tracks.push(track, {
+    ...structuredClone(track),
+    id: id(63),
+    name: 'Subtítulos desactivados',
+    enabled: false,
+    items: [
+      {
+        id: id(64),
+        text: 'Subtítulo desactivado',
+        startMs: 0,
+        durationMs: 2000,
+        words: []
+      }
+    ]
+  });
+
+  return temporalCompositionDocumentSchema.parse(composition);
 }
 
 function renderedElementIds(container: HTMLElement) {
@@ -668,6 +746,108 @@ describe('CompositionVisualPreview', () => {
         expect(container).toBeEmptyDOMElement();
       }
     );
+
+    it('renders subtitle blocks only within their temporal intervals', () => {
+      const composition = createSubtitleComposition();
+
+      const { rerender } = render(
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={749}
+          assets={[]}
+        />
+      );
+
+      expect(screen.queryByText('Hola, mundo')).not.toBeInTheDocument();
+
+      rerender(
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={750}
+          assets={[]}
+        />
+      );
+
+      expect(screen.getByText('Hola, mundo')).toBeVisible();
+      expect(
+        screen.queryByText('Subtítulo desactivado')
+      ).not.toBeInTheDocument();
+
+      rerender(
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={1000}
+          assets={[]}
+        />
+      );
+
+      expect(screen.getByText('Segunda escena')).toBeVisible();
+      expect(screen.getByText('Hola, mundo')).toBeVisible();
+
+      rerender(
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={1250}
+          assets={[]}
+        />
+      );
+
+      expect(screen.queryByText('Hola, mundo')).not.toBeInTheDocument();
+      expect(screen.getByText('Segundo subtítulo')).toBeVisible();
+
+      rerender(
+        <CompositionVisualPreview
+          composition={composition}
+          timeMs={1500}
+          assets={[]}
+        />
+      );
+
+      expect(screen.queryByText('Segundo subtítulo')).not.toBeInTheDocument();
+    });
+
+    it('preserves subtitle geometry, opacity and text styling', () => {
+      const { container } = render(
+        <CompositionVisualPreview
+          composition={createSubtitleComposition()}
+          timeMs={750}
+          assets={[]}
+        />
+      );
+
+      const block = container.querySelector(
+        `[data-composition-subtitle-block-id="${id(61)}"]`
+      );
+
+      expect(block).toHaveStyle({
+        left: '10%',
+        top: '75%',
+        width: '80%',
+        height: '15%',
+        transform: 'rotate(5deg)',
+        opacity: '0.8'
+      });
+
+      expect(block).toHaveClass('pointer-events-none');
+
+      expect(screen.getByText('Hola, mundo').parentElement).toHaveStyle({
+        fontFamily: 'Arial',
+        fontWeight: '600',
+        fontStyle: 'italic',
+        textAlign: 'center'
+      });
+
+      const overlay = container.querySelector(
+        `[data-composition-preview-element="${id(41)}"]`
+      );
+
+      expect(
+        overlay!.compareDocumentPosition(block!) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
 
     it('does not modify the composition document', () => {
       const composition = createTemporalComposition();

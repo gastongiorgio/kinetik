@@ -1117,6 +1117,115 @@ describe('EditorWorkspace', () => {
       expect(mixer.dispose).toHaveBeenCalledTimes(1);
     });
 
+    it('synchronizes subtitles during playback, pause and fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace(createSubtitleWorkspaceComposition());
+
+        const getCanvas = () =>
+          within(screen.getByTestId('composition-content-clip'));
+
+        expect(getCanvas().queryByText('Hola a todos')).not.toBeInTheDocument();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(1000);
+
+        expect(getCanvas().getByText('Hola a todos')).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        advancePlaybackClock(1000);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+        expect(getCanvas().getByText('Hola a todos')).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Previsualización de la composición'
+        });
+
+        expect(within(fullscreen).getByText('Hola a todos')).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(2000);
+
+        expect(
+          within(fullscreen).queryByText('Hola a todos')
+        ).not.toBeInTheDocument();
+
+        advancePlaybackClock(1000);
+
+        expect(
+          within(fullscreen).getByText('Bienvenidos a Kinetik')
+        ).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        act(() => native.externalExit());
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:04.0');
+
+        expect(getCanvas().getByText('Bienvenidos a Kinetik')).toBeVisible();
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('renders subtitles at the selected scene start and during temporal seeking', () => {
+      renderWorkspace(createSubtitleWorkspaceComposition());
+
+      const canvas = within(screen.getByTestId('composition-content-clip'));
+
+      fireEvent.click(getPlaybackButton('Escena 2'));
+
+      expect(canvas.getByText('Bienvenidos a Kinetik')).toBeVisible();
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 140, 10);
+      elementPointer(slider, 'pointerup', 140, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(canvas.getByText('Hola a todos')).toBeVisible();
+
+      expect(
+        canvas.queryByText('Bienvenidos a Kinetik')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('excludes disabled subtitle tracks from the composition canvas', () => {
+      renderWorkspace(createSubtitleWorkspaceComposition(false));
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      const canvas = within(screen.getByTestId('composition-content-clip'));
+
+      expect(canvas.queryByText('Hola a todos')).not.toBeInTheDocument();
+
+      const timeline = screen.getByRole('group', {
+        name: 'Pistas de subtítulos'
+      });
+
+      expect(within(timeline).getByText('Hola a todos')).toBeInTheDocument();
+    });
+
     it('centers playback controls above the scrollable timeline', () => {
       renderWorkspace(createLayerTimelineComposition());
 

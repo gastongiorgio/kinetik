@@ -1,12 +1,14 @@
 import {
   evaluateCompositionFrame,
   type CompositionTemporalElement,
+  type EvaluatedCompositionSubtitle,
   type MediaAsset,
   type StaticCompositionDocument,
   type TemporalCompositionDocument
 } from '@kinetik/contracts';
 
 import { CompositionElementContent } from './composition-element-content';
+import { CompositionSubtitlePreview } from './composition-subtitle-preview';
 
 import { getCompositionElementPosition } from './composition-visual-layout';
 
@@ -32,6 +34,7 @@ type CompositionVisualPreviewProps = {
 );
 
 interface PreviewContent {
+  subtitles: readonly EvaluatedCompositionSubtitle[];
   elements: readonly CompositionTemporalElement[];
   videoPlaybackTargets: ReadonlyMap<string, VideoPlaybackTarget>;
 }
@@ -54,6 +57,7 @@ function resolvePreviewContent(
       elements: page.layers
         .map((layer) => layer.element)
         .filter((element) => element.visible),
+      subtitles: [],
       videoPlaybackTargets: new Map<string, VideoPlaybackTarget>()
     };
   }
@@ -70,6 +74,7 @@ function resolvePreviewContent(
 
   return {
     elements: frame.layers.map((layer) => layer.element),
+    subtitles: frame.subtitles,
     videoPlaybackTargets: createCompositionVideoPlaybackTargets(
       frame,
       props.isPlaying ?? false
@@ -90,7 +95,7 @@ export function CompositionVisualPreview(props: CompositionVisualPreviewProps) {
     return null;
   }
 
-  const { elements, videoPlaybackTargets } = content;
+  const { elements, subtitles, videoPlaybackTargets } = content;
 
   const { width, height, backgroundColor } = composition.canvas;
 
@@ -123,6 +128,11 @@ export function CompositionVisualPreview(props: CompositionVisualPreviewProps) {
           />
         </div>
       ))}
+
+      <CompositionSubtitlePreview
+        subtitles={subtitles}
+        canvas={composition.canvas}
+      />
     </div>
   );
 }

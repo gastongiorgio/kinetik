@@ -568,6 +568,19 @@ export function EditorWorkspace({
   const canvasElements =
     temporalFrame?.layers.map((layer) => layer.element) ?? elements;
 
+  const canvasSubtitles =
+    temporalFrame?.subtitles ??
+    (!fullscreenActive &&
+    !temporalFrameActive &&
+    composition.mode === 'TEMPORAL' &&
+    composition.tracks.some(
+      (track) =>
+        track.type === 'SUBTITLE' && track.enabled && track.items.length > 0
+    )
+      ? (evaluateCompositionFrame(composition, selectedSceneStartMs)
+          ?.subtitles ?? [])
+      : []);
+
   const videoPlaybackTargets = createCompositionVideoPlaybackTargets(
     temporalFrame,
     playback.isPlaying
@@ -2145,6 +2158,7 @@ export function EditorWorkspace({
                 onGeometryPreview={setGeometryPreview}
                 composition={previewComposition}
                 elements={canvasElements}
+                subtitles={canvasSubtitles}
                 videoPlaybackTargets={videoPlaybackTargets}
                 selectedElementId={
                   playback.isPlaying ? null : state.selectedElementId

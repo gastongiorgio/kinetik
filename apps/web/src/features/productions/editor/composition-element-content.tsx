@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type {
   CompositionDocument,
   CompositionTemporalElement,
+  CompositionTextProperties,
   MediaAsset
 } from '@kinetik/contracts';
 
@@ -107,6 +108,55 @@ function MediaPreview({
   );
 }
 
+export function CompositionTextContent({
+  properties,
+  canvasWidth
+}: {
+  properties: CompositionTextProperties;
+  canvasWidth: number;
+}) {
+  const verticalAlignment = {
+    TOP: 'flex-start',
+    MIDDLE: 'center',
+    BOTTOM: 'flex-end'
+  } as const;
+
+  const alignment = {
+    LEFT: 'left',
+    CENTER: 'center',
+    RIGHT: 'right'
+  } as const;
+
+  return (
+    <div
+      className="flex size-full flex-col overflow-hidden"
+      style={{
+        justifyContent: verticalAlignment[properties.verticalAlignment],
+        color: properties.color,
+        fontFamily: properties.fontFamily,
+        fontSynthesis: 'none',
+        fontSize: canvasUnit(properties.fontSize, canvasWidth),
+        fontWeight: properties.fontWeight,
+        fontStyle: properties.fontStyle === 'ITALIC' ? 'italic' : 'normal',
+        textAlign: alignment[properties.alignment],
+        lineHeight: properties.lineHeight,
+        letterSpacing: canvasUnit(properties.letterSpacing, canvasWidth)
+      }}
+    >
+      <span
+        className="w-full shrink-0 whitespace-pre-wrap wrap-break-word after:content-[attr(data-text-end)]"
+        data-text-end={
+          properties.text === '' || properties.text.endsWith('\n')
+            ? '\u200B'
+            : undefined
+        }
+      >
+        {properties.text}
+      </span>
+    </div>
+  );
+}
+
 export function CompositionElementContent({
   element,
   composition,
@@ -122,47 +172,11 @@ export function CompositionElementContent({
 
   switch (element.type) {
     case 'TEXT': {
-      const properties = element.properties;
-
-      const verticalAlignment = {
-        TOP: 'flex-start',
-        MIDDLE: 'center',
-        BOTTOM: 'flex-end'
-      } as const;
-
-      const alignment = {
-        LEFT: 'left',
-        CENTER: 'center',
-        RIGHT: 'right'
-      } as const;
-
       return (
-        <div
-          className="flex size-full flex-col overflow-hidden"
-          style={{
-            justifyContent: verticalAlignment[properties.verticalAlignment],
-            color: properties.color,
-            fontFamily: properties.fontFamily,
-            fontSynthesis: 'none',
-            fontSize: canvasUnit(properties.fontSize, canvasWidth),
-            fontWeight: properties.fontWeight,
-            fontStyle: properties.fontStyle === 'ITALIC' ? 'italic' : 'normal',
-            textAlign: alignment[properties.alignment],
-            lineHeight: properties.lineHeight,
-            letterSpacing: canvasUnit(properties.letterSpacing, canvasWidth)
-          }}
-        >
-          <span
-            className="w-full shrink-0 whitespace-pre-wrap wrap-break-word after:content-[attr(data-text-end)]"
-            data-text-end={
-              properties.text === '' || properties.text.endsWith('\n')
-                ? '\u200B'
-                : undefined
-            }
-          >
-            {properties.text}
-          </span>
-        </div>
+        <CompositionTextContent
+          properties={element.properties}
+          canvasWidth={canvasWidth}
+        />
       );
     }
 
