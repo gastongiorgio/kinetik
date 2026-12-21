@@ -23,3 +23,4 @@ export * from './narration/voice-profile.schema.js';
 export * from './narration/speech-synthesis.schema.js';
 export * from './narration/transcription.schema.js';
 export * from './narration/subtitle-segmentation.schema.js';
+export * from './narration/narration-operation.schema.js';
