@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.17 — seguimiento de implementación | Previsualización audiovisual, fidelidad representativa y autonomía de motores; issue #19 validada localmente | 20 de diciembre de 2026 |
+| 1.18 — seguimiento de implementación | Issue #19 integrada; preparación de narración y subtítulos | 21 de diciembre de 2026 |
 
 ### Propósito
 
@@ -14,7 +14,7 @@ Consolidar los requisitos, las decisiones de ingeniería, el diseño visual, la 
 
 Instalación inicial en Windows, uso cotidiano sin comandos y desarrollo incremental de reels, historias y carruseles, con producción individual y por lotes de un mismo formato. Editor visual híbrido de escenas, capas y pistas temporales, independiente del motor de renderizado. Identidad propia Graphite Blue, independiente de las marcas y proyectos gestionados. Una única aplicación web adaptable a escritorio, celular y tablet; despliegue cloud autónomo posterior, sin dependencia del equipo personal.
 
-Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. La issue #17 está integrada mediante el PR #31. La issue #18 incorpora las herramientas de zonas seguras, alineación espacial y políticas compartidas de posicionamiento, validadas localmente sobre `4f98b06`. La issue #19 incorpora la previsualización audiovisual sincronizada, los subtítulos existentes, la robustez multimedia y la comparación experimental de fidelidad. Su código está validado localmente sobre `eb432bd`. La generación de narración y subtítulos, el render definitivo, la exportación y la aceptación integral del MVP permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
+Documento de planificación y seguimiento técnico, no versión 1.0 del software. La prueba de concepto v0.1.0 completó sus 16 validaciones técnicas con limitaciones registradas. La base de la aplicación web está integrada en main (PR #2, commit 79f2119). El módulo inicial de Projects está integrado mediante PR #5 (commit 18e14f9), con creación, listado, consulta y selección de proyectos, persistencia PostgreSQL y contratos compartidos. La gestión básica de Productions, la integración entre ambos módulos, el sistema visual actualizado y la navegación contextual están implementados. El modelo común de composición y su persistencia como borrador editable están implementados. La biblioteca multimedia básica está implementada. La estructura inicial del editor compartido, la integración de borradores, el guardado manual, la recuperación de conflictos y el rediseño de los workspaces están integrados en main mediante el PR #29, commit `8b2c498`, del 11 de diciembre de 2026. La issue #16 incorpora la edición de escenas, páginas y capas, la manipulación directa de elementos visuales, la integración multimedia persistente y las tipografías locales. La issue #16 está integrada en main. La issue #17 incorpora la edición temporal multipista con intervalos globales independientes de las escenas, desplazamiento, recortes y administración de pistas multimedia. La issue #17 está integrada mediante el PR #31. La issue #18 incorpora las herramientas de zonas seguras, alineación espacial y políticas compartidas de posicionamiento, validadas localmente sobre `4f98b06`. La issue #19 incorpora la previsualización audiovisual sincronizada, los subtítulos existentes, la robustez multimedia y la comparación experimental de fidelidad. Su código fue validado localmente sobre `eb432bd` e integrado mediante PR #34, commit de merge `2d0fff4`. La generación de narración y subtítulos, el render definitivo, la exportación y la aceptación integral del MVP permanecen pendientes. Las cifras de productividad son hipótesis hasta contar con mediciones comparables de publicaciones reales.
 
 ## Índice y control de cambios
 
@@ -51,6 +51,8 @@ Edición 1.15 | 16/12/2026 | Seguimiento de la issue #17: edición temporal mult
 Edición 1.16 | 18/12/2026 | Seguimiento de la issue #18: geometría de zonas seguras, reglas espaciales, alineación magnética, políticas generales e individuales, corrección proporcional, perfiles por formato y sombreado orientativo. Se registra la corrección del reordenamiento de capas globales y la validación integral local. Se conserva el roadmap, los identificadores de requisitos y la independencia de los motores multimedia.
 
 Edición 1.17 | 20/12/2026 | Seguimiento de la issue #19: evaluación audiovisual compartida, reproducción sincronizada, mezcla de audio, subtítulos existentes, pantalla completa, robustez y fidelidad representativa frente a HyperFrames. Se registra la validación integral local y se precisa la política de autonomía, descargas y actualización de motores autorizados en RNF-09, RN-22 y RN-27. Se conservan el roadmap y los identificadores existentes.
+
+Edición 1.18 | 21/12/2026 | Cierre de la issue #19 mediante PR #34, integración continua aprobada y preparación de la issue #20. Se conservan el alcance de los requisitos y el roadmap vigente.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -1057,7 +1059,7 @@ de los paquetes correspondientes.
 - Duración total registrada: 00:03:12.
 - Integridad de la POC respecto de v0.1.0: aprobada.
 - Comprobaciones Git: aprobadas.
-- Cambios pendientes: exclusivamente documentación.
+- Al finalizar la validación local quedaba pendiente exclusivamente documentación.
 
 La compilación web registró 1001,96 kB de JavaScript minificado
 y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
@@ -1066,8 +1068,14 @@ y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
 La advertencia de tamaño del bundle continúa como deuda
 técnica no bloqueante.
 
-La publicación de la rama, integración continua y merge
-de la issue #19 permanecen pendientes.
+La issue #19 está integrada y cerrada mediante PR #34.
+
+- Commit documental: `d113f2c`.
+- Commit de merge: `2d0fff4`.
+- CI del Pull Request: ejecución 50697999048, aprobada.
+- CI de main: ejecución 50698416590, aprobada.
+- Rama funcional eliminada local y remotamente.
+- POC original conservada sin modificaciones.
 
 La fidelidad representativa y sus limitaciones se documentan en [HyperFrames](integrations/hyperframes.md).
 
@@ -1095,7 +1103,7 @@ La reproducción sincronizada, la composición automática por lotes y la verifi
 
 Las instrucciones generales se mantienen en `AGENTS.md`. El estado operativo, los commits relevantes, las limitaciones y el siguiente paso se registran en `docs/development-status.md`.
 
-Las issues #15 a #18 están integradas. La implementación funcional de la issue #19 está completada y validada localmente. Después de su integración, continuar con la issue #20, narración y subtítulos.
+Las issues #15 a #19 están integradas. La siguiente etapa corresponde a la issue #20, narración y subtítulos.
 
 PoC: instalación manual nativa. MVP local: acceso directo, iniciar solo servicios necesarios, esperar disponibilidad, abrir navegador, mostrar mensajes claros, cerrar con seguridad sin detener servicios ajenos. Elegir script PowerShell o ejecutable según estabilidad; no exigir Electron/Tauri. Instalador completo e Inno Setup quedan para después. En cloud no se requiere launcher ni instalación nativa en el cliente; se accede mediante navegador y URL segura. Docker Compose opcional para PostgreSQL, WSL2 para incompatibilidad Linux; no modificar automáticamente la infraestructura anfitriona. Las descargas y actualizaciones de motores autorizados se rigen por RN-22 y RN-27.
 
@@ -1740,4 +1748,4 @@ La especificación consolida los requisitos, reglas y decisiones de arquitectura
 
 #### Siguiente paso
 
-Con la edición visual y temporal, las herramientas espaciales y la previsualización audiovisual implementadas, completar la integración de la issue #19, validada localmente sobre `eb432bd`. Continuar v0.2.0 con la issue #20 para narración y subtítulos, seguida de renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.
+Con la edición visual y temporal, las herramientas espaciales y la previsualización audiovisual integradas en main, iniciar la issue #20 desde el commit de merge `2d0fff4`. Continuar v0.2.0 con la issue #20 para narración y subtítulos, seguida de renderizado, revisión y exportación. Consultar las issues vigentes y `docs/development-status.md` para identificar el siguiente paso exacto. Adelantar las capacidades estáticas cuando aporten utilidad sin comprometer la primera producción audiovisual completa. No bloquear un formato por dificultades específicas de otro ni introducir abstracciones, dependencias o infraestructura innecesarias. Aprovechar la POC sin trasladar automáticamente su infraestructura experimental. No crear todos los módulos ni tablas antes de contar con una primera producción utilizable. Aplicar desde estos módulos diseño responsive y contratos portables de almacenamiento/ejecución donde corresponda; no implementar infraestructura cloud ni cambiar dependencias hasta que exista una necesidad y se valide su viabilidad.

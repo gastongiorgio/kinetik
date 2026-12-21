@@ -314,7 +314,7 @@ de los paquetes correspondientes.
 - Duración total registrada: 00:03:12.
 - Integridad de la POC respecto de v0.1.0: aprobada.
 - Comprobaciones Git: aprobadas.
-- Cambios pendientes: exclusivamente documentación.
+- Al finalizar la validación local quedaba pendiente exclusivamente documentación.
 
 La compilación web registró 1001,96 kB de JavaScript minificado
 y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
@@ -323,8 +323,14 @@ y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
 La advertencia de tamaño del bundle continúa como deuda
 técnica no bloqueante.
 
-La publicación de la rama, integración continua y merge
-de la issue #19 permanecen pendientes.
+La issue #19 está integrada y cerrada mediante PR #34.
+
+- Commit documental: `d113f2c`.
+- Commit de merge: `2d0fff4`.
+- CI del Pull Request: ejecución 50697999048, aprobada.
+- CI de main: ejecución 50698416590, aprobada.
+- Rama funcional eliminada local y remotamente.
+- POC original conservada sin modificaciones.
 
 ### Validación técnica histórica
 

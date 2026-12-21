@@ -753,6 +753,24 @@ Evidencia funcional: `d8786ca`, `b8452bf`, `be824cf` y `eb432bd`.
 Consultar `docs/integrations/hyperframes.md` y los ADR
 de integración de proveedores y estrategia de despliegue.
 
+### Cierre de la issue #19
+
+Registro de continuidad: 21/12/2026.
+
+La funcionalidad fue integrada mediante PR #34,
+con commit de merge `2d0fff4`.
+
+La integración continua del Pull Request y de main
+fue aprobada. La rama funcional fue eliminada después
+de verificar su integración.
+
+La reproducción de la composición representativa
+y su fidelidad constituyen la base para incorporar
+narraciones y subtítulos generados automáticamente.
+
+Se inicia la issue #20 desde la rama
+`feature/narration-subtitles`.
+
 ## 20. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:

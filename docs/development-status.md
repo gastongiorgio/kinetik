@@ -6,19 +6,19 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 20/12/2026 |
+| Última actualización | 21/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #19 — Previsualización y fidelidad |
+| Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
-| Rama activa | feature/composition-preview |
+| Rama activa | feature/narration-subtitles |
 | Último commit funcional verificado | eb432bd |
 | Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
-| Última unidad validada | 11.12 — Validación integral |
-| Unidad actual | 11.13 — Documentación, integración y cierre |
-| Próxima acción | Validar documentación, confirmar cambios, publicar la rama y preparar Pull Request |
-| Siguiente issue funcional | #20 — Narración y subtítulos |
+| Última unidad validada | 12.1.1 — Continuidad y preparación |
+| Unidad actual | 12.1.2 — Evaluación incremental de motores |
+| Próxima acción | Evaluar las alternativas de síntesis de voz y transcripción conforme a PB-018 |
+| Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
 | Inventario acumulado de pruebas de aplicación | 3323 |
@@ -26,27 +26,28 @@
 | Última validación integral | 20/12/2026, aprobada |
 | Último commit funcional validado | eb432bd |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
-| Integración continua de la issue #18 | Aprobada en PR #33 y main |
-| Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
-| Última issue integrada | #18, PR #33 |
-| Estado del MVP | Previsualización audiovisual, subtítulos existentes y fidelidad representativa validadas; generación de narración, render definitivo y exportación pendientes |
+| Integración continua de la issue #19 | Aprobada en PR #34 y main |
+| Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
+| Última issue integrada | #19, PR #34 |
+| Estado del MVP | Previsualización audiovisual y fidelidad representativa integradas; narración y subtítulos automáticos en preparación |
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/19
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/19
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/20
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/20
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/21
 
-La issue #18 permanece integrada mediante PR #33.
+La issue #19 está integrada y cerrada mediante PR #34.
 
-La issue #19 está implementada y validada localmente.
-Su integración y cierre permanecen pendientes.
+La integración continua del Pull Request y de main fue aprobada.
+La rama anterior fue eliminada local y remotamente.
 
 Los recuentos de Web y POC están confirmados directamente
 por el extracto final de terminal. Los demás recuentos son
 inventarios reconstruidos de las validaciones registradas.
 
-No se ha generado todavía el commit documental de cierre.
+La rama feature/narration-subtitles parte del merge verificado.
+Todavía no contiene cambios funcionales.
 
 ## 2. Visión del producto
 
@@ -647,7 +648,7 @@ Plan interno aprobado:
   - [x] 11.11.3 — Comparación audiovisual y temporal.
   - [x] 11.11.4 — Tolerancias y limitaciones.
 - [x] 11.12 — Validación integral.
-- [ ] 11.13 — Documentación, integración y cierre.
+- [x] 11.13 — Documentación, integración y cierre.
 
 La representación utilizada para la edición y la evaluación temporal precisa de la composición tienen responsabilidades diferentes. Ambas deben conservar el mismo documento de composición y reutilizar la interpretación de sus propiedades.
 
@@ -991,12 +992,64 @@ durante esta issue.
 
 ### Issue #20 — Narración y subtítulos
 
-- Importación o generación de narraciones.
-- Transcripción con marcas temporales por palabra.
-- Segmentación semántica validada.
-- Edición de textos, tiempos y estilos.
-- Reutilización de resultados compatibles.
-- Importación externa sin dependencia obligatoria de IA.
+Rama funcional: `feature/narration-subtitles`.
+
+Criterios de aceptación:
+
+- [ ] Importar o generar narraciones.
+- [ ] Integrar transcripción con marcas temporales por palabra.
+- [ ] Reutilizar la segmentación semántica validada en la POC.
+- [ ] Permitir editar texto, tiempos y estilos.
+- [ ] Reutilizar resultados compatibles y admitir contenido importado sin IA.
+
+Plan interno inicial:
+
+- [ ] 12.1 — Arquitectura, evaluación y planificación técnica.
+  - [x] 12.1.1 — Continuidad y preparación.
+  - [ ] 12.1.2 — Evaluación incremental de motores conforme a PB-018.
+  - [ ] 12.1.3 — Definición de estrategia de integración.
+- [ ] 12.2 — Contratos de narración y transcripción.
+- [ ] 12.3 — Integración del motor de generación de voz.
+- [ ] 12.4 — Integración del motor de transcripción.
+- [ ] 12.5 — Segmentación semántica de subtítulos.
+- [ ] 12.6 — Integración con recursos y composiciones.
+- [ ] 12.7 — Controles de generación y edición.
+- [ ] 12.8 — Reutilización de resultados compatibles.
+- [ ] 12.9 — Validación automatizada y pruebas reales.
+- [ ] 12.10 — Documentación, integración y cierre.
+
+#### Punto de partida técnico
+
+El modelo común ya dispone de:
+
+- Pistas de audio con propósito NARRATION.
+- Clips con referencias a recursos, recortes y ganancia.
+- Pistas de subtítulos con propiedades visuales.
+- Bloques y palabras con marcas temporales.
+- Evaluación temporal y reproducción audiovisual sincronizadas.
+
+Reutilizar estos contratos y capacidades siempre que sea posible.
+
+La POC proporciona implementaciones experimentales de síntesis,
+transcripción, normalización temporal y segmentación semántica.
+
+Selecciones técnicas vigentes:
+
+- ADR-002: Qwen3-TTS-12Hz-0.6B-Base.
+- ADR-003: Whisper.cpp, modelo Small multilingüe.
+
+Evaluar alternativas concretas antes de consolidar sus adaptadores.
+No repetir la POC general ni sustituir motores sin autorización.
+
+Las referencias vocales utilizadas durante la POC permanecen
+limitadas a evaluación privada mientras no se verifiquen
+sus permisos de reutilización comercial.
+
+Conservar la política de autonomía de motores aprobada
+durante la issue #19.
+
+El plan es inicial y podrá ajustarse conforme a las necesidades
+técnicas comprobadas, sin modificar el alcance oficial.
 
 ### Issue #21 — Versiones y trabajos de renderizado
 
@@ -1065,7 +1118,7 @@ de los paquetes correspondientes.
 - Duración total registrada: 00:03:12.
 - Integridad de la POC respecto de v0.1.0: aprobada.
 - Comprobaciones Git: aprobadas.
-- Cambios pendientes: exclusivamente documentación.
+- Al finalizar la validación local quedaba pendiente exclusivamente documentación.
 
 La compilación web registró 1001,96 kB de JavaScript minificado
 y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
@@ -1074,8 +1127,14 @@ y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
 La advertencia de tamaño del bundle continúa como deuda
 técnica no bloqueante.
 
-La publicación de la rama, integración continua y merge
-de la issue #19 permanecen pendientes.
+La issue #19 está integrada y cerrada mediante PR #34.
+
+- Commit documental: `d113f2c`.
+- Commit de merge: `2d0fff4`.
+- CI del Pull Request: ejecución 50697999048, aprobada.
+- CI de main: ejecución 50698416590, aprobada.
+- Rama funcional eliminada local y remotamente.
+- POC original conservada sin modificaciones.
 
 ### Validación web histórica de la issue #18
 
@@ -1268,32 +1327,34 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-El código de la issue #19 está implementado y validado
-localmente sobre `eb432bd`.
+La issue #19 está integrada en main mediante PR #34.
 
-Completar la unidad 11.13:
+La rama feature/narration-subtitles ha sido creada desde
+el commit de merge `2d0fff4`.
 
-1. Validar la documentación de cierre.
-2. Confirmar los cambios mediante un commit documental.
-3. Publicar feature/composition-preview.
-4. Crear el Pull Request hacia main.
-5. Verificar la integración continua.
-6. Integrar y comprobar main.
-7. Cerrar la issue #19.
-8. Registrar el cierre y preparar la issue #20.
+La unidad 12.1.1 está completada.
+Continuar con la unidad 12.1.2:
 
-No asumir que la rama ya está integrada ni que la CI fue
-aprobada antes de disponer de evidencia.
+1. Revisar los motores seleccionados en ADR-002 y ADR-003.
+2. Consultar las alternativas disponibles conforme a PB-018.
+3. Evaluar solamente opciones relevantes para calidad,
+   rendimiento local, mantenimiento y licencias.
+4. Confirmar las selecciones o justificar los cambios.
+5. Definir la estrategia de integración con los módulos
+   y contratos existentes.
 
-La siguiente unidad funcional corresponde a la generación
-de narración y subtítulos automáticos.
+Mantener la POC original sin modificaciones.
+
+Conservar las tres restricciones de autonomía de motores:
+autorización expresa para generar cargos, sustituir motores
+o transmitir datos del usuario o proyecto a terceros.
 
 Mantener PB-015, PB-020 y PB-021 postergadas.
 Priorizar el historial de deshacer y rehacer antes de
 introducir operaciones automáticas de edición.
 
-Conservar como objetivo el primer flujo completo de
-producción multimedia, sin repetir la POC general.
+No adelantar la infraestructura general de trabajos
+persistentes correspondiente a la issue #21.
 
 ### Historial de cierre de la issue #15
 
