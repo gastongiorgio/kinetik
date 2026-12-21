@@ -148,3 +148,23 @@ Los archivos de referencia y los pesos de los modelos no se incluyen en el repos
 - Permitir diseñar, importar, previsualizar y versionar nuevas voces desde Kinetik.
 - Registrar procedencia, permisos comerciales y parámetros de cada perfil.
 - Implementar esta ampliación después de validar el MVP, sin extender el alcance de la POC-009.
+
+## Ratificación de la selección — 2026-12-21
+
+La evaluación incremental de la unidad 12.1.2 confirmó
+la selección de Qwen3-TTS como motor principal.
+
+Pocket TTS, ejecutable nativo 3.3.0, demostró una ventaja
+considerable de rendimiento en las pruebas realizadas,
+pero menor consistencia en pronunciación y naturalidad
+al utilizar las mismas referencias sintéticas.
+
+Se conserva como alternativa pendiente de evaluación
+conforme a PB-018.
+
+No se modifica la selección técnica original ni se
+autoriza el uso comercial de referencias cuyas condiciones
+de reutilización permanecen pendientes de verificación.
+
+Consultar development-status.md y development-journal.md
+para los resultados y las limitaciones de las mediciones.

@@ -15,9 +15,9 @@
 | Rama activa | feature/narration-subtitles |
 | Último commit funcional verificado | eb432bd |
 | Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
-| Última unidad validada | 12.1.1 — Continuidad y preparación |
-| Unidad actual | 12.1.2 — Evaluación incremental de motores |
-| Próxima acción | Evaluar las alternativas de síntesis de voz y transcripción conforme a PB-018 |
+| Última unidad validada | 12.1.2 — Evaluación incremental de motores |
+| Unidad actual | 12.1.3 — Definición de estrategia de integración |
+| Próxima acción | Definir la estrategia de integración de Qwen3-TTS, Whisper.cpp y segmentación semántica |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -1006,7 +1006,7 @@ Plan interno inicial:
 
 - [ ] 12.1 — Arquitectura, evaluación y planificación técnica.
   - [x] 12.1.1 — Continuidad y preparación.
-  - [ ] 12.1.2 — Evaluación incremental de motores conforme a PB-018.
+  - [x] 12.1.2 — Evaluación incremental de motores conforme a PB-018.
   - [ ] 12.1.3 — Definición de estrategia de integración.
 - [ ] 12.2 — Contratos de narración y transcripción.
 - [ ] 12.3 — Integración del motor de generación de voz.
@@ -1050,6 +1050,58 @@ durante la issue #19.
 
 El plan es inicial y podrá ajustarse conforme a las necesidades
 técnicas comprobadas, sin modificar el alcance oficial.
+
+#### Resultado de la evaluación incremental de motores
+
+Fecha: 21/12/2026.
+
+Se conserva Qwen3-TTS-12Hz-0.6B-Base como motor principal
+de síntesis de voz conforme a ADR-002.
+
+Pocket TTS fue evaluado mediante su ejecutable nativo
+para Windows, versión efectiva 3.3.0, distribuido en
+la publicación etiquetada como v4.0.1.
+
+Se comprobó su funcionamiento con la voz predeterminada
+Lola y las referencias sintéticas Valentina V2 y Alejandro V1.
+
+En una comparación corta con la misma referencia masculina
+y el mismo texto se registraron los siguientes resultados:
+
+| Métrica | Pocket TTS | Qwen3-TTS |
+| --- | ---: | ---: |
+| Duración del archivo WAV | 5,64 s | 4,96 s |
+| Tiempo interno de generación | 1,70 s | 43,84 s |
+| Tiempo externo registrado | 3,31 s | 58,22 s |
+
+El tiempo externo de Qwen incluye la normalización de audio.
+El de Pocket no la incluye. Los tiempos internos también
+responden a distintas definiciones de cada motor.
+
+La evaluación auditiva confirmó la superioridad de Qwen
+en naturalidad, pronunciación y fidelidad vocal.
+
+Pocket presenta un rendimiento prometedor, pero mostró
+irregularidades perceptibles en la referencia femenina
+y algunas imprecisiones fonéticas en la masculina.
+
+No se incorpora un segundo motor de narración dentro
+de la issue #20.
+
+Se conserva Whisper.cpp Small multilingüe conforme a
+ADR-003, con DTW como método predeterminado y el método
+convencional como alternativa.
+
+Faster Whisper y WhisperX fueron revisados documentalmente.
+No se ejecutaron nuevos benchmarks de transcripción.
+Se mantiene la selección existente por su evidencia previa
+y para evitar repetir la POC general.
+
+VoxCPM2 continúa como candidato para el diseño de voces.
+Los permisos de reutilización comercial de las referencias
+experimentales permanecen pendientes de verificación.
+
+Consultar ADR-002, ADR-003, PB-018 y la bitácora.
 
 ### Issue #21 — Versiones y trabajos de renderizado
 
@@ -1332,16 +1384,20 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-La unidad 12.1.1 está completada.
-Continuar con la unidad 12.1.2:
+Las unidades 12.1.1 y 12.1.2 están completadas.
 
-1. Revisar los motores seleccionados en ADR-002 y ADR-003.
-2. Consultar las alternativas disponibles conforme a PB-018.
-3. Evaluar solamente opciones relevantes para calidad,
-   rendimiento local, mantenimiento y licencias.
-4. Confirmar las selecciones o justificar los cambios.
-5. Definir la estrategia de integración con los módulos
-   y contratos existentes.
+Continuar con la unidad 12.1.3:
+
+1. Revisar los servicios, módulos y contratos existentes.
+2. Definir la integración de Qwen3-TTS mediante un adaptador.
+3. Definir la integración de Whisper.cpp y la reconstrucción
+   de marcas temporales por palabra.
+4. Reutilizar la segmentación semántica validada en la POC.
+5. Delimitar la ejecución, gestión de recursos, errores,
+   reutilización de resultados y pruebas correspondientes.
+
+No incorporar Pocket TTS ni el diseño automático de voces
+dentro del alcance funcional de la issue #20.
 
 Mantener la POC original sin modificaciones.
 

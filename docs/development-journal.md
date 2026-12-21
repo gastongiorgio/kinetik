@@ -792,3 +792,49 @@ No presentar los conocimientos practicados como dominio profesional acreditado.
 No convertir el número de pruebas en porcentaje de cobertura ni los tiempos de renderizado en ahorro de tiempo humano.
 
 La productividad del producto deberá comprobarse mediante publicaciones reales y comparaciones equivalentes.
+
+## 21. Evaluación incremental de motores de narración
+
+Fecha: 21/12/2026.
+
+Durante la issue #20 se evaluó Pocket TTS como alternativa
+ligera al motor de síntesis seleccionado en la POC.
+
+La voz predeterminada Lola produjo una narración larga
+en 11,40 segundos, con naturalidad satisfactoria, pero
+con acento de España en lugar de español latinoamericano neutro.
+
+El acceso a los pesos con clonación vocal requirió la
+autorización manual de las condiciones de Hugging Face.
+
+La descarga autenticada se completó correctamente.
+Sin embargo, el ejecutable nativo no consiguió cargar
+esos pesos mediante su resolución habitual de archivos.
+
+Se resolvió la prueba creando una configuración local
+basada en la configuración original del ejecutable e
+indicando la ruta directa del modelo descargado.
+
+Se verificó su integridad mediante SHA256.
+
+La generación con referencias personalizadas funcionó,
+aunque la evaluación auditiva detectó irregularidades
+en la voz femenina y algunas imprecisiones fonéticas
+en la masculina.
+
+En la comparación corta masculina, Pocket registró
+3,31 segundos y Qwen 58,22 segundos de tiempo externo.
+La medición no es estrictamente equivalente debido
+al procesamiento de normalización.
+
+Se conserva Qwen por su mayor calidad percibida.
+
+Pocket se registra como alternativa prometedora.
+No se atribuyen los problemas de pronunciación a su
+velocidad ni se garantiza su corrección mediante
+ecualización o ajustes de generación.
+
+No se modificó la POC original ni se incorporaron
+nuevas dependencias a la aplicación.
+
+Consultar ADR-002 y PB-018.

@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.12 |
+| Versión del documento | 1.13 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 19/12/2026 |
+| Última actualización | 21/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -646,6 +646,40 @@ Conservar los contratos de composición, la independencia de motores y las decis
 
 Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionado motores alternativos adicionales. Consultar las propuestas disponibles al iniciar cada integración.
 
+#### Refinamiento — Motores de narración y rendimiento
+
+Fecha: 21/12/2026.
+
+Conservar Pocket TTS como alternativa para futuras
+evaluaciones de generación rápida de narraciones en CPU.
+
+Evaluar posteriormente:
+
+- Naturalidad y precisión fonética en español latinoamericano.
+- Fidelidad de diferentes identidades vocales.
+- Número de pasos de generación y relación calidad-rendimiento.
+- Ecualización, de-essing y procesamiento de audio cuando
+  resuelvan necesidades comprobadas.
+- Reutilización de modelos y referencias vocales en memoria.
+- Posibles modalidades de generación rápida y de alta calidad.
+- Procedencia, licencias y permisos de las referencias.
+
+La ecualización no se considera una solución comprobada
+para errores de pronunciación o entonación.
+
+No se ha demostrado que la velocidad de Pocket sea la
+causa de las irregularidades sonoras observadas.
+
+La incorporación de un segundo motor requerirá una ventaja
+comprobable que justifique su integración y mantenimiento.
+
+Mantener Qwen3-TTS como motor principal.
+Pocket TTS permanece como alternativa postergada.
+
+VoxCPM2 se conserva como candidato para diseño de voces.
+No incorporar nuevos motores ni ampliar la biblioteca
+vocal dentro de la issue #20.
+
 ### PB-019 — Reproducción integrada y pantalla completa
 
 Fecha de registro: 19/12/2026.
@@ -1002,3 +1036,4 @@ deberán medirse antes de seleccionar una solución definitiva.
 | 19/12/2026 | 1.10 | PB-017 y PB-019 implementadas y validadas; sincronización audiovisual pendiente. |
 | 19/12/2026 | 1.11 | PB-020 registrada y postergada a partir de pruebas reales; priorización del historial de edición, alineación temporal y recorte inteligente. |
 | 19/12/2026 | 1.12 | PB-020 refinada con corrección del posicionamiento de menús; PB-021 registrada para optimización multimedia mediante proxies. |
+| 21/12/2026 | 1.13 | PB-018 refinada tras la evaluación de Pocket TTS; se conserva Qwen3-TTS y se postergan las alternativas y optimizaciones adicionales. |
