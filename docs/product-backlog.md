@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.4 |
+| Versión del documento | 1.12 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 18/12/2026 |
+| Última actualización | 19/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -218,8 +218,11 @@ automáticamente el roadmap oficial.
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 | PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
 | PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
-| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Aceptada |
+| PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Implementada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
+| PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
+| PB-020 | Agilidad y precisión de la edición manual | Editor y UX/UI | Alta | Por evaluar | Por definir | Postergada |
+| PB-021 | Proxies multimedia y calidad de previsualización | Producción multimedia | Alta | Por evaluar | Por definir | Postergada |
 
 ## 10. Detalle de propuestas
 
@@ -494,6 +497,69 @@ multimedia individual mediante contenidos reales.
 No incorporar dependencias de gestión avanzada de
 ventanas ni modificar el alcance de v0.2.0.
 
+#### Refinamiento — Panel derecho contextual y plegable
+
+Fecha de registro: 18/12/2026.
+
+La revisión de las distribuciones de Canva, CapCut y Clipchamp
+identificó la utilidad de liberar espacio del lienzo mediante
+paneles de edición contextuales o plegables.
+
+Evaluar una implementación acotada en Kinetik:
+
+- Permitir contraer completamente el panel derecho.
+- Ofrecer un control accesible para mostrar las capas.
+- Abrir las propiedades y la posición mediante acciones explícitas.
+- Conservar la selección al abrir o cerrar el panel.
+- Recordar la preferencia visual del usuario.
+- Ampliar el espacio disponible para el lienzo cuando el panel esté oculto.
+- Mantener la biblioteca de recursos y la línea temporal independientes
+  de la visibilidad del panel derecho.
+
+La preferencia no debe modificar el documento de composición
+ni generar cambios pendientes de guardado.
+
+Decisión del 19/12/2026: postergar su implementación hasta una entrega
+específica de UX/UI. La unidad 11.6 se limita a las capacidades necesarias
+de visualización y reproducción, sin incorporar la personalización
+independiente de los paneles laterales.
+
+Referencias:
+
+- https://www.canva.com/help/glow-up/
+- https://www.capcut.com/resource/capcut-desktop-tutorial
+- https://support.microsoft.com/en-us/clipchamp/how-to-preview-a-video-in-full-screen-mode
+
+Decisión: conservar la propuesta para su evaluación posterior.
+No adelantar la personalización avanzada de espacios de trabajo.
+
+#### Refinamiento — Visibilidad global e individual de paneles
+
+Fecha de registro: 19/12/2026.
+
+Permitir personalizar el espacio disponible para el lienzo sin abandonar
+el modo de edición ni activar la pantalla completa.
+
+Evaluar las siguientes capacidades:
+
+- Control general para contraer los paneles laterales conjuntamente.
+- Restauración de la distribución anterior mediante el mismo control.
+- Controles individuales para mostrar y ocultar cada panel lateral.
+- Conservación de un acceso visible y accesible para restaurar los paneles.
+- Independencia de la visibilidad de la línea temporal.
+- Conservación de la edición, selección, zoom y posición de reproducción.
+- Conservación de las preferencias visuales del usuario.
+
+Estas operaciones representan cambios de distribución del editor,
+no modos adicionales de reproducción ni modificaciones del documento
+de composición.
+
+Reutilizar los componentes existentes y evitar sistemas avanzados
+de gestión de ventanas mientras no exista una necesidad comprobada.
+
+Decisión: mantener la propuesta postergada para una futura entrega de UX/UI.
+No implementar estas capacidades dentro de la issue #19.
+
 ### PB-016 — Rediseño de la paleta del tema claro
 
 Fecha de registro: 16/12/2026.
@@ -521,15 +587,38 @@ el alcance de la issue #17.
 
 Fecha de registro: 18/12/2026.
 
-Incorporar un control discreto junto al indicador de duración total, en la parte inferior de la línea temporal.
+Incorporar un control discreto en la barra inferior, junto a los controles de zoom, que permita mostrar y ocultar la línea temporal.
 
 Permitir liberar espacio vertical para el lienzo sin eliminar las pistas ni cambiar los intervalos multimedia.
 
 Mantener una barra inferior compacta cuando la línea temporal esté oculta, conservando el acceso al control que permite restaurarla.
 
-Preservar altura configurada, zoom temporal, selección y preferencias visuales cuando corresponda.
+Preservar altura configurada, zoom temporal, selección, posición de reproducción y preferencias visuales cuando corresponda.
 
-Decisión: aceptada como mejora de usabilidad. Evaluar su implementación junto con la issue #19, sin modificar la composición ni retrasar la reproducción sincronizada.
+Mantener disponibles los controles esenciales de reproducción al ocultar la línea temporal.
+
+Distribución acordada:
+
+- Con la línea temporal visible, conservar los controles de reproducción centrados encima de la regla temporal.
+- Con la línea temporal oculta, mantener una barra inferior compacta con el reproductor centrado.
+- Conservar en ambos estados el acceso a reproducción, pausa, inicio, final, tiempo actual y duración total.
+- Mantener a la derecha el control para restaurar la línea temporal y el zoom del lienzo.
+- Conservar internamente el zoom temporal y restaurarlo al volver a mostrar las pistas.
+- No interrumpir la reproducción ni modificar el documento al contraer o restaurar el panel.
+- Mantener la identidad visual de Kinetik y evitar duplicar los controles.
+
+Referencias de interacción: Canva y Clipchamp permiten contraer la línea temporal. Adobe Premiere mantiene los controles de reproducción asociados al monitor de previsualización.
+
+Esta distribución se implementará en la unidad 11.6, sin adelantar las capacidades de personalización de PB-015.
+
+La visibilidad constituye una preferencia de interfaz independiente del documento de composición y no debe generar cambios pendientes de guardado.
+
+Decisión inicial: aceptada como mejora de usabilidad vinculada con la issue #19.
+
+Decisión del 18/12/2026: implementación aprobada dentro de la unidad 11.6 de la issue #19, como ampliación acotada y justificada de usabilidad. No introduce cambios en los contratos de composición ni anticipa las capacidades avanzadas de personalización de PB-015.
+
+Resultado del 19/12/2026: implementada y validada en la unidad 11.6.1.
+Evidencia: commits `cb21a0f` y `d3bac92`.
 
 ### PB-018 — Evaluación incremental de motores multimedia alternativos
 
@@ -556,6 +645,318 @@ Realizar pruebas acotadas en el contexto de la funcionalidad que se esté integr
 Conservar los contratos de composición, la independencia de motores y las decisiones históricas. Actualizar los ADR correspondientes si cambia una selección técnica.
 
 Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionado motores alternativos adicionales. Consultar las propuestas disponibles al iniciar cada integración.
+
+### PB-019 — Reproducción integrada y pantalla completa
+
+Fecha de registro: 19/12/2026.
+
+Simplificar la experiencia de previsualización mediante dos formas de
+presentación del mismo reproductor:
+
+- Reproducción dentro del editor, conservando las preferencias de reglas,
+  guías y zonas seguras.
+- Visualización en pantalla completa, sin ayudas visuales ni herramientas
+  de edición, con controles de reproducción y salida accesible.
+
+Mantener el tiempo de reproducción al cambiar de presentación y preservar
+las preferencias del editor. No modificar el documento de composición.
+
+Reutilizar el controlador de reproducción y la evaluación audiovisual.
+No incorporar sesiones multimedia independientes para cada presentación.
+
+Sustituir el botón de vista previa actual por un control de pantalla
+completa asociado al reproductor.
+
+Descartar la vista previa ampliada intermedia por resultar redundante.
+No adelantar la personalización avanzada de paneles prevista en PB-015.
+
+Referencias:
+
+- https://www.canva.com/help/creating-and-editing-videos/
+- https://www.capcut.com/resource/capcut-desktop-tutorial
+- https://support.microsoft.com/en-us/clipchamp/how-to-preview-a-video-in-full-screen-mode
+
+Decisión: implementación acotada aprobada dentro de las unidades 11.6.2
+y 11.6.3 de la issue #19. Priorizar la sincronización audiovisual y la
+fidelidad del resultado antes que las ampliaciones del editor manual.
+
+Resultado del 19/12/2026: implementada y validada en las unidades 11.6.2
+y 11.6.3. La sincronización de video se completó posteriormente en
+la unidad 11.7. La reproducción y mezcla de audio permanecen pendientes.
+
+Evidencia: commits `6cdb2bf`, `7cb2255` y `d3bac92`.
+
+### PB-020 — Agilidad y precisión de la edición manual
+
+Fecha de registro: 19/12/2026.
+
+Estado: postergada.
+Prioridad: alta.
+Complejidad: por evaluar.
+
+#### Problema observado
+
+Durante la preparación manual de un reel real de educación financiera,
+compuesto por seis escenas y 32 segundos, se identificaron operaciones
+repetitivas y dificultades para organizar elementos visuales.
+
+La experiencia confirmó la necesidad de facilitar las correcciones
+manuales de composiciones generadas automáticamente por Kinetik,
+sin convertir el editor en un sistema avanzado de edición profesional.
+
+#### 1. Historial de deshacer y rehacer
+
+Priorizar la implementación del requisito RF-07 existente,
+registrado también en CP-032 y ADR-004.
+
+Incorporar:
+
+- Controles discretos de deshacer y rehacer en la barra superior.
+- Atajos Ctrl+Z, Ctrl+Y y Ctrl+Shift+Z.
+- Historial de modificaciones del documento durante la sesión.
+- Agrupación de cada arrastre, transformación o recorte completo
+  en una única operación reversible.
+- Restauración coherente de propiedades, intervalos y organización
+  de los elementos afectados.
+- Invalidación de las operaciones de rehacer cuando se realiza
+  una nueva modificación después de deshacer.
+- Conservación de los atajos nativos durante la edición de texto
+  y otros campos de entrada.
+
+Excluir del historial la reproducción, pausa, navegación temporal,
+selección, zoom y las preferencias visuales de interfaz.
+
+Distinguir el historial de edición del control de concurrencia,
+guardado, recuperación y versionado persistente.
+
+Implementar esta capacidad antes de incorporar operaciones de
+ajuste automático que modifiquen el documento.
+
+#### 2. Copiar, pegar y duplicar elementos
+
+Reutilizar la duplicación de capas ya implementada.
+
+Agregar:
+
+- Copiar mediante Ctrl+C.
+- Pegar mediante Ctrl+V.
+- Duplicar mediante Ctrl+D.
+- Reutilización de elementos entre escenas y páginas compatibles.
+- Conservación de propiedades visuales, estilos y referencias
+  multimedia.
+- Identificadores independientes para los elementos duplicados.
+- Reutilización de archivos originales sin duplicarlos físicamente.
+
+Definir la ubicación y los intervalos de los elementos pegados
+de acuerdo con el contexto de edición y las restricciones vigentes.
+
+No interferir con las operaciones nativas del portapapeles
+durante la edición de texto y formularios.
+
+#### 3. Menús temporales compactos
+
+Reducir las dimensiones de los menús contextuales y campos
+numéricos de las pistas cuando no sean necesarias.
+
+Conservar etiquetas, unidades, contraste, accesibilidad,
+validación y confirmación de valores.
+
+Reutilizar los componentes compartidos de edición temporal.
+
+Durante las pruebas reales también se observó que el
+menú de edición temporal puede abrirse incorrectamente
+en la esquina superior izquierda del editor.
+
+Corregir el posicionamiento para que el menú permanezca
+anclado al botón contextual que lo abre.
+
+Adaptar su ubicación al espacio disponible y evitar
+desbordamientos, incluso con desplazamiento y zoom
+de la línea temporal.
+
+Comprobar el posicionamiento junto con la compactación
+de estos menús.
+
+#### 4. Inserción y edición de textos
+
+Evaluar un tamaño inicial más cómodo para la edición directa.
+
+El tamaño actual utiliza el 6 % del lado menor del lienzo.
+Probar inicialmente el 9 %, equivalente a 97,2 píxeles para
+un lienzo de 1080 por 1920.
+
+Evaluar el inicio inmediato de la edición del texto recién
+insertado, con su contenido inicial seleccionado.
+
+Conservar el comportamiento proporcional en distintos formatos
+y verificar las restricciones de geometría y zonas seguras.
+
+La proporción inicial es una propuesta experimental,
+no un valor definitivo.
+
+#### 5. Movimiento y alineación magnética temporal
+
+Facilitar el desplazamiento horizontal y vertical de elementos
+entre pistas compatibles.
+
+- Preservar el tiempo original durante movimientos principalmente
+  verticales.
+- Evitar que pequeños desplazamientos involuntarios del puntero
+  impidan colocar elementos en intervalos disponibles.
+- Incorporar alineación magnética con los extremos de elementos,
+  límites de escenas y composición, y posición del cabezal.
+- Utilizar tolerancias visuales dependientes del zoom temporal,
+  con límites temporales razonables.
+- Permitir activar o desactivar la alineación magnética temporal
+  independientemente de la alineación espacial del lienzo.
+- Preservar y comprobar la eliminación de pistas vacías existente.
+
+No permitir solapamientos incompatibles dentro de una pista.
+
+#### 6. Ajuste inteligente a intervalos disponibles
+
+Cuando un elemento se aproxima a un intervalo disponible,
+priorizar su alineación magnética sin modificar su duración.
+
+Si la duración del elemento excede el espacio disponible,
+permitir un recorte no destructivo del elemento arrastrado.
+
+El ajuste debe:
+
+- Preservar los archivos originales.
+- Conservar la posibilidad de recuperar la porción recortada.
+- Mantener la posición y duración de los elementos vecinos.
+- Preservar la sincronización de videos, textos, audio y subtítulos.
+- Respetar las restricciones temporales y los límites de origen.
+- Mantener la duración total de la composición.
+- Aplicarse únicamente al confirmar el arrastre.
+- Integrarse con deshacer y rehacer.
+
+No desplazar, sobrescribir ni recortar automáticamente otros
+elementos para crear espacio.
+
+#### 7. Previsualización visual del recorte
+
+Durante el arrastre, representar visualmente la porción
+del elemento que quedaría fuera del intervalo disponible.
+
+Para recortes significativos, evaluar inicialmente un umbral
+superior a 500 milisegundos.
+
+Representar la región que se recortaría mediante:
+
+- Sombreado semitransparente.
+- Rayado diagonal discreto.
+- Contorno diferenciado.
+- Apariencia adaptada a los temas claro y oscuro.
+
+No incorporar mensajes visibles ni ventanas de confirmación
+que interrumpan el arrastre.
+
+Actualizar la representación en tiempo real y restaurar
+el estado original si se cancela la operación.
+
+El umbral inicial deberá validarse mediante composiciones reales,
+sin ocultar ajustes perceptibles en elementos de corta duración.
+
+#### Referencias exploradas
+
+- https://helpx.adobe.com/premiere/desktop/edit-projects/change-clip-sequence/snap-clips.html
+- https://www.capcut.com/resource/capcut-desktop-tutorial
+- https://support.microsoft.com/en-us/clipchamp/how-to-remove-gaps-on-the-timeline
+- https://support.apple.com/en-bw/guide/final-cut-pro/verc147f195/mac
+- https://www.canva.com/help/creating-and-editing-videos/
+
+Las referencias sirven para evaluar patrones consolidados
+de interacción, no para reproducir íntegramente otros editores.
+
+#### Evaluación de alcance y decisión
+
+Adoptar soluciones de alineación y organización sencillas,
+orientadas a reducir el tiempo de corrección manual.
+
+Postergar los sistemas avanzados de inserción, sobrescritura,
+edición ripple, modificación automática de velocidad y
+gestión compleja de modos de edición.
+
+No ampliar la issue #19 con estas capacidades.
+
+Completar primero la reproducción audiovisual, la evaluación
+de fidelidad y las validaciones comprometidas.
+
+Definir posteriormente una issue acotada para implementar
+estas mejoras, priorizando deshacer y rehacer y la precisión
+de las operaciones temporales.
+
+### PB-021 — Proxies multimedia y calidad de previsualización
+
+Fecha de registro: 19/12/2026.
+
+Estado: postergada.
+Prioridad: alta.
+Complejidad: por evaluar.
+
+#### Problema observado
+
+Durante la reproducción de una composición real,
+un video vertical de resolución 2160 x 3840
+presentó interrupciones perceptibles.
+
+Una copia optimizada a 1080 x 1920 permitió
+reproducir el contenido de manera fluida.
+
+La prueba no aisló la resolución, la tasa de bits
+ni otras características de codificación como
+causa exclusiva del problema.
+
+#### Propuesta
+
+Evaluar la generación de representaciones multimedia
+optimizadas para la edición y reproducción interactiva.
+
+Conservar siempre los archivos originales.
+
+Permitir que el reproductor utilice una representación
+de menor costo de decodificación cuando sea necesario.
+
+Mantener independientes:
+
+- Resolución original del recurso.
+- Resolución de trabajo de la composición.
+- Resolución de previsualización.
+- Perfil y calidad de exportación.
+
+#### Capacidades por evaluar
+
+- Generación de proxies mediante FFmpeg.
+- Reutilización y almacenamiento de representaciones optimizadas.
+- Selección automática según características del recurso
+  y rendimiento comprobado.
+- Control opcional de calidad de previsualización.
+- Correspondencia temporal entre proxy y original.
+- Conservación de recortes, duración y propiedades audiovisuales.
+- Uso de los recursos originales para el render definitivo.
+
+Las representaciones optimizadas no deben reemplazar
+los originales ni reducir silenciosamente la calidad
+del resultado exportado.
+
+#### Requisitos relacionados
+
+- RNF-16: interactividad.
+- RNF-18: calidad y rendimiento por entorno.
+- RN-46: independencia entre previsualización y exportación.
+
+#### Decisión
+
+Conservar la propuesta para una futura unidad de
+optimización multimedia.
+
+No ampliar la issue #19 con un sistema completo
+de generación y gestión de proxies.
+
+La fluidez, compatibilidad y consumo de recursos
+deberán medirse antes de seleccionar una solución definitiva.
 
 ## 11. Plantilla para nuevas propuestas
 
@@ -593,3 +994,11 @@ Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionad
 | 15/12/2026 | 1.2 | PB-015 registrada y postergada; distribución personalizable del editor. |
 | 16/12/2026 | 1.3 | PB-016 registrada y postergada. Se conserva el diseño del tema oscuro. |
 | 18/12/2026 | 1.4 | PB-017 y PB-018 registradas: ocultación de la línea temporal y evaluación incremental de motores multimedia. |
+| 18/12/2026 | 1.5 | PB-017 planificada dentro de la issue #19; alcance y preferencias de visualización precisados. |
+| 18/12/2026 | 1.6 | PB-015 refinada con la propuesta de panel derecho contextual y plegable. |
+| 19/12/2026 | 1.7 | PB-017 refinada: conservación del reproductor en la barra inferior al ocultar la línea temporal. |
+| 19/12/2026 | 1.8 | PB-019 registrada; simplificación a dos experiencias de visualización y aplazamiento de PB-015. |
+| 19/12/2026 | 1.9 | PB-015 refinada con controles globales e individuales de visibilidad de paneles, independientes de la línea temporal. |
+| 19/12/2026 | 1.10 | PB-017 y PB-019 implementadas y validadas; sincronización audiovisual pendiente. |
+| 19/12/2026 | 1.11 | PB-020 registrada y postergada a partir de pruebas reales; priorización del historial de edición, alineación temporal y recorte inteligente. |
+| 19/12/2026 | 1.12 | PB-020 refinada con corrección del posicionamiento de menús; PB-021 registrada para optimización multimedia mediante proxies. |

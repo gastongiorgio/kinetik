@@ -479,7 +479,281 @@ El cierre funcional de la issue #18 aprobó 1296 pruebas web en 33 archivos.
 
 Evidencia: commit `239fc4f`.
 
-## 15. Seguimiento del aprendizaje
+## 15. Estabilidad visual del cabezal durante la reproducción
+
+### Problema
+
+Durante la reproducción continua se observó un ligero titileo del
+cabezal temporal. El problema no se manifestaba con el cabezal detenido.
+
+### Solución
+
+Se ajustó la posición visual del cabezal a la cuadrícula de píxeles
+físicos de la pantalla, considerando la densidad de píxeles del dispositivo.
+
+El ajuste afecta únicamente su representación gráfica y no redondea
+la posición temporal utilizada para evaluar la composición.
+
+También se refinó la superficie interactiva para permitir arrastrar
+el cuerpo del cabezal y no solamente su indicador superior.
+
+### Resultado
+
+La comprobación manual confirmó la desaparición del titileo observado
+y el correcto funcionamiento del arrastre.
+
+Las 22 pruebas específicas finales fueron aprobadas.
+
+### Aprendizajes
+
+- Diferenciar las coordenadas temporales de las coordenadas visuales.
+- Considerar el antialiasing como posible causa de variaciones perceptibles
+  al desplazar líneas delgadas por posiciones fraccionarias.
+- Complementar las pruebas automatizadas con observación visual de
+  interfaces animadas.
+
+La corrección fue confirmada en el entorno utilizado para el desarrollo;
+no constituye una validación de todos los dispositivos y densidades de pantalla.
+
+Evidencia: commit `27c94ba`.
+
+## 16. Estabilidad del editor durante la reproducción
+
+### Problema
+
+Durante la reproducción, los paneles cambiaban de tamaño, las reglas
+parpadeaban y seleccionar o arrastrar una capa podía desplazar
+involuntariamente el cabezal al inicio de esa capa.
+
+### Solución
+
+Se sustituyó el intercambio de componentes de edición y previsualización
+por un único lienzo persistente en el editor, reutilizando la evaluación
+temporal compartida. Los controles permanecen montados y se deshabilitan
+cuando corresponde, sin alterar las dimensiones de los paneles.
+
+La selección y el arrastre de capas pausan el reloj sin cambiar su
+posición visible. La selección de una capa no activa artificialmente su
+contenido fuera de su intervalo temporal.
+
+Las pruebas detectaron una regresión en el cierre de menús de inserción
+durante el guardado. Se corrigió mediante el control explícito de su
+estado de apertura, sin desmontar las herramientas.
+
+### Resultado y aprendizajes
+
+- 558/558 pruebas aprobadas en tres archivos y comprobación manual exitosa.
+- Preservar la identidad de un componente evita reinicializaciones y
+  cálculos de geometría innecesarios.
+- Separar el tiempo de reproducción de la selección y la edición.
+- Mantener las pruebas de regresión al sustituir componentes y sus estados.
+- Las comprobaciones visuales complementan las pruebas automatizadas.
+
+Al cierre de esta unidad todavía no se había implementado la sincronización efectiva de videos y audio.
+
+Evidencia: commit `d3bac92`.
+
+## 17. Sincronización de video y validación con contenido real
+
+### Problema
+
+La representación visual de videos no garantizaba que su
+reproducción nativa coincidiera con el tiempo de la composición.
+Era necesario controlar intervalos, recortes, deriva temporal,
+pausa y cambios de presentación.
+
+### Solución
+
+Se incorporó un componente nativo de reproducción de video
+que recibe objetivos temporales calculados por el evaluador
+audiovisual compartido.
+
+El reloj de composición permanece como referencia temporal.
+
+Las sesiones multimedia sincronizan el tiempo de origen,
+esperan metadatos, corrigen desviaciones y liberan la
+reproducción al desmontarse.
+
+El editor y la presentación en pantalla completa utilizan
+la misma lógica audiovisual.
+
+El audio permanece silenciado hasta la unidad 11.8.
+
+### Resultado
+
+- 601/601 pruebas aprobadas en cinco archivos.
+- Cuatro pruebas específicas de integración de video aprobadas.
+- Prettier, ESLint, TypeScript y comprobaciones Git aprobados.
+
+Se preparó una composición real de seis escenas y 32 segundos,
+utilizando cuatro videos, dos imágenes y textos superpuestos.
+
+El responsable del producto confirmó que los recursos visuales
+se mostraron en el momento correspondiente.
+
+### Aprendizajes y mejoras detectadas
+
+El uso real reveló operaciones repetitivas y dificultades
+que no se habían identificado mediante pruebas automatizadas.
+
+Se registró PB-020, incluyendo portapapeles de elementos,
+deshacer y rehacer, edición de textos, menús compactos,
+alineación magnética temporal y recorte inteligente.
+
+No debilitar las restricciones del modelo temporal para mejorar
+la interacción del usuario. Aplicar tolerancias en la propuesta
+de movimiento y confirmar únicamente intervalos válidos.
+
+La fidelidad frente al motor de renderizado y la sincronización
+sonora permanecen pendientes.
+
+Evidencia: commits `1721a80`, `eaaa18c` y `2b0227c`.
+
+## 18. Reproducción audiovisual y mezcla de audio
+
+### Problema
+
+La reproducción visual sincronizada no era suficiente
+para previsualizar una composición multimedia completa.
+
+Era necesario combinar pistas musicales, narraciones,
+efectos y audio original de video, respetando intervalos,
+recortes, ganancias y el reloj de composición.
+
+### Evaluación técnica
+
+Se compararon elementos multimedia nativos, Web Audio API,
+audio decodificado en memoria, Howler.js y procesamiento
+mediante FFmpeg.
+
+Se seleccionó Web Audio API combinada con elementos
+multimedia nativos para reutilizar la reproducción existente,
+gestionar ganancias independientes y mezclar fuentes
+simultáneas.
+
+No se incorporaron dependencias adicionales.
+
+### Solución
+
+Se separaron las responsabilidades de evaluación temporal,
+mezcla, control de sesiones e integración con el editor.
+
+El reloj de composición conserva la referencia temporal.
+
+El mezclador compartido permite gestionar las pistas de
+audio y el audio original de video sin duplicar
+la reproducción entre superficies visuales.
+
+### Resultado
+
+- 674/674 pruebas específicas aprobadas en ocho archivos.
+- Prettier, ESLint, TypeScript y comprobaciones Git aprobados.
+- Comprobación manual aprobada con un reel de 36 segundos,
+  seis escenas, cuatro videos, dos imágenes, textos y música.
+- Validación del volumen independiente, silenciamiento,
+  persistencia, pausa y desplazamiento temporal.
+
+### Problema detectado durante las pruebas reales
+
+Un video vertical de 2160 x 3840 píxeles, a 30 FPS,
+presentó reproducción entrecortada.
+
+Se generó una copia de prueba a 1080 x 1920 mediante FFmpeg,
+conservando el recurso original.
+
+La reproducción de la copia optimizada fue fluida según
+la comprobación del responsable del producto.
+
+La conversión modificó la resolución y la codificación.
+No se determinó mediante mediciones aisladas la causa
+exacta del problema de rendimiento.
+
+### Aprendizajes y limitaciones
+
+- Separar calidad de previsualización y calidad de exportación.
+- Conservar los archivos multimedia originales.
+- Identificar fuentes por sesión y clip, no solo por archivo.
+- Gestionar el ciclo de vida de las conexiones de audio.
+- Utilizar composiciones reales para observar problemas
+  que no aparecen en pruebas con elementos simulados.
+- Evaluar proxies multimedia cuando el rendimiento lo requiera,
+  sin reducir silenciosamente la calidad del resultado final.
+
+La reproducción correcta de la composición de prueba no
+constituye una garantía general de rendimiento para todos
+los videos 4K o todos los dispositivos.
+
+Se registra PB-021 para la futura evaluación de proxies.
+
+La fidelidad frente a HyperFrames permanece pendiente.
+
+Evidencia: commits `65098a3`, `782ce9b`, `73b1b72`,
+`0240b39` y `a55cfd8`.
+
+## 19. Previsualización audiovisual y fidelidad de renderizado
+
+### Problema
+
+La representación editable y el motor de renderizado utilizan
+mecanismos diferentes. Era necesario comprobar que una misma
+composición mantuviera sus propiedades visuales, temporales
+y sonoras.
+
+### Solución
+
+Se reutilizó el contrato común de composición mediante
+evaluación temporal compartida, reproducción sincronizada,
+mezcla de audio y representación visual de subtítulos.
+
+Se mantuvo un único reloj de composición y se eliminaron
+evaluaciones redundantes.
+
+Se corrigió el ciclo de vida de las sesiones multimedia
+al retirar elementos y ocultar el editor.
+
+### Validación
+
+Se preparó una composición real de seis escenas y 36 segundos,
+con videos, imágenes, textos, subtítulos y música.
+
+HyperFrames generó un video experimental Full HD vertical
+a 30 FPS.
+
+La comparación verificó:
+
+- 21 clips.
+- 47 estados temporales.
+- 18 fotogramas representativos.
+- SSIM mínimo de 0,986141.
+- SSIM promedio de 0,991181.
+- Mezcla sonora contrastada mediante FFmpeg.
+- Revisión audiovisual manual aprobada.
+
+La validación integral de la aplicación finalizó correctamente
+el 20/12/2026. Web aprobó 1528 pruebas y la POC aprobó 188.
+
+### Aprendizajes
+
+- Separar la fidelidad del modelo de la igualdad de píxeles.
+- Complementar la evaluación visual manual con mediciones.
+- Diferenciar sincronización interactiva y precisión del render.
+- Evitar evaluaciones y sesiones multimedia innecesarias.
+- Utilizar pruebas representativas sin prometer equivalencia universal.
+- Separar ejecución local de funcionamiento completamente offline.
+- Permitir la autonomía de los motores conservando el control
+  de costos, sustitución de motores y transferencia de datos.
+
+Durante la comprobación documental y experimental se corrigió
+una incompatibilidad de lectura de arreglos JSON entre
+PowerShell 5.1 y versiones posteriores. La corrección afectó
+al script de validación, no al funcionamiento de Kinetik.
+
+Evidencia funcional: `d8786ca`, `b8452bf`, `be824cf` y `eb432bd`.
+
+Consultar `docs/integrations/hyperframes.md` y los ADR
+de integración de proveedores y estrategia de despliegue.
+
+## 20. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
 

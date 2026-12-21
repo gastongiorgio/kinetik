@@ -229,6 +229,132 @@ corresponde a POC-015.
 - Licencias de dependencias pendientes de revisión para distribución.
 - Integración general de audio, subtítulos y transiciones superpuestas pendiente.
 
+## Validación de fidelidad de la issue #19
+
+Fecha: 20/12/2026.
+
+Referencia funcional: commit `eb432bd`.
+
+Se realizó una comparación experimental entre una composición
+real del editor de Kinetik y su renderizado mediante
+HyperFrames 0.10.8.
+
+La prueba reutilizó una revisión identificada del documento
+de composición y sus recursos multimedia originales.
+
+El renderizado experimental no constituye todavía la integración
+del flujo definitivo de producción, autorización y exportación.
+
+### Configuración de la prueba
+
+- Formato vertical 9:16.
+- Resolución de 1080 x 1920.
+- Duración de 36 segundos.
+- Frecuencia de 30 FPS.
+- 1080 fotogramas.
+- Seis escenas.
+- Cuatro videos y dos imágenes utilizados visualmente.
+- Textos y bloques de subtítulos superpuestos.
+- Dos pistas musicales y audio original de video.
+
+### Resultados comprobados
+
+| Comprobación | Resultado |
+| --- | --- |
+| Integridad SHA-256 del documento y recursos | Aprobada |
+| Clips experimentales | 21 |
+| Correspondencia de estados temporales | 47/47 |
+| Fotogramas comparados | 18/18 |
+| SSIM mínimo | 0,986141 |
+| SSIM promedio | 0,991181 |
+| Revisión audiovisual manual | Aprobada |
+
+El responsable del producto confirmó visual y auditivamente
+la correspondencia entre la composición editada y el video
+generado.
+
+También se comparó la mezcla sonora con una referencia
+independiente construida mediante FFmpeg.
+
+La correlación observada por canal y escena se situó
+aproximadamente entre 0,99898 y 0,99996, con diferencias
+de nivel RMS inferiores a 0,034 dB.
+
+No se detectó desplazamiento temporal en las ventanas
+de audio analizadas.
+
+### Criterios y tolerancias
+
+Mantener como requisitos:
+
+- Identidad de los recursos y revisión de composición.
+- Orden y participación de los elementos.
+- Correspondencia exacta de intervalos del modelo temporal.
+- Resolución, duración y frecuencia del perfil seleccionado.
+- Conservación del contenido de textos y subtítulos.
+- Conservación de recortes y ganancias de audio.
+- Ausencia de diferencias visuales o sonoras perceptibles
+  que alteren el resultado creativo previsto.
+
+Para esta composición representativa se establece un umbral
+provisional SSIM de 0,95 en las regiones visuales comparadas.
+
+Los valores observados de correlación audiovisual, ganancia
+y similitud visual constituyen evidencia experimental, no
+tolerancias universales aplicables a cualquier composición.
+
+La reproducción interactiva utiliza tolerancias de corrección
+de deriva de 100 ms durante la reproducción y 2 ms cuando
+corresponde ajustar una sesión detenida.
+
+Estos valores son umbrales del controlador multimedia,
+no garantías de precisión física del navegador o del render.
+
+### Limitaciones
+
+- La medición SSIM comprende 18 fotogramas representativos
+  y regiones libres de textos y subtítulos.
+- No se realizó una comparación integral píxel a píxel
+  de los 1080 fotogramas.
+- La fidelidad tipográfica y de los subtítulos se comprobó
+  mediante revisión visual y correspondencia temporal.
+- Se admiten diferencias propias del escalado, antialiasing,
+  submuestreo cromático y compresión audiovisual.
+- No se establece equivalencia universal entre motores,
+  formatos, navegadores, equipos o composiciones.
+- No se acredita rendimiento general para recursos 4K.
+- Las advertencias de zonas seguras y codificación no
+  constituyen por sí mismas errores de fidelidad.
+- La prueba no sustituye la validación futura de trabajos
+  persistentes de renderizado, revisión y exportación.
+
+### Conectividad de los motores
+
+El motor experimental descargó una fuente tipográfica
+auxiliar durante sus comprobaciones.
+
+El funcionamiento completamente sin conexión no constituye
+un requisito del MVP local.
+
+Los motores autorizados pueden obtener de Internet los recursos
+necesarios, instalar dependencias y aplicar actualizaciones
+gratuitas compatibles sin requerir autorización individual.
+
+Las actualizaciones se realizan fuera de trabajos activos.
+
+No se habilita la contratación de servicios pagos, la sustitución
+automática del motor ni la transmisión de datos del usuario
+o del proyecto a terceros sin autorización expresa.
+
+Consultar la política de autonomía y mantenimiento del ADR-006.
+
+Se recomienda reutilizar las descargas cuando resulte viable,
+sin imponer restricciones que reduzcan innecesariamente
+la calidad del contenido.
+
+No se introduce una obligación de implementar un modo offline
+ni se modifica la selección técnica de HyperFrames.
+
 ## Referencias
 
 - https://github.com/heygen-com/hyperframes

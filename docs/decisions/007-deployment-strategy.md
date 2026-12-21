@@ -27,7 +27,7 @@ Adoptar una única base de código React, NestJS y PostgreSQL con dos modalidade
 
 | Modalidad | Responsabilidades |
 | --- | --- |
-| Local | Frontend, API, PostgreSQL, almacenamiento gestionado y coordinación de motores en el equipo anfitrión. Acceso mediante localhost. Uso sin Internet cuando las dependencias requeridas estén disponibles localmente. |
+| Local | Frontend, API, PostgreSQL, almacenamiento gestionado y coordinación de motores en el equipo anfitrión. Acceso mediante localhost. Conectividad para la ejecución, descarga, instalación y actualización de componentes de los motores autorizados. Posibilidad de uso sin Internet cuando estén disponibles todas las dependencias; no es un requisito obligatorio. |
 | Cloud | Frontend alojado, API, PostgreSQL, almacenamiento gestionado y capacidad de procesamiento remota independientes de equipos personales. Acceso autenticado por HTTPS desde navegadores compatibles. Operaciones ligeras en el cliente cuando convenga; procesamiento pesado en infraestructura remota adecuada. |
 
 No se contempla una modalidad híbrida que dependa de una PC personal encendida, ni una aplicación móvil nativa. El consumo autorizado de un proveedor externo desde la instalación local no constituye esa modalidad híbrida. No se exige sincronización automática entre instalaciones ni funcionamiento cloud offline.

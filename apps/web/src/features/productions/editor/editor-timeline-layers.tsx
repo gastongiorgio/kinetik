@@ -50,6 +50,7 @@ interface EditorTimelineLayersProps {
   trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
   canEdit: boolean;
+  canPauseToEdit: boolean;
   onChangeLayerTiming: (
     ownerId: string,
     elementId: string,
@@ -204,6 +205,7 @@ export function EditorTimelineLayers({
   trackActions = null,
   composition,
   canEdit,
+  canPauseToEdit,
   onChangeLayerTiming,
   pixelsPerSecond,
   activeSceneId,
@@ -280,7 +282,7 @@ export function EditorTimelineLayers({
     block: TimelineLayerBlock
   ) {
     if (
-      !canEdit ||
+      (!canEdit && !canPauseToEdit) ||
       selectionDisabled ||
       activeDrag ||
       event.button !== 0 ||
@@ -611,13 +613,13 @@ export function EditorTimelineLayers({
             const endMs = displayStartMs + displayDurationMs;
 
             const bounds =
-              canEdit && !selectionDisabled && row.enabled
+              (canEdit || canPauseToEdit) && !selectionDisabled && row.enabled
                 ? getMoveBounds(block)
                 : null;
 
             const movable =
               scope === 'track'
-                ? canEdit &&
+                ? (canEdit || canPauseToEdit) &&
                   !selectionDisabled &&
                   row.enabled &&
                   !element.locked
@@ -627,7 +629,7 @@ export function EditorTimelineLayers({
 
             if (
               scope === 'track' &&
-              canEdit &&
+              (canEdit || canPauseToEdit) &&
               !selectionDisabled &&
               row.enabled &&
               !element.locked

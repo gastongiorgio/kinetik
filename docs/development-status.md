@@ -6,40 +6,47 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 18/12/2026 |
+| Última actualización | 20/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #18 — Herramientas de zonas seguras |
+| Issue activa | #19 — Previsualización y fidelidad |
 | Rama base integrada | main |
-| Rama activa | feature/safe-area-tools |
-| Último commit funcional verificado | 4f98b06 |
-| Última unidad funcional implementada | 10.8.3 — Simulación visual de zonas seguras |
-| Última unidad validada | 10.9 — Validación integral |
-| Unidad actual | 10.10 — Documentación e integración |
-| Próxima acción | Revisar la documentación, confirmar cambios y publicar la rama |
-| Siguiente issue funcional | #19 — Previsualización y fidelidad |
-| Pruebas web verificadas | 1296/1296, en 33 archivos |
-| Inventario acumulado de pruebas de aplicación | 2980 |
-| Última validación integral de aplicación | 18/12/2026, aprobada |
-| Último commit funcional validado | 4f98b06 |
-| Integridad de la POC | Verificada respecto de v0.1.0 |
-| Integración continua de la issue #18 | Pendiente |
-| Commit base local de main | f57f3fd |
-| Última issue integrada | #17, PR #31 |
-| Estado del MVP | Editor visual, temporal y herramientas espaciales operativos; reproducción sincronizada y renderizado pendientes |
+| Rama activa | feature/composition-preview |
+| Último commit funcional verificado | eb432bd |
+| Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
+| Última unidad validada | 11.12 — Validación integral |
+| Unidad actual | 11.13 — Documentación, integración y cierre |
+| Próxima acción | Validar documentación, confirmar cambios, publicar la rama y preparar Pull Request |
+| Siguiente issue funcional | #20 — Narración y subtítulos |
+| Última validación web integral | 1528/1528, en 41 archivos |
+| Pruebas de EditorWorkspace | 517/517 |
+| Inventario acumulado de pruebas de aplicación | 3323 |
+| Inventario total de suites con POC | 3511 |
+| Última validación integral | 20/12/2026, aprobada |
+| Último commit funcional validado | eb432bd |
+| Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
+| Integración continua de la issue #18 | Aprobada en PR #33 y main |
+| Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
+| Última issue integrada | #18, PR #33 |
+| Estado del MVP | Previsualización audiovisual, subtítulos existentes y fidelidad representativa validadas; generación de narración, render definitivo y exportación pendientes |
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/17
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/18
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/19
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/19
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/20
 
-La implementación funcional de la issue #18 está completada y validada localmente.
+La issue #18 permanece integrada mediante PR #33.
 
-Resta confirmar la documentación, publicar la rama, aprobar el Pull Request, verificar CI y comprobar la integración en main.
+La issue #19 está implementada y validada localmente.
+Su integración y cierre permanecen pendientes.
 
-No iniciar nuevas funcionalidades antes de completar el cierre.
+Los recuentos de Web y POC están confirmados directamente
+por el extracto final de terminal. Los demás recuentos son
+inventarios reconstruidos de las validaciones registradas.
+
+No se ha generado todavía el commit documental de cierre.
 
 ## 2. Visión del producto
 
@@ -240,7 +247,7 @@ El guardado automático y el historial de versiones siguen pendientes.
 - Validación de límites temporales y compatibilidad con borradores anteriores.
 - Colores e iconos diferenciados y menús contextuales compartidos.
 
-La línea temporal es editable, pero todavía no incorpora un cabezal de reproducción ni reproducción audiovisual sincronizada.
+La línea temporal es editable e incorpora un cabezal interactivo y reproducción audiovisual sincronizada.
 
 Las miniaturas reales de escenas, páginas y videos permanecen pendientes. La fidelidad entre las fuentes del editor y el motor de renderizado deberá comprobarse durante la integración audiovisual.
 
@@ -344,6 +351,8 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | 4f29896 | Perfiles orgánicos de historias y carruseles |
 | 239fc4f | Recuperación del reordenamiento global y regresiones |
 | 4f98b06 | Sombreado visual opcional |
+| b310468 | Consolidación documental de la issue #18 |
+| ff64f32 | Integración de la issue #18 mediante PR #33 |
 
 ## 6. Archivos relevantes para continuar
 
@@ -453,7 +462,7 @@ Las escenas determinan la duración total. Los intervalos globales conservan sus
 
 Los elementos visuales y audios pueden desplazarse entre pistas compatibles. El editor evita solapamientos dentro de una misma pista y retira las pistas visuales y de audio que quedan vacías.
 
-La reproducción sincronizada, el cabezal de reproducción, el ajuste durante la previsualización y las transiciones se incorporarán conforme al roadmap vigente.
+El cabezal interactivo, la reproducción visual, la sincronización de video y la mezcla de audio están implementados. Las transiciones se incorporarán conforme al roadmap vigente.
 
 La edición manual y los futuros procesos automatizados compartirán el mismo documento de composición.
 
@@ -475,7 +484,7 @@ Antes de consolidar la integración audiovisual de las issues #19, #20 y #22, co
 
 Realizar comparaciones acotadas de calidad, rendimiento, recursos, licencias, costos y compatibilidad. No repetir la POC general ni sustituir motores sin evidencia y decisión documentada.
 
-La ocultación de la línea temporal queda registrada como PB-017. La evaluación incremental de motores queda registrada como PB-018.
+La ocultación de la línea temporal, registrada como PB-017, está planificada dentro de la unidad 11.6 de la issue #19. La evaluación incremental de motores conserva el criterio establecido en PB-018.
 
 ## 8. Roadmap funcional pendiente
 
@@ -579,7 +588,7 @@ La reproducción sincronizada y la comprobación sonora del volumen corresponden
 
 ### Issue #18 — Herramientas de zonas seguras
 
-Implementación funcional completada y validada localmente.
+Implementación completada, validada, documentada e integrada en main mediante el PR #33. Issue cerrada.
 
 - [x] Márgenes configurables mediante campos numéricos.
 - [x] Reglas espaciales y guías arrastrables.
@@ -592,15 +601,393 @@ La ausencia de guías en un archivo multimedia exportado deberá comprobarse dur
 
 - [x] Implementación funcional hasta 10.8.3.
 - [x] 10.9 — Validación integral local.
-- [ ] 10.10 — Confirmación documental, publicación, Pull Request, CI, merge y cierre.
+- [x] 10.10 — Confirmación documental, publicación, Pull Request, CI, merge y cierre.
 
 ### Issue #19 — Previsualización y fidelidad
 
-- Composiciones estáticas y temporales.
-- Reproducción, pausa y desplazamiento temporal.
-- Sincronización de elementos visuales y audio.
-- Comparación con HyperFrames.
-- Documentación de tolerancias y limitaciones.
+Rama funcional: `feature/composition-preview`.
+
+Criterios de aceptación:
+
+- [x] Representar composiciones estáticas y temporales.
+- [x] Incorporar reproducción, pausa y desplazamiento temporal.
+- [x] Sincronizar elementos visuales y audio.
+- [x] Comparar resultados representativos con HyperFrames.
+- [x] Documentar tolerancias y limitaciones de fidelidad.
+
+Plan interno aprobado:
+
+- [x] 11.1 — Continuidad y preparación.
+- [x] 11.2 — Evaluación temporal de composiciones.
+- [x] 11.3 — Previsualización visual estática y temporal.
+- [x] 11.4 — Controlador de reproducción.
+  - [x] 11.4.1 — Reloj y estado del reproductor.
+  - [x] 11.4.2 — Integración del reproductor y controles.
+- [x] 11.5 — Cabezal de reproducción y desplazamiento temporal.
+- [x] 11.6 — Controles de visualización y reproducción (PB-017 y PB-019).
+  - [x] 11.6.1 — Mostrar y ocultar la línea temporal conservando el reproductor.
+  - [x] 11.6.2 — Independizar la reproducción de las ayudas visuales.
+  - [x] 11.6.3 — Sustituir el modo de vista previa independiente por la visualización en pantalla completa.
+- [x] 11.7 — Reproducción sincronizada de videos.
+  - [x] 11.7.1 — Utilidades de sincronización.
+  - [x] 11.7.2 — Componente de video sincronizado.
+  - [x] 11.7.3 — Integración en el editor y pantalla completa.
+  - [x] 11.7.4 — Validación de reproducción con videos reales.
+- [x] 11.8 — Reproducción y mezcla de audio.
+  - [x] 11.8.1 — Evaluación de alternativas y selección de estrategia técnica.
+  - [x] 11.8.2 — Utilidades de sincronización, recortes y ganancia.
+  - [x] 11.8.3 — Controlador de reproducción y mezcla simultánea.
+  - [x] 11.8.4 — Integración en el editor y pantalla completa.
+  - [x] 11.8.5 — Validación automatizada y reproducción con recursos reales.
+- [x] 11.9 — Previsualización de subtítulos existentes.
+- [x] 11.10 — Robustez y rendimiento audiovisual.
+- [x] 11.11 — Comparación de fidelidad con HyperFrames.
+  - [x] 11.11.1 — Preparación de referencia.
+  - [x] 11.11.2 — Renderizado experimental.
+  - [x] 11.11.3 — Comparación audiovisual y temporal.
+  - [x] 11.11.4 — Tolerancias y limitaciones.
+- [x] 11.12 — Validación integral.
+- [ ] 11.13 — Documentación, integración y cierre.
+
+La representación utilizada para la edición y la evaluación temporal precisa de la composición tienen responsabilidades diferentes. Ambas deben conservar el mismo documento de composición y reutilizar la interpretación de sus propiedades.
+
+#### Avance consolidado de las unidades 11.2 y 11.3
+
+- `a049f48`: utilidades temporales compartidas.
+- `3e7a8ab`: evaluación de fotogramas visuales.
+- `ec53e06`: evaluación audiovisual de composiciones.
+- `727972e`: representación visual compartida.
+- `5068c85`: previsualización visual estática y temporal.
+- `31d0b10`: distribución con Recursos a altura completa.
+- `883968b`: refinamiento de PB-015.
+- `0a0113b`: integración de la previsualización en el editor.
+
+Validaciones específicas: 111 pruebas de Contracts y 501 pruebas web aprobadas.
+La comprobación integral del monorepositorio continúa pendiente para el cierre
+de la issue #19.
+
+La nueva distribución conserva Recursos a la izquierda durante toda la altura
+del espacio de trabajo. El panel inferior ocupa las columnas central y derecha.
+
+La previsualización visual utiliza el documento compartido y excluye los
+controles de edición. La reproducción sincronizada de medios y subtítulos
+todavía no está implementada.
+
+Los controles de reproducción se ubican centrados encima de la línea
+temporal, fuera del desplazamiento horizontal de sus pistas.
+
+#### Avance consolidado de las unidades 11.4 y 11.5
+
+- `a7c38f7`: controlador independiente de reproducción.
+- `4dbde3c`: integración de los controles de reproducción.
+- `2f80e0d`: alineación de las etiquetas de la regla temporal.
+- `4add279`: refinamiento de la propuesta PB-017.
+- `27c94ba`: cabezal interactivo, desplazamiento temporal, arrastre y refinamientos visuales.
+
+La posición de reproducción permanece independiente del documento de
+composición. El cabezal puede desplazarse desde la regla y desde su
+cuerpo, mostrando el contenido correspondiente al instante seleccionado.
+
+La comprobación visual confirmó el funcionamiento del arrastre y la
+corrección del titileo observado durante la reproducción.
+
+#### Avance consolidado de la unidad 11.6
+
+- `cb21a0f`: línea temporal contraíble con reproductor persistente.
+- `6cdb2bf`: preferencias de ayudas visuales independientes de la reproducción.
+- `7cb2255`: visualización en pantalla completa.
+- `d3bac92`: lienzo compartido entre edición y reproducción.
+
+La reproducción mantiene las dimensiones de los paneles y la identidad del
+lienzo y sus reglas. Seleccionar o arrastrar una capa pausa la reproducción
+sin trasladar el cabezal al inicio de esa capa. Se conservan las
+preferencias visuales y las operaciones de navegación temporal explícitas.
+
+Se corrigió además el cierre de los menús de inserción al deshabilitar la
+edición, sin desmontar los botones de herramientas.
+
+Validaciones del 19/12/2026: Prettier, ESLint, TypeScript, 3/3 pruebas
+específicas, 558/558 pruebas en tres archivos y pnpm git:check aprobados.
+La comprobación manual confirmó la resolución de las inconsistencias de
+distribución, parpadeo de reglas y desplazamiento del cabezal.
+
+Al cierre de la unidad 11.6 permanecían pendientes la sincronización
+de video y audio y la comparación con el motor de renderizado.
+No se ejecutó una nueva validación integral del monorepositorio.
+
+#### Decisión de alcance para la unidad 11.6
+
+Mantener únicamente dos experiencias de visualización:
+
+1. Reproducción integrada en el editor, conservando las preferencias de
+   ayudas visuales y la distribución del espacio de trabajo.
+2. Visualización limpia en pantalla completa, sin herramientas de edición
+   ni ayudas visuales.
+
+Reutilizar el controlador y la evaluación temporal existentes. Evitar
+reproductores adicionales y preservar la posición de reproducción al
+cambiar de presentación.
+
+Descartar la vista previa ampliada intermedia por resultar redundante.
+La previsualización audiovisual continúa siendo una capacidad central
+de la issue #19.
+
+PB-015 permanece postergada. No incorporar la contracción independiente
+del panel derecho ni la personalización avanzada de paneles en esta issue.
+
+PB-017 se incorpora como preferencia visual independiente del documento. PB-018 establece la consulta y evaluación incremental de alternativas antes de consolidar las integraciones multimedia correspondientes.
+
+La generación de narración y subtítulos, el versionado, los trabajos persistentes de renderizado, la exportación y la automatización por lotes permanecen en sus issues y versiones correspondientes.
+
+No incorporar miniaturas reales, transiciones avanzadas ni otras ampliaciones del editor que no resulten necesarias para cumplir los criterios de aceptación.
+
+#### Avance consolidado de la unidad 11.7
+
+- `1721a80`: utilidades de sincronización de video.
+- `eaaa18c`: componente multimedia sincronizado.
+- `2b0227c`: integración en el lienzo editable y pantalla completa.
+
+Se utiliza la reproducción nativa mediante HTMLVideoElement,
+manteniendo el reloj de composición como referencia temporal.
+
+La evaluación audiovisual compartida determina el tiempo de origen,
+incluidos los recortes y los intervalos locales y globales.
+
+Se incorporaron mecanismos de sincronización, corrección de deriva,
+espera de metadatos, manejo de errores y liberación de sesiones.
+
+Al finalizar la unidad 11.7, los videos permanecían silenciados. Su audio original se integró posteriormente durante la unidad 11.8.
+El cambio entre el editor y pantalla completa conserva la posición
+del reloj, aunque puede requerir la carga de una nueva sesión nativa.
+
+Validaciones del 19/12/2026: Prettier, ESLint, TypeScript, 4/4 pruebas
+específicas de integración, 601/601 pruebas en cinco archivos y
+pnpm git:check aprobados.
+
+La reproducción manual de un reel de educación financiera de
+seis escenas y 32 segundos confirmó la presentación de videos,
+imágenes y textos en sus intervalos correspondientes.
+
+Las operaciones de pausa, recorte, continuidad de elementos globales
+y cambio de presentación se encuentran cubiertas por las pruebas
+automatizadas. La validación de fidelidad y rendimiento integral
+continúa pendiente.
+
+La experiencia de edición manual motivó el registro de PB-020.
+No incorporar estas ampliaciones a la issue #19.
+
+#### Estrategia técnica de la unidad 11.8
+
+Fecha de decisión: 19/12/2026.
+
+Evaluación acotada realizada conforme a PB-018.
+
+Los contratos audiovisuales existentes admiten ganancias
+entre 0 y 4, equivalentes al intervalo de 0 % a 400 %.
+El evaluador compartido proporciona los clips activos,
+los tiempos de origen y las propiedades de ganancia.
+
+Alternativas consideradas:
+
+- HTMLAudioElement y HTMLVideoElement sin procesamiento adicional.
+- Web Audio API con elementos multimedia nativos.
+- AudioBufferSourceNode con audio decodificado en memoria.
+- Howler.js.
+- Procesamiento multimedia mediante FFmpeg.
+
+Se selecciona Web Audio API combinada con la reproducción
+multimedia nativa del navegador.
+
+La estrategia permite conservar los elementos multimedia
+existentes, aplicar ganancias superiores a la unidad y
+mezclar varias fuentes simultáneamente, sin incorporar
+dependencias adicionales.
+
+Criterios de implementación:
+
+- Conservar el reloj de composición como referencia temporal.
+- Reutilizar la evaluación audiovisual compartida.
+- Utilizar un AudioContext compartido por el reproductor.
+- Gestionar independientemente las fuentes y sus ganancias.
+- Respetar intervalos, recortes y pistas deshabilitadas.
+- Incorporar música, narración, efectos y audio original de video.
+- Identificar las sesiones por clip y no únicamente por recurso.
+- Evitar duplicaciones sonoras entre las presentaciones.
+- Gestionar la activación del audio mediante interacción del usuario.
+- Liberar conexiones y sesiones multimedia cuando corresponda.
+- Evitar cambios abruptos de ganancia durante la reproducción.
+- Mantener las preferencias de edición independientes del audio.
+
+No introducir normalización automática, compresión ni
+limitación de ganancia que alteren silenciosamente los
+valores establecidos en la composición.
+
+La mezcla de fuentes con ganancias elevadas puede producir
+distorsión. Su comportamiento deberá comprobarse durante
+las validaciones de audio y fidelidad.
+
+La sincronización temporal y la continuidad sonora fueron
+validadas mediante pruebas automatizadas y una composición
+real en el entorno local.
+
+La compatibilidad entre dispositivos, las mediciones de
+consumo de recursos y la fidelidad frente al render definitivo
+permanecen pendientes de evaluación.
+
+No se modifica la selección de HyperFrames como motor de
+renderizado ni se repite la POC general.
+
+Referencias técnicas:
+
+- https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume
+- https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/createMediaElementSource
+- https://developer.mozilla.org/en-US/docs/Web/API/GainNode
+- https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode
+- https://github.com/goldfire/howler.js
+
+Estado: estrategia implementada y validada en el entorno local. La fidelidad frente al render definitivo y la evaluación amplia de rendimiento permanecen pendientes.
+
+#### Composición real para las pruebas audiovisuales
+
+El reel de educación financiera utilizado durante la unidad
+11.7 fue ampliado de 32 a 36 segundos por el responsable
+del producto para las siguientes pruebas.
+
+Configuración actual:
+
+- Formato vertical de 1080 x 1920 píxeles.
+- Frecuencia de 30 FPS.
+- Seis escenas consecutivas de seis segundos.
+- Cuatro recursos de video.
+- Dos recursos de imagen.
+- Textos superpuestos.
+- Dos recursos musicales disponibles para las pruebas de audio.
+
+Conservar el registro histórico de la validación realizada
+con la composición original de 32 segundos.
+
+La composición ampliada de 36 segundos fue utilizada
+para validar la reproducción audiovisual integrada.
+
+Se comprobó manualmente:
+
+- Reproducción sincronizada de videos, imágenes y textos.
+- Reproducción simultánea de pistas musicales.
+- Reproducción del audio original de video.
+- Pausa, reanudación y desplazamiento temporal.
+- Reproducción en el editor y pantalla completa.
+- Control independiente del volumen de las fuentes.
+- Silenciamiento y reactivación de pistas.
+- Persistencia de los cambios de volumen.
+- Finalización de la reproducción.
+
+El responsable del producto confirmó el funcionamiento
+correcto de las operaciones comprobadas.
+
+Un recurso vertical de video de 2160 x 3840 píxeles
+presentó reproducción entrecortada. Una copia optimizada
+a 1080 x 1920 permitió reproducirlo correctamente.
+
+El original se conservó sin modificaciones.
+
+La prueba cambió tanto la resolución como las características
+de codificación. No permite atribuir el problema exclusivamente
+a la resolución ni establecer un límite general de reproducción.
+
+La calidad de previsualización no debe determinar la calidad
+del resultado exportado. Evaluar posteriormente representaciones
+multimedia optimizadas conforme a RNF-16, RNF-18 y RN-46.
+
+La propuesta queda registrada en PB-021.
+
+#### Implementación y cierre de la unidad 11.8
+
+Componentes incorporados:
+
+- `composition-media-playback.ts`: utilidades multimedia compartidas.
+- `composition-audio-playback.ts`: evaluación de objetivos de audio.
+- `composition-audio-mixer.ts`: mezclador compartido mediante Web Audio API.
+- `composition-audio-controller.ts`: control de sesiones de audio.
+- `use-composition-audio-playback.ts`: integración con el reloj de composición.
+- `composition-video-audio.ts`: integración del audio original de video.
+
+La reproducción reutiliza los tiempos y propiedades definidos
+en el documento de composición.
+
+Las sesiones multimedia se gestionan individualmente y
+comparten el sistema de mezcla audiovisual.
+
+No se incorporaron dependencias adicionales ni se modificó
+la selección de HyperFrames como motor de renderizado.
+
+Evidencia:
+
+- `7a28ebd`: estrategia técnica de audio.
+- `65098a3`: utilidades de sincronización.
+- `782ce9b`: mezclador compartido.
+- `73b1b72`: controlador de audio sincronizado.
+- `0240b39`: integración de pistas de audio.
+- `a55cfd8`: integración del audio original de video.
+
+Validaciones específicas finales:
+
+- Prettier, ESLint y TypeScript aprobados.
+- 674/674 pruebas aprobadas en ocho archivos.
+- Comprobaciones Git aprobadas.
+- Validación manual con composición audiovisual real aprobada.
+
+No se ejecutó una nueva validación integral del monorepositorio.
+
+La fidelidad frente a HyperFrames, el rendimiento en diferentes
+equipos y la calidad del render definitivo todavía no están
+acreditados por estas comprobaciones.
+
+Unidad 11.8 completada. Continuar con la unidad 11.9.
+
+#### Avance consolidado de las unidades 11.9 a 11.12
+
+- `d8786ca`: representación sincronizada de subtítulos.
+- `b8452bf`: pausa al ocultar el editor.
+- `be824cf`: eliminación de evaluaciones redundantes.
+- `eb432bd`: liberación de sesiones multimedia retiradas.
+
+Las validaciones específicas de robustez aprobaron 689 pruebas
+en ocho archivos.
+
+La comparación experimental con HyperFrames confirmó la
+correspondencia audiovisual de una composición representativa.
+
+Los 47 estados temporales y los 21 clips fueron verificados.
+El SSIM de los 18 fotogramas comparados superó el umbral
+provisional de 0,95.
+
+La validación de audio mediante una referencia independiente
+y la revisión manual fueron aprobadas.
+
+Consultar [fidelidad de HyperFrames](integrations/hyperframes.md)
+para metodología, resultados, tolerancias y limitaciones.
+
+La validación integral del 20/12/2026 concluyó correctamente.
+
+#### Decisión sobre autonomía de motores
+
+El funcionamiento completamente sin conexión no es un
+requisito del MVP local.
+
+Se autorizan las descargas, instalaciones y actualizaciones
+gratuitas necesarias de motores autorizados.
+
+Se conserva la autorización expresa para generar cargos,
+sustituir motores y transmitir datos del usuario o proyecto
+a terceros.
+
+Las actualizaciones se aplicarán fuera de trabajos activos
+y deberán preservar la compatibilidad y el registro de versiones.
+
+Consultar ADR-006, ADR-007 y RN-22/RN-27.
+
+No se implementó un gestor automático de actualizaciones
+durante esta issue.
 
 ### Issue #20 — Narración y subtítulos
 
@@ -648,7 +1035,49 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ## 10. Validaciones y limitaciones actuales
 
-### Última validación web registrada
+### Validación integral de la issue #19
+
+Validación integral local del 20/12/2026 sobre `eb432bd`.
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1127 |
+| API unitarias | 397 |
+| API E2E | 271 |
+| Web | 1528 |
+| Total de la aplicación | 3323 |
+| POC | 188 |
+| Total de suites | 3511 |
+
+El extracto final de terminal confirma directamente 1528 pruebas
+web aprobadas en 41 archivos, incluidas 517 de EditorWorkspace,
+y 188 pruebas de la POC aprobadas.
+
+Los inventarios de Contracts y API se reconstruyen a partir
+de los registros previos y las 111 pruebas de contratos
+incorporadas durante la issue #19. Sus resúmenes individuales
+no se encuentran en el extracto final disponible.
+
+El procedimiento `pnpm check` concluyó correctamente, incluidos
+los controles de formato, lint, tipos, compilación y pruebas
+de los paquetes correspondientes.
+
+- Duración total registrada: 00:03:12.
+- Integridad de la POC respecto de v0.1.0: aprobada.
+- Comprobaciones Git: aprobadas.
+- Cambios pendientes: exclusivamente documentación.
+
+La compilación web registró 1001,96 kB de JavaScript minificado
+y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
+307,05 kB y 58,04 kB comprimidos.
+
+La advertencia de tamaño del bundle continúa como deuda
+técnica no bloqueante.
+
+La publicación de la rama, integración continua y merge
+de la issue #19 permanecen pendientes.
+
+### Validación web histórica de la issue #18
 
 Validación ejecutada el 18 de diciembre de 2026.
 
@@ -684,7 +1113,23 @@ La POC permanece intacta. Sus pruebas no se ejecutaron nuevamente.
 
 La compilación web registró 971,45 kB de JavaScript minificado y 289,64 kB comprimidos mediante gzip. El CSS alcanzó 305,84 kB y 57,82 kB comprimidos. La advertencia de tamaño del bundle continúa como deuda técnica, sin impedir la compilación.
 
-La CI de la issue #18 permanece pendiente del Pull Request.
+Cierre verificado el 18/12/2026:
+
+- Pull Request #33 integrado.
+- Commit documental: `b310468`.
+- Commit de integración: `ff64f322d6a2e36b721d7c1e7a693b3cf0febce0`.
+- CI del Pull Request: aprobada, ejecución 50292875550.
+- CI posterior al merge: aprobada, ejecución 50294010913.
+- Issue #18 cerrada.
+- Rama feature/safe-area-tools eliminada local y remotamente.
+
+Referencias:
+
+- https://github.com/gastongiorgio/kinetik/pull/33
+- https://github.com/gastongiorgio/kinetik/actions/runs/50292875550
+- https://github.com/gastongiorgio/kinetik/actions/runs/50294010913
+
+La evidencia de cierre no implica una nueva ejecución local de las suites.
 
 ### Validación integral de la issue #17
 
@@ -770,11 +1215,10 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - El bundle JavaScript supera el umbral de advertencia de Vite de 500 kB; medición del 15/12/2026: 866,83 kB minificados y 261,15 kB comprimidos con gzip. El CSS alcanza 289,36 kB y 55,28 kB con gzip. La compilación finalizó correctamente.
 - La optimización mediante división de código se evaluará en una unidad apropiada, sin ocultar la advertencia.
 - Evaluar posteriormente la reducción de subconjuntos tipográficos distribuidos y su carga diferida, según los alfabetos admitidos y las necesidades reales.
-- La equivalencia tipográfica entre el lienzo interactivo y el motor de renderizado todavía no está validada.
-- La evaluación del lienzo en un instante temporal exacto permanece pendiente.
-- No existe todavía reproducción sincronizada de composiciones.
+- La fidelidad tipográfica se comprobó visualmente en la composición representativa; falta una evaluación universal de estilos y tipografías.
+- La correspondencia visual y temporal con HyperFrames está validada para la composición representativa; no se garantiza equivalencia universal.
+- La reproducción y mezcla de audio superaron la comparación experimental; la integración del render definitivo permanece pendiente.
 - No existe todavía renderizado ni exportación desde el flujo web.
-- La línea temporal editable todavía no dispone de cabezal de reproducción.
 - No existe todavía producción por lotes en la aplicación.
 - Las miniaturas reales de composiciones y videos están pendientes.
 - Repetir la comprobación visual del arrastre con escenas y páginas que tengan contenido distinguible.
@@ -782,7 +1226,7 @@ El PR #29 fue integrado en main mediante el commit `8b2c498`.
 - La interacción táctil de reordenamiento y el historial de deshacer y rehacer quedan pendientes.
 - Las operaciones de actualización de proyectos y recursos están pendientes.
 - La validación móvil integral está pendiente.
-- La comprobación sonora del volumen y la visualización con subtítulos reales están pendientes.
+- La comprobación sonora del volumen y la representación temporal de subtítulos existentes fueron aprobadas.
 - El rediseño de la paleta del tema claro está registrado en el Product Backlog.
 - El origen exacto de una regresión anterior en los clics de edición de dimensiones no quedó determinado. La interacción se corrigió y validó utilizando controles nativos y manejo de eventos en captura. Evitar modificar este comportamiento sin pruebas y comprobación real en el navegador.
 
@@ -824,25 +1268,32 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-Completar el cierre de la issue #18 en la rama feature/safe-area-tools.
+El código de la issue #19 está implementado y validado
+localmente sobre `eb432bd`.
 
-1. Verificar los cambios documentales.
-2. Confirmar el commit de documentación.
-3. Publicar la rama.
-4. Preparar el Pull Request con título en inglés y descripción en español.
+Completar la unidad 11.13:
+
+1. Validar la documentación de cierre.
+2. Confirmar los cambios mediante un commit documental.
+3. Publicar feature/composition-preview.
+4. Crear el Pull Request hacia main.
 5. Verificar la integración continua.
-6. Integrar en main y comprobar CI y cierre de la issue.
-7. Sincronizar la rama local y confirmar el estado final.
-8. Registrar la evidencia de integración en la siguiente unidad documental correspondiente.
-9. Continuar con la issue #19 mediante una rama funcional propia.
+6. Integrar y comprobar main.
+7. Cerrar la issue #19.
+8. Registrar el cierre y preparar la issue #20.
 
-Al iniciar la issue #19, revisar PB-017 para incorporar el control de mostrar y ocultar la línea temporal.
+No asumir que la rama ya está integrada ni que la CI fue
+aprobada antes de disponer de evidencia.
 
-Antes de integrar los motores de previsualización, narración, subtítulos o renderizado, consultar PB-018 y las alternativas propuestas para su evaluación incremental.
+La siguiente unidad funcional corresponde a la generación
+de narración y subtítulos automáticos.
 
-No repetir la POC general ni ampliar innecesariamente el editor manual.
+Mantener PB-015, PB-020 y PB-021 postergadas.
+Priorizar el historial de deshacer y rehacer antes de
+introducir operaciones automáticas de edición.
 
-Mantener como prioridad el primer flujo completo de producción multimedia utilizable.
+Conservar como objetivo el primer flujo completo de
+producción multimedia, sin repetir la POC general.
 
 ### Historial de cierre de la issue #15
 

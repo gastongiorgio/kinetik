@@ -32,7 +32,12 @@ import {
   editorReducer
 } from '@/features/productions/editor-state';
 
+import * as editorState from '@/features/productions/editor-state';
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
+
+import { mockMedia } from './mock-composition-video';
+import * as audioMixer from '@/features/productions/editor/composition-audio-mixer';
+import * as audioController from '@/features/productions/editor/composition-audio-controller';
 
 import { EDITOR_MEDIA_DRAG_TYPE } from '@/features/productions/editor/editor-media-drag';
 
@@ -324,6 +329,8 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.editor.guidesVisible.v1');
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
+    localStorage.removeItem('kinetik.editor.timelineCollapsed.v1');
+    localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -374,6 +381,8 @@ describe('EditorWorkspace', () => {
     localStorage.removeItem('kinetik.editor.guidesVisible.v1');
     localStorage.removeItem('kinetik.editor.rulersVisible.v1');
     localStorage.removeItem('kinetik.editor.snappingEnabled.v1');
+    localStorage.removeItem('kinetik.editor.timelineCollapsed.v1');
+    localStorage.removeItem('kinetik.editor.safeAreaShading.v1');
     restoreFontSet?.();
     restoreFontSet = undefined;
     queryClient.clear();
@@ -390,6 +399,2698 @@ describe('EditorWorkspace', () => {
       </QueryClientProvider>
     );
   }
+
+  function mockNativeFullscreen() {
+    const originalRequest = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'requestFullscreen'
+    );
+
+    const originalElement = Object.getOwnPropertyDescriptor(
+      document,
+      'fullscreenElement'
+    );
+
+    const originalExit = Object.getOwnPropertyDescriptor(
+      document,
+      'exitFullscreen'
+    );
+
+    let fullscreenElement: Element | null = null;
+
+    function changeFullscreen(element: Element | null) {
+      fullscreenElement = element;
+
+      document.dispatchEvent(new Event('fullscreenchange'));
+    }
+
+    const requestFullscreen = vi.fn(function (this: HTMLElement) {
+      changeFullscreen(this);
+
+      return Promise.resolve();
+    });
+
+    const exitFullscreen = vi.fn(() => {
+      changeFullscreen(null);
+
+      return Promise.resolve();
+    });
+
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: requestFullscreen
+    });
+
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreenElement
+    });
+
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      value: exitFullscreen
+    });
+
+    function restoreProperty(
+      target: object,
+      key: string,
+      descriptor: PropertyDescriptor | undefined
+    ) {
+      if (descriptor) {
+        Object.defineProperty(target, key, descriptor);
+      } else {
+        Reflect.deleteProperty(target, key);
+      }
+    }
+
+    return {
+      requestFullscreen,
+      exitFullscreen,
+
+      externalExit: () => changeFullscreen(null),
+
+      restore: () => {
+        restoreProperty(
+          HTMLElement.prototype,
+          'requestFullscreen',
+          originalRequest
+        );
+
+        restoreProperty(document, 'fullscreenElement', originalElement);
+
+        restoreProperty(document, 'exitFullscreen', originalExit);
+      }
+    };
+  }
+
+  it('renders static compositions in fullscreen and navigates pages', () => {
+    const native = mockNativeFullscreen();
+
+    try {
+      renderWorkspace();
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      );
+
+      const fullscreen = screen.getByRole('region', {
+        name: 'Pantalla completa'
+      });
+
+      expect(document.fullscreenElement).toBe(fullscreen.parentElement);
+
+      expect(within(fullscreen).getByText('1 / 2')).toBeVisible();
+
+      expect(
+        within(fullscreen).queryByTestId('safe-area-guides')
+      ).not.toBeInTheDocument();
+
+      expect(
+        within(fullscreen).queryByTestId('canvas-rulers')
+      ).not.toBeInTheDocument();
+
+      expect(
+        within(fullscreen).getByRole('button', {
+          name: 'Página anterior'
+        })
+      ).toBeDisabled();
+
+      fireEvent.click(
+        within(fullscreen).getByRole('button', {
+          name: 'Página siguiente'
+        })
+      );
+
+      expect(within(fullscreen).getByText('2 / 2')).toBeVisible();
+
+      expect(
+        within(fullscreen).getByRole('button', {
+          name: 'Página siguiente'
+        })
+      ).toBeDisabled();
+
+      fireEvent.click(
+        within(fullscreen).getByRole('button', {
+          name: 'Página anterior'
+        })
+      );
+
+      expect(within(fullscreen).getByText('1 / 2')).toBeVisible();
+
+      act(() => {
+        native.externalExit();
+      });
+
+      expect(
+        screen.queryByRole('region', {
+          name: 'Pantalla completa'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      ).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      native.restore();
+    }
+  });
+
+  it('preserves the editor when fullscreen is rejected', async () => {
+    const native = mockNativeFullscreen();
+
+    native.requestFullscreen.mockRejectedValueOnce(
+      new Error('Fullscreen denied.')
+    );
+
+    try {
+      renderWorkspace();
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('No se pudo abrir la pantalla completa.')
+        ).toBeInTheDocument();
+      });
+
+      expect(document.fullscreenElement).toBeNull();
+
+      expect(
+        screen.queryByRole('region', {
+          name: 'Pantalla completa'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Pantalla completa'
+        })
+      ).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      native.restore();
+    }
+  });
+
+  describe('composition playback integration', () => {
+    let nowMs: number;
+    let nextFrameId: number;
+    let frames: Map<number, FrameRequestCallback>;
+
+    beforeEach(() => {
+      nowMs = 0;
+      nextFrameId = 0;
+      frames = new Map();
+
+      vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+
+      vi.stubGlobal(
+        'requestAnimationFrame',
+        vi.fn((callback: FrameRequestCallback) => {
+          const frameId = ++nextFrameId;
+
+          frames.set(frameId, callback);
+
+          return frameId;
+        })
+      );
+
+      vi.stubGlobal(
+        'cancelAnimationFrame',
+        vi.fn((frameId: number) => {
+          frames.delete(frameId);
+        })
+      );
+    });
+
+    afterEach(() => {
+      cleanup();
+      vi.unstubAllGlobals();
+    });
+
+    function advancePlaybackClock(elapsedMs: number) {
+      act(() => {
+        nowMs += elapsedMs;
+
+        const scheduled = [...frames.values()];
+
+        frames.clear();
+
+        for (const callback of scheduled) {
+          callback(nowMs);
+        }
+      });
+    }
+
+    function getPlaybackPosition() {
+      return screen.getByTestId('playback-position');
+    }
+
+    function getPlaybackButton(name: string) {
+      return screen.getByRole('button', { name });
+    }
+
+    function getPreviewElementIds() {
+      const preview = screen.queryByRole('region', {
+        name: 'Previsualización de la composición'
+      });
+
+      if (preview) {
+        return Array.from(
+          preview.querySelectorAll('[data-composition-preview-element]'),
+          (element) => element.getAttribute('data-composition-preview-element')
+        );
+      }
+
+      const canvas = screen.getByTestId('composition-content-clip');
+
+      return Array.from(
+        canvas.querySelectorAll('[data-editor-element-selection]'),
+        (element) => element.getAttribute('data-editor-element-selection')
+      );
+    }
+
+    function createVideoPlaybackComposition() {
+      const composition = createLayerTimelineComposition();
+
+      const resourceId = id(190);
+
+      composition.resources.push({
+        id: resourceId,
+        assetFileId: videoAsset.file.id,
+        name: videoAsset.name,
+        checksum: videoAsset.file.checksum,
+        mediaType: 'VIDEO',
+        durationMs: 5000
+      });
+
+      composition.scenes[0].layers.push({
+        startMs: 0,
+        durationMs: 3000,
+        element: {
+          id: id(192),
+          name: 'Video de prueba',
+          type: 'VIDEO',
+          transform: structuredClone(shape.transform),
+          visible: true,
+          opacity: 1,
+          properties: {
+            resourceId,
+            fit: 'COVER',
+            sourceStartMs: 500,
+            audioGain: 1
+          }
+        }
+      });
+
+      return composition;
+    }
+
+    async function findCompositionVideo(container: HTMLElement) {
+      return waitFor(() => {
+        const video = container.querySelector('video');
+
+        if (!video) {
+          throw new Error('Expected a composition video.');
+        }
+
+        return video;
+      });
+    }
+
+    it('synchronizes video playback in the editable canvas', async () => {
+      renderWorkspace(createVideoPlaybackComposition());
+
+      const canvas = screen.getByTestId('composition-content-clip');
+
+      const video = await findCompositionVideo(canvas);
+
+      const media = mockMedia(video);
+
+      media.loadMetadata();
+
+      expect(media.seek).toHaveBeenLastCalledWith(0.5);
+
+      expect(media.play).not.toHaveBeenCalled();
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+
+      expect(canvas.querySelector('video')).toBe(video);
+
+      advancePlaybackClock(1500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      expect(media.seek).toHaveBeenLastCalledWith(2);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(media.pause).toHaveBeenCalledTimes(1);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      expect(canvas.querySelector('video')).toBe(video);
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      advancePlaybackClock(1600);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:03.1');
+
+      expect(canvas.querySelector('video')).toBeNull();
+
+      expect(media.pause).toHaveBeenCalledTimes(2);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('pauses composition video when the editor becomes hidden', async () => {
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
+
+      renderWorkspace(createVideoPlaybackComposition());
+
+      const canvas = screen.getByTestId('composition-content-clip');
+
+      const video = await findCompositionVideo(canvas);
+      const media = mockMedia(video);
+
+      media.loadMetadata();
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+
+      advancePlaybackClock(1500);
+
+      nowMs += 100;
+
+      visibility.mockReturnValue('hidden');
+
+      fireEvent(document, new Event('visibilitychange'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.6');
+
+      expect(media.pause).toHaveBeenCalledTimes(1);
+      expect(media.state.paused).toBe(true);
+      expect(media.seek).toHaveBeenLastCalledWith(2.1);
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+
+      advancePlaybackClock(5000);
+
+      visibility.mockReturnValue('visible');
+
+      fireEvent(document, new Event('visibilitychange'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.6');
+
+      expect(media.play).toHaveBeenCalledTimes(1);
+      expect(media.state.paused).toBe(true);
+      expect(canvas.querySelector('video')).toBe(video);
+
+      await act(async () => {
+        fireEvent.click(getPlaybackButton('Reproducir'));
+      });
+
+      advancePlaybackClock(200);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.8');
+
+      expect(media.play).toHaveBeenCalledTimes(2);
+      expect(media.state.paused).toBe(false);
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('synchronizes video and its original audio between the editor and fullscreen', async () => {
+      const native = mockNativeFullscreen();
+      const connections = Array.from({ length: 3 }, () => ({
+        setGain: vi.fn(() => true),
+        dispose: vi.fn()
+      }));
+      const mixer = {
+        resume: vi.fn(async () => true),
+        isRunning: vi.fn(() => true),
+        connect: vi
+          .fn()
+          .mockReturnValueOnce(connections[0])
+          .mockReturnValueOnce(connections[1])
+          .mockReturnValueOnce(connections[2]),
+        dispose: vi.fn(async () => true)
+      };
+      const createMixer = vi
+        .spyOn(audioMixer, 'createCompositionAudioMixer')
+        .mockReturnValue(mixer);
+      const createController = vi.spyOn(
+        audioController,
+        'createCompositionAudioController'
+      );
+
+      try {
+        if (videoAsset.file.metadata.mediaType !== 'VIDEO') {
+          throw new Error('Expected video metadata.');
+        }
+
+        mockWorkspaceAssets([
+          imageAsset,
+          audioAsset,
+          {
+            ...videoAsset,
+            file: {
+              ...videoAsset.file,
+              metadata: { ...videoAsset.file.metadata, audioCodec: 'aac' }
+            }
+          }
+        ]);
+
+        renderWorkspace(createVideoPlaybackComposition());
+
+        const editorVideo = await findCompositionVideo(
+          screen.getByTestId('composition-content-clip')
+        );
+
+        const editorMedia = mockMedia(editorVideo);
+
+        editorMedia.loadMetadata();
+
+        expect(editorVideo.muted).toBe(true);
+        expect(mixer.resume).not.toHaveBeenCalled();
+        expect(mixer.connect).not.toHaveBeenCalled();
+
+        await act(async () => {
+          fireEvent.click(getPlaybackButton('Reproducir'));
+        });
+
+        expect(mixer.resume).toHaveBeenCalledTimes(1);
+        expect(createController).toHaveBeenCalledWith(
+          mixer,
+          expect.objectContaining({ onFailure: expect.any(Function) })
+        );
+        expect(mixer.connect).toHaveBeenCalledExactlyOnceWith(editorVideo);
+        expect(connections[0].setGain).toHaveBeenLastCalledWith(1);
+        expect(editorVideo.muted).toBe(false);
+
+        advancePlaybackClock(1500);
+
+        expect(editorMedia.seek).toHaveBeenLastCalledWith(2);
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        expect(editorMedia.pause).toHaveBeenCalledTimes(1);
+        expect(editorVideo.muted).toBe(true);
+        expect(editorVideo).not.toHaveAttribute('src');
+        expect(editorMedia.load).toHaveBeenCalledTimes(1);
+        expect(connections[0].dispose).toHaveBeenCalledTimes(1);
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        const fullscreenVideo = await findCompositionVideo(fullscreen);
+
+        expect(fullscreenVideo).not.toBe(editorVideo);
+
+        const fullscreenMedia = mockMedia(fullscreenVideo);
+
+        await act(async () => {
+          fullscreenMedia.loadMetadata();
+        });
+
+        expect(fullscreenMedia.seek).toHaveBeenLastCalledWith(2);
+        expect(fullscreenMedia.play).toHaveBeenCalledTimes(1);
+        expect(mixer.connect).toHaveBeenNthCalledWith(2, fullscreenVideo);
+        expect(fullscreenVideo.muted).toBe(false);
+        expect(connections[1].setGain).toHaveBeenLastCalledWith(1);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+        advancePlaybackClock(500);
+
+        expect(fullscreenMedia.seek).toHaveBeenLastCalledWith(2.5);
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(fullscreenMedia.pause).toHaveBeenCalledTimes(1);
+        expect(fullscreenVideo.muted).toBe(true);
+        expect(fullscreenVideo).not.toHaveAttribute('src');
+        expect(fullscreenMedia.load).toHaveBeenCalledTimes(1);
+        expect(connections[1].dispose).toHaveBeenCalledTimes(1);
+
+        const restoredVideo = await findCompositionVideo(
+          screen.getByTestId('composition-content-clip')
+        );
+
+        const restoredMedia = mockMedia(restoredVideo);
+
+        await act(async () => {
+          restoredMedia.loadMetadata();
+        });
+
+        expect(restoredMedia.seek).toHaveBeenLastCalledWith(2.5);
+        expect(restoredMedia.play).toHaveBeenCalledTimes(1);
+        expect(mixer.connect).toHaveBeenNthCalledWith(3, restoredVideo);
+        expect(restoredVideo.muted).toBe(false);
+        expect(connections[2].setGain).toHaveBeenLastCalledWith(1);
+        expect(createMixer).toHaveBeenCalledTimes(1);
+        expect(createController).toHaveBeenCalledTimes(1);
+        expect(mixer.resume).toHaveBeenCalledTimes(1);
+        expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        expect(restoredMedia.pause).toHaveBeenCalledTimes(1);
+        expect(restoredVideo.muted).toBe(true);
+        expect(connections[2].setGain).toHaveBeenLastCalledWith(0);
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+
+      expect(connections[2].dispose).toHaveBeenCalledTimes(1);
+      expect(mixer.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps audio tracks synchronized across editor and fullscreen playback', async () => {
+      const native = mockNativeFullscreen();
+      const mixer = {
+        resume: vi.fn(async () => true),
+        isRunning: vi.fn(() => true),
+        connect: vi.fn(() => null),
+        dispose: vi.fn(async () => true)
+      };
+      const controller = {
+        update: vi.fn(),
+        dispose: vi.fn()
+      };
+      const createMixer = vi
+        .spyOn(audioMixer, 'createCompositionAudioMixer')
+        .mockReturnValue(mixer);
+      const createController = vi
+        .spyOn(audioController, 'createCompositionAudioController')
+        .mockReturnValue(controller);
+
+      const composition = createLayerTimelineComposition();
+      const resourceId = id(193);
+      const clipResourceId = resourceId.toUpperCase();
+      const firstClipId = id(194);
+      const secondClipId = id(195);
+      const lastClipId = id(196);
+
+      composition.resources.push({
+        id: resourceId,
+        assetFileId: audioAsset.file.id,
+        name: audioAsset.name,
+        checksum: audioAsset.file.checksum,
+        mediaType: 'AUDIO',
+        durationMs: 5000
+      });
+
+      composition.tracks.push(
+        {
+          id: id(197),
+          name: 'Música',
+          type: 'AUDIO',
+          purpose: 'MUSIC',
+          enabled: true,
+          items: [
+            {
+              id: firstClipId,
+              resourceId: clipResourceId,
+              startMs: 0,
+              durationMs: 5000,
+              sourceStartMs: 0,
+              gain: 0.5
+            },
+            {
+              id: lastClipId,
+              resourceId: clipResourceId,
+              startMs: 5000,
+              durationMs: 5000,
+              sourceStartMs: 0,
+              gain: 1
+            }
+          ]
+        },
+        {
+          id: id(198),
+          name: 'Narración',
+          type: 'AUDIO',
+          purpose: 'NARRATION',
+          enabled: true,
+          items: [
+            {
+              id: secondClipId,
+              resourceId: clipResourceId,
+              startMs: 1000,
+              durationMs: 3000,
+              sourceStartMs: 500,
+              gain: 2
+            }
+          ]
+        }
+      );
+
+      const sources = new Map([
+        [clipResourceId, getMediaAssetContentUrl(audioAsset.id)]
+      ]);
+
+      function target(sourceTimeMs: number, gain: number, isPlaying = true) {
+        return { resourceId: clipResourceId, sourceTimeMs, gain, isPlaying };
+      }
+
+      try {
+        renderWorkspace(composition);
+        await screen.findByText(imageAsset.name);
+
+        expect(mixer.resume).not.toHaveBeenCalled();
+        expect(controller.update).not.toHaveBeenCalled();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        expect(mixer.resume).toHaveBeenCalledTimes(1);
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([[firstClipId, target(0, 0.5)]]),
+          sources
+        );
+
+        advancePlaybackClock(2000);
+
+        const simultaneous = new Map([
+          [firstClipId, target(2000, 0.5)],
+          [secondClipId, target(1500, 2)]
+        ]);
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          simultaneous,
+          sources
+        );
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          simultaneous,
+          sources
+        );
+        expect(createMixer).toHaveBeenCalledTimes(1);
+        expect(createController).toHaveBeenCalledTimes(1);
+        expect(controller.dispose).not.toHaveBeenCalled();
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', { name: 'Pausar' })
+        );
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([
+            [firstClipId, target(2000, 0.5, false)],
+            [secondClipId, target(1500, 2, false)]
+          ]),
+          sources
+        );
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', { name: 'Reproducir' })
+        );
+
+        const visibility = vi
+          .spyOn(document, 'visibilityState', 'get')
+          .mockReturnValue('hidden');
+
+        fireEvent(document, new Event('visibilitychange'));
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([
+            [firstClipId, target(2000, 0.5, false)],
+            [secondClipId, target(1500, 2, false)]
+          ]),
+          sources
+        );
+
+        advancePlaybackClock(1000);
+
+        visibility.mockReturnValue('visible');
+
+        fireEvent(document, new Event('visibilitychange'));
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([
+            [firstClipId, target(2000, 0.5, false)],
+            [secondClipId, target(1500, 2, false)]
+          ]),
+          sources
+        );
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', { name: 'Reproducir' })
+        );
+
+        visibility.mockRestore();
+
+        advancePlaybackClock(3000);
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([[lastClipId, target(0, 1)]]),
+          sources
+        );
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(createController).toHaveBeenCalledTimes(1);
+        expect(controller.dispose).not.toHaveBeenCalled();
+
+        advancePlaybackClock(5000);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map(),
+          new Map()
+        );
+
+        fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+        expect(controller.update).toHaveBeenLastCalledWith(
+          new Map([[firstClipId, target(0, 0.5, false)]]),
+          sources
+        );
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+
+      expect(controller.dispose).toHaveBeenCalledTimes(1);
+      expect(mixer.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('synchronizes subtitles during playback, pause and fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace(createSubtitleWorkspaceComposition());
+
+        const getCanvas = () =>
+          within(screen.getByTestId('composition-content-clip'));
+
+        expect(getCanvas().queryByText('Hola a todos')).not.toBeInTheDocument();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(1000);
+
+        expect(getCanvas().getByText('Hola a todos')).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        advancePlaybackClock(1000);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+        expect(getCanvas().getByText('Hola a todos')).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Previsualización de la composición'
+        });
+
+        expect(within(fullscreen).getByText('Hola a todos')).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(2000);
+
+        expect(
+          within(fullscreen).queryByText('Hola a todos')
+        ).not.toBeInTheDocument();
+
+        advancePlaybackClock(1000);
+
+        expect(
+          within(fullscreen).getByText('Bienvenidos a Kinetik')
+        ).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        act(() => native.externalExit());
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:04.0');
+
+        expect(getCanvas().getByText('Bienvenidos a Kinetik')).toBeVisible();
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('renders subtitles at the selected scene start and during temporal seeking', () => {
+      renderWorkspace(createSubtitleWorkspaceComposition());
+
+      const canvas = within(screen.getByTestId('composition-content-clip'));
+
+      fireEvent.click(getPlaybackButton('Escena 2'));
+
+      expect(canvas.getByText('Bienvenidos a Kinetik')).toBeVisible();
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 140, 10);
+      elementPointer(slider, 'pointerup', 140, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(canvas.getByText('Hola a todos')).toBeVisible();
+
+      expect(
+        canvas.queryByText('Bienvenidos a Kinetik')
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('excludes disabled subtitle tracks from the composition canvas', () => {
+      renderWorkspace(createSubtitleWorkspaceComposition(false));
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      const canvas = within(screen.getByTestId('composition-content-clip'));
+
+      expect(canvas.queryByText('Hola a todos')).not.toBeInTheDocument();
+
+      const timeline = screen.getByRole('group', {
+        name: 'Pistas de subtítulos'
+      });
+
+      expect(within(timeline).getByText('Hola a todos')).toBeInTheDocument();
+    });
+
+    it('centers playback controls above the scrollable timeline', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const controls = screen.getByRole('group', {
+        name: 'Controles de reproducción'
+      });
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      expect(controls.parentElement).toBe(viewport.parentElement);
+
+      expect(viewport).not.toContainElement(controls);
+
+      expect(controls).toHaveClass('grid-cols-[1fr_auto_1fr]', 'shrink-0');
+
+      expect(
+        controls.compareDocumentPosition(viewport) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+        '00:10.0'
+      );
+
+      expect(getPlaybackButton('Ir al inicio')).toBeDisabled();
+      expect(getPlaybackButton('Reproducir')).toBeEnabled();
+    });
+
+    it('collapses the timeline while keeping a single playback control group', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      const controls = screen.getByRole('group', {
+        name: 'Controles de reproducción'
+      });
+
+      const toggle = getPlaybackButton('Ocultar línea temporal');
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(viewport).toBeVisible();
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).toHaveAccessibleName('Mostrar línea temporal');
+      expect(viewport).not.toBeVisible();
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Lista de escenas'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(controls).toBeVisible();
+
+      expect(
+        screen.getAllByRole('group', {
+          name: 'Controles de reproducción'
+        })
+      ).toHaveLength(1);
+
+      expect(getPlaybackButton('Reproducir')).toBeEnabled();
+
+      expect(
+        screen.queryByRole('separator', {
+          name: 'Ajustar altura del panel inferior'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(viewport).toBeVisible();
+      expect(controls).toBeVisible();
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('continues playback when the timeline is collapsed', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1200);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      expect(getPlaybackButton('Pausar')).toBeEnabled();
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.7');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+      expect(getPlaybackButton('Pausar')).toBeEnabled();
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.2');
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.2');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('supports playback boundary navigation with the timeline collapsed', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      fireEvent.click(getPlaybackButton('Ir al final'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+      expect(getPlaybackButton('Ir al final')).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+      expect(getPlaybackButton('Ir al inicio')).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves canvas and temporal zoom when collapsing the timeline', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: '150' }
+        }
+      );
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a línea de tiempo'));
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: '200' }
+        }
+      );
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      expect(
+        screen.queryByRole('slider', {
+          name: 'Zoom temporal'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        })
+      ).toHaveValue('150');
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        }),
+        {
+          target: { value: '125' }
+        }
+      );
+
+      fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        })
+      ).toHaveValue('200');
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a lienzo'));
+
+      expect(
+        screen.getByRole('slider', {
+          name: 'Zoom del lienzo'
+        })
+      ).toHaveValue('125');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('restores the selected scene and preferred panel height', () => {
+      const storageKey = 'kinetik.editor.structureHeight.v1';
+
+      localStorage.setItem(storageKey, '212');
+
+      try {
+        renderWorkspace(createLayerTimelineComposition());
+
+        const structure = document.getElementById('editor-structure-panel');
+
+        const workspace = structure?.parentElement;
+
+        fireEvent.click(getPlaybackButton('Escena 2'));
+
+        expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        );
+
+        expect(
+          workspace?.style.getPropertyValue('--editor-structure-height')
+        ).toBe('212px');
+
+        fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+        expect(
+          workspace?.style.getPropertyValue('--editor-structure-height')
+        ).toBe('auto');
+
+        expect(localStorage.getItem(storageKey)).toBe('212');
+
+        fireEvent.click(getPlaybackButton('Mostrar línea temporal'));
+
+        expect(
+          workspace?.style.getPropertyValue('--editor-structure-height')
+        ).toBe('212px');
+
+        expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        );
+
+        expect(
+          screen.getByRole('separator', {
+            name: 'Ajustar altura del panel inferior'
+          })
+        ).toHaveAttribute('aria-valuenow', '212');
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        localStorage.removeItem(storageKey);
+      }
+    });
+
+    it('persists timeline visibility without affecting static compositions', () => {
+      const storageKey = 'kinetik.editor.timelineCollapsed.v1';
+
+      const first = renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Ocultar línea temporal'));
+
+      expect(localStorage.getItem(storageKey)).toBe('true');
+
+      first.unmount();
+
+      const second = renderWorkspace(createLayerTimelineComposition());
+
+      expect(getPlaybackButton('Mostrar línea temporal')).toBeVisible();
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Lista de escenas'
+        })
+      ).not.toBeInTheDocument();
+
+      second.unmount();
+
+      renderWorkspace();
+
+      expect(
+        screen.getByRole('group', {
+          name: 'Lista de páginas'
+        })
+      ).toBeVisible();
+
+      expect(
+        screen.queryByRole('button', {
+          name: /^(Mostrar|Ocultar) línea temporal$/
+        })
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves visible guides and rulers during temporal playback', () => {
+      localStorage.setItem('kinetik.editor.guidesVisible.v1', 'true');
+      localStorage.setItem('kinetik.editor.rulersVisible.v1', 'true');
+      localStorage.setItem('kinetik.editor.safeAreaShading.v1', 'true');
+
+      const composition = createLayerTimelineComposition();
+
+      composition.safeArea = {
+        ...composition.safeArea,
+        margins: {
+          top: 0.1,
+          bottom: 0.2,
+          left: 0.05,
+          right: 0.15
+        }
+      };
+
+      renderWorkspace(composition);
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+      expect(screen.getByTestId('safe-area-shading')).toBeVisible();
+
+      const canvas = screen.getByTestId('composition-canvas');
+      const stage = screen.getByTestId('composition-stage');
+      const rulers = screen.getByTestId('canvas-rulers');
+      const textTool = getPlaybackButton('Textos');
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(screen.getByTestId('composition-canvas')).toBe(canvas);
+      expect(screen.getByTestId('composition-stage')).toBe(stage);
+      expect(screen.getByTestId('canvas-rulers')).toBe(rulers);
+      expect(getPlaybackButton('Textos')).toBe(textTool);
+
+      expect(canvas).toContainElement(screen.getByTestId('safe-area-guides'));
+
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+      expect(screen.getByTestId('safe-area-shade-top')).toHaveStyle({
+        height: '10%'
+      });
+
+      expect(getPlaybackButton('Mostrar guías de zona segura')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(getPlaybackButton('Mostrar reglas del lienzo')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Mover guía de margen superior'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Alineación magnética')).toBeEnabled();
+      expect(getPlaybackButton('Textos')).toBeDisabled();
+      expect(getPlaybackButton('Formas')).toBeDisabled();
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('toggles magnetic snapping preference while playing and paused', () => {
+      const storageKey = 'kinetik.editor.snappingEnabled.v1';
+
+      localStorage.setItem(storageKey, 'true');
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      const snapping = getPlaybackButton('Alineación magnética');
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(snapping).toBeEnabled();
+
+      fireEvent.click(snapping);
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'false');
+      expect(localStorage.getItem(storageKey)).toBe('false');
+
+      fireEvent.click(snapping);
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'true');
+      expect(localStorage.getItem(storageKey)).toBe('true');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(getPlaybackButton('Pausar')).toBeVisible();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(snapping).toBeEnabled();
+
+      fireEvent.click(snapping);
+
+      expect(snapping).toHaveAttribute('aria-pressed', 'false');
+      expect(localStorage.getItem(storageKey)).toBe('false');
+
+      expect(getPlaybackButton('Textos')).toBeEnabled();
+
+      expect(snapping).toBeEnabled();
+      expect(snapping).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('toggles visual aids independently without interrupting playback', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+      expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+      const guides = getPlaybackButton('Mostrar guías de zona segura');
+      const rulers = getPlaybackButton('Mostrar reglas del lienzo');
+
+      fireEvent.click(guides);
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+      expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      fireEvent.click(rulers);
+
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+      fireEvent.click(guides);
+
+      expect(screen.queryByTestId('safe-area-guides')).not.toBeInTheDocument();
+
+      expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(getPlaybackButton('Pausar')).toBeVisible();
+
+      fireEvent.click(rulers);
+
+      expect(screen.queryByTestId('canvas-rulers')).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Pausar')).toBeVisible();
+
+      expect(localStorage.getItem('kinetik.editor.guidesVisible.v1')).toBe(
+        'false'
+      );
+
+      expect(localStorage.getItem('kinetik.editor.rulersVisible.v1')).toBe(
+        'false'
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves the playback clock when entering and exiting fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      localStorage.setItem('kinetik.editor.guidesVisible.v1', 'true');
+
+      localStorage.setItem('kinetik.editor.rulersVisible.v1', 'true');
+
+      try {
+        renderWorkspace(createLayerTimelineComposition());
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(1000);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        expect(document.fullscreenElement).toBe(fullscreen.parentElement);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+        expect(getPreviewElementIds()).toEqual([shapeId]);
+
+        expect(
+          screen.queryByTestId('composition-canvas')
+        ).not.toBeInTheDocument();
+
+        expect(
+          within(fullscreen).queryByTestId('safe-area-guides')
+        ).not.toBeInTheDocument();
+
+        expect(
+          within(fullscreen).queryByTestId('canvas-rulers')
+        ).not.toBeInTheDocument();
+
+        expect(screen.getAllByTestId('playback-position')).toHaveLength(1);
+
+        advancePlaybackClock(500);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(native.exitFullscreen).toHaveBeenCalledTimes(1);
+
+        expect(
+          screen.queryByRole('region', {
+            name: 'Pantalla completa'
+          })
+        ).not.toBeInTheDocument();
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+        expect(getPlaybackButton('Pausar')).toBeVisible();
+
+        expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+        expect(screen.getByTestId('canvas-rulers')).toBeVisible();
+
+        advancePlaybackClock(500);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('opens fullscreen paused and preserves playback controls when the timeline is collapsed', () => {
+      const native = mockNativeFullscreen();
+
+      localStorage.setItem('kinetik.editor.timelineCollapsed.v1', 'true');
+
+      try {
+        renderWorkspace(createLayerTimelineComposition());
+
+        fireEvent.click(getPlaybackButton('Pantalla completa'));
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+        expect(
+          within(fullscreen).getByRole('button', {
+            name: 'Reproducir'
+          })
+        ).toBeVisible();
+
+        fireEvent.click(getPlaybackButton('Reproducir'));
+
+        advancePlaybackClock(1200);
+
+        fireEvent.click(getPlaybackButton('Pausar'));
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+        advancePlaybackClock(500);
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+        act(() => {
+          native.externalExit();
+        });
+
+        expect(
+          screen.queryByRole('region', {
+            name: 'Pantalla completa'
+          })
+        ).not.toBeInTheDocument();
+
+        expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+        expect(getPlaybackButton('Mostrar línea temporal')).toBeVisible();
+
+        expect(getPlaybackButton('Reproducir')).toBeVisible();
+
+        expect(
+          localStorage.getItem('kinetik.editor.timelineCollapsed.v1')
+        ).toBe('true');
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('activates preview automatically and renders temporal frames while playing', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Vista previa'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Pausar')).toBeInTheDocument();
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      advancePlaybackClock(2000);
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      advancePlaybackClock(2500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.5');
+      expect(getPreviewElementIds()).toEqual([id(91)]);
+
+      expect(getPlaybackButton('Escena 1')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('pauses and resumes with the current editable frame', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1200);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.7');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('stops at the end and preserves the final renderable frame', () => {
+      const composition = createLayerTimelineComposition();
+
+      composition.scenes[1].layers[0].durationMs = 4500;
+
+      renderWorkspace(composition);
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(11000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+
+      expect(getPreviewElementIds()).toEqual([id(91)]);
+
+      expect(getPlaybackButton('Ir al final')).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(getPlaybackButton('Pausar')).toBeInTheDocument();
+    });
+
+    it('supports seeking to both composition boundaries', () => {
+      const composition = createLayerTimelineComposition();
+
+      composition.scenes[1].layers[0].durationMs = 4500;
+
+      renderWorkspace(composition);
+
+      fireEvent.click(getPlaybackButton('Ir al final'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+
+      expect(getPreviewElementIds()).toEqual([id(91)]);
+
+      fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('starts from the selected scene when playing from editing mode', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Escena 2'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.0');
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(500);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.5');
+
+      expect(getPreviewElementIds()).toEqual([id(91)]);
+    });
+
+    it('pauses playback when explicitly selecting another scene', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      fireEvent.click(getPlaybackButton('Escena 2'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.0');
+
+      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.0');
+    });
+
+    it('reuses the saved-state comparison during playback and invalidates it after editing', () => {
+      const dirtyCheck = vi.spyOn(editorState, 'hasUnsavedChanges');
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      dirtyCheck.mockClear();
+
+      for (let index = 0; index < 3; index++) {
+        advancePlaybackClock(500);
+      }
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(dirtyCheck).not.toHaveBeenCalled();
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      fireEvent.click(element);
+      dirtyCheck.mockClear();
+
+      fireEvent.keyDown(element, { key: 'ArrowRight' });
+
+      expect(dirtyCheck).toHaveBeenCalled();
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+    });
+
+    it('restores editing after pausing without losing the playback position', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1500);
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(screen.getByTestId('composition-canvas')).toBe(canvas);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      expect(getPlaybackButton('Textos')).toBeEnabled();
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      fireEvent.click(element);
+
+      expect(element).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.keyDown(element, {
+        key: 'ArrowRight'
+      });
+
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+    });
+
+    it('synchronizes the selected scene when playback pauses in another scene', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(5500);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:05.5');
+
+      expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(getPreviewElementIds()).toEqual([id(91)]);
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Seleccionar en lienzo: Segunda forma'
+        })
+      ).toBeVisible();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('selects an inactive timeline layer without moving the playback position', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1200);
+
+      const layer = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+      });
+
+      fireEvent.click(layer);
+
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+      expect(layer).toHaveAttribute('aria-pressed', 'true');
+
+      expect(getPlaybackButton('Escena 2')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(300);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('starts a timeline layer drag during playback without seeking', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+      advancePlaybackClock(1200);
+
+      const layer = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Segunda forma, Escena 2'
+      });
+
+      elementPointer(layer, 'pointerdown', 220, 100);
+
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+
+      elementPointer(layer, 'pointermove', 260, 100);
+      elementPointer(layer, 'pointerup', 260, 100);
+
+      expect(layer).toHaveAttribute('data-start-ms', '6500');
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.2');
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    });
+
+    it('starts a canvas drag during playback and retains the current frame', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const canvas = screen.getByTestId('composition-canvas');
+
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 50, 270, 480)
+      );
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+      advancePlaybackClock(1500);
+
+      const element = screen.getByRole('button', {
+        name: 'Seleccionar en lienzo: Rectángulo'
+      });
+
+      elementPointer(element, 'pointerdown', 135, 95);
+
+      expect(getPlaybackButton('Reproducir')).toBeVisible();
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+
+      elementPointer(element, 'pointermove', 155, 95);
+      elementPointer(element, 'pointerup', 155, 95);
+
+      expect(screen.getByTestId('composition-canvas')).toBe(canvas);
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.5');
+      expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    });
+
+    it('closes insertion popovers during playback without remounting controls', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const shapesTool = getPlaybackButton('Formas');
+
+      fireEvent.click(shapesTool);
+
+      expect(
+        screen.getByRole('dialog', { name: 'Insertar formas' })
+      ).toBeVisible();
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Insertar formas' })
+      ).not.toBeInTheDocument();
+
+      expect(getPlaybackButton('Formas')).toBe(shapesTool);
+      expect(shapesTool).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(getPlaybackButton('Formas')).toBe(shapesTool);
+      expect(shapesTool).toBeEnabled();
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Insertar formas' })
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(shapesTool);
+
+      expect(
+        screen.getByRole('dialog', { name: 'Insertar formas' })
+      ).toBeVisible();
+    });
+
+    it('keeps resource cards and insertion controls stable during playback', async () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const resource = await screen.findByRole('button', {
+        name: `Agregar al lienzo: ${imageAsset.name}`
+      });
+
+      const card = resource.closest('li');
+
+      if (!card) {
+        throw new Error('Expected resource card.');
+      }
+
+      const indicator = card.querySelector(
+        '[data-resource-insertion-indicator]'
+      );
+      const textTool = getPlaybackButton('Textos');
+
+      expect(indicator).not.toBeNull();
+      expect(resource).toBeEnabled();
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      expect(resource).toBeDisabled();
+      expect(resource).toHaveAttribute('title', 'Edición no disponible');
+      expect(
+        within(card).queryByText('Edición no disponible')
+      ).not.toBeInTheDocument();
+      expect(card.querySelector('[data-resource-insertion-indicator]')).toBe(
+        indicator
+      );
+      expect(getPlaybackButton('Textos')).toBe(textTool);
+      expect(textTool).toBeDisabled();
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      expect(resource).toBeEnabled();
+      expect(getPlaybackButton('Textos')).toBe(textTool);
+      expect(textTool).toBeEnabled();
+    });
+
+    it('keeps precise frames while seeking and restores scene editing on explicit scene selection', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Ir al final'));
+      fireEvent.click(getPlaybackButton('Ir al inicio'));
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      fireEvent.click(getPlaybackButton('Escena 1'));
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(getPlaybackButton('Textos')).toBeEnabled();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('allows playback in read-only mode', () => {
+      renderWorkspace(createLayerTimelineComposition(), false);
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      expect(getPlaybackButton('Pausar')).toBeInTheDocument();
+    });
+
+    it('synchronizes the playhead and its marker with playback', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+      const marker = screen.getByTestId('timeline-playhead-marker');
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      expect(playhead).toHaveStyle({ left: '0px' });
+
+      expect(marker).toHaveStyle({ left: '0px' });
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      expect(playhead).toHaveStyle({ left: '40px' });
+
+      expect(marker).toHaveStyle({ left: '40px' });
+
+      expect(slider).toHaveAttribute('aria-valuenow', '1000');
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+    });
+
+    it('aligns the playhead with physical pixels without rounding playback time', () => {
+      vi.stubGlobal('devicePixelRatio', 1.25);
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const marker = screen.getByTestId('timeline-playhead-marker');
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(113);
+
+      expect(slider).toHaveAttribute('aria-valuenow', '113');
+
+      expect(playhead).toHaveStyle({ left: '4.8px' });
+
+      expect(marker).toHaveStyle({ left: '4.8px' });
+
+      advancePlaybackClock(101);
+
+      expect(slider).toHaveAttribute('aria-valuenow', '214');
+
+      expect(playhead).toHaveStyle({ left: '8.8px' });
+
+      expect(marker).toHaveStyle({ left: '8.8px' });
+    });
+
+    it('seeks by pressing the ruler and dragging the playhead', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 140, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      elementPointer(slider, 'pointermove', 200, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.5');
+
+      elementPointer(slider, 'pointerup', 220, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:03.0');
+
+      expect(getPreviewElementIds()).toEqual([]);
+
+      expect(screen.getByTestId('timeline-playhead')).toHaveStyle({
+        left: '120px'
+      });
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('pauses playback when manually seeking on the ruler', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 180, 10);
+      elementPointer(slider, 'pointerup', 180, 10);
+
+      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+    });
+
+    it('seeks correctly with temporal zoom and a scrolled ruler', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a línea de tiempo'));
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: '200' }
+        }
+      );
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: -40
+      } as DOMRect);
+
+      elementPointer(slider, 'pointerdown', 120, 10);
+      elementPointer(slider, 'pointerup', 120, 10);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      expect(screen.getByTestId('timeline-playhead')).toHaveStyle({
+        left: '160px'
+      });
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+    });
+
+    it('allows seeking with keyboard controls and clamps the position', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      fireEvent.keyDown(slider, { key: 'ArrowRight' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.1');
+
+      fireEvent.keyDown(slider, {
+        key: 'ArrowRight',
+        shiftKey: true
+      });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.1');
+
+      fireEvent.keyDown(slider, { key: 'End' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:10.0');
+
+      expect(slider).toHaveAttribute('aria-valuenow', '10000');
+
+      fireEvent.keyDown(slider, { key: 'Home' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:00.0');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('follows the playhead horizontally while playing', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      Object.defineProperty(viewport, 'clientWidth', {
+        configurable: true,
+        value: 100
+      });
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(3500);
+
+      expect(viewport.scrollLeft).toBeGreaterThan(0);
+
+      fireEvent.click(getPlaybackButton('Pausar'));
+
+      const pausedScrollLeft = viewport.scrollLeft;
+
+      advancePlaybackClock(1000);
+
+      expect(viewport.scrollLeft).toBe(pausedScrollLeft);
+    });
+
+    it('allows dragging the entire playhead with a narrow interactive area', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const line = screen.getByTestId('timeline-playhead-line');
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      expect(playhead).toHaveClass('w-2', 'cursor-col-resize');
+
+      expect(line).toHaveClass('w-px', 'group-hover/playhead:w-[3px]');
+
+      fireEvent.keyDown(slider, {
+        key: 'ArrowRight',
+        shiftKey: true
+      });
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointerdown', 200, 350);
+
+      expect(playhead).toHaveAttribute('data-dragging', 'true');
+
+      expect(line).toHaveClass('w-[3px]');
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointermove', 240, 350);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      expect(playhead).toHaveStyle({ left: '80px' });
+
+      expect(getPreviewElementIds()).toEqual([shapeId]);
+
+      elementPointer(playhead, 'pointerup', 240, 350);
+
+      expect(playhead).not.toHaveAttribute('data-dragging');
+
+      expect(line).toHaveClass('w-px');
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('preserves the drag position with temporal zoom and horizontal scrolling', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Cambiar zoom a línea de tiempo'));
+
+      fireEvent.change(
+        screen.getByRole('slider', {
+          name: 'Zoom temporal'
+        }),
+        {
+          target: { value: '200' }
+        }
+      );
+
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+
+      fireEvent.keyDown(slider, {
+        key: 'ArrowRight',
+        shiftKey: true
+      });
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const viewport = screen.getByRole('group', {
+        name: 'Lista de escenas'
+      });
+
+      viewport.scrollLeft = 20;
+
+      elementPointer(playhead, 'pointerdown', 200, 400);
+
+      viewport.scrollLeft = 60;
+
+      elementPointer(playhead, 'pointermove', 240, 400);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:02.0');
+
+      expect(playhead).toHaveStyle({ left: '160px' });
+
+      elementPointer(playhead, 'pointerup', 240, 400);
+
+      expect(playhead).not.toHaveAttribute('data-dragging');
+    });
+
+    it('ends playhead dragging when the pointer is cancelled', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      const line = screen.getByTestId('timeline-playhead-line');
+
+      elementPointer(playhead, 'pointerdown', 200, 350);
+
+      elementPointer(playhead, 'pointermove', 240, 350);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointercancel', 240, 350);
+
+      expect(playhead).not.toHaveAttribute('data-dragging');
+
+      expect(line).toHaveClass('w-px');
+
+      elementPointer(playhead, 'pointermove', 320, 350);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+    });
+
+    it('pauses playback when grabbing the body of the playhead', () => {
+      renderWorkspace(createLayerTimelineComposition());
+
+      fireEvent.click(getPlaybackButton('Reproducir'));
+
+      advancePlaybackClock(1000);
+
+      const playhead = screen.getByTestId('timeline-playhead');
+
+      elementPointer(playhead, 'pointerdown', 200, 350);
+
+      expect(getPlaybackButton('Reproducir')).toBeInTheDocument();
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      advancePlaybackClock(1000);
+
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+
+      elementPointer(playhead, 'pointerup', 200, 350);
+    });
+
+    it('does not show playback controls in static compositions', () => {
+      renderWorkspace();
+
+      expect(screen.queryByTestId('timeline-playhead')).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('slider', {
+          name: 'Posición de reproducción'
+        })
+      ).not.toBeInTheDocument();
+
+      expect(
+        screen.queryByRole('group', {
+          name: 'Controles de reproducción'
+        })
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('composition visualization integration', () => {
+    it('preserves selection zoom and visual preferences when returning from fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace();
+
+        const selectionLabel = 'Seleccionar en lienzo: Rectángulo';
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: selectionLabel
+          })
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Mostrar guías de zona segura'
+          })
+        );
+
+        fireEvent.change(
+          screen.getByRole('slider', {
+            name: 'Zoom del lienzo'
+          }),
+          {
+            target: {
+              value: '150'
+            }
+          }
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
+
+        const fullscreen = screen.getByRole('region', {
+          name: 'Pantalla completa'
+        });
+
+        expect(
+          within(fullscreen).getByRole('region', {
+            name: 'Previsualización de la composición'
+          })
+        ).toBeVisible();
+
+        expect(
+          screen.queryByTestId('composition-canvas')
+        ).not.toBeInTheDocument();
+
+        expect(
+          screen.queryByTestId('safe-area-guides')
+        ).not.toBeInTheDocument();
+
+        expect(
+          screen.getByRole('button', {
+            name: 'Agregar página'
+          })
+        ).toBeDisabled();
+
+        fireEvent.click(
+          within(fullscreen).getByRole('button', {
+            name: 'Salir de pantalla completa'
+          })
+        );
+
+        expect(
+          screen.getByRole('button', {
+            name: selectionLabel
+          })
+        ).toHaveAttribute('aria-pressed', 'true');
+
+        expect(screen.getByTestId('safe-area-guides')).toBeInTheDocument();
+
+        expect(
+          screen
+            .getByTestId('composition-canvas')
+            .style.getPropertyValue('--editor-zoom')
+        ).toBe('1.5');
+
+        expect(
+          screen.getByRole('button', {
+            name: 'Agregar página'
+          })
+        ).toBeEnabled();
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('allows visual shading changes but prevents safe area editing during playback', async () => {
+      const user = userEvent.setup();
+
+      renderWorkspace(createLayerTimelineComposition());
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Reproducir'
+        })
+      );
+
+      expect(screen.getByTestId('composition-canvas')).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Configurar zona segura'
+        })
+      );
+
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Activar zona segura'
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByRole('combobox', {
+          name: 'Perfil de márgenes'
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Editar margen superior'
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByRole('combobox', {
+          name: 'Regla general de zona segura'
+        })
+      ).toBeDisabled();
+
+      const shading = screen.getByRole('checkbox', {
+        name: 'Sombrear márgenes'
+      });
+
+      expect(shading).toBeEnabled();
+
+      await user.click(shading);
+
+      expect(shading).toBeChecked();
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+      expect(screen.getByTestId('safe-area-shading')).toBeVisible();
+
+      await user.click(shading);
+
+      expect(screen.queryByTestId('safe-area-shading')).not.toBeInTheDocument();
+
+      expect(screen.getByTestId('safe-area-guides')).toBeVisible();
+
+      expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    });
+
+    it('renders static page content when navigating in fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace();
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
+
+        const preview = screen.getByRole('region', {
+          name: 'Previsualización de la composición'
+        });
+
+        expect(
+          within(preview).getByText('Aprendé a organizar tus finanzas')
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Página siguiente'
+          })
+        );
+
+        expect(
+          preview.querySelectorAll('[data-composition-preview-element]')
+        ).toHaveLength(0);
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('renders the exact initial instant of the selected temporal scene in fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      const composition = createLayerTimelineComposition();
+
+      composition.scenes[1].layers[0].startMs = 0;
+
+      composition.tracks = [
+        {
+          id: id(93),
+          name: 'Superposición global',
+          type: 'OVERLAY',
+          enabled: true,
+          items: [
+            {
+              element: {
+                ...structuredClone(shape),
+                id: id(94),
+                name: 'Forma global'
+              },
+              startMs: 4500,
+              durationMs: 1000
+            }
+          ]
+        }
+      ];
+
+      try {
+        renderWorkspace(composition);
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
+
+        expect(
+          screen
+            .getByRole('region', {
+              name: 'Previsualización de la composición'
+            })
+            .querySelectorAll('[data-composition-preview-element]')
+        ).toHaveLength(0);
+
+        act(() => native.externalExit());
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Escena 2'
+          })
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
+
+        const preview = screen.getByRole('region', {
+          name: 'Previsualización de la composición'
+        });
+
+        expect(
+          Array.from(
+            preview.querySelectorAll('[data-composition-preview-element]'),
+            (element) =>
+              element.getAttribute('data-composition-preview-element')
+          )
+        ).toEqual([id(91), id(94)]);
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('allows fullscreen visualization of a read-only composition', () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace(createComposition(), false);
+
+        const fullscreenButton = screen.getByRole('button', {
+          name: 'Pantalla completa'
+        });
+
+        expect(fullscreenButton).toBeEnabled();
+
+        fireEvent.click(fullscreenButton);
+
+        expect(
+          screen.getByRole('region', {
+            name: 'Previsualización de la composición'
+          })
+        ).toBeVisible();
+
+        expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+
+    it('preserves unsaved changes when entering and leaving fullscreen', () => {
+      const native = mockNativeFullscreen();
+
+      try {
+        renderWorkspace();
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Agregar página'
+          })
+        );
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Pantalla completa'
+          })
+        );
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        act(() => native.externalExit());
+
+        expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+        expect(
+          screen.getByRole('button', {
+            name: 'Página 3'
+          })
+        ).toHaveAttribute('aria-pressed', 'true');
+      } finally {
+        cleanup();
+        native.restore();
+      }
+    });
+  });
 
   it.each([
     {
@@ -2364,7 +5065,9 @@ describe('EditorWorkspace', () => {
 
     expect(scene).toHaveStyle({ width: '320px' });
 
-    expect(screen.getByText('Total: 8 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:08.0'
+    );
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
@@ -2397,7 +5100,9 @@ describe('EditorWorkspace', () => {
         .closest('[data-scene-id]')
     ).toHaveStyle({ width: '120px' });
 
-    expect(screen.getByText('Total: 3 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:03.0'
+    );
   });
 
   it('cancels temporal resizing using Escape', () => {
@@ -2417,7 +5122,9 @@ describe('EditorWorkspace', () => {
 
     fireEvent.keyDown(handle, { key: 'Escape' });
 
-    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:05.0'
+    );
 
     elementPointer(handle, 'pointerup', 320, 100);
 
@@ -2440,7 +5147,9 @@ describe('EditorWorkspace', () => {
     elementPointer(handle, 'pointermove', 320, 100);
     elementPointer(handle, 'pointercancel', 320, 100);
 
-    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:05.0'
+    );
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -2474,11 +5183,15 @@ describe('EditorWorkspace', () => {
 
     expect(screen.getByText('Límite de duración')).toBeInTheDocument();
 
-    expect(screen.getByText('Total: 4 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:04.0'
+    );
 
     elementPointer(handle, 'pointerup', 80, 100);
 
-    expect(screen.getByText('Total: 4 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:04.0'
+    );
   });
 
   it('adjusts scene duration using keyboard controls', () => {
@@ -2498,13 +5211,17 @@ describe('EditorWorkspace', () => {
       shiftKey: true
     });
 
-    expect(screen.getByText('Total: 6 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:06.0'
+    );
 
     fireEvent.keyDown(handle, {
       key: 'ArrowLeft'
     });
 
-    expect(screen.getByText('Total: 5.9 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:05.9'
+    );
   });
 
   it('hides scene resize handles in read-only mode', () => {
@@ -2591,9 +5308,15 @@ describe('EditorWorkspace', () => {
       throw new Error('Expected main timeline row.');
     }
 
-    expect(ruler.parentElement).toBe(viewport);
-    expect(layers.parentElement).toBe(viewport);
-    expect(mainRow.parentElement).toBe(viewport);
+    const content = viewport.querySelector('[data-timeline-content]');
+
+    expect(content?.parentElement).toBe(viewport);
+
+    expect(ruler.parentElement).toBe(content);
+    expect(layers.parentElement).toBe(content);
+    expect(mainRow.parentElement).toBe(content);
+
+    expect(content).toContainElement(screen.getByTestId('timeline-playhead'));
 
     expect(ruler).toHaveClass('sticky', 'top-0');
     expect(viewport).toHaveClass('overflow-auto');
@@ -3236,7 +5959,9 @@ describe('EditorWorkspace', () => {
 
     expect(getTimelineZoom()).toHaveValue('300');
 
-    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:05.0'
+    );
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -3273,7 +5998,9 @@ describe('EditorWorkspace', () => {
 
     elementPointer(handle, 'pointermove', 480, 100);
 
-    expect(screen.getByText('Total: 6 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:06.0'
+    );
 
     elementPointer(handle, 'pointerup', 480, 100);
 
@@ -3317,7 +6044,9 @@ describe('EditorWorkspace', () => {
         .closest('[data-scene-id]')
     ).toHaveStyle({ width: '1000px' });
 
-    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:05.0'
+    );
   });
 
   it('does not expose timeline zoom for static compositions', () => {
@@ -3379,7 +6108,9 @@ describe('EditorWorkspace', () => {
 
     expect(scene).toHaveStyle({ width: '40px' });
 
-    expect(screen.getByText('Total: 0.1 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:00.1'
+    );
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -3411,6 +6142,27 @@ describe('EditorWorkspace', () => {
     expect(majorTick).toHaveStyle({ left: '80px' });
 
     expect(majorTick).toHaveAttribute('data-major-tick', 'true');
+
+    expect(firstTick).toHaveClass('w-px');
+
+    expect(firstTick?.firstElementChild).toHaveTextContent('0s');
+
+    expect(firstTick?.firstElementChild).toHaveClass('left-0');
+
+    expect(firstTick?.firstElementChild).not.toHaveClass('-translate-x-1/2');
+
+    expect(majorTick).toHaveClass('w-px');
+
+    expect(majorTick?.firstElementChild).toHaveTextContent('2s');
+
+    expect(majorTick?.firstElementChild).toHaveClass(
+      'left-1/2',
+      '-translate-x-1/2'
+    );
+
+    expect(majorTick?.lastElementChild).toHaveClass('left-0', 'w-px');
+
+    expect(minorTick?.children).toHaveLength(1);
 
     expect(
       screen.queryByRole('heading', {
@@ -3444,7 +6196,9 @@ describe('EditorWorkspace', () => {
     elementPointer(handle, 'pointerdown', 200, 100);
     elementPointer(handle, 'pointermove', -100, 100);
 
-    expect(screen.getByText('Total: 0.1 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:00.1'
+    );
 
     elementPointer(handle, 'pointerup', -100, 100);
 
@@ -3490,7 +6244,9 @@ describe('EditorWorkspace', () => {
       screen.getByText('La duración mínima es de 0,1 segundos.')
     ).toBeInTheDocument();
 
-    expect(screen.getByText('Total: 5 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:05.0'
+    );
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -3550,7 +6306,9 @@ describe('EditorWorkspace', () => {
         .closest('[data-scene-id]')
     ).toHaveStyle({ width: '120px' });
 
-    expect(screen.getByText('Total: 16 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:16.0'
+    );
   });
 
   it('updates timeline width when a scene duration changes', async () => {
@@ -3590,7 +6348,9 @@ describe('EditorWorkspace', () => {
 
     expect(scene).toHaveStyle({ width: '320px' });
 
-    expect(screen.getByText('Total: 8 s')).toBeInTheDocument();
+    expect(screen.getByTestId('playback-duration')).toHaveTextContent(
+      '00:08.0'
+    );
 
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
   });
@@ -3604,7 +6364,13 @@ describe('EditorWorkspace', () => {
 
     expect(page.closest('[data-scene-id]')).toBeNull();
 
-    expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('playback-duration')).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('group', {
+        name: 'Controles de reproducción'
+      })
+    ).not.toBeInTheDocument();
   });
 
   it('edits a scene duration using its contextual menu', async () => {
@@ -13445,7 +16211,7 @@ describe('EditorWorkspace', () => {
   });
 
   it.each(['STATIC', 'TEMPORAL'] as const)(
-    'spans the full workspace width with the bottom panel in %s mode',
+    'keeps the resource panel full height beside the bottom panel in %s mode',
     (mode) => {
       renderWorkspace(
         mode === 'STATIC'
@@ -13475,8 +16241,8 @@ describe('EditorWorkspace', () => {
       const structure = document.getElementById('editor-structure-panel');
 
       expect(structure).toHaveClass(
-        'desktop:col-span-3',
-        'desktop:col-start-1',
+        'desktop:col-span-2',
+        'desktop:col-start-2',
         'desktop:row-start-2'
       );
 
@@ -13495,7 +16261,7 @@ describe('EditorWorkspace', () => {
         'desktop:row-start-1'
       );
 
-      expect(resources.parentElement).not.toHaveClass('desktop:row-span-2');
+      expect(resources.parentElement).toHaveClass('desktop:row-span-2');
 
       expect(properties.parentElement).not.toHaveClass('desktop:row-span-2');
 

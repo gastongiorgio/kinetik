@@ -246,27 +246,85 @@ El inventario acumulado de las suites incluidas en la validación integral compr
 
 La migración de borradores se encuentra aplicada en las bases de desarrollo y pruebas.
 
+### Previsualización audiovisual y fidelidad
+
+Se implementó la previsualización audiovisual compartida de
+composiciones estáticas y temporales mediante el contrato común.
+
+Capacidades incorporadas:
+
+- Evaluación visual y audiovisual por instante de composición.
+- Reproducción, pausa y navegación temporal.
+- Cabezal interactivo y desplazamiento manual.
+- Línea temporal contraíble con controles persistentes.
+- Ayudas visuales independientes de la reproducción.
+- Visualización limpia en pantalla completa.
+- Reproducción sincronizada de videos y audio.
+- Mezcla simultánea mediante Web Audio API.
+- Audio original de video y ganancias individuales.
+- Representación temporal de subtítulos existentes.
+- Pausa al ocultar el editor.
+- Eliminación de evaluaciones redundantes.
+- Liberación de sesiones multimedia retiradas.
+
+La comprobación experimental de fidelidad utilizó una
+composición representativa de 36 segundos y seis escenas,
+renderizada con HyperFrames 0.10.8 a 1080 x 1920 y 30 FPS.
+
+Se verificaron 21 clips y 47 estados temporales. Los 18
+fotogramas comparados alcanzaron un SSIM mínimo de 0,986141
+y promedio de 0,991181.
+
+La comprobación audiovisual manual fue aprobada.
+
+Consultar [HyperFrames](docs/integrations/hyperframes.md)
+para las tolerancias y limitaciones de esta prueba.
+
+La generación automática de narración y subtítulos,
+la integración del render definitivo, la revisión y la
+exportación permanecen en sus respectivas issues.
+
 ### Validación actual de la aplicación
+
+Validación integral local del 20/12/2026 sobre `eb432bd`.
 
 | Suite | Inventario acumulado |
 | --- | ---: |
-| Contratos compartidos | 1016 |
+| Contracts | 1127 |
 | API unitarias | 397 |
 | API E2E | 271 |
-| Web | 1296 |
-| Total de la aplicación | 2980 |
+| Web | 1528 |
+| Total de la aplicación | 3323 |
+| POC | 188 |
+| Total de suites | 3511 |
 
-La validación integral local de la issue #18 concluyó correctamente el 18/12/2026 sobre el commit `4f98b06`.
+El extracto final de terminal confirma directamente 1528 pruebas
+web aprobadas en 41 archivos, incluidas 517 de EditorWorkspace,
+y 188 pruebas de la POC aprobadas.
 
-El registro final confirma 1296 pruebas web aprobadas en 33 archivos, incluidas 462 pruebas de EditorWorkspace. El inventario de contratos corresponde a la última validación específica registrada; los recuentos de API se conservan del inventario previo, sin modificaciones en ese paquete durante la issue #18.
+Los inventarios de Contracts y API se reconstruyen a partir
+de los registros previos y las 111 pruebas de contratos
+incorporadas durante la issue #19. Sus resúmenes individuales
+no se encuentran en el extracto final disponible.
 
-Los procedimientos de formato, análisis estático, tipado, compilación y pruebas de Contracts, API y Web finalizaron correctamente.
+El procedimiento `pnpm check` concluyó correctamente, incluidos
+los controles de formato, lint, tipos, compilación y pruebas
+de los paquetes correspondientes.
 
-La POC permanece intacta respecto de v0.1.0; sus pruebas no se repitieron durante esta validación.
+- Duración total registrada: 00:03:12.
+- Integridad de la POC respecto de v0.1.0: aprobada.
+- Comprobaciones Git: aprobadas.
+- Cambios pendientes: exclusivamente documentación.
 
-La issue #17 está integrada mediante el PR #31. La CI de la base `f57f3fd` fue aprobada. La publicación, CI y merge de la issue #18 permanecen pendientes.
+La compilación web registró 1001,96 kB de JavaScript minificado
+y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
+307,05 kB y 58,04 kB comprimidos.
 
-La advertencia de Vite por tamaño del bundle JavaScript permanece como deuda técnica.
+La advertencia de tamaño del bundle continúa como deuda
+técnica no bloqueante.
+
+La publicación de la rama, integración continua y merge
+de la issue #19 permanecen pendientes.
 
 ### Validación técnica histórica
 
@@ -564,7 +622,7 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Selección multimedia persistente y tipografías locales.
   - [x] Controles temporales y pistas multimedia.
   - [x] Herramientas de zonas seguras, reglas espaciales y alineación magnética.
-  - [ ] Validación temprana de fidelidad entre previsualización y render.
+  - [x] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
   - [ ] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos.
   - [ ] Historias estáticas y carruseles básicos, según viabilidad y sin bloquear el primer flujo completo de reels.

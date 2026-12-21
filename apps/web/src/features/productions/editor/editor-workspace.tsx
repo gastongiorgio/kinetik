@@ -8,6 +8,7 @@ import {
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -19,6 +20,7 @@ import {
   clearSafeAreaPolicyOverrides,
   compositionCanvasSchema,
   compositionSafeAreaSchema,
+  evaluateCompositionFrame,
   type CompositionSafeArea,
   type CompositionTransform,
   type MediaAsset
@@ -83,6 +85,12 @@ import {
 } from '../editor-element-update';
 
 import { EditorCanvas } from './editor-canvas';
+import { EditorFullscreenPreview } from './editor-fullscreen-preview';
+import { useCompositionPlayback } from './use-composition-playback';
+import { useCompositionAudioPlayback } from './use-composition-audio-playback';
+import { CompositionVideoAudioContext } from './composition-video-audio';
+
+import { createCompositionVideoPlaybackTargets } from './composition-video-playback';
 import { EditorSafeAreaMenu } from './editor-safe-area-menu';
 import { constrainSafeAreaTransform } from './editor-safe-area-transform';
 
@@ -117,7 +125,11 @@ import {
   type AudioClipDestination
 } from '../editor-audio-tracks';
 
-import { getSceneTimeRanges } from '../editor-time';
+import {
+  getGlobalTimeMs,
+  getSceneTimeRanges,
+  getTotalDurationMs
+} from '../editor-time';
 
 import {
   moveGlobalLayer,
@@ -129,6 +141,7 @@ import {
 } from '../editor-layer-timing';
 
 const STRUCTURE_HEIGHT_KEY = 'kinetik.editor.structureHeight.v1';
+const TIMELINE_COLLAPSED_KEY = 'kinetik.editor.timelineCollapsed.v1';
 
 const GUIDES_VISIBILITY_KEY = 'kinetik.editor.guidesVisible.v1';
 const SAFE_AREA_SHADING_KEY = 'kinetik.editor.safeAreaShading.v1';
@@ -163,8 +176,8 @@ function clampStructureHeight(height: number, max: number) {
   return Math.min(max, Math.max(MIN_STRUCTURE_HEIGHT, Math.round(height)));
 }
 
-function getDefaultStructureHeight() {
-  return 160;
+function getDefaultStructureHeight(isTemporal: boolean) {
+  return isTemporal ? 196 : 160;
 }
 
 function readStructureHeight(): number | null {
@@ -211,6 +224,40 @@ export function EditorWorkspace({
   dispatch,
   save
 }: EditorWorkspaceProps) {
+  const [temporalFrameActive, setTemporalFrameActive] = useState(false);
+  const [temporalSelectionOverride, setTemporalSelectionOverride] =
+    useState(false);
+
+  const fullscreenTargetRef = useRef<HTMLDivElement>(null);
+  const fullscreenTriggerRef = useRef<HTMLElement | null>(null);
+
+  const [fullscreenActive, setFullscreenActive] = useState(false);
+
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function synchronizeFullscreen() {
+      const target = fullscreenTargetRef.current;
+
+      setFullscreenActive(
+        target !== null && document.fullscreenElement === target
+      );
+    }
+
+    document.addEventListener('fullscreenchange', synchronizeFullscreen);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', synchronizeFullscreen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreenActive) {
+      fullscreenTriggerRef.current?.focus();
+      fullscreenTriggerRef.current = null;
+    }
+  }, [fullscreenActive]);
+
   const resources = useMediaAssets({
     projectId,
     productionId: state.productionId
@@ -229,13 +276,6 @@ export function EditorWorkspace({
   const selectedAssets = assets.filter((asset) =>
     selectedAssetIds.has(asset.id.toLowerCase())
   );
-
-  const canRemoveResources =
-    canEdit &&
-    !resources.isError &&
-    !resourceSelection.isError &&
-    !resourceSelection.isPending &&
-    !removal.isPending;
 
   const [geometryPreview, setGeometryPreview] = useState<{
     elementId: string;
@@ -265,6 +305,27 @@ export function EditorWorkspace({
   }
 
   const { composition, revision } = state;
+
+  const isTemporal = composition.mode === 'TEMPORAL';
+
+  const [timelineCollapsed, setTimelineCollapsed] = useState(() =>
+    readVisualPreference(TIMELINE_COLLAPSED_KEY)
+  );
+
+  const isTimelineCollapsed = isTemporal && timelineCollapsed;
+
+  const playback = useCompositionPlayback(
+    composition.mode === 'TEMPORAL' ? getTotalDurationMs(composition.scenes) : 0
+  );
+
+  const canRemoveResources =
+    canEdit &&
+    !playback.isPlaying &&
+    !fullscreenActive &&
+    !resources.isError &&
+    !resourceSelection.isError &&
+    !resourceSelection.isPending &&
+    !removal.isPending;
 
   const [audioSelection, setAudioSelection] = useState<string | null>(null);
 
@@ -358,7 +419,7 @@ export function EditorWorkspace({
 
   const [structureBounds, setStructureBounds] = useState(() => ({
     max: MAX_STRUCTURE_HEIGHT,
-    defaultHeight: getDefaultStructureHeight()
+    defaultHeight: getDefaultStructureHeight(isTemporal)
   }));
 
   const resizeSession = useRef<{
@@ -392,7 +453,7 @@ export function EditorWorkspace({
 
       setStructureBounds({
         max,
-        defaultHeight: getDefaultStructureHeight()
+        defaultHeight: getDefaultStructureHeight(isTemporal)
       });
     }
 
@@ -410,7 +471,7 @@ export function EditorWorkspace({
 
       window.removeEventListener('resize', updateBounds);
     };
-  }, []);
+  }, [isTemporal]);
 
   useEffect(() => {
     try {
@@ -428,7 +489,28 @@ export function EditorWorkspace({
     setPreferredHeight(clampStructureHeight(height, structureBounds.max));
   }
 
+  function toggleTimelineVisibility() {
+    if (!isTemporal) {
+      return;
+    }
+
+    const collapsed = !timelineCollapsed;
+
+    resizeSession.current = null;
+    setTimelineCollapsed(collapsed);
+    writeVisualPreference(TIMELINE_COLLAPSED_KEY, collapsed);
+  }
+
   const activeContainer = getActiveContainer(state);
+
+  const selectedSceneStartMs =
+    composition.mode === 'TEMPORAL'
+      ? (getGlobalTimeMs(
+          getSceneTimeRanges(composition.scenes),
+          activeContainer.id,
+          0
+        ) ?? 0)
+      : 0;
 
   const selectedElement = getSelectedElement(state);
 
@@ -439,14 +521,113 @@ export function EditorWorkspace({
 
   const positionOpen = activeContextPanel?.kind === 'position';
 
-  const elements = getActiveVisualLayers(state).map((layer) => layer.element);
+  const elements = useMemo(
+    () => getActiveVisualLayers(state).map((layer) => layer.element),
+    [state]
+  );
+
+  // El editor y la pantalla completa comparten el fotograma evaluado.
+  const evaluatedFrame = useMemo(
+    () =>
+      temporalFrameActive &&
+      composition.mode === 'TEMPORAL' &&
+      playback.frameTimeMs !== null
+        ? evaluateCompositionFrame(composition, playback.frameTimeMs)
+        : null,
+    [composition, playback.frameTimeMs, temporalFrameActive]
+  );
+
+  const fullscreenFrame = useMemo(
+    () =>
+      fullscreenActive &&
+      !temporalFrameActive &&
+      composition.mode === 'TEMPORAL'
+        ? evaluateCompositionFrame(composition, selectedSceneStartMs)
+        : evaluatedFrame,
+    [
+      composition,
+      evaluatedFrame,
+      fullscreenActive,
+      selectedSceneStartMs,
+      temporalFrameActive
+    ]
+  );
+
+  const temporalFrame = fullscreenActive ? null : evaluatedFrame;
+  const audioPlayback = useCompositionAudioPlayback({
+    productionId: state.productionId,
+    composition,
+    assets,
+    frame: playback.positionMs < playback.durationMs ? evaluatedFrame : null,
+    isPlaying: playback.isPlaying
+  });
+
+  const frameSceneId = temporalFrame?.scene.sceneId;
+
+  const sceneMatchesFrame =
+    temporalSelectionOverride ||
+    frameSceneId === undefined ||
+    activeContainer.id === frameSceneId;
+
+  useEffect(() => {
+    if (
+      !playback.isPlaying &&
+      !temporalSelectionOverride &&
+      frameSceneId !== undefined &&
+      frameSceneId !== activeContainer.id
+    ) {
+      dispatch({
+        type: 'select-container',
+        containerId: frameSceneId
+      });
+    }
+  }, [
+    activeContainer.id,
+    dispatch,
+    frameSceneId,
+    playback.isPlaying,
+    temporalSelectionOverride
+  ]);
+
+  const canvasElements =
+    temporalFrame?.layers.map((layer) => layer.element) ?? elements;
+
+  const canvasSubtitles =
+    temporalFrame?.subtitles ??
+    (!fullscreenActive &&
+    !temporalFrameActive &&
+    composition.mode === 'TEMPORAL' &&
+    composition.tracks.some(
+      (track) =>
+        track.type === 'SUBTITLE' && track.enabled && track.items.length > 0
+    )
+      ? (evaluateCompositionFrame(composition, selectedSceneStartMs)
+          ?.subtitles ?? [])
+      : []);
+
+  const videoPlaybackTargets = createCompositionVideoPlaybackTargets(
+    temporalFrame,
+    playback.isPlaying
+  );
 
   const activeFonts = useActiveEditorFonts(elements);
 
-  const pendingChanges = hasUnsavedChanges(state);
+  const pendingChanges = useMemo(() => hasUnsavedChanges(state), [state]);
+
+  const canPauseToEdit =
+    canEdit &&
+    playback.isPlaying &&
+    !fullscreenActive &&
+    !save?.pending &&
+    !activeFonts.pending;
 
   const canModifyComposition =
-    canEdit && !save?.pending && !activeFonts.pending;
+    canEdit &&
+    !playback.isPlaying &&
+    !fullscreenActive &&
+    sceneMatchesFrame &&
+    !save?.pending &&
+    !activeFonts.pending;
 
   const activeGeometryPreview =
     canModifyComposition &&
@@ -651,10 +832,6 @@ export function EditorWorkspace({
       return 'Solo en contenido temporal';
     }
 
-    if (!canModifyComposition) {
-      return 'Edición no disponible';
-    }
-
     if (resources.isError || resourceSelection.isError) {
       return 'Recursos sin actualizar';
     }
@@ -678,7 +855,7 @@ export function EditorWorkspace({
       return 'Fuera del ámbito';
     }
 
-    return null;
+    return canModifyComposition ? null : 'Edición no disponible';
   }
 
   const draggedAsset = mediaDrag
@@ -765,6 +942,19 @@ export function EditorWorkspace({
       return;
     }
 
+    const metadata = asset.file.metadata;
+
+    if (
+      temporalFrameActive &&
+      isTemporal &&
+      metadata.mediaType === 'VIDEO' &&
+      typeof metadata.durationMs === 'number' &&
+      playback.frameTimeMs !== null &&
+      playback.frameTimeMs >= selectedSceneStartMs + metadata.durationMs
+    ) {
+      playback.seek(selectedSceneStartMs);
+    }
+
     dispatch({
       type: 'add-media-element',
       asset,
@@ -804,6 +994,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'add-container',
       containerId: crypto.randomUUID()
@@ -824,6 +1016,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'duplicate-container',
       containerId: source.id,
@@ -837,6 +1031,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'delete-container',
       containerId: id
@@ -848,6 +1044,8 @@ export function EditorWorkspace({
       return;
     }
 
+    setTemporalFrameActive(false);
+
     dispatch({
       type: 'move-container',
       containerId: id,
@@ -856,6 +1054,20 @@ export function EditorWorkspace({
   }
 
   function selectContainer(id: string) {
+    if (composition.mode === 'TEMPORAL') {
+      const positionMs = getGlobalTimeMs(
+        getSceneTimeRanges(composition.scenes),
+        id,
+        0
+      );
+
+      if (positionMs !== null) {
+        playback.pause();
+        playback.seek(positionMs);
+        setTemporalFrameActive(false);
+      }
+    }
+
     setAudioSelection(null);
     setContextPanel(null);
     endMediaDrag();
@@ -1327,7 +1539,7 @@ export function EditorWorkspace({
       return;
     }
 
-    if (ownerId !== state.activeContainerId) {
+    if (!temporalFrameActive && ownerId !== state.activeContainerId) {
       selectContainer(ownerId);
     }
 
@@ -1335,6 +1547,10 @@ export function EditorWorkspace({
   }
 
   function selectAudioClip(id: string | null) {
+    if (id !== null) {
+      pauseForEditing();
+    }
+
     selectElement(null);
     setAudioSelection(id);
   }
@@ -1499,11 +1715,142 @@ export function EditorWorkspace({
     }
   }
 
+  async function enterFullscreen() {
+    const target = fullscreenTargetRef.current;
+
+    setFullscreenError(null);
+
+    if (!target || typeof target.requestFullscreen !== 'function') {
+      setFullscreenError(
+        'La pantalla completa no está disponible en este navegador.'
+      );
+
+      return;
+    }
+
+    const focusedElement = document.activeElement;
+
+    fullscreenTriggerRef.current =
+      focusedElement instanceof HTMLElement ? focusedElement : null;
+
+    try {
+      await target.requestFullscreen();
+    } catch {
+      fullscreenTriggerRef.current = null;
+
+      setFullscreenError('No se pudo abrir la pantalla completa.');
+    }
+  }
+
+  async function exitFullscreen() {
+    const target = fullscreenTargetRef.current;
+
+    setFullscreenError(null);
+
+    if (!target || document.fullscreenElement !== target) {
+      return;
+    }
+
+    try {
+      await document.exitFullscreen();
+    } catch {
+      setFullscreenError(
+        'No se pudo salir de la pantalla completa. Intentá con Escape.'
+      );
+    }
+  }
+
+  function activateTemporalFrame() {
+    setGeometryPreview(null);
+    setMediaDrag(null);
+    setPreviewBackground(null);
+    setTemporalSelectionOverride(false);
+    setTemporalFrameActive(true);
+  }
+
+  function togglePlayback() {
+    if (!isTemporal || playback.durationMs === 0) {
+      return;
+    }
+
+    if (playback.isPlaying) {
+      playback.pause();
+      return;
+    }
+
+    if (!temporalFrameActive) {
+      playback.seek(selectedSceneStartMs);
+    }
+
+    audioPlayback.activate();
+    activateTemporalFrame();
+    playback.play();
+  }
+
+  function seekPlayback(positionMs: number) {
+    if (!isTemporal || playback.durationMs === 0) {
+      return;
+    }
+
+    activateTemporalFrame();
+    playback.seek(positionMs);
+  }
+
+  function seekTimelinePlayback(positionMs: number) {
+    playback.pause();
+    seekPlayback(positionMs);
+  }
+
+  function pauseForEditing() {
+    if (playback.isPlaying) {
+      playback.pause();
+      playback.seek(playback.positionMs);
+    }
+  }
+
+  function focusTemporalElement(elementId: string) {
+    if (
+      !temporalFrameActive ||
+      fullscreenActive ||
+      composition.mode !== 'TEMPORAL'
+    ) {
+      return;
+    }
+
+    pauseForEditing();
+    setTemporalSelectionOverride(true);
+
+    const localScene = composition.scenes.find((scene) =>
+      scene.layers.some((layer) => layer.element.id === elementId)
+    );
+
+    const visibleAtFrame = temporalFrame?.layers.some(
+      (layer) => layer.element.id === elementId
+    );
+
+    const sceneId =
+      localScene?.id ??
+      (visibleAtFrame ? temporalFrame?.scene.sceneId : undefined);
+
+    if (sceneId && sceneId !== state.activeContainerId) {
+      dispatch({
+        type: 'select-container',
+        containerId: sceneId
+      });
+    }
+  }
+
   function selectElement(id: string | null) {
+    if (id !== null) {
+      focusTemporalElement(id);
+    }
+
     setAudioSelection(null);
+
     if (id !== state.selectedElementId) {
       setContextPanel(null);
     }
+
     dispatch({
       type: 'select-element',
       elementId: id
@@ -1516,6 +1863,24 @@ export function EditorWorkspace({
       onKeyDown={handleElementKeyboard}
     >
       <EditorQueryNotifications failures={failures} />
+
+      {audioPlayback.error && !fullscreenActive && (
+        <NotificationToast
+          tone="warning"
+          title="Reproducción de audio"
+          message={audioPlayback.error}
+          onDismiss={audioPlayback.dismissError}
+        />
+      )}
+
+      {fullscreenError && !fullscreenActive && (
+        <NotificationToast
+          tone="error"
+          title="Pantalla completa"
+          message={fullscreenError}
+          onDismiss={() => setFullscreenError(null)}
+        />
+      )}
 
       {removal.isError && (
         <NotificationToast
@@ -1733,12 +2098,14 @@ export function EditorWorkspace({
         ref={workspaceRef}
         style={
           {
-            '--editor-structure-height': `${structureHeight}px`
+            '--editor-structure-height': isTimelineCollapsed
+              ? 'auto'
+              : `${structureHeight}px`
           } as CSSProperties
         }
         className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,14rem)] desktop:grid-rows-[minmax(0,1fr)_var(--editor-structure-height)] desktop:items-stretch desktop:gap-0 desktop-wide:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]"
       >
-        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:min-h-0">
+        <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:row-span-2 desktop:min-h-0">
           <EditorResourcePanel
             assets={selectedAssets}
             resourceActions={
@@ -1773,31 +2140,65 @@ export function EditorWorkspace({
           />
         </div>
 
-        <div className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
-          <EditorCanvas
-            safeAreaGuidesVisible={safeAreaGuidesVisible}
-            safeAreaShadingEnabled={safeAreaShadingEnabled}
-            rulersVisible={rulersVisible}
-            snappingEnabled={snappingEnabled}
-            onChangeSafeArea={changeSafeArea}
-            zoom={canvasZoom}
-            onGeometryPreview={setGeometryPreview}
-            composition={previewComposition}
-            elements={elements}
-            selectedElementId={state.selectedElementId}
-            onUpdateElement={updateSelectedElement}
-            onUpdateElementById={updateElement}
-            propertiesOpen={propertiesOpen}
-            onToggleProperties={() => toggleContextPanel('properties')}
-            positionOpen={positionOpen}
-            onTogglePosition={() => toggleContextPanel('position')}
-            assets={assets}
-            onSelectElement={selectElement}
-            canEdit={canModifyComposition}
-            onAddElement={addElement}
-            draggedAssetId={draggedAssetId}
-            onDropAsset={dropMediaAsset}
-          />
+        <div
+          ref={fullscreenTargetRef}
+          className="min-w-0 md:order-1 desktop:order-0 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0"
+        >
+          <CompositionVideoAudioContext.Provider
+            key={state.productionId}
+            value={audioPlayback.videoAudio}
+          >
+            {fullscreenActive ? (
+              <EditorFullscreenPreview
+                composition={composition}
+                activeContainerId={activeContainer.id}
+                frame={fullscreenFrame}
+                assets={assets}
+                playback={{
+                  positionMs: temporalFrameActive
+                    ? playback.positionMs
+                    : selectedSceneStartMs,
+                  durationMs: playback.durationMs,
+                  isPlaying: playback.isPlaying,
+                  onTogglePlayback: togglePlayback,
+                  onSeek: seekPlayback
+                }}
+                error={fullscreenError ?? audioPlayback.error}
+                onSelectContainer={selectContainer}
+                onExitFullscreen={() => void exitFullscreen()}
+              />
+            ) : (
+              <EditorCanvas
+                safeAreaGuidesVisible={safeAreaGuidesVisible}
+                safeAreaShadingEnabled={safeAreaShadingEnabled}
+                rulersVisible={rulersVisible}
+                snappingEnabled={snappingEnabled}
+                onChangeSafeArea={changeSafeArea}
+                zoom={canvasZoom}
+                onGeometryPreview={setGeometryPreview}
+                composition={previewComposition}
+                elements={canvasElements}
+                subtitles={canvasSubtitles}
+                videoPlaybackTargets={videoPlaybackTargets}
+                selectedElementId={
+                  playback.isPlaying ? null : state.selectedElementId
+                }
+                onUpdateElement={updateSelectedElement}
+                onUpdateElementById={updateElement}
+                propertiesOpen={propertiesOpen}
+                onToggleProperties={() => toggleContextPanel('properties')}
+                positionOpen={positionOpen}
+                onTogglePosition={() => toggleContextPanel('position')}
+                assets={assets}
+                onSelectElement={selectElement}
+                canEdit={canModifyComposition}
+                canPauseToEdit={canPauseToEdit}
+                onAddElement={addElement}
+                draggedAssetId={draggedAssetId}
+                onDropAsset={dropMediaAsset}
+              />
+            )}
+          </CompositionVideoAudioContext.Provider>
         </div>
 
         <div className="min-w-0 md:order-2 desktop:order-0 desktop:col-start-3 desktop:row-start-1 desktop:min-h-0">
@@ -1831,10 +2232,11 @@ export function EditorWorkspace({
 
         <div
           id="editor-structure-panel"
-          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-3 desktop:col-start-1 desktop:row-start-2 desktop:min-h-0"
+          className="relative min-w-0 md:order-4 md:col-span-2 desktop:order-0 desktop:col-span-2 desktop:col-start-2 desktop:row-start-2 desktop:min-h-0"
         >
           <div
             role="separator"
+            hidden={isTimelineCollapsed}
             aria-label="Ajustar altura del panel inferior"
             aria-orientation="horizontal"
             aria-controls="editor-structure-panel"
@@ -1843,8 +2245,12 @@ export function EditorWorkspace({
             aria-valuenow={structureHeight}
             aria-valuetext={`${structureHeight} píxeles`}
             title="Arrastrá para ajustar la altura. Doble clic para restablecer."
-            tabIndex={0}
-            className="group absolute -top-1.5 right-0 left-0 z-10 hidden h-3 cursor-row-resize touch-none select-none items-center justify-center outline-none desktop:flex focus-visible:bg-primary/20"
+            tabIndex={isTimelineCollapsed ? -1 : 0}
+            className={
+              isTimelineCollapsed
+                ? 'hidden'
+                : 'group absolute -top-1.5 right-0 left-0 z-10 hidden h-3 cursor-row-resize touch-none select-none items-center justify-center outline-none desktop:flex focus-visible:bg-primary/20'
+            }
             onPointerDown={(event) => {
               if (event.button !== 0) {
                 return;
@@ -1929,6 +2335,19 @@ export function EditorWorkspace({
           </div>
 
           <EditorStructurePanel
+            timelineCollapsed={isTimelineCollapsed}
+            onToggleTimeline={toggleTimelineVisibility}
+            fullscreenActive={fullscreenActive}
+            onEnterFullscreen={() => void enterFullscreen()}
+            playback={{
+              positionMs: temporalFrameActive
+                ? playback.positionMs
+                : selectedSceneStartMs,
+              isPlaying: playback.isPlaying,
+              onTogglePlayback: togglePlayback,
+              onSeek: seekPlayback
+            }}
+            onSeekTimeline={seekTimelinePlayback}
             canvasZoom={canvasZoom}
             onCanvasZoomChange={setCanvasZoom}
             requestedTimelineZoom={requestedTimelineZoom}
@@ -1955,6 +2374,7 @@ export function EditorWorkspace({
             onMoveContainer={moveContainer}
             onSelectContainer={selectContainer}
             onSelectLayer={selectTimelineLayer}
+            canPauseToEdit={canPauseToEdit}
             canChangeLayerTiming={
               canModifyComposition && !activeGeometryPreview
             }

@@ -1,10 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent
-} from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 
 import type { InitialElementKind } from '@/features/productions/create-initial-element';
 
@@ -64,14 +58,22 @@ import type {
   CompositionTemporalElement,
   CompositionTextElement,
   CompositionTransform,
+  EvaluatedCompositionSubtitle,
   MediaAsset
 } from '@kinetik/contracts';
 
 import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
 
-import { getMediaAssetContentUrl } from '@/lib/api/resources';
+import { CompositionElementContent } from './composition-element-content';
+import { CompositionSubtitlePreview } from './composition-subtitle-preview';
 
-const FIT_ZOOM = 100;
+import type { VideoPlaybackTarget } from './composition-video-playback';
+
+import {
+  canvasUnit,
+  getCompositionCanvasStyle,
+  getCompositionElementPosition
+} from './composition-visual-layout';
 
 interface ElementDrag {
   snapLines?: SnapLines;
@@ -121,6 +123,8 @@ interface EditorCanvasProps {
   onUpdateElementById: (elementId: string, changes: ElementUpdate) => boolean;
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
+  subtitles: readonly EvaluatedCompositionSubtitle[];
+  videoPlaybackTargets: ReadonlyMap<string, VideoPlaybackTarget>;
   selectedElementId: string | null;
   propertiesOpen: boolean;
   onUpdateElement: (changes: ElementUpdate) => boolean;
@@ -130,206 +134,10 @@ interface EditorCanvasProps {
   assets: readonly MediaAsset[];
   onSelectElement: (id: string | null) => void;
   canEdit: boolean;
+  canPauseToEdit?: boolean;
   onAddElement: (kind: InitialElementKind) => void;
   draggedAssetId: string | null;
   onDropAsset: (assetId: string, point: MediaInsertionPoint) => void;
-}
-
-function canvasUnit(value: number, canvasWidth: number): string {
-  return `${(value / canvasWidth) * 100}cqw`;
-}
-
-function resolveMediaAsset(
-  element: CompositionTemporalElement,
-  composition: CompositionDocument,
-  assets: readonly MediaAsset[]
-): MediaAsset | undefined {
-  if (element.type !== 'IMAGE' && element.type !== 'VIDEO') {
-    return undefined;
-  }
-
-  const resourceId = element.properties.resourceId;
-
-  const resource = composition.resources.find(
-    (candidate) => candidate.id.toLowerCase() === resourceId.toLowerCase()
-  );
-
-  if (
-    !resource ||
-    !resource.assetFileId ||
-    resource.mediaType !== element.type
-  ) {
-    return undefined;
-  }
-
-  const assetFileId = resource.assetFileId.toLowerCase();
-
-  return assets.find(
-    (asset) =>
-      asset.file.id.toLowerCase() === assetFileId &&
-      asset.file.checksum.toLowerCase() === resource.checksum.toLowerCase() &&
-      asset.file.metadata.mediaType === resource.mediaType &&
-      asset.file.availability === 'AVAILABLE'
-  );
-}
-
-function MediaPlaceholder() {
-  return (
-    <div className="flex size-full items-center justify-center overflow-hidden bg-neutral-200 p-1 text-center text-[2cqw] text-neutral-700">
-      Recurso no disponible
-    </div>
-  );
-}
-
-interface MediaPreviewProps {
-  source: string;
-  mediaType: 'IMAGE' | 'VIDEO';
-  fit: 'CONTAIN' | 'COVER' | 'STRETCH';
-}
-
-function MediaPreview({ source, mediaType, fit }: MediaPreviewProps) {
-  const [failed, setFailed] = useState(false);
-
-  const objectFit = {
-    CONTAIN: 'contain',
-    COVER: 'cover',
-    STRETCH: 'fill'
-  } as const;
-
-  if (failed) {
-    return <MediaPlaceholder />;
-  }
-
-  if (mediaType === 'IMAGE') {
-    return (
-      <img
-        src={source}
-        alt=""
-        draggable={false}
-        onError={() => setFailed(true)}
-        className="pointer-events-none size-full"
-        style={{
-          objectFit: objectFit[fit]
-        }}
-      />
-    );
-  }
-
-  return (
-    <video
-      src={source}
-      muted
-      playsInline
-      preload="metadata"
-      aria-hidden="true"
-      onError={() => setFailed(true)}
-      className="pointer-events-none size-full"
-      style={{
-        objectFit: objectFit[fit]
-      }}
-    />
-  );
-}
-
-function ElementContent({
-  element,
-  composition,
-  assets
-}: {
-  element: CompositionTemporalElement;
-  composition: CompositionDocument;
-  assets: readonly MediaAsset[];
-}) {
-  const canvasWidth = composition.canvas.width;
-
-  switch (element.type) {
-    case 'TEXT': {
-      const properties = element.properties;
-
-      const verticalAlignment = {
-        TOP: 'flex-start',
-        MIDDLE: 'center',
-        BOTTOM: 'flex-end'
-      } as const;
-
-      const alignment = {
-        LEFT: 'left',
-        CENTER: 'center',
-        RIGHT: 'right'
-      } as const;
-
-      return (
-        <div
-          className="flex size-full flex-col overflow-hidden"
-          style={{
-            justifyContent: verticalAlignment[properties.verticalAlignment],
-            color: properties.color,
-            fontFamily: properties.fontFamily,
-            fontSynthesis: 'none',
-            fontSize: canvasUnit(properties.fontSize, canvasWidth),
-            fontWeight: properties.fontWeight,
-            fontStyle: properties.fontStyle === 'ITALIC' ? 'italic' : 'normal',
-            textAlign: alignment[properties.alignment],
-            lineHeight: properties.lineHeight,
-            letterSpacing: canvasUnit(properties.letterSpacing, canvasWidth)
-          }}
-        >
-          <span
-            className="w-full shrink-0 whitespace-pre-wrap wrap-break-word after:content-[attr(data-text-end)]"
-            data-text-end={
-              properties.text === '' || properties.text.endsWith('\n')
-                ? '\u200B'
-                : undefined
-            }
-          >
-            {properties.text}
-          </span>
-        </div>
-      );
-    }
-
-    case 'SHAPE': {
-      const properties = element.properties;
-
-      return (
-        <div
-          className="size-full"
-          style={{
-            backgroundColor: properties.fillColor ?? 'transparent',
-            borderRadius:
-              properties.shape === 'ELLIPSE'
-                ? '50%'
-                : canvasUnit(properties.cornerRadius, canvasWidth),
-            borderStyle: properties.stroke ? 'solid' : 'none',
-            borderColor: properties.stroke?.color ?? 'transparent',
-            borderWidth: properties.stroke
-              ? canvasUnit(properties.stroke.width, canvasWidth)
-              : 0
-          }}
-        />
-      );
-    }
-
-    case 'IMAGE':
-    case 'VIDEO': {
-      const asset = resolveMediaAsset(element, composition, assets);
-
-      if (!asset) {
-        return <MediaPlaceholder />;
-      }
-
-      const source = getMediaAssetContentUrl(asset.id);
-
-      return (
-        <MediaPreview
-          key={source}
-          source={source}
-          mediaType={element.type}
-          fit={element.properties.fit}
-        />
-      );
-    }
-  }
 }
 
 export function EditorCanvas({
@@ -342,6 +150,8 @@ export function EditorCanvas({
   onGeometryPreview,
   composition,
   elements,
+  subtitles,
+  videoPlaybackTargets,
   selectedElementId,
   propertiesOpen,
   onUpdateElement,
@@ -352,11 +162,12 @@ export function EditorCanvas({
   assets,
   onSelectElement,
   canEdit,
+  canPauseToEdit = false,
   onAddElement,
   draggedAssetId,
   onDropAsset
 }: EditorCanvasProps) {
-  const { width, height, backgroundColor } = composition.canvas;
+  const { width, height } = composition.canvas;
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -495,17 +306,7 @@ export function EditorCanvas({
     onGeometryPreview
   ]);
 
-  const previewMaxHeight = 520;
-
-  const canvasStyle: CSSProperties & {
-    '--editor-zoom': number;
-  } = {
-    '--editor-zoom': zoom / FIT_ZOOM,
-    width: `calc(min(100cqw, calc(var(--editor-stage-height, ${previewMaxHeight}px) * ${width / height})) * var(--editor-zoom))`,
-    aspectRatio: `${width} / ${height}`,
-    containerType: 'inline-size',
-    backgroundColor
-  };
+  const canvasStyle = getCompositionCanvasStyle(composition.canvas, zoom);
 
   function getDisplayedTransform(
     element: CompositionTemporalElement
@@ -716,7 +517,7 @@ export function EditorCanvas({
     element: CompositionTemporalElement
   ) {
     if (
-      !canEdit ||
+      (!canEdit && !canPauseToEdit) ||
       !element.visible ||
       element.locked ||
       event.button !== 0 ||
@@ -984,11 +785,7 @@ export function EditorCanvas({
       <h2 className="sr-only">Lienzo</h2>
 
       <div className="flex min-w-0 flex-col sm:flex-row desktop:min-h-0 desktop:flex-1">
-        <EditorInsertionTools
-          key={canEdit ? 'editable' : 'read-only'}
-          canEdit={canEdit}
-          onAddElement={onAddElement}
-        />
+        <EditorInsertionTools canEdit={canEdit} onAddElement={onAddElement} />
 
         <div className="relative flex min-w-0 flex-1 flex-col desktop:min-h-0">
           <div
@@ -1147,13 +944,11 @@ export function EditorCanvas({
 
                     const selected = selectedElementId === element.id;
 
-                    const position: CSSProperties = {
-                      left: `${(transform.x / width) * 100}%`,
-                      top: `${(transform.y / height) * 100}%`,
-                      width: `${(transform.width / width) * 100}%`,
-                      height: `${(transform.height / height) * 100}%`,
-                      transform: `rotate(${transform.rotation}deg)`
-                    };
+                    const position = getCompositionElementPosition(
+                      transform,
+                      width,
+                      height
+                    );
 
                     if (
                       canEdit &&
@@ -1235,7 +1030,7 @@ export function EditorCanvas({
                         aria-pressed={selected}
                         data-editor-element-selection={element.id}
                         className={`absolute border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring ${
-                          canEdit && !element.locked
+                          (canEdit || canPauseToEdit) && !element.locked
                             ? dragging
                               ? 'touch-none cursor-grabbing select-none'
                               : 'touch-none cursor-grab select-none'
@@ -1307,15 +1102,21 @@ export function EditorCanvas({
                             opacity: element.opacity
                           }}
                         >
-                          <ElementContent
+                          <CompositionElementContent
                             element={previewElement}
                             composition={composition}
                             assets={assets}
+                            videoTarget={videoPlaybackTargets.get(element.id)}
                           />
                         </div>
                       </button>
                     );
                   })}
+
+                <CompositionSubtitlePreview
+                  subtitles={subtitles}
+                  canvas={composition.canvas}
+                />
 
                 {canEdit && draggedAssetId && (
                   <div

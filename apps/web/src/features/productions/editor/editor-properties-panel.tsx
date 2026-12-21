@@ -351,12 +351,6 @@ function CanvasDimensionsForm({
           {error}
         </p>
       )}
-
-      {canEdit && (
-        <p className="text-[0.6875rem] leading-snug text-muted-foreground">
-          Los elementos no se ajustan al nuevo tamaño.
-        </p>
-      )}
     </div>
   );
 }
