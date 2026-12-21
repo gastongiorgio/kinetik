@@ -15,9 +15,9 @@
 | Rama activa | feature/narration-subtitles |
 | Último commit funcional verificado | eb432bd |
 | Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
-| Última unidad validada | 12.1.2 — Evaluación incremental de motores |
-| Unidad actual | 12.1.3 — Definición de estrategia de integración |
-| Próxima acción | Definir la estrategia de integración de Qwen3-TTS, Whisper.cpp y segmentación semántica |
+| Última unidad validada | 12.1.3 — Definición de estrategia de integración |
+| Unidad actual | 12.2.1 — Contratos de perfiles vocales y síntesis |
+| Próxima acción | Implementar los contratos compartidos de perfiles vocales y síntesis de voz |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -1004,11 +1004,14 @@ Criterios de aceptación:
 
 Plan interno inicial:
 
-- [ ] 12.1 — Arquitectura, evaluación y planificación técnica.
+- [x] 12.1 — Arquitectura, evaluación y planificación técnica.
   - [x] 12.1.1 — Continuidad y preparación.
   - [x] 12.1.2 — Evaluación incremental de motores conforme a PB-018.
-  - [ ] 12.1.3 — Definición de estrategia de integración.
+  - [x] 12.1.3 — Definición de estrategia de integración.
 - [ ] 12.2 — Contratos de narración y transcripción.
+  - [ ] 12.2.1 — Contratos de perfiles vocales y síntesis.
+  - [ ] 12.2.2 — Contratos de transcripción y segmentación.
+  - [ ] 12.2.3 — Contratos de ejecución y resultados.
 - [ ] 12.3 — Integración del motor de generación de voz.
 - [ ] 12.4 — Integración del motor de transcripción.
 - [ ] 12.5 — Segmentación semántica de subtítulos.
@@ -1102,6 +1105,166 @@ Los permisos de reutilización comercial de las referencias
 experimentales permanecen pendientes de verificación.
 
 Consultar ADR-002, ADR-003, PB-018 y la bitácora.
+
+#### Estrategia de integración de narración y subtítulos
+
+Fecha: 21/12/2026.
+
+La implementación se realizará conforme a ADR-002,
+ADR-003 y ADR-006, manteniendo el monolito modular.
+
+##### Responsabilidades
+
+- Definir contratos compartidos mediante Zod.
+- Concentrar la coordinación de narración y transcripción
+  en un módulo funcional acotado de la API.
+- Separar casos de uso, puertos y adaptadores de motores.
+- Reutilizar Projects, Productions y Resources.
+- Mantener los motores independientes de React y del
+  modelo común de composición.
+- Conservar la POC original sin modificaciones.
+
+##### Síntesis de voz
+
+Utilizar Qwen3-TTS-12Hz-0.6B-Base mediante un adaptador
+local ejecutado desde NestJS.
+
+Partir de los parámetros validados en ADR-002.
+
+Preparar una implementación propia para la aplicación,
+revisando el código experimental antes de reutilizarlo.
+
+Generar archivos WAV e inspeccionar sus metadatos reales.
+Aplicar la normalización sonora validada en la POC.
+
+Mantener referencias y perfiles vocales versionados,
+con procedencia, integridad y permisos de uso.
+
+Las referencias experimentales con permisos pendientes
+solo podrán utilizarse para evaluación privada.
+
+Inicialmente ejecutar el motor por operación.
+Evaluar posteriormente la conservación del modelo
+en memoria cuando exista una ventaja comprobada.
+
+##### Transcripción y segmentación
+
+Utilizar Whisper.cpp Small multilingüe con DTW como
+método predeterminado y convencional como alternativa.
+
+Admitir narraciones generadas y recursos de audio
+importados compatibles.
+
+Reutilizar y validar la normalización de tiempos
+y la segmentación semántica de la POC.
+
+Conservar palabras y marcas temporales independientes
+del estilo visual.
+
+Mantener una segmentación común de longitud variable
+para composición y exportación SRT.
+
+No utilizar agrupaciones fijas como política automática.
+
+##### Recursos y composición
+
+Reutilizar MediaAssetsService, los adaptadores de
+almacenamiento y la inspección multimedia existentes.
+
+El contrato y la persistencia actuales únicamente
+admiten el origen IMPORTED.
+
+Incorporar GENERATED en la unidad 12.6 mediante
+una ampliación compatible del contrato, dominio y
+persistencia, incluyendo una nueva migración.
+
+Distinguir archivos generados de importaciones externas
+y registrar su procedencia.
+
+No representar un resultado generado como importado
+para evitar modificar el contrato existente.
+
+Utilizar pistas AUDIO con propósito NARRATION y
+pistas SUBTITLE para la incorporación al documento.
+
+Transformar las marcas temporales del audio original
+a tiempos globales de composición y tiempos relativos
+al bloque de subtítulos conforme al contrato existente.
+
+Respetar los recortes del audio y los límites temporales.
+No extender ni recortar automáticamente la composición
+sin una decisión explícita.
+
+Aplicar los resultados mediante los mecanismos existentes
+de guardado y control de revisión del borrador.
+
+Conservar las modificaciones manuales y evitar
+sobrescrituras silenciosas ante una regeneración.
+
+##### Ejecución y disponibilidad
+
+Ejecutar operaciones pesadas de forma asíncrona.
+Aceptar los trabajos mediante HTTP 202 y permitir
+consultar su estado sin bloquear el editor.
+
+Mantener inicialmente una sola operación pesada activa
+de narración o transcripción.
+
+Utilizar un coordinador local acotado, sin introducir
+todavía el sistema general de trabajos persistentes
+correspondiente a la issue #21.
+
+Gestionar estados, errores, aislamiento temporal,
+límites y limpieza de resultados incompletos.
+
+Verificar la terminación de los procesos antes de
+liberar sus recursos ante una cancelación.
+
+Las operaciones activas no se recuperarán
+automáticamente después de reiniciar la aplicación.
+
+Permitir la descarga, instalación y actualización
+gratuita de componentes de los motores autorizados,
+fuera de operaciones activas.
+
+No exigir el funcionamiento sin conexión como
+restricción general del producto.
+
+No sustituir motores, generar cargos ni transmitir
+datos del usuario o proyecto a terceros sin autorización.
+
+##### Reutilización
+
+Conservar los resultados válidos independientemente
+del estado transitorio de una operación.
+
+Registrar entradas, parámetros efectivos, versiones,
+identidad de referencia, integridad y procedencia.
+
+Reutilizar resultados compatibles según RN-19 a RN-21.
+
+Los cambios visuales de subtítulos no invalidarán
+la narración ni la transcripción compatible.
+
+Permitir regenerar narración y subtítulos por separado.
+
+No implementar una caché global ni deduplicación
+automática entre proyectos.
+
+##### Validación
+
+Incorporar pruebas de contratos, casos de uso y
+adaptadores simulados antes de ejecutar pruebas reales.
+
+Comprobar audio generado, palabras, tiempos, bloques,
+recortes, recursos, conflictos de revisión, reutilización
+y reproducción sincronizada en el editor existente.
+
+Validar errores, faltantes de motores y referencias
+sin depender de servicios de pago.
+
+Realizar una prueba integral con recursos reales
+durante la unidad 12.9.
 
 ### Issue #21 — Versiones y trabajos de renderizado
 
@@ -1384,17 +1547,20 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-Las unidades 12.1.1 y 12.1.2 están completadas.
+La unidad 12.1 está completada.
 
-Continuar con la unidad 12.1.3:
+Continuar con la unidad 12.2.1:
 
-1. Revisar los servicios, módulos y contratos existentes.
-2. Definir la integración de Qwen3-TTS mediante un adaptador.
-3. Definir la integración de Whisper.cpp y la reconstrucción
-   de marcas temporales por palabra.
-4. Reutilizar la segmentación semántica validada en la POC.
-5. Delimitar la ejecución, gestión de recursos, errores,
-   reutilización de resultados y pruebas correspondientes.
+1. Revisar los perfiles vocales validados en la POC.
+2. Implementar contratos compartidos de identidad vocal,
+   referencia, procedencia y permisos de uso.
+3. Definir las entradas y resultados de síntesis de voz.
+4. Incorporar validaciones y pruebas unitarias.
+5. Mantener los contratos independientes del motor
+   y de las rutas físicas del entorno local.
+
+Posteriormente completar los contratos de transcripción
+y segmentación (12.2.2) y ejecución y resultados (12.2.3).
 
 No incorporar Pocket TTS ni el diseño automático de voces
 dentro del alcance funcional de la issue #20.
