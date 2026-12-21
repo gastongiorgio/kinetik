@@ -19,3 +19,5 @@ export * from './productions/production-draft.schema.js';
 export * from './resources/media-asset.schema.js';
 export * from './resources/media-asset-http.schema.js';
 export * from './resources/production-resource.schema.js';
+export * from './narration/voice-profile.schema.js';
+export * from './narration/speech-synthesis.schema.js';
