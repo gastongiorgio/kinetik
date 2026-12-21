@@ -21,3 +21,5 @@ export * from './resources/media-asset-http.schema.js';
 export * from './resources/production-resource.schema.js';
 export * from './narration/voice-profile.schema.js';
 export * from './narration/speech-synthesis.schema.js';
+export * from './narration/transcription.schema.js';
+export * from './narration/subtitle-segmentation.schema.js';
