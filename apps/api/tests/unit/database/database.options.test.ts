@@ -1,3 +1,4 @@
+import { NarrationResultEntity } from '../../../src/narration/infrastructure/persistence/narration-result.entity.js';
 import { createDatabaseOptions } from '../../../src/database/database.options.js';
 import { ProductionEntity } from '../../../src/productions/infrastructure/persistence/production.entity.js';
 import { ProjectEntity } from '../../../src/projects/infrastructure/persistence/project.entity.js';
@@ -44,7 +45,8 @@ describe('createDatabaseOptions', () => {
       ProductionDraftEntity,
       MediaAssetEntity,
       AssetFileEntity,
-      ProductionResourceEntity
+      ProductionResourceEntity,
+      NarrationResultEntity
     ]);
   });
 

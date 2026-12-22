@@ -63,6 +63,10 @@ export const AssetFileEntity = new EntitySchema<AssetFileRecord>({
   },
   uniques: [
     {
+      name: 'UQ_asset_files_asset_id_id',
+      columns: ['assetId', 'id']
+    },
+    {
       name: 'UQ_asset_files_asset_id',
       columns: ['assetId']
     },
