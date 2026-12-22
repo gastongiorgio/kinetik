@@ -13,24 +13,24 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit funcional verificado | cd5f3a3 |
-| Última unidad funcional implementada | 12.2 — Contratos de narración y transcripción |
-| Última unidad validada | 12.2.3 — Contratos de ejecución y resultados |
-| Unidad actual | 12.3.1 — Catálogo vocal y resolución de referencias |
-| Próxima acción | Implementar el catálogo de perfiles vocales y la resolución validada de referencias locales |
+| Último commit funcional verificado | e73e4b7 |
+| Última unidad funcional implementada | 12.3 — Integración local de Qwen3-TTS |
+| Última unidad validada | 12.3.4 — Generación real desde NestJS |
+| Unidad actual | 12.4 — Integración del motor de transcripción |
+| Próxima acción | Revisar Whisper.cpp y los componentes reutilizables de la POC |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
 | Última validación de Contracts | 1296/1296, en 24 archivos (21/12/2026) |
-| Inventario acumulado de pruebas de aplicación | 3492 |
-| Inventario total de suites con POC | 3680 |
+| Inventario acumulado de pruebas de aplicación | 3592 |
+| Inventario total de suites con POC | 3780 |
 | Última validación integral | 20/12/2026, aprobada |
-| Último commit funcional validado | cd5f3a3 (Contracts) |
+| Último commit funcional validado | e73e4b7 (API y síntesis real) |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
 | Última issue integrada | #19, PR #34 |
-| Estado del MVP | Previsualización audiovisual y fidelidad representativa integradas; narración y subtítulos automáticos en preparación |
+| Estado del MVP | Síntesis local integrada en backend. Transcripción y controles web pendientes. |
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/19
 
@@ -1016,11 +1016,11 @@ Plan interno inicial:
   - [x] 12.2.1 — Contratos de perfiles vocales y síntesis.
   - [x] 12.2.2 — Contratos de transcripción y segmentación.
   - [x] 12.2.3 — Contratos de ejecución y resultados.
-- [ ] 12.3 — Integración del motor de generación de voz.
-  - [ ] 12.3.1 — Catálogo vocal y resolución de referencias.
-  - [ ] 12.3.2 — Runtime local y script de síntesis.
-  - [ ] 12.3.3 — Adaptador, ejecución controlada y pruebas unitarias.
-  - [ ] 12.3.4 — Validación acotada con el motor real.
+- [x] 12.3 — Integración del motor de generación de voz.
+  - [x] 12.3.1 — Catálogo vocal y resolución de referencias.
+  - [x] 12.3.2 — Runtime local y script de síntesis.
+  - [x] 12.3.3 — Adaptador, ejecución controlada y pruebas unitarias.
+  - [x] 12.3.4 — Validación acotada con el motor real.
 - [ ] 12.4 — Integración del motor de transcripción.
 - [ ] 12.5 — Segmentación semántica de subtítulos.
 - [ ] 12.6 — Integración con recursos y composiciones.
@@ -1364,6 +1364,68 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ## 10. Validaciones y limitaciones actuales
 
+### Validación específica de la unidad 12.3
+
+Fecha: 21/12/2026.
+
+| Unidad | Commit | Resultado |
+| --- | --- | --- |
+| 12.3.1 | `3653a44` | Catálogo vocal |
+| 12.3.2 | `0a0b861` | Runtime Python |
+| 12.3.3-A | `3d99559` | Adaptador Qwen |
+| 12.3.3-B | `4c99652` | Ejecución controlada |
+| 12.3.3-B | `e73e4b7` | Integración NestJS |
+| 12.3.4 | Validación local | Generación real aprobada |
+
+#### Pruebas automatizadas
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1296 |
+| API unitarias | 480 |
+| API E2E | 271 |
+| Web | 1528 |
+| Runtime Python | 17 |
+| Total aplicación | 3592 |
+| POC | 188 |
+| Total acumulado | 3780 |
+
+Regresión ejecutada en esta unidad: 768/768.
+Se incorporaron 83 pruebas TypeScript y 17 Python.
+Prettier, ESLint, TypeScript y compilación aprobados.
+POC intacta respecto de v0.1.0.
+
+Contracts, Web y POC conservan sus últimas validaciones.
+
+#### Generación real con Valentina V2
+
+| Métrica | Resultado |
+| --- | ---: |
+| Caracteres | 116 |
+| Procesamiento | 68,18 s |
+| Duración | 7,28 s |
+| RTF | 9,37 |
+| Tamaño | 341,3 KiB |
+| Sonoridad integrada | -15,8 LUFS |
+| Pico real | -1,5 dBTP |
+| Rango de sonoridad | 3,9 LU |
+
+WAV PCM 16 bits, mono, 24000 Hz.
+Contrato, SHA-256 y FFprobe aprobados.
+Evaluación auditiva manual satisfactoria en entonación,
+fluidez y claridad de pronunciación.
+
+#### Limitaciones pendientes
+
+- Referencias restringidas a evaluación privada.
+- Validar narraciones largas y timeout de 600 segundos.
+- Evaluar reutilización del modelo en memoria según PB-018.
+- Verificar cancelación durante síntesis real y en CI.
+- Sin límite estricto de memoria RAM.
+- Pruebas Python independientes de pnpm.
+- Persistencia, endpoints y controles web pendientes.
+- Indicadores de progreso previstos en 12.7 según PB-022.
+
 ### Validación específica de la unidad 12.2
 
 Fecha: 21/12/2026. Commit verificado: `cd5f3a3`.
@@ -1622,23 +1684,21 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-Las unidades 12.1 y 12.2 están completadas.
+Las unidades 12.1, 12.2 y 12.3 están completadas.
 
-Continuar con la unidad 12.3.1:
+Continuar con la unidad 12.4 — Integración del motor de transcripción.
 
-1. Revisar los perfiles vocales experimentales y los contratos
-   compartidos de identidad, referencia y procedencia.
-2. Implementar el catálogo vocal del módulo de narración
-   en la API, sin exponer rutas físicas al frontend.
-3. Resolver referencias locales por identidad y versión,
-   comprobar integridad y restricciones de uso.
-4. Mantener las referencias reales fuera del repositorio.
-5. Validar perfiles, referencias ausentes o alteradas,
-   permisos y resolución mediante pruebas unitarias.
+1. Consultar ADR-003 y docs/integrations/whisper-cpp.md.
+2. Revisar los contratos de transcripción existentes.
+3. Inspeccionar ejecutables y modelos locales compatibles.
+4. Confirmar DTW y la alternativa convencional documentada.
+5. Delimitar el adaptador y sus pruebas independientes.
 
-Posteriormente preparar el runtime local de Qwen3-TTS
-(12.3.2), su adaptador y ejecución controlada (12.3.3)
-y la validación con el motor real (12.3.4).
+Conservar Whisper.cpp Small multilingüe como motor seleccionado.
+Mantener la segmentación semántica para la unidad 12.5.
+
+Qwen quedó validado desde NestJS mediante configuración
+temporal. El archivo .env local permanece intacto.
 
 Reutilizar componentes y modelos disponibles, sin modificar
 la POC ni duplicar pesos descargados innecesariamente.

@@ -182,3 +182,89 @@ La biblioteca de voces podrá ampliarse sin instalar un modelo TTS independiente
 ## Decisión relacionada
 
 [ADR-002: Selección del motor de síntesis de voz](../decisions/002-tts-engine-selection.md)
+
+## Integración en la API — Unidad 12.3
+
+Validación del 21/12/2026 sobre `e73e4b7`.
+
+### Componentes
+
+| Componente | Responsabilidad |
+| --- | --- |
+| VoiceCatalog | Identidad, versiones y permisos |
+| LocalVoiceReferenceResolver | Integridad de referencias |
+| SpeechSynthesizer | Puerto de síntesis |
+| QwenSpeechSynthesizer | Adaptación de contratos |
+| LocalQwenRuntime | Ejecución y cancelación |
+| NarrationModule | Inyección de dependencias |
+| synthesize.py | Síntesis y normalización |
+
+### Configuración
+
+- QWEN_PYTHON_PATH: ruta absoluta del intérprete.
+- VOICE_REFERENCES_ROOT: directorio de referencias.
+
+Ambas variables son opcionales para iniciar la API.
+Se requieren ambas para habilitar la síntesis real.
+
+El modelo se carga bajo demanda.
+El entorno virtual compatible puede reutilizarse.
+
+### Parámetros validados
+
+| Parámetro | Valor |
+| --- | --- |
+| Motor | qwen-tts 0.1.1 |
+| Modelo | Qwen/Qwen3-TTS-12Hz-0.6B-Base |
+| Revisión | 5d83992436eae1d760afd27aff78a71d676296fc |
+| Python | 3.13.0 |
+| PyTorch | 2.15.0+cpu |
+| Transformers | 4.57.3 |
+| Precisión | float32 |
+| Atención | SDPA |
+| Hilos | 8 |
+| Semilla | 42 |
+| Idioma | Spanish |
+| Salida | WAV PCM 16 bits, mono, 24 kHz |
+| Normalización | loudnorm=I=-16:TP=-1.5:LRA=7 |
+
+### Límites iniciales
+
+| Recurso | Límite |
+| --- | ---: |
+| Texto | 10000 caracteres |
+| Solicitud JSON | 16 MiB |
+| Referencia vocal | 10 MiB |
+| Duración de referencia | 60 segundos |
+| Respuesta JSON | 64 KiB |
+| Audio aceptado | 64 MiB |
+| Ejecución del runtime | 600 segundos |
+| Normalización FFmpeg | 120 segundos |
+
+Estos límites no establecen cuotas estrictas de RAM o disco.
+
+### Validación real
+
+Valentina V2, evaluación privada, 116 caracteres.
+
+- Procesamiento: 68,18 s.
+- Duración: 7,28 s.
+- RTF: 9,37.
+- Tamaño: 341,3 KiB.
+- Sonoridad integrada: -15,8 LUFS.
+- Pico real: -1,5 dBTP.
+- Rango de sonoridad: 3,9 LU.
+- Contrato, SHA-256 y FFprobe aprobados.
+- Evaluación auditiva satisfactoria.
+
+Alejandro V1 y Valentina V2 permanecen restringidos
+a evaluación privada.
+
+### Pruebas independientes
+
+Desde la raíz del monorepositorio:
+
+    & '.\poc\.venv\qwen\Scripts\python.exe' -I -B 'apps/api/tests/runtime/qwen/test_synthesize.py'
+
+Las 17 pruebas Python utilizan audio sintético.
+La generación real se valida por separado.

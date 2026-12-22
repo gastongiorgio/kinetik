@@ -76,6 +76,29 @@ Configurar los valores efectivos en `apps/api/.env`, no en `.env.example`. Reini
 
 El endpoint `GET /assets/capabilities` comunica el límite efectivo. Las pruebas E2E utilizan un límite independiente de 1 MiB y almacenamiento temporal aislado.
 
+### Configuración opcional de narración
+
+| Variable | Uso |
+| --- | --- |
+| `QWEN_PYTHON_PATH` | Intérprete Python compatible |
+| `VOICE_REFERENCES_ROOT` | Directorio de referencias vocales |
+
+Ambas rutas deben ser absolutas.
+
+La API puede iniciarse sin estas variables.
+El adaptador real se habilita cuando ambas están configuradas.
+
+NarrationModule registra el catálogo vocal y el proveedor
+SPEECH_SYNTHESIZER. El modelo se carga bajo demanda.
+
+El runtime requiere el script runtime/qwen/synthesize.py,
+FFmpeg y las dependencias compatibles de Qwen3-TTS.
+
+La integración actual es interna. Los endpoints,
+la persistencia y los controles web permanecen pendientes.
+
+Consultar [Integración de Qwen3-TTS](../../docs/integrations/qwen-tts.md).
+
 ## Base de datos
 
 Kinetik utiliza PostgreSQL y TypeORM.
@@ -576,6 +599,25 @@ Después de integrar la issue #17 se detectó una interferencia potencial entre 
 La configuración secuencial de Vitest aprobó dos ejecuciones locales consecutivas de 271 pruebas en 10 archivos.
 
 El inventario de pruebas permanece sin cambios.
+
+#### Validación de narración — Issue #20
+
+Validación local del 21/12/2026 sobre `e73e4b7`.
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| API unitarias | 480 |
+| API E2E | 271 |
+| Runtime Python independiente | 17 |
+| Total | 768 |
+
+Se incorporaron 83 pruebas TypeScript y 17 Python.
+
+Se verificaron catálogo, permisos, resultados,
+configuración, aislamiento, cancelación y limpieza.
+
+La síntesis real desde NestJS se validó adicionalmente
+con Valentina V2 para evaluación privada.
 
 ## Arquitectura
 

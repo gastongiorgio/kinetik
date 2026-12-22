@@ -838,3 +838,82 @@ No se modificó la POC original ni se incorporaron
 nuevas dependencias a la aplicación.
 
 Consultar ADR-002 y PB-018.
+
+## 22. Integración de síntesis de voz con NestJS
+
+Fecha: 21/12/2026. Issue #20, unidad 12.3.
+
+### Arquitectura
+
+Se separaron catálogo, autorización, ejecución y validación
+mediante un puerto de síntesis y un adaptador Qwen.
+
+NestJS registra el proveedor mediante un token de inyección.
+La API puede iniciarse sin configurar el motor.
+
+### Reutilización del entorno experimental
+
+Se reutilizaron los pesos originales y el entorno Python
+sin duplicar descargas ni modificar la POC.
+
+Las advertencias de FlashAttention y SoX no impidieron
+la generación mediante CPU.
+
+### Integridad y permisos
+
+Las referencias se identifican mediante perfil, versión
+y checksum SHA-256. Se verifica su autorización antes
+de ejecutar Python.
+
+La aprobación de calidad permanece separada de los
+permisos comerciales.
+
+### Comunicación entre Node.js y Python
+
+Se implementó comunicación JSON por entrada estándar,
+referencias Base64 y directorios temporales independientes.
+
+La normalización se realiza mediante FFmpeg.
+El resultado se verifica mediante contratos y SHA-256.
+
+### Cancelación de procesos
+
+La ejecución de Python puede iniciar procesos secundarios.
+Se implementó terminación mediante taskkill en Windows
+y grupos de procesos en sistemas POSIX.
+
+Las pruebas locales comprobaron cancelación, timeout
+y terminación de un proceso descendiente real.
+
+### Preservación de errores durante la limpieza
+
+ESLint detectó el riesgo de lanzar excepciones desde finally
+mediante la regla no-unsafe-finally.
+
+Se separó la limpieza y se incorporó AggregateError
+para conservar los errores simultáneos de ejecución
+y eliminación de archivos temporales.
+
+Se añadieron pruebas específicas para ambos escenarios.
+
+### Resultados
+
+Valentina V2 produjo 7,28 segundos de narración
+en 68,18 segundos de procesamiento, con RTF 9,37.
+
+La evaluación auditiva aprobó entonación, fluidez
+y pronunciación. Se midieron -15,8 LUFS y -1,5 dBTP.
+
+Queda pendiente evaluar textos largos y la reutilización
+del modelo en memoria.
+
+### Evidencia
+
+- `3653a44` — Catálogo vocal.
+- `0a0b861` — Runtime Python.
+- `3d99559` — Adaptador Qwen.
+- `4c99652` — Ejecución controlada.
+- `e73e4b7` — Integración NestJS.
+- 100 pruebas nuevas de narración.
+- Regresión de 768 pruebas aprobadas.
+- POC original preservada.
