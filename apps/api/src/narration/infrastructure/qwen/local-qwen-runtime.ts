@@ -7,6 +7,8 @@ import {
   runLocalProcess
 } from '../../../shared/infrastructure/process/run-local-process.js';
 
+import { ProcessTerminationError } from '../../../shared/infrastructure/process/process-termination-error.js';
+
 import { SpeechSynthesisError } from '../../application/ports/speech-synthesizer.js';
 
 import type {
@@ -79,6 +81,13 @@ export class LocalQwenRuntime implements QwenRuntime {
 
       result = { response, audio };
     } catch (error) {
+      if (error instanceof ProcessTerminationError) {
+        // Conservar los temporales mientras puedan seguir en uso.
+        throw new SpeechSynthesisError('ENGINE_FAILED', {
+          cause: error
+        });
+      }
+
       try {
         await this.cleanupWorkspace(directory);
       } catch (cleanupError) {

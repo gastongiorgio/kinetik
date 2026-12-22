@@ -2,6 +2,8 @@ import { execFile, spawn } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { confirmProcessTermination } from './process-termination-error.js';
+
 const execFileAsync = promisify(execFile);
 
 export interface LocalProcessOptions {
@@ -110,6 +112,12 @@ export function runLocalProcess(
     let termination: Promise<void> | undefined;
     let closed = false;
 
+    let confirmClose!: () => void;
+
+    const processClosed = new Promise<void>((resolveClose) => {
+      confirmClose = resolveClose;
+    });
+
     const stop = (reason: Error) => {
       if (closed || termination) {
         return;
@@ -123,14 +131,28 @@ export function runLocalProcess(
 
       const pid = child.pid;
 
-      termination = terminateProcessTree(pid).catch((error) => {
-        if (child.exitCode === null && child.signalCode === null) {
-          failure = new LocalProcessError('ENGINE_FAILED', {
-            cause: error
-          });
+      termination = confirmProcessTermination(
+        pid,
+        () => terminateProcessTree(pid),
+        processClosed
+      ).catch((error: unknown) => {
+        clearTimeout(timeout);
+        signal?.removeEventListener('abort', abort);
 
-          child.kill('SIGKILL');
+        if (child.exitCode === null && child.signalCode === null) {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // La terminación del árbol sigue sin confirmarse.
+          }
         }
+
+        failure =
+          error instanceof Error
+            ? error
+            : new Error('PROCESS_TERMINATION_UNCONFIRMED');
+
+        reject(failure);
       });
     };
 
@@ -218,6 +240,7 @@ export function runLocalProcess(
 
     child.once('close', (code) => {
       closed = true;
+      confirmClose();
 
       clearTimeout(timeout);
       signal?.removeEventListener('abort', abort);

@@ -142,11 +142,11 @@ export class QwenSpeechSynthesizer implements SpeechSynthesizer {
     try {
       return await this.runtime.execute(request, signal);
     } catch (error) {
-      signal?.throwIfAborted();
-
       if (error instanceof SpeechSynthesisError) {
         throw error;
       }
+
+      signal?.throwIfAborted();
 
       throw new SpeechSynthesisError('ENGINE_FAILED', {
         cause: error
