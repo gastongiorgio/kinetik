@@ -5,6 +5,7 @@ import {
   type AssetFileAvailability,
   type ImportMediaAssetInput,
   type MediaAsset as MediaAssetContract,
+  type MediaAssetOrigin,
   type MediaAssetScope
 } from '@kinetik/contracts';
 
@@ -45,6 +46,37 @@ export class MediaAsset {
     inspectedFile: InspectedMediaFile,
     now: Date
   ): MediaAsset {
+    return MediaAsset.createWithOrigin(
+      input,
+      identifiers,
+      inspectedFile,
+      now,
+      'IMPORTED'
+    );
+  }
+
+  static createGenerated(
+    input: ImportMediaAssetInput,
+    identifiers: MediaAssetIdentifiers,
+    inspectedFile: InspectedMediaFile,
+    now: Date
+  ): MediaAsset {
+    return MediaAsset.createWithOrigin(
+      input,
+      identifiers,
+      inspectedFile,
+      now,
+      'GENERATED'
+    );
+  }
+
+  private static createWithOrigin(
+    input: ImportMediaAssetInput,
+    identifiers: MediaAssetIdentifiers,
+    inspectedFile: InspectedMediaFile,
+    now: Date,
+    originType: MediaAssetOrigin
+  ): MediaAsset {
     const data = importMediaAssetSchema.parse(input);
 
     return MediaAsset.rehydrate({
@@ -52,7 +84,7 @@ export class MediaAsset {
       name: data.name,
       description: data.description ?? null,
       scope: data.scope,
-      originType: 'IMPORTED',
+      originType,
       licenseInfo: data.licenseInfo ?? null,
       file: {
         ...inspectedFile,

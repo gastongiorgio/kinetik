@@ -520,3 +520,117 @@ describe('MediaAsset.toSnapshot', () => {
     expect(asset.toSnapshot().updatedAt).toEqual(initialDate);
   });
 });
+
+describe('MediaAsset.createGenerated', () => {
+  const narration: InspectedMediaFile = {
+    ...audio,
+    originalFileName: 'narration.wav',
+    metadata: {
+      mediaType: 'AUDIO',
+      format: 'WAV',
+      durationMs: 7280,
+      audioCodec: 'pcm_s16le',
+      sampleRate: 24000,
+      channels: 1
+    }
+  };
+
+  function generate(scope: MediaAssetScope = globalScope) {
+    return MediaAsset.createGenerated(
+      { ...validInput, scope },
+      identifiers,
+      narration,
+      initialDate
+    );
+  }
+
+  it.each([globalScope, projectScope, productionScope])(
+    'creates generated audio in $type scope',
+    (scope) => {
+      const snapshot = generate(scope).toSnapshot();
+
+      expect(snapshot.originType).toBe('GENERATED');
+      expect(snapshot.scope).toEqual(scope);
+      expect(snapshot.file.metadata).toEqual(narration.metadata);
+      expect(snapshot.file.availability).toBe('AVAILABLE');
+    }
+  );
+
+  it('preserves generated origin after rehydration', () => {
+    const snapshot = generate().toSnapshot();
+    const restored = MediaAsset.rehydrate(snapshot);
+
+    expect(restored.toSnapshot()).toEqual(snapshot);
+  });
+
+  it('preserves generated origin during deletion', () => {
+    const pending = generate().markDeletionPending(pendingDate);
+
+    expect(pending.toSnapshot().originType).toBe('GENERATED');
+
+    const deleted = pending.markDeleted(deletedDate);
+
+    expect(deleted.toSnapshot().originType).toBe('GENERATED');
+    expect(deleted.availability).toBe('DELETED');
+  });
+
+  it.each([image, video])(
+    'rejects generated non-audio file $originalFileName',
+    (file) => {
+      expect(() =>
+        MediaAsset.createGenerated(validInput, identifiers, file, initialDate)
+      ).toThrow();
+    }
+  );
+
+  it('preserves imported audio origin', () => {
+    const imported = createAsset(globalScope, narration);
+
+    expect(imported.toSnapshot().originType).toBe('IMPORTED');
+  });
+
+  it('uses the existing storage key strategy', () => {
+    const imported = createAsset(projectScope, narration);
+    const generated = generate(projectScope);
+
+    expect(generated.toSnapshot().file.storageKey).toBe(
+      imported.toSnapshot().file.storageKey
+    );
+  });
+
+  it('preserves license information', () => {
+    const generated = MediaAsset.createGenerated(
+      {
+        ...validInput,
+        licenseInfo: 'Private evaluation only'
+      },
+      identifiers,
+      narration,
+      initialDate
+    );
+
+    expect(generated.toSnapshot().licenseInfo).toBe('Private evaluation only');
+  });
+
+  it('rejects invalid generated audio checksums', () => {
+    expect(() =>
+      MediaAsset.createGenerated(
+        validInput,
+        identifiers,
+        { ...narration, checksum: 'invalid' },
+        initialDate
+      )
+    ).toThrow();
+  });
+
+  it('rejects forged import origins', () => {
+    const forged = {
+      ...validInput,
+      originType: 'GENERATED'
+    };
+
+    expect(() =>
+      MediaAsset.create(forged, identifiers, narration, initialDate)
+    ).toThrow();
+  });
+});
