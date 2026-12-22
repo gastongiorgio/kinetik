@@ -13,18 +13,19 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit funcional verificado | eb432bd |
-| Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
-| Última unidad validada | 12.1.3 — Definición de estrategia de integración |
-| Unidad actual | 12.2.1 — Contratos de perfiles vocales y síntesis |
-| Próxima acción | Implementar los contratos compartidos de perfiles vocales y síntesis de voz |
+| Último commit funcional verificado | cd5f3a3 |
+| Última unidad funcional implementada | 12.2 — Contratos de narración y transcripción |
+| Última unidad validada | 12.2.3 — Contratos de ejecución y resultados |
+| Unidad actual | 12.3.1 — Catálogo vocal y resolución de referencias |
+| Próxima acción | Implementar el catálogo de perfiles vocales y la resolución validada de referencias locales |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
-| Inventario acumulado de pruebas de aplicación | 3323 |
-| Inventario total de suites con POC | 3511 |
+| Última validación de Contracts | 1296/1296, en 24 archivos (21/12/2026) |
+| Inventario acumulado de pruebas de aplicación | 3492 |
+| Inventario total de suites con POC | 3680 |
 | Última validación integral | 20/12/2026, aprobada |
-| Último commit funcional validado | eb432bd |
+| Último commit funcional validado | cd5f3a3 (Contracts) |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -42,12 +43,15 @@ La issue #19 está integrada y cerrada mediante PR #34.
 La integración continua del Pull Request y de main fue aprobada.
 La rama anterior fue eliminada local y remotamente.
 
-Los recuentos de Web y POC están confirmados directamente
-por el extracto final de terminal. Los demás recuentos son
-inventarios reconstruidos de las validaciones registradas.
+Los recuentos de Web y POC corresponden a la validación
+integral anterior. Contracts tiene una nueva validación específica.
+Los recuentos de API son inventarios de validaciones anteriores.
+Los totales actuales combinan estas evidencias; no representan
+una nueva ejecución integral del monorepositorio.
 
-La rama feature/narration-subtitles parte del merge verificado.
-Todavía no contiene cambios funcionales.
+La rama feature/narration-subtitles contiene los contratos
+compartidos de narración, transcripción, segmentación,
+ejecución y resultados. Los motores aún no están integrados.
 
 ## 2. Visión del producto
 
@@ -1008,11 +1012,15 @@ Plan interno inicial:
   - [x] 12.1.1 — Continuidad y preparación.
   - [x] 12.1.2 — Evaluación incremental de motores conforme a PB-018.
   - [x] 12.1.3 — Definición de estrategia de integración.
-- [ ] 12.2 — Contratos de narración y transcripción.
-  - [ ] 12.2.1 — Contratos de perfiles vocales y síntesis.
-  - [ ] 12.2.2 — Contratos de transcripción y segmentación.
-  - [ ] 12.2.3 — Contratos de ejecución y resultados.
+- [x] 12.2 — Contratos de narración y transcripción.
+  - [x] 12.2.1 — Contratos de perfiles vocales y síntesis.
+  - [x] 12.2.2 — Contratos de transcripción y segmentación.
+  - [x] 12.2.3 — Contratos de ejecución y resultados.
 - [ ] 12.3 — Integración del motor de generación de voz.
+  - [ ] 12.3.1 — Catálogo vocal y resolución de referencias.
+  - [ ] 12.3.2 — Runtime local y script de síntesis.
+  - [ ] 12.3.3 — Adaptador, ejecución controlada y pruebas unitarias.
+  - [ ] 12.3.4 — Validación acotada con el motor real.
 - [ ] 12.4 — Integración del motor de transcripción.
 - [ ] 12.5 — Segmentación semántica de subtítulos.
 - [ ] 12.6 — Integración con recursos y composiciones.
@@ -1266,6 +1274,59 @@ sin depender de servicios de pago.
 Realizar una prueba integral con recursos reales
 durante la unidad 12.9.
 
+#### Contratos de narración y subtítulos implementados
+
+Fecha: 21/12/2026.
+
+| Unidad | Commit | Pruebas nuevas | Total de Contracts |
+| --- | --- | ---: | ---: |
+| 12.2.1 | 77614ff | 44 | 1171 |
+| 12.2.2 | 71185a7 | 57 | 1228 |
+| 12.2.3 | cd5f3a3 | 68 | 1296 |
+
+Los esquemas se encuentran en `packages/contracts/src/narration/`
+y se exportan desde `@kinetik/contracts`.
+
+- Identidades vocales versionadas, referencias con checksum,
+  procedencia y permisos de uso.
+- Síntesis de voz, parámetros efectivos e inspección del audio.
+- Transcripción con intervalos por palabra, advertencias,
+  identidad de origen y del modelo, español y DTW predeterminados.
+- Segmentación con cobertura completa del texto, orden y tiempos.
+- Solicitudes independientes de síntesis y generación de subtítulos,
+  con selección explícita de un resultado para reutilizar.
+- Estados PENDING, RUNNING, CANCELLING, SUCCEEDED, FAILED y CANCELLED.
+- Etapas de procesamiento sin porcentajes inventados.
+- Resultados separados del estado de una operación, preparados
+  para su persistencia posterior y una clave de compatibilidad SHA-256.
+
+La síntesis admite inicialmente hasta 10.000 caracteres por
+solicitud y salida WAV. Los audios sin palabras reconocidas
+requieren tratamiento explícito durante la integración.
+
+Las referencias de voz experimental continúan limitadas a
+evaluación privada mientras no se acrediten sus permisos.
+
+Los contratos no ejecutan motores, no verifican archivos ni
+licencias por sí mismos y no implementan persistencia,
+cancelación efectiva ni cálculo de compatibilidad.
+
+#### Indicadores de generación y renderizado
+
+Implementar en 12.7 los indicadores acotados a narración y
+subtítulos (PB-022), con etapas reales, tiempo transcurrido,
+estado final y cancelación cuando esté disponible.
+
+Mantener la edición disponible durante el procesamiento,
+respetando el límite de una operación pesada simultánea.
+
+Mostrar porcentajes únicamente cuando exista progreso medible.
+En caso contrario, utilizar un indicador indeterminado.
+
+La evolución a seguimiento general de trabajos, renderizado y
+lotes se realizará según la issue #21 y el roadmap posterior,
+sin anticipar toda esa infraestructura en la issue #20.
+
 ### Issue #21 — Versiones y trabajos de renderizado
 
 - Versiones independientes del borrador editable.
@@ -1302,6 +1363,20 @@ Consultar los criterios vigentes de cada issue antes de implementarla.
 El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ## 10. Validaciones y limitaciones actuales
+
+### Validación específica de la unidad 12.2
+
+Fecha: 21/12/2026. Commit verificado: `cd5f3a3`.
+
+- Contracts: 1296/1296 pruebas aprobadas en 24 archivos.
+- 169 pruebas nuevas respecto de la issue #19.
+- Prettier, ESLint, TypeScript y compilación: aprobados.
+- Comprobaciones Git: aprobadas.
+- Integridad del directorio poc/ respecto de v0.1.0: aprobada.
+
+No se repitieron las suites de API, Web y POC en esta unidad.
+El inventario acumulado actual es de 3492 pruebas de aplicación
+y 3680 incluyendo las 188 de la POC anteriormente validadas.
 
 ### Validación integral de la issue #19
 
@@ -1547,20 +1622,26 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-La unidad 12.1 está completada.
+Las unidades 12.1 y 12.2 están completadas.
 
-Continuar con la unidad 12.2.1:
+Continuar con la unidad 12.3.1:
 
-1. Revisar los perfiles vocales validados en la POC.
-2. Implementar contratos compartidos de identidad vocal,
-   referencia, procedencia y permisos de uso.
-3. Definir las entradas y resultados de síntesis de voz.
-4. Incorporar validaciones y pruebas unitarias.
-5. Mantener los contratos independientes del motor
-   y de las rutas físicas del entorno local.
+1. Revisar los perfiles vocales experimentales y los contratos
+   compartidos de identidad, referencia y procedencia.
+2. Implementar el catálogo vocal del módulo de narración
+   en la API, sin exponer rutas físicas al frontend.
+3. Resolver referencias locales por identidad y versión,
+   comprobar integridad y restricciones de uso.
+4. Mantener las referencias reales fuera del repositorio.
+5. Validar perfiles, referencias ausentes o alteradas,
+   permisos y resolución mediante pruebas unitarias.
 
-Posteriormente completar los contratos de transcripción
-y segmentación (12.2.2) y ejecución y resultados (12.2.3).
+Posteriormente preparar el runtime local de Qwen3-TTS
+(12.3.2), su adaptador y ejecución controlada (12.3.3)
+y la validación con el motor real (12.3.4).
+
+Reutilizar componentes y modelos disponibles, sin modificar
+la POC ni duplicar pesos descargados innecesariamente.
 
 No incorporar Pocket TTS ni el diseño automático de voces
 dentro del alcance funcional de la issue #20.

@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.13 |
+| Versión del documento | 1.14 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 21/12/2026 |
 | Estado | Documento vivo |
@@ -223,6 +223,7 @@ automáticamente el roadmap oficial.
 | PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
 | PB-020 | Agilidad y precisión de la edición manual | Editor y UX/UI | Alta | Por evaluar | Por definir | Postergada |
 | PB-021 | Proxies multimedia y calidad de previsualización | Producción multimedia | Alta | Por evaluar | Por definir | Postergada |
+| PB-022 | Indicadores de progreso y seguimiento de operaciones | Producción multimedia | Alta | Por evaluar | v0.2.0 (alcance inicial) | Planificada |
 
 ## 10. Detalle de propuestas
 
@@ -992,6 +993,47 @@ de generación y gestión de proxies.
 La fluidez, compatibilidad y consumo de recursos
 deberán medirse antes de seleccionar una solución definitiva.
 
+### PB-022 — Indicadores de progreso y seguimiento de operaciones
+
+Fecha de registro: 21/12/2026.
+
+Estado: planificada para narración y subtítulos.
+Prioridad: alta.
+Complejidad: por evaluar según el alcance.
+
+#### Propuesta
+
+Mostrar información de progreso durante la creación de recursos
+individuales y, progresivamente, producciones completas y lotes.
+
+- Indicadores compactos asociados a la operación correspondiente.
+- Etapa actual, estado, tiempo transcurrido y errores comprensibles.
+- Porcentaje solo si el motor o la etapa proporciona una medida fiable;
+  indicador indeterminado en los demás casos.
+- Cancelación y reintento cuando sean compatibles con la operación.
+- Notificación discreta del resultado y continuidad de la edición.
+- Diferenciación entre cancelación solicitada y confirmada.
+- Seguimiento por etapas en las producciones completas y por lote.
+
+Evaluar una vista general de actividad que reúna las operaciones
+sin imponer complejidad en los controles cotidianos del editor.
+
+#### Evaluación de alcance
+
+La necesidad refina RF-09, RF-24 y RF-39. No constituye un
+sistema adicional de trabajos paralelo al roadmap existente.
+
+Implementar primero la visualización de las operaciones de
+narración y subtítulos en 12.7 de la issue #20. Consolidar
+los trabajos de renderizado en la issue #21 y ampliar el
+seguimiento a otras capacidades conforme se integren.
+Los lotes conservan su planificación posterior.
+
+No implementar en la issue #20 un gestor general persistente,
+una cola de lotes ni concurrencia pesada adicional.
+Las barras de progreso no deben inventar porcentajes ni
+declarar disponibles resultados sin validar.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -1037,3 +1079,4 @@ deberán medirse antes de seleccionar una solución definitiva.
 | 19/12/2026 | 1.11 | PB-020 registrada y postergada a partir de pruebas reales; priorización del historial de edición, alineación temporal y recorte inteligente. |
 | 19/12/2026 | 1.12 | PB-020 refinada con corrección del posicionamiento de menús; PB-021 registrada para optimización multimedia mediante proxies. |
 | 21/12/2026 | 1.13 | PB-018 refinada tras la evaluación de Pocket TTS; se conserva Qwen3-TTS y se postergan las alternativas y optimizaciones adicionales. |
+| 21/12/2026 | 1.14 | PB-022 registrada: indicadores de progreso de generación y seguimiento incremental de operaciones. |
