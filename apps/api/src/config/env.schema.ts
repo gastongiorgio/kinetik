@@ -22,6 +22,20 @@ const storageRootSchema = z
     }
   );
 
+const narrationPathSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) =>
+      !value.includes('\0') &&
+      isAbsolute(value) &&
+      resolve(value) !== parse(resolve(value)).root,
+    {
+      message: 'Invalid narration path.'
+    }
+  );
+
 const mediaImportLimitSchema = z
   .string()
   .regex(/^\d+$/)
@@ -39,6 +53,8 @@ export const envSchema = z.object({
   DB_USER: z.string().trim().min(1),
   DB_PASSWORD: z.string().min(1),
   MEDIA_STORAGE_ROOT: storageRootSchema.optional(),
+  QWEN_PYTHON_PATH: narrationPathSchema.optional(),
+  VOICE_REFERENCES_ROOT: narrationPathSchema.optional(),
   MEDIA_MAX_IMPORT_BYTES: mediaImportLimitSchema.default(MAX_MEDIA_IMPORT_BYTES)
 });
 
