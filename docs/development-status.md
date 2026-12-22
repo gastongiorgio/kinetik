@@ -6,26 +6,26 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 21/12/2026 |
+| Última actualización | 22/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit funcional verificado | e73e4b7 |
-| Última unidad funcional implementada | 12.3 — Integración local de Qwen3-TTS |
-| Última unidad validada | 12.3.4 — Generación real desde NestJS |
-| Unidad actual | 12.4 — Integración del motor de transcripción |
-| Próxima acción | Revisar Whisper.cpp y los componentes reutilizables de la POC |
+| Último commit funcional verificado | 1954fd7 |
+| Última unidad funcional implementada | 12.4 — Integración local de Whisper.cpp |
+| Última unidad validada | 12.4.5 — Transcripción real desde NestJS |
+| Unidad actual | 12.5 — Segmentación semántica de subtítulos |
+| Próxima acción | Revisar la segmentación semántica de POC-013 y los contratos de subtítulos |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
 | Última validación de Contracts | 1296/1296, en 24 archivos (21/12/2026) |
-| Inventario acumulado de pruebas de aplicación | 3592 |
-| Inventario total de suites con POC | 3780 |
+| Inventario acumulado de pruebas de aplicación | 3807 |
+| Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Último commit funcional validado | e73e4b7 (API y síntesis real) |
+| Último commit funcional validado | 1954fd7 (API y transcripción real) |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -1021,7 +1021,12 @@ Plan interno inicial:
   - [x] 12.3.2 — Runtime local y script de síntesis.
   - [x] 12.3.3 — Adaptador, ejecución controlada y pruebas unitarias.
   - [x] 12.3.4 — Validación acotada con el motor real.
-- [ ] 12.4 — Integración del motor de transcripción.
+- [x] 12.4 — Integración del motor de transcripción.
+  - [x] 12.4.1 — Verificación local del motor y comparación de métodos.
+  - [x] 12.4.2 — Normalización temporal e interpretación de resultados.
+  - [x] 12.4.3 — Adaptador, ejecución controlada y pruebas.
+  - [x] 12.4.4 — Configuración e integración con NestJS.
+  - [x] 12.4.5 — Transcripción real y regresión de la API.
 - [ ] 12.5 — Segmentación semántica de subtítulos.
 - [ ] 12.6 — Integración con recursos y composiciones.
 - [ ] 12.7 — Controles de generación y edición.
@@ -1364,6 +1369,70 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ## 10. Validaciones y limitaciones actuales
 
+### Validación específica de la unidad 12.4
+
+Fecha de cierre 22/12/2026.
+
+| Commit | Implementación |
+| --- | --- |
+| `65b41c8` | Normalización temporal |
+| `1adfae9` | Interpretación de JSON y reconstrucción DTW |
+| `95798a1` | Ejecutor compartido de procesos locales |
+| `62deb1a` | Protección ante terminación no confirmada |
+| `f1f2b06` | Adaptador de transcripción e integridad del audio |
+| `d1b5cc7` | Runtime local de Whisper.cpp |
+| `1954fd7` | Integración con NestJS |
+
+#### Regresión automatizada
+
+| Suite | Resultado |
+| --- | ---: |
+| API unitarias | 695/695 |
+| API E2E | 271/271 |
+| Python Qwen | 17/17 |
+| Total ejecutado | 983/983 |
+
+Se incorporaron 215 pruebas unitarias TypeScript.
+
+Prettier, ESLint, TypeScript y compilación NestJS aprobados.
+POC intacta respecto de v0.1.0.
+
+Contracts, Web y POC conservan sus últimas validaciones.
+
+#### Transcripción real
+
+Audio generado previamente con Qwen3-TTS y Valentina V2.
+Duración de 7280 ms. Entrada PCM16 mono a 24000 Hz.
+Conversión temporal mediante FFmpeg a PCM16 mono y 16000 Hz.
+
+Whisper.cpp 1.9.6, modelo Small multilingüe, CPU y ocho hilos.
+
+| Métrica | DTW | Convencional |
+| --- | ---: | ---: |
+| Procesamiento | 4,97 s | 4,16 s |
+| Palabras | 17 | 17 |
+| Inicio | 280 ms | 0 ms |
+| Final | 7280 ms | 7280 ms |
+| Advertencias | 1 | 2 |
+
+Transcripción adicional mediante NestJS en 4,80 s.
+
+- DTW como método predeterminado.
+- Método convencional disponible explícitamente.
+- Coincidencia textual entre ambos métodos.
+- Integridad SHA-256 del audio y modelo verificada.
+- Contratos y limpieza de temporales aprobados.
+- Registro simultáneo de Qwen y Whisper verificado.
+
+#### Limitaciones pendientes
+
+- Posibles errores ortográficos del reconocimiento.
+- Diferencias entre el guion original y el texto reconocido.
+- Validación auditiva y visual de sincronización en el editor.
+- Evaluación con narraciones extensas.
+- Segmentación semántica pendiente de la unidad 12.5.
+- Persistencia, endpoints y controles web pendientes.
+
 ### Validación específica de la unidad 12.3
 
 Fecha: 21/12/2026.
@@ -1684,21 +1753,27 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-Las unidades 12.1, 12.2 y 12.3 están completadas.
+Las unidades 12.1, 12.2, 12.3 y 12.4 están completadas.
 
-Continuar con la unidad 12.4 — Integración del motor de transcripción.
+Continuar con la unidad 12.5 - Segmentación semántica de subtítulos.
 
-1. Consultar ADR-003 y docs/integrations/whisper-cpp.md.
-2. Revisar los contratos de transcripción existentes.
-3. Inspeccionar ejecutables y modelos locales compatibles.
-4. Confirmar DTW y la alternativa convencional documentada.
-5. Delimitar el adaptador y sus pruebas independientes.
+1. Revisar la implementación y pruebas de POC-013.
+2. Consultar los contratos de subtítulos existentes.
+3. Identificar las reglas semánticas y temporales reutilizables.
+4. Delimitar la lógica de dominio independiente del motor.
+5. Validar la segmentación con transcripciones reales y casos límite.
 
-Conservar Whisper.cpp Small multilingüe como motor seleccionado.
-Mantener la segmentación semántica para la unidad 12.5.
+Qwen3-TTS y Whisper.cpp están integrados en NarrationModule.
+Ambos motores admiten configuración independiente y opcional.
 
-Qwen quedó validado desde NestJS mediante configuración
-temporal. El archivo .env local permanece intacto.
+La síntesis y transcripción reales fueron verificadas mediante
+NestJS con configuración temporal y sin modificar el archivo .env.
+
+Mantener Whisper.cpp Small multilingüe y DTW como opción
+predeterminada, conservando el método convencional.
+
+Preservar los resultados locales existentes para pruebas posteriores.
+No repetir la generación de narraciones cuando exista audio compatible.
 
 Reutilizar componentes y modelos disponibles, sin modificar
 la POC ni duplicar pesos descargados innecesariamente.

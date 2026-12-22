@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.14 |
+| Versión del documento | 1.15 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 21/12/2026 |
+| Última actualización | 22/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -224,6 +224,7 @@ automáticamente el roadmap oficial.
 | PB-020 | Agilidad y precisión de la edición manual | Editor y UX/UI | Alta | Por evaluar | Por definir | Postergada |
 | PB-021 | Proxies multimedia y calidad de previsualización | Producción multimedia | Alta | Por evaluar | Por definir | Postergada |
 | PB-022 | Indicadores de progreso y seguimiento de operaciones | Producción multimedia | Alta | Por evaluar | v0.2.0 (alcance inicial) | Planificada |
+| PB-023 | Alineación de subtítulos con el guion original | Narración y subtítulos | Por evaluar | Por evaluar | Por definir | Propuesta |
 
 ## 10. Detalle de propuestas
 
@@ -1034,6 +1035,45 @@ una cola de lotes ni concurrencia pesada adicional.
 Las barras de progreso no deben inventar porcentajes ni
 declarar disponibles resultados sin validar.
 
+### PB-023 — Alineación de subtítulos con el guion original
+
+Fecha de registro: 22/12/2026.
+
+Estado: propuesta pendiente de evaluación.
+
+#### Problema observado
+
+Una transcripción puede introducir errores ortográficos,
+variaciones de puntuación y representaciones numéricas diferentes
+incluso cuando la pronunciación del audio es correcta.
+
+En narraciones generadas por Kinetik existe un guion original
+que puede servir como referencia textual.
+
+#### Propuesta
+
+Evaluar la alineación entre el guion original y las palabras
+reconocidas mediante Whisper.cpp.
+
+- Conservar ortografía, nombres propios y terminología del guion.
+- Aprovechar los tiempos detectados en el audio.
+- Considerar equivalencias entre números y expresiones habladas.
+- Detectar omisiones, repeticiones y diferencias de pronunciación.
+- Conservar la transcripción original para revisión.
+- Identificar correspondencias inciertas y permitir corrección manual.
+- Evitar sustituciones automáticas cuando el audio difiera del guion.
+
+Mantener la transcripción independiente para audios importados
+que carezcan de texto de referencia.
+
+#### Evaluación de alcance
+
+Evaluar precisión, complejidad, rendimiento y compatibilidad
+con los contratos de transcripción y subtítulos.
+
+Priorizar soluciones locales y reutilización de resultados.
+No incorporar automáticamente esta propuesta a la issue #20.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -1080,3 +1120,4 @@ declarar disponibles resultados sin validar.
 | 19/12/2026 | 1.12 | PB-020 refinada con corrección del posicionamiento de menús; PB-021 registrada para optimización multimedia mediante proxies. |
 | 21/12/2026 | 1.13 | PB-018 refinada tras la evaluación de Pocket TTS; se conserva Qwen3-TTS y se postergan las alternativas y optimizaciones adicionales. |
 | 21/12/2026 | 1.14 | PB-022 registrada: indicadores de progreso de generación y seguimiento incremental de operaciones. |
+| 22/12/2026 | 1.15 | PB-023 registrada para evaluar la alineación de subtítulos con el guion original. |

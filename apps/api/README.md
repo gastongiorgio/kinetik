@@ -99,6 +99,33 @@ la persistencia y los controles web permanecen pendientes.
 
 Consultar [Integración de Qwen3-TTS](../../docs/integrations/qwen-tts.md).
 
+### Configuración opcional de transcripción
+
+| Variable | Uso |
+| --- | --- |
+| `WHISPER_CLI_PATH` | Ejecutable local de Whisper.cpp |
+| `WHISPER_MODEL_PATH` | Modelo Small multilingüe |
+| `FFMPEG_PATH` | Ejecutable local de FFmpeg |
+
+Las tres rutas deben ser absolutas.
+
+NarrationModule registra el proveedor AUDIO_TRANSCRIBER.
+La API puede iniciarse sin configurar Whisper.
+
+La síntesis y la transcripción se habilitan independientemente.
+Los motores se ejecutan bajo demanda.
+
+La configuración predeterminada utiliza español, DTW y CPU.
+El método convencional está disponible explícitamente.
+
+La transcripción conserva los tiempos por palabra, los metadatos
+del motor y las advertencias de normalización temporal.
+
+La integración actual es interna. Los endpoints y la persistencia
+de resultados permanecen pendientes.
+
+Consultar [Integración de Whisper.cpp](../../docs/integrations/whisper-cpp.md).
+
 ## Base de datos
 
 Kinetik utiliza PostgreSQL y TypeORM.

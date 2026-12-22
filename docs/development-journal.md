@@ -917,3 +917,82 @@ del modelo en memoria.
 - 100 pruebas nuevas de narración.
 - Regresión de 768 pruebas aprobadas.
 - POC original preservada.
+
+## 23. Transcripción local y ejecución compartida de procesos
+
+Fecha de cierre 22/12/2026. Issue #20, unidad 12.4.
+
+### Arquitectura de transcripción
+
+Se incorporó el puerto AudioTranscriber y su implementación
+WhisperAudioTranscriber mediante inyección de dependencias.
+
+El dominio normaliza los intervalos temporales.
+La infraestructura interpreta el formato específico de Whisper.cpp,
+prepara el audio y administra la ejecución del motor.
+
+La configuración independiente permite utilizar síntesis y
+transcripción por separado o simultáneamente.
+
+### Separación de responsabilidades
+
+Durante la integración se identificaron responsabilidades comunes
+entre los procesos externos de Qwen y Whisper.
+
+Se extrajo runLocalProcess como infraestructura compartida para
+centralizar la ejecución, los límites de salida, los tiempos máximos,
+la cancelación y la terminación de procesos.
+
+Los adaptadores conservan las decisiones específicas de cada motor.
+
+Este cambio redujo la complejidad del runtime de Qwen y evitó
+duplicar la gestión de procesos externos.
+
+### Cancelación y protección de temporales
+
+Solicitar la cancelación de un proceso no garantiza su terminación.
+
+Se incorporó ProcessTerminationError para distinguir los casos
+en los que el sistema operativo no permite confirmar el cierre.
+
+Los archivos temporales se conservan cuando existe incertidumbre
+sobre su utilización por procesos todavía activos.
+
+### Reconstrucción temporal
+
+Whisper.cpp proporciona tokens que pueden representar fragmentos
+de palabras, signos de puntuación y espacios.
+
+La reconstrucción DTW agrupa esos tokens y comprueba la integridad
+del texto antes de normalizar los intervalos temporales.
+
+Se conservan advertencias sobre segmentos vacíos, duraciones
+reducidas y ajustes temporales.
+
+### Resultados observados
+
+La narración de Valentina V2 de 7,28 segundos produjo 17 palabras
+con ambos métodos de transcripción.
+
+- DTW mediante runtime local en 4,97 segundos.
+- Convencional mediante runtime local en 4,16 segundos.
+- DTW mediante NestJS en 4,80 segundos.
+- Regresión automatizada de 983 pruebas aprobadas.
+
+Los métodos coincidieron textualmente, aunque ambos reprodujeron
+un error ortográfico de reconocimiento.
+
+Se propone evaluar la alineación con el guion original cuando
+este se encuentre disponible. La propuesta queda pendiente
+de evaluación en PB-023.
+
+### Aprendizajes técnicos
+
+- Separación entre puertos, adaptadores y ejecución externa.
+- Reutilización de infraestructura mediante refactorización.
+- Inyección de proveedores opcionales en NestJS.
+- Validación de integridad mediante SHA-256.
+- Gestión de procesos y cancelación con AbortSignal.
+- Aislamiento de archivos temporales.
+- Pruebas unitarias independientes de motores instalados.
+- Validación complementaria con motores y recursos reales.
