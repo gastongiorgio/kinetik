@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 
 import type {
   ImportMediaAssetInput,
+  SynthesizedAudio,
   MediaAssetScope
 } from '@kinetik/contracts';
 
@@ -228,6 +229,222 @@ describe('MediaAssetsService', () => {
         );
       }
     );
+  });
+
+  describe('Generated audio storage', () => {
+    const expected: SynthesizedAudio = {
+      checksum: stagedFile.checksum,
+      sizeBytes: stagedFile.sizeBytes,
+      metadata: {
+        mediaType: 'AUDIO',
+        format: 'WAV',
+        audioCodec: 'pcm_s16le',
+        sampleRate: 24000,
+        channels: 1,
+        durationMs: 7280
+      }
+    };
+
+    const file: InspectedMediaFile = {
+      ...expected,
+      originalFileName: 'narration.wav'
+    };
+
+    beforeEach(() => {
+      inspector.inspect.mockResolvedValue(file);
+    });
+
+    function generate(
+      audio: SynthesizedAudio = expected,
+      scope: MediaAssetScope = globalScope
+    ) {
+      return service.storeGeneratedAudio(
+        {
+          name: 'Narración generada',
+          scope,
+          licenseInfo: 'Private evaluation only'
+        },
+        file.originalFileName,
+        makeSource(),
+        audio
+      );
+    }
+
+    it.each([globalScope, projectScope, productionScope])(
+      'stores generated audio in $type scope',
+      async (scope) => {
+        const asset = await generate(expected, scope);
+        const snapshot = asset.toSnapshot();
+
+        expect(snapshot.originType).toBe('GENERATED');
+        expect(snapshot.scope).toEqual(scope);
+        expect(snapshot.file.metadata).toEqual(expected.metadata);
+        expect(snapshot.licenseInfo).toBe('Private evaluation only');
+        expect(repository.insert).toHaveBeenCalledWith(asset);
+        expect(storage.publish).toHaveBeenCalledWith(
+          stagedFile.id,
+          snapshot.file.storageKey
+        );
+        expect(storage.discard).toHaveBeenCalledWith(stagedFile.id);
+      }
+    );
+
+    it('accepts uppercase synthesis checksums', async () => {
+      const asset = await generate({
+        ...expected,
+        checksum: expected.checksum.toUpperCase()
+      });
+
+      expect(asset.toSnapshot().originType).toBe('GENERATED');
+    });
+
+    it('rejects malformed descriptors before staging', async () => {
+      await expect(
+        generate({
+          ...expected,
+          checksum: 'invalid'
+        })
+      ).rejects.toThrow();
+
+      expect(storage.stage).not.toHaveBeenCalled();
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { checksum: 'ff'.repeat(32) },
+      { sizeBytes: expected.sizeBytes + 1 }
+    ])('rejects inconsistent audio identity %#', async (changes) => {
+      await expect(
+        generate({
+          ...expected,
+          ...changes
+        })
+      ).rejects.toThrow('Generated audio does not match');
+
+      expect(storage.discard).toHaveBeenCalledWith(stagedFile.id);
+      expect(storage.publish).not.toHaveBeenCalled();
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { durationMs: 7281 },
+      { sampleRate: 48000 },
+      { channels: 2 },
+      { audioCodec: 'pcm_s24le' }
+    ])('rejects inconsistent audio metadata %#', async (changes) => {
+      await expect(
+        generate({
+          ...expected,
+          metadata: {
+            ...expected.metadata,
+            ...changes
+          }
+        })
+      ).rejects.toThrow('Generated audio does not match');
+
+      expect(storage.discard).toHaveBeenCalledWith(stagedFile.id);
+      expect(storage.publish).not.toHaveBeenCalled();
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it('rejects non-audio inspection results', async () => {
+      inspector.inspect.mockResolvedValue({
+        ...inspectedFile,
+        originalFileName: file.originalFileName
+      });
+
+      await expect(generate()).rejects.toThrow(
+        'Generated audio does not match'
+      );
+
+      expect(storage.publish).not.toHaveBeenCalled();
+      expect(storage.discard).toHaveBeenCalledWith(stagedFile.id);
+    });
+
+    it('discards staged audio after inspection failure', async () => {
+      const failure = new Error('Inspection failed');
+
+      inspector.inspect.mockRejectedValueOnce(failure);
+
+      await expect(generate()).rejects.toBe(failure);
+
+      expect(storage.discard).toHaveBeenCalledWith(stagedFile.id);
+      expect(storage.publish).not.toHaveBeenCalled();
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it('discards staged audio after publication failure', async () => {
+      const failure = new Error('Publication failed');
+
+      storage.publish.mockRejectedValueOnce(failure);
+
+      await expect(generate()).rejects.toBe(failure);
+
+      expect(storage.discard).toHaveBeenCalledWith(stagedFile.id);
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it('removes generated audio after confirmed insert failure', async () => {
+      const failure = new Error('Insert failed');
+
+      repository.insert.mockRejectedValueOnce(failure);
+
+      await expect(generate()).rejects.toBe(failure);
+
+      expect(repository.findById).toHaveBeenCalledOnce();
+      expect(repository.findByFileId).toHaveBeenCalledOnce();
+      expect(storage.remove).toHaveBeenCalledOnce();
+    });
+
+    it('recovers generated audio after an ambiguous insert', async () => {
+      repository.insert.mockImplementationOnce(async (asset) => {
+        repository.findById.mockResolvedValueOnce(asset);
+        repository.findByFileId.mockResolvedValueOnce(asset);
+
+        throw new Error('Connection lost after insert');
+      });
+
+      const recovered = await generate();
+
+      expect(recovered.toSnapshot().originType).toBe('GENERATED');
+      expect(storage.remove).not.toHaveBeenCalled();
+      expect(repository.insert).toHaveBeenCalledOnce();
+    });
+
+    it('retains generated audio when persistence cannot be verified', async () => {
+      repository.insert.mockRejectedValueOnce(new Error('Insert failed'));
+
+      repository.findById.mockRejectedValueOnce(
+        new Error('Database unavailable')
+      );
+
+      await expect(generate()).rejects.toBeInstanceOf(AggregateError);
+
+      expect(storage.remove).not.toHaveBeenCalled();
+    });
+
+    it('reports incomplete cleanup after invalid generated audio', async () => {
+      storage.discard.mockRejectedValueOnce(new Error('Cleanup failed'));
+
+      await expect(
+        generate({
+          ...expected,
+          sizeBytes: expected.sizeBytes + 1
+        })
+      ).rejects.toBeInstanceOf(AggregateError);
+
+      expect(storage.publish).not.toHaveBeenCalled();
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it('reuses the configured storage size limit', async () => {
+      await generate();
+
+      expect(storage.stage).toHaveBeenCalledWith(
+        expect.any(Readable),
+        maxImportBytes
+      );
+    });
   });
 
   describe('Successful imports', () => {

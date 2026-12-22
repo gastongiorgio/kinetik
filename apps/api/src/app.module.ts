@@ -15,6 +15,7 @@ import { createDatabaseOptions } from './database/database.options.js';
 
 import { HealthModule } from './health/health.module.js';
 import { NarrationModule } from './narration/narration.module.js';
+import { NarrationResourcesModule } from './narration/narration-resources.module.js';
 import { ProductionsModule } from './productions/productions.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { ResourcesModule } from './resources/resources.module.js';
@@ -55,6 +56,7 @@ import { ResourcesModule } from './resources/resources.module.js';
     }),
     HealthModule,
     NarrationModule,
+    NarrationResourcesModule,
     ProjectsModule,
     ProductionsModule,
     ResourcesModule
