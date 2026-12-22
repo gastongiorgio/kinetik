@@ -55,6 +55,9 @@ export const envSchema = z.object({
   MEDIA_STORAGE_ROOT: storageRootSchema.optional(),
   QWEN_PYTHON_PATH: narrationPathSchema.optional(),
   VOICE_REFERENCES_ROOT: narrationPathSchema.optional(),
+  WHISPER_CLI_PATH: narrationPathSchema.optional(),
+  WHISPER_MODEL_PATH: narrationPathSchema.optional(),
+  FFMPEG_PATH: narrationPathSchema.optional(),
   MEDIA_MAX_IMPORT_BYTES: mediaImportLimitSchema.default(MAX_MEDIA_IMPORT_BYTES)
 });
 
