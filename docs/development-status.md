@@ -6,18 +6,18 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 22/12/2026 |
+| Última actualización | 23/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit funcional verificado | 1954fd7 |
-| Última unidad funcional implementada | 12.4 — Integración local de Whisper.cpp |
-| Última unidad validada | 12.4.5 — Transcripción real desde NestJS |
-| Unidad actual | 12.5 — Segmentación semántica de subtítulos |
-| Próxima acción | Revisar la segmentación semántica de POC-013 y los contratos de subtítulos |
+| Último commit local revisado | a386ef3 |
+| Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
+| Última unidad validada | 12.6 (parcial) — Adaptador TypeORM de resultados de narración |
+| Unidad actual | 12.6 - Integración con recursos y composiciones |
+| Próxima acción | Registrar el repositorio en NarrationModule y probar su inyección |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,12 +25,19 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Último commit funcional validado | 1954fd7 (API y transcripción real) |
+| Base publicada antes del adaptador | a386ef3 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
 | Última issue integrada | #19, PR #34 |
-| Estado del MVP | Síntesis local integrada en backend. Transcripción y controles web pendientes. |
+| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia en curso. Controles web pendientes. |
+
+### Avance local de la unidad 12.6 (23/12/2026)
+
+Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
+
+Validación local del módulo de narración sobre la rama feature/narration-subtitles. Pasaron TypeScript y ESLint de la API, 363 pruebas unitarias en 19 archivos y 20 pruebas E2E en kinetik_test, incluidas las de persistencia y migración. La rama se publicó hasta a386ef3 antes de este cambio.
+
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/19
 
@@ -51,7 +58,7 @@ una nueva ejecución integral del monorepositorio.
 
 La rama feature/narration-subtitles contiene los contratos
 compartidos de narración, transcripción, segmentación,
-ejecución y resultados. Los motores aún no están integrados.
+ejecución y resultados. Qwen y Whisper ya cuentan con adaptadores locales.
 
 ## 2. Visión del producto
 
@@ -1027,7 +1034,7 @@ Plan interno inicial:
   - [x] 12.4.3 — Adaptador, ejecución controlada y pruebas.
   - [x] 12.4.4 — Configuración e integración con NestJS.
   - [x] 12.4.5 — Transcripción real y regresión de la API.
-- [ ] 12.5 — Segmentación semántica de subtítulos.
+- [x] 12.5 — Segmentación semántica de subtítulos.
 - [ ] 12.6 — Integración con recursos y composiciones.
 - [ ] 12.7 — Controles de generación y edición.
 - [ ] 12.8 — Reutilización de resultados compatibles.
@@ -1430,7 +1437,7 @@ Transcripción adicional mediante NestJS en 4,80 s.
 - Diferencias entre el guion original y el texto reconocido.
 - Validación auditiva y visual de sincronización en el editor.
 - Evaluación con narraciones extensas.
-- Segmentación semántica pendiente de la unidad 12.5.
+- Segmentación semántica implementada en dcc0f52.
 - Persistencia, endpoints y controles web pendientes.
 
 ### Validación específica de la unidad 12.3
@@ -1755,13 +1762,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1, 12.2, 12.3 y 12.4 están completadas.
 
-Continuar con la unidad 12.5 - Segmentación semántica de subtítulos.
-
-1. Revisar la implementación y pruebas de POC-013.
-2. Consultar los contratos de subtítulos existentes.
-3. Identificar las reglas semánticas y temporales reutilizables.
-4. Delimitar la lógica de dominio independiente del motor.
-5. Validar la segmentación con transcripciones reales y casos límite.
+Continuar con la unidad 12.6. Registrar el repositorio TypeORM en NarrationModule y comprobar la inyección del proveedor sin ejecutar los motores de audio.
 
 Qwen3-TTS y Whisper.cpp están integrados en NarrationModule.
 Ambos motores admiten configuración independiente y opcional.

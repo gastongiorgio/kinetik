@@ -14,6 +14,10 @@ import {
 
 import dataSource from '../../../src/database/data-source-test.js';
 
+import { NarrationResultEntity } from '../../../src/narration/infrastructure/persistence/narration-result.entity.js';
+import { TypeOrmNarrationResultRepository } from '../../../src/narration/infrastructure/persistence/typeorm-narration-result.repository.js';
+import { createNarrationResultsFixture } from '../../fixtures/narration/narration-results.fixture.js';
+
 describe('Narration results migration', () => {
   let runner: QueryRunner;
   let migration: MigrationInterface;
@@ -131,6 +135,56 @@ describe('Narration results migration', () => {
       ]
     );
   }
+
+  it('persists both result kinds and isolates compatible candidates', async () => {
+    const { speech, subtitles, audioAssetId, assetFileId } =
+      createNarrationResultsFixture();
+    await runner.query('INSERT INTO productions (id) VALUES ($1)', [
+      speech.productionId
+    ]);
+    await runner.query(
+      'INSERT INTO asset_files (id, asset_id) VALUES ($1, $2)',
+      [assetFileId, audioAssetId]
+    );
+    const repo = new TypeOrmNarrationResultRepository(
+      runner.manager.getRepository(NarrationResultEntity)
+    );
+    await repo.insert(speech);
+    await repo.insert(subtitles);
+    expect(await repo.findById(speech.id)).toEqual(speech);
+    expect(await repo.findByProduction(speech.productionId)).toEqual([
+      subtitles,
+      speech
+    ]);
+    expect(
+      await repo.findByProduction(speech.productionId, subtitles.kind)
+    ).toEqual([subtitles]);
+    expect(await repo.findByAudioAssetId(audioAssetId)).toEqual([
+      subtitles,
+      speech
+    ]);
+    const query = {
+      productionId: speech.productionId,
+      kind: speech.kind,
+      compatibilityKey: speech.compatibilityKey.toUpperCase()
+    };
+    expect(await repo.findCompatibleCandidates(query)).toEqual([speech]);
+    expect(
+      await repo.findCompatibleCandidates({ ...query, productionId })
+    ).toEqual([]);
+    expect(
+      await repo.findCompatibleCandidates({ ...query, kind: subtitles.kind })
+    ).toEqual([]);
+    expect(
+      await repo.findCompatibleCandidates({
+        ...query,
+        compatibilityKey: subtitles.compatibilityKey
+      })
+    ).toEqual([]);
+    await expect(repo.insert(speech)).rejects.toMatchObject({
+      driverError: { code: '23505' }
+    });
+  });
 
   it('accepts both result kinds', async () => {
     await insertResult();
