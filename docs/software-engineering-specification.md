@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.18 — seguimiento de implementación | Issue #19 integrada; preparación de narración y subtítulos | 21 de diciembre de 2026 |
+| 1.19 — requisitos de producto | Ritmo narrativo y revisión de piezas generadas | 23 de diciembre de 2026 |
 
 ### Propósito
 
@@ -53,6 +53,8 @@ Edición 1.16 | 18/12/2026 | Seguimiento de la issue #18: geometría de zonas se
 Edición 1.17 | 20/12/2026 | Seguimiento de la issue #19: evaluación audiovisual compartida, reproducción sincronizada, mezcla de audio, subtítulos existentes, pantalla completa, robustez y fidelidad representativa frente a HyperFrames. Se registra la validación integral local y se precisa la política de autonomía, descargas y actualización de motores autorizados en RNF-09, RN-22 y RN-27. Se conservan el roadmap y los identificadores existentes.
 
 Edición 1.18 | 21/12/2026 | Cierre de la issue #19 mediante PR #34, integración continua aprobada y preparación de la issue #20. Se conservan el alcance de los requisitos y el roadmap vigente.
+
+Edición 1.19 | 23/12/2026 | Se precisan los estilos narrativos, las pausas y la revisión de lotes en PB-024. Se mantiene el roadmap vigente.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -223,6 +225,20 @@ Numeración nueva de esta línea base: agrupa requisitos históricos por respons
 | RF-44 | En el despliegue cloud, permitir acceso autenticado a proyectos, borradores, biblioteca, trabajos y resultados autorizados desde distintos dispositivos; guardar y retomar cambios persistidos, detectar revisiones concurrentes y resolver conflictos sin sobrescritura silenciosa. |
 | RF-45 | Gestionar importación, almacenamiento, previsualización y descarga de archivos mediante adaptadores compatibles con local y cloud; validar archivos, integridad, permisos y cuotas; informar fallos de transferencia y permitir reintentos seguros. |
 | RF-46 | En cloud, permitir iniciar y consultar trabajos de procesamiento persistentes independientes de la sesión del navegador y de equipos personales; recuperar estado al volver a conectarse, cancelar/reintentar según capacidades y conservar resultados válidos. |
+
+### Ritmo narrativo y revisión de piezas generadas
+
+Esta sección concreta RF-30, RF-31, RF-37, RF-38 y RF-41. El objetivo es reducir el tiempo de montaje por publicación y reservar el trabajo humano para la estrategia comercial, la revisión y las correcciones necesarias. El flujo debe permitir revisar y seleccionar piezas para renderizar sin abrir el editor de cada una.
+
+Al preparar un reel o una historia temporal, el usuario podrá elegir un perfil narrativo reutilizable para una pieza o un lote. Kinetik coordinará la voz, los subtítulos y la presentación de los recursos visuales según el guion y la intención elegida. El perfil guiará el ritmo y las pausas sin imponer una cadencia fija a todos los textos.
+
+- Distinguir las pausas naturales de la locución de los silencios expresivos del montaje. Tener en cuenta el tiempo que ya deja la voz para evitar pausas duplicadas. Admitir fracciones de segundo y silencios iniciales, interiores y finales.
+- Vincular temporalmente cada fragmento de narración solo con sus subtítulos. Permitir que la voz empiece después de una imagen, atraviese escenas o termine antes del cierre. Los límites de escena no obligan a iniciar ni interrumpir la voz.
+- Mantener independientes las imágenes, los videos, los textos, las formas y la música. Una decisión de montaje durante la generación no crea una vinculación permanente. Al editar un recurso visual, conservar los tiempos elegidos para la voz y sus subtítulos.
+- Ofrecer división, ajuste de pausas y resincronización por fragmento. Conservar el original, las correcciones compatibles y los tiempos fijados manualmente. Si el contenido no cabe, identificar el conflicto antes de truncar palabras o alterar la duración elegida.
+- Permitir revisar el resultado y regenerar solo la parte afectada. Una pausa entre fragmentos compatibles debe poder resolverse en la línea de tiempo sin volver a sintetizar ni transcribir la voz.
+
+PB-024 detalla los escenarios de aceptación y las etapas propuestas.
 
 ### Centro de operaciones, planificación y análisis
 
@@ -1341,6 +1357,8 @@ Consultar la [guía y catálogo de pruebas de la POC](../poc/tests/README.md).
 En la aplicación web utilizar los scripts vigentes del monorepositorio, incluida la validación agrupada `pnpm check` y los comandos de verificación de Git documentados en el README. La estrategia de pruebas distingue mocks de proveedores, pruebas reales con recursos autorizados, PostgreSQL de pruebas y validaciones manuales de calidad. No contabilizar pruebas no ejecutadas como aprobadas.
 
 ### Plan de verificación y productividad
+
+Para PB-024, comparar publicaciones equivalentes en formato, duración y exigencia de calidad. Registrar por separado el tiempo humano de preparación, revisión y corrección, el tiempo de procesamiento y la proporción de piezas aceptadas sin abrir el editor. Comprobar la naturalidad al escuchar la voz junto con las imágenes, la legibilidad y la sincronía. Una pieza descartada o sin revisar no cuenta como aceptada.
 
 | Nivel | Estrategia |
 | --- | --- |

@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.15 |
+| Versión del documento | 1.16 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 22/12/2026 |
+| Última actualización | 23/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -225,6 +225,7 @@ automáticamente el roadmap oficial.
 | PB-021 | Proxies multimedia y calidad de previsualización | Producción multimedia | Alta | Por evaluar | Por definir | Postergada |
 | PB-022 | Indicadores de progreso y seguimiento de operaciones | Producción multimedia | Alta | Por evaluar | v0.2.0 (alcance inicial) | Planificada |
 | PB-023 | Alineación de subtítulos con el guion original | Narración y subtítulos | Por evaluar | Por evaluar | Por definir | Propuesta |
+| PB-024 | Perfiles narrativos y pausas automáticas | Producción multimedia | Alta | Por evaluar | v0.4.0 (orientativa) | Aceptada |
 
 ## 10. Detalle de propuestas
 
@@ -1074,6 +1075,38 @@ con los contratos de transcripción y subtítulos.
 Priorizar soluciones locales y reutilización de resultados.
 No incorporar automáticamente esta propuesta a la issue #20.
 
+### PB-024 — Perfiles narrativos y pausas automáticas
+
+Fecha de registro: 23/12/2026. Estado: aceptada, sin fecha comprometida.
+
+#### Necesidad
+
+El flujo manual previo en Canva requería entre 60 y 120 minutos por publicación según la experiencia de uso reportada. Ajustar cada recurso por separado consumía tiempo destinado a la estrategia comercial y dificultaba probar otras ideas. Es una referencia inicial pendiente de medición comparable.
+
+El flujo esperado es generar, revisar y seleccionar las piezas aptas para exportar desde la vista previa. Abrir el editor solo para resolver excepciones. La publicación y el render final siguen bajo control del usuario.
+
+#### Comportamiento esperado
+
+Permitir elegir, guardar y reutilizar perfiles como dinámico, natural, educativo, reflexivo o personalizado. Son ejemplos abiertos. El perfil podrá indicar cómo tratar preguntas, revelaciones, cambios de concepto, tiempos de lectura y cierres. Aplicar criterios compartidos al lote y admitir ajustes por pieza.
+
+Planificar silencios donde aporten intención. Aprovechar los intervalos naturales de la voz y evitar cortar palabras. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. La voz y los subtítulos de un fragmento se editan juntos por defecto y pueden desvincularse de forma explícita.
+
+#### Escenarios de aceptación
+
+1. Una imagen aparece en el segundo cero y la voz empieza 800 ms después. Los subtítulos acompañan a la voz. Ampliar la imagen deja ambos tiempos intactos.
+2. Tras una pregunta, el perfil pide 900 ms de pausa y la locución ya deja 350 ms. Agregar solo los 550 ms restantes si hay espacio. Si la pausa natural ya alcanza el objetivo, conservarla sin añadir otro silencio.
+3. Dividir una narración entre dos frases, insertar una pausa y mover el segundo fragmento junto con sus subtítulos. Recuperar el montaje anterior al deshacer, incluso si los fragmentos cruzan escenas.
+4. Si una pausa no cabe en una duración fija, conservar la narración completa, señalar la pieza afectada y permitir revisar alternativas sin bloquear las demás.
+5. En un lote de veinte piezas, si dos necesitan ajustes, permitir revisar y seleccionar las otras dieciocho sin abrirlas en el editor. Este escenario prueba el flujo y no establece una tasa de acierto esperada.
+
+#### Entrega progresiva
+
+- Issue #20, unidad 12.6. Mantener como base el vínculo voz-subtítulos, los recortes reversibles y la conservación de cambios manuales compatibles. Verificar la persistencia del vínculo.
+- Evaluar a continuación la división vinculada, el ajuste manual de pausas y la resincronización. Diseñar operaciones reutilizables por el generador y el editor.
+- Proponer los perfiles reutilizables y las reglas automáticas para la etapa de flujos y lotes de v0.4.0. Evaluar después la planificación semántica asistida por IA. La coordinación inicial con recursos visuales complementa PB-010 y la alineación con el guion se trata en PB-023.
+
+Medir el tiempo activo y las piezas aceptadas sin edición según RF-41. Validar ritmo y claridad con material real antes de fijar valores predeterminados.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -1121,3 +1154,4 @@ No incorporar automáticamente esta propuesta a la issue #20.
 | 21/12/2026 | 1.13 | PB-018 refinada tras la evaluación de Pocket TTS; se conserva Qwen3-TTS y se postergan las alternativas y optimizaciones adicionales. |
 | 21/12/2026 | 1.14 | PB-022 registrada: indicadores de progreso de generación y seguimiento incremental de operaciones. |
 | 22/12/2026 | 1.15 | PB-023 registrada para evaluar la alineación de subtítulos con el guion original. |
+| 23/12/2026 | 1.16 | PB-024 aceptada. Perfiles narrativos, pausas y revisión por excepción. |

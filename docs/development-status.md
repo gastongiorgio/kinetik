@@ -17,7 +17,7 @@
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
 | Última unidad validada | 12.6 (parcial) — Creación de pistas de subtítulos en Contracts |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Integrar el audio de narración con el borrador y su control de revisión |
+| Próxima acción | Validar el vínculo voz-subtítulos, los recortes reversibles y el guardado con control de revisión |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -31,6 +31,12 @@
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
 | Última issue integrada | #19, PR #34 |
 | Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia en curso. Controles web pendientes. |
+
+### Decisión de producto del 23/12/2026
+
+PB-024 y la especificación 1.19 registran el objetivo de generar piezas listas para revisar con un estilo narrativo reutilizable. La edición manual se reserva para excepciones. Solo se vinculan la narración y sus subtítulos. Las pausas pueden atravesar escenas y son independientes del montaje visual.
+
+La prioridad de la unidad 12.6 sigue siendo validar el vínculo y los recortes reversibles en el borrador. Los perfiles, la planificación de pausas y su aplicación por lotes quedan registrados para etapas posteriores. No se amplía el alcance de la issue #20.
 
 ### Avance local de la unidad 12.6 (23/12/2026)
 
