@@ -13,19 +13,19 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 4d656bc |
+| Último commit local revisado | dea65ca |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Registro y recuperación de resultados en PostgreSQL |
+| Última unidad validada | 12.6 (parcial) — Creación de pistas de subtítulos en Contracts |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Revisar los contratos de composición para incorporar audio y subtítulos editables |
+| Próxima acción | Integrar el audio de narración con el borrador y su control de revisión |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
-| Última validación de Contracts | 1296/1296, en 24 archivos (21/12/2026) |
+| Última validación de Contracts | 1329/1329, en 25 archivos (23/12/2026) |
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de las pruebas E2E de registro | 4d656bc |
+| Base publicada antes de integrar los subtítulos | dea65ca |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -1764,7 +1764,11 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.5 están completadas.
 
-Continuar con la unidad 12.6. El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado. El próximo paso es revisar cómo incorporar los resultados a una composición editable.
+Continuar con la unidad 12.6. El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado.
+
+appendNarrationSubtitles en packages/contracts crea una pista SUBTITLE a partir de un clip AUDIO de propósito NARRATION ya presente. Valida la producción y el archivo de origen, conserva las pistas previas y respeta la duración de la composición. Los bloques usan tiempos globales y las palabras usan tiempos relativos al bloque. Las palabras parcialmente audibles conservan el texto completo y solo se muestran durante su intersección con el clip.
+
+Pasaron Prettier, TypeScript, ESLint, build y 1329 pruebas de Contracts en 25 archivos, incluidas 15 nuevas. Queda pendiente conectar la función al editor, incorporar el audio y guardar el borrador con control de revisión.
 
 Qwen3-TTS y Whisper.cpp están integrados en NarrationModule.
 Ambos motores admiten configuración independiente y opcional.
