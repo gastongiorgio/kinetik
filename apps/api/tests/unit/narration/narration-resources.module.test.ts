@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MediaAssetsService } from '../../../src/resources/application/media-assets.service.js';
 import { ResourcesModule } from '../../../src/resources/resources.module.js';
+import { RegisterNarrationResultUseCase } from '../../../src/narration/application/use-cases/register-narration-result.use-case.js';
 import { StoreNarrationAudioUseCase } from '../../../src/narration/application/use-cases/store-narration-audio.use-case.js';
 import type { NarrationResultRepository } from '../../../src/narration/domain/narration-result.repository.js';
 import { NarrationResultEntity } from '../../../src/narration/infrastructure/persistence/narration-result.entity.js';
@@ -21,7 +22,7 @@ import {
 class StubResourcesModule {}
 
 describe('NarrationResourcesModule', () => {
-  it('exports the result repository and audio storage to consumers', async () => {
+  it('exports result registration, repository and audio storage to consumers', async () => {
     const findOneBy = vi.fn().mockResolvedValue(null);
     const getRepository = vi.fn().mockReturnValue({ findOneBy });
     const consumer = Symbol('consumer');
@@ -30,11 +31,16 @@ describe('NarrationResourcesModule', () => {
       providers: [
         {
           provide: consumer,
-          inject: [NARRATION_RESULT_REPOSITORY, StoreNarrationAudioUseCase],
+          inject: [
+            NARRATION_RESULT_REPOSITORY,
+            StoreNarrationAudioUseCase,
+            RegisterNarrationResultUseCase
+          ],
           useFactory: (
             results: NarrationResultRepository,
-            storage: StoreNarrationAudioUseCase
-          ) => ({ results, storage })
+            storage: StoreNarrationAudioUseCase,
+            register: RegisterNarrationResultUseCase
+          ) => ({ results, storage, register })
         }
       ]
     })
@@ -46,10 +52,12 @@ describe('NarrationResourcesModule', () => {
       .compile();
 
     try {
-      const { results, storage } = context.get<{
+      const { results, storage, register } = context.get<{
         results: NarrationResultRepository;
         storage: StoreNarrationAudioUseCase;
+        register: RegisterNarrationResultUseCase;
       }>(consumer);
+      expect(register).toBeInstanceOf(RegisterNarrationResultUseCase);
       expect(storage).toBeInstanceOf(StoreNarrationAudioUseCase);
       expect(getRepository).toHaveBeenCalledWith(NarrationResultEntity);
       expect(findOneBy).not.toHaveBeenCalled();
