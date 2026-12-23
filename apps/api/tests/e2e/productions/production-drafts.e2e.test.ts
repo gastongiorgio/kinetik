@@ -4,7 +4,9 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import {
+  appendNarrationSubtitles,
   productionDraftSchema,
+  syncNarrationSubtitles,
   type CompositionDocument,
   type CompositionImageElement,
   type CompositionImageResource,
@@ -30,6 +32,7 @@ import {
   vi
 } from 'vitest';
 
+import { createNarrationResultsFixture } from '../../fixtures/narration/narration-results.fixture.js';
 import { AppModule } from '../../../src/app.module.js';
 
 import { CreateProductionDraftUseCase } from '../../../src/productions/application/use-cases/create-production-draft.use-case.js';
@@ -251,6 +254,151 @@ describe('ProductionDraftsController (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  describe('Linked narration in saved drafts', () => {
+    function linkedReel(productionId: string) {
+      const { subtitles } = createNarrationResultsFixture();
+      const source = subtitles.output.transcription.source;
+      const resourceId = randomUUID();
+      const clipId = randomUUID();
+      return appendNarrationSubtitles({
+        productionId,
+        clipId,
+        createId: () => randomUUID(),
+        result: { ...subtitles, productionId },
+        name: 'Subtítulos',
+        style: {
+          transform: { x: 100, y: 1200, width: 800, height: 160, rotation: 0 },
+          opacity: 0.8,
+          textStyle: {
+            fontFamily: 'Geist',
+            fontSize: 48,
+            fontWeight: 600,
+            fontStyle: 'NORMAL',
+            color: '#FFFFFF',
+            alignment: 'CENTER',
+            verticalAlignment: 'MIDDLE',
+            lineHeight: 1.2,
+            letterSpacing: 0
+          }
+        },
+        composition: {
+          ...reel,
+          resources: [
+            { ...source, id: resourceId, name: 'Voz', mediaType: 'AUDIO' }
+          ],
+          tracks: [
+            {
+              type: 'AUDIO',
+              purpose: 'NARRATION',
+              id: randomUUID(),
+              name: 'Voz',
+              enabled: true,
+              items: [
+                {
+                  id: clipId,
+                  resourceId,
+                  startMs: 1250,
+                  sourceStartMs: 0,
+                  durationMs: source.durationMs,
+                  gain: 1
+                }
+              ]
+            }
+          ]
+        }
+      });
+    }
+
+    function trimStart(document: CompositionDocument, sourceStartMs: number) {
+      if (document.mode !== 'TEMPORAL') throw new Error('Expected reel');
+      const [audio] = document.tracks;
+      if (audio?.type !== 'AUDIO') throw new Error('Expected narration');
+      const previous = audio.items[0]!;
+      const delta = sourceStartMs - previous.sourceStartMs;
+      const next = {
+        ...previous,
+        sourceStartMs,
+        startMs: previous.startMs + delta,
+        durationMs: previous.durationMs - delta
+      };
+      const tracks = syncNarrationSubtitles(document.tracks, previous, next);
+      if (!tracks) throw new Error('Unexpected caption conflict');
+      return {
+        ...document,
+        tracks: tracks.map((track) =>
+          track.id === audio.id ? { ...audio, items: [next] } : track
+        )
+      };
+    }
+
+    it('restores hidden words from the saved clip and rejects a stale edit', async () => {
+      const production = await createProduction();
+      const path = draftPath(production.id);
+      const api = request(app.getHttpServer());
+      const original = linkedReel(production.id);
+      const created = await createDraft(production.id, original);
+      const trimmed = trimStart(created.composition, 500);
+      await api
+        .put(path)
+        .send({ composition: trimmed, expectedRevision: created.revision })
+        .expect(200);
+
+      const stored = await dataSource
+        .getRepository(ProductionDraftEntity)
+        .findOneByOrFail({ productionId: production.id });
+      expect(stored.revision).toBe(2);
+      expect(stored.composition).toEqual(trimmed);
+      const reopened = productionDraftSchema.parse(
+        (await api.get(path).expect(200)).body
+      );
+      expect(reopened.revision).toBe(2);
+      expect(reopened.composition).toEqual(stored.composition);
+      expect(reopened.composition).toMatchObject({
+        tracks: [
+          { items: [{ startMs: 1750, sourceStartMs: 500, durationMs: 500 }] },
+          {
+            items: [{ text: 'hoy.', startMs: 1750, durationMs: 400 }],
+            narrationLink: {
+              groups: [{ words: [{ text: 'Ahorrá' }, { text: 'hoy.' }] }]
+            }
+          }
+        ]
+      });
+
+      const restored = trimStart(reopened.composition, 0);
+      expect(restored).toEqual(original);
+      const saved = await api
+        .put(path)
+        .send({ composition: restored, expectedRevision: reopened.revision })
+        .expect(200);
+      expect(saved.body).toMatchObject({ revision: 3, composition: original });
+
+      const stale = await api
+        .put(path)
+        .send({ composition: trimmed, expectedRevision: reopened.revision })
+        .expect(409);
+      expect(stale.body.code).toBe('DRAFT_REVISION_CONFLICT');
+      expect((await api.get(path).expect(200)).body).toEqual(saved.body);
+    });
+
+    it('rejects a dangling subtitle link without modifying the stored draft', async () => {
+      const production = await createProduction();
+      const path = draftPath(production.id);
+      const api = request(app.getHttpServer());
+      const original = linkedReel(production.id);
+      const created = await createDraft(production.id, original);
+      const orphan = {
+        ...original,
+        tracks: original.tracks.filter((track) => track.type !== 'AUDIO')
+      };
+      await api
+        .put(path)
+        .send({ composition: orphan, expectedRevision: created.revision })
+        .expect(400);
+      expect((await api.get(path).expect(200)).body).toEqual(created);
+    });
   });
 
   describe('Draft lifecycle', () => {

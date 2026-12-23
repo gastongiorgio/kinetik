@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 462169e |
+| Último commit local revisado | 001d8d2 |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Vínculo entre narración y subtítulos, movimientos y recortes reversibles |
+| Última unidad validada | 12.6 (parcial) — Persistencia de subtítulos vinculados y recortes reversibles en PostgreSQL |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Probar el guardado y la recuperación del vínculo en PostgreSQL con control de revisión |
+| Próxima acción | Definir la división no destructiva de una narración y sus subtítulos por fragmento |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar la sincronización | 462169e |
+| Base publicada antes de las pruebas de borradores vinculados | 001d8d2 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -42,7 +42,11 @@ La unidad 12.6 incluye la sincronización de subtítulos con su clip de narraci�
 
 Las pistas generadas por appendNarrationSubtitles incorporan narrationLink con la identidad del clip, el resultado y las marcas originales de las palabras. Las pistas anteriores sin vínculo mantienen su comportamiento. El editor aplica syncNarrationSubtitles al mover, trasladar o recortar el clip. Al ampliar el intervalo recupera palabras ocultas. Si una corrección manual impide reconstruir los tiempos con seguridad, el recorte se rechaza. Al eliminar el clip desde removeAudioClip, los subtítulos visibles quedan independientes.
 
-Validación local del 23/12/2026. Contracts superó Prettier, TypeScript, ESLint, build y 1338 pruebas en 25 archivos. Web superó TypeScript, ESLint y 588 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. El aviso de Babel sobre el tamaño del archivo de pruebas no impidió completar el lint. Se verificó la serialización del vínculo en el contrato del borrador. Faltan la comprobación de persistencia real con revisión, la integración del flujo de generación con el editor y la revisión visual.
+Validación local del 23/12/2026. Contracts superó Prettier, TypeScript, ESLint, build y 1338 pruebas en 25 archivos. Web superó TypeScript, ESLint y 588 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. El aviso de Babel sobre el tamaño del archivo de pruebas no impidió completar el lint. Se verificó la serialización del vínculo en el contrato del borrador.
+
+La API superó TypeScript, ESLint y 50 pruebas E2E de production-drafts.e2e.test.ts en kinetik_test. Los dos casos nuevos verifican que el vínculo y las palabras ocultas sobreviven al guardado y la lectura, que ampliar de nuevo el clip restaura la composición original y que la API conserva el borrador ante una revisión obsoleta (409) o un vínculo sin clip (400). Los tres mensajes Internal persistence failure corresponden a errores simulados en las pruebas de creación, consulta y actualización.
+
+Quedan pendientes la integración del flujo de generación con el editor y la revisión visual. Para la división por fragmentos, mantener independientes los recursos visuales y evitar que un corte duplique palabras o pierda correcciones manuales.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
 
