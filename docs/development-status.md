@@ -13,19 +13,19 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | dea65ca |
+| Último commit local revisado | 462169e |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Creación de pistas de subtítulos en Contracts |
+| Última unidad validada | 12.6 (parcial) — Vínculo entre narración y subtítulos, movimientos y recortes reversibles |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Validar el vínculo voz-subtítulos, los recortes reversibles y el guardado con control de revisión |
+| Próxima acción | Probar el guardado y la recuperación del vínculo en PostgreSQL con control de revisión |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
-| Última validación de Contracts | 1329/1329, en 25 archivos (23/12/2026) |
+| Última validación de Contracts | 1338/1338, en 25 archivos (23/12/2026) |
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar los subtítulos | dea65ca |
+| Base publicada antes de integrar la sincronización | 462169e |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -36,9 +36,13 @@
 
 PB-024 y la especificación 1.19 registran el objetivo de generar piezas listas para revisar con un estilo narrativo reutilizable. La edición manual se reserva para excepciones. Solo se vinculan la narración y sus subtítulos. Las pausas pueden atravesar escenas y son independientes del montaje visual.
 
-La prioridad de la unidad 12.6 sigue siendo validar el vínculo y los recortes reversibles en el borrador. Los perfiles, la planificación de pausas y su aplicación por lotes quedan registrados para etapas posteriores. No se amplía el alcance de la issue #20.
+La unidad 12.6 incluye la sincronización de subtítulos con su clip de narración. Los perfiles, la planificación de pausas y su aplicación por lotes quedan registrados para etapas posteriores. No se amplía el alcance de la issue #20.
 
 ### Avance local de la unidad 12.6 (23/12/2026)
+
+Las pistas generadas por appendNarrationSubtitles incorporan narrationLink con la identidad del clip, el resultado y las marcas originales de las palabras. Las pistas anteriores sin vínculo mantienen su comportamiento. El editor aplica syncNarrationSubtitles al mover, trasladar o recortar el clip. Al ampliar el intervalo recupera palabras ocultas. Si una corrección manual impide reconstruir los tiempos con seguridad, el recorte se rechaza. Al eliminar el clip desde removeAudioClip, los subtítulos visibles quedan independientes.
+
+Validación local del 23/12/2026. Contracts superó Prettier, TypeScript, ESLint, build y 1338 pruebas en 25 archivos. Web superó TypeScript, ESLint y 588 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. El aviso de Babel sobre el tamaño del archivo de pruebas no impidió completar el lint. Se verificó la serialización del vínculo en el contrato del borrador. Faltan la comprobación de persistencia real con revisión, la integración del flujo de generación con el editor y la revisión visual.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
 
@@ -1774,7 +1778,7 @@ Continuar con la unidad 12.6. El adaptador de f649ac1 se registra en NarrationRe
 
 appendNarrationSubtitles en packages/contracts crea una pista SUBTITLE a partir de un clip AUDIO de propósito NARRATION ya presente. Valida la producción y el archivo de origen, conserva las pistas previas y respeta la duración de la composición. Los bloques usan tiempos globales y las palabras usan tiempos relativos al bloque. Las palabras parcialmente audibles conservan el texto completo y solo se muestran durante su intersección con el clip.
 
-Pasaron Prettier, TypeScript, ESLint, build y 1329 pruebas de Contracts en 25 archivos, incluidas 15 nuevas. Queda pendiente conectar la función al editor, incorporar el audio y guardar el borrador con control de revisión.
+Pasaron Prettier, TypeScript, ESLint, build y 1329 pruebas de Contracts en 25 archivos, incluidas 15 nuevas. La validación posterior de la sincronización se detalla al inicio del documento.
 
 Qwen3-TTS y Whisper.cpp están integrados en NarrationModule.
 Ambos motores admiten configuración independiente y opcional.

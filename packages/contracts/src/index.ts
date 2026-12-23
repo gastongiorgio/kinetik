@@ -25,3 +25,4 @@ export * from './narration/transcription.schema.js';
 export * from './narration/subtitle-segmentation.schema.js';
 export * from './narration/narration-operation.schema.js';
 export * from './narration/append-narration-subtitles.js';
+export { syncNarrationSubtitles } from './narration/sync-narration-subtitles.js';

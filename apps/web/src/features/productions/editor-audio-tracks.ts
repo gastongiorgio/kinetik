@@ -1,5 +1,6 @@
 import {
   mediaAssetSchema,
+  syncNarrationSubtitles,
   compositionAudioGainSchema,
   temporalCompositionDocumentSchema,
   type CompositionAudioClip,
@@ -248,7 +249,17 @@ export function removeAudioClip(
 
   const result = temporalCompositionDocumentSchema.safeParse({
     ...composition,
-    tracks
+    tracks: tracks.map((candidate) => {
+      if (
+        candidate.type !== 'SUBTITLE' ||
+        !candidate.narrationLink ||
+        !sameId(candidate.narrationLink.clipId, clipId)
+      )
+        return candidate;
+      const detached = { ...candidate };
+      delete detached.narrationLink;
+      return detached;
+    })
   });
 
   if (!result.success) {
@@ -441,7 +452,10 @@ export function relocateAudioClip(
     }
   }
 
-  const tracks = currentTracks.map((candidate) => {
+  const synced = syncNarrationSubtitles(currentTracks, clip, nextClip);
+  if (!synced) return subtitleConflict();
+
+  const tracks = synced.map((candidate) => {
     if (candidate.type !== 'AUDIO') {
       return candidate;
     }
@@ -569,13 +583,28 @@ function getAudioSourceDuration(context: AudioMoveContext): number | null {
   return resource.durationMs ?? Number.MAX_SAFE_INTEGER;
 }
 
+function subtitleConflict(): AudioTrackUpdateResult {
+  return {
+    ok: false,
+    message:
+      'No se pudo sincronizar la narración sin perder cambios en los subtítulos.'
+  };
+}
+
 function replaceAudioClip(
   context: AudioMoveContext,
   clip: CompositionAudioClip
 ): AudioTrackUpdateResult {
+  const synced = syncNarrationSubtitles(
+    context.composition.tracks,
+    context.clip,
+    clip
+  );
+  if (!synced) return subtitleConflict();
+
   const result = temporalCompositionDocumentSchema.safeParse({
     ...context.composition,
-    tracks: context.composition.tracks.map((track) =>
+    tracks: synced.map((track) =>
       track.type === 'AUDIO' && sameId(track.id, context.track.id)
         ? {
             ...track,

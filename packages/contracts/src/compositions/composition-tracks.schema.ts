@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { compositionResourceChecksumSchema } from './composition-resources.schema.js';
 
 import {
   compositionDurationMsSchema,
@@ -137,11 +138,59 @@ export const compositionSubtitleStyleSchema = z.strictObject({
   })
 });
 
+// Source times stay independent of the visible clip, even after a trim.
+export const narrationLinkSchema = z
+  .strictObject({
+    clipId: z.uuid(),
+    resultId: z.uuid(),
+    assetFileId: z.uuid(),
+    checksum: compositionResourceChecksumSchema,
+    durationMs: compositionDurationMsSchema,
+    groups: z
+      .array(
+        z.strictObject({
+          id: z.uuid(),
+          words: z.array(compositionSubtitleWordSchema).min(1)
+        })
+      )
+      .min(1)
+  })
+  .superRefine((link, ctx) => {
+    let previousEnd = 0;
+    const ids = new Set<string>();
+    for (const [i, group] of link.groups.entries()) {
+      const key = group.id.toLowerCase();
+      if (ids.has(key))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['groups', i, 'id'],
+          message: 'Duplicate source group identifier.'
+        });
+      ids.add(key);
+      for (const [j, word] of group.words.entries()) {
+        if (
+          word.startMs < previousEnd ||
+          word.durationMs > link.durationMs - word.startMs
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['groups', i, 'words', j],
+            message: 'Source words must be ordered and within the audio.'
+          });
+        }
+        previousEnd = word.startMs + word.durationMs;
+      }
+    }
+  });
+
+export type NarrationLink = z.infer<typeof narrationLinkSchema>;
+
 export const compositionSubtitleTrackSchema = z
   .strictObject({
     ...compositionTrackShape,
     type: z.literal('SUBTITLE'),
     style: compositionSubtitleStyleSchema,
+    narrationLink: narrationLinkSchema.optional(),
     items: z.array(compositionSubtitleBlockSchema)
   })
   .superRefine((track, ctx) => {

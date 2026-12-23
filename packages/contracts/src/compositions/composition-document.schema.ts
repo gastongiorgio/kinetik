@@ -20,7 +20,10 @@ import {
 
 import { type CompositionTemporalElement } from './composition-temporal-elements.schema.js';
 
-import { compositionTracksSchema } from './composition-tracks.schema.js';
+import {
+  compositionTracksSchema,
+  type CompositionAudioClip
+} from './composition-tracks.schema.js';
 
 const compositionDocumentShape = {
   resources: compositionResourcesSchema,
@@ -218,8 +221,40 @@ function validateDocument(
     }
   }
 
+  const audioClips = new Map<string, CompositionAudioClip>();
+  for (const track of document.tracks) {
+    if (track.type === 'AUDIO') {
+      for (const clip of track.items)
+        audioClips.set(clip.id.toLowerCase(), clip);
+    }
+  }
+  const resources = new Map(
+    document.resources.map((resource) => [resource.id.toLowerCase(), resource])
+  );
+
   for (const [trackIndex, track] of document.tracks.entries()) {
     const trackPath = ['tracks', trackIndex];
+
+    if (track.type === 'SUBTITLE' && track.narrationLink) {
+      const link = track.narrationLink;
+      const clip = audioClips.get(link.clipId.toLowerCase());
+      const source = clip && resources.get(clip.resourceId.toLowerCase());
+      if (
+        !clip ||
+        source?.mediaType !== 'AUDIO' ||
+        source.assetFileId?.toLowerCase() !== link.assetFileId.toLowerCase() ||
+        source.checksum.toLowerCase() !== link.checksum.toLowerCase() ||
+        (source.durationMs !== null && source.durationMs !== link.durationMs) ||
+        clip.durationMs > link.durationMs - clip.sourceStartMs
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [...trackPath, 'narrationLink'],
+          message:
+            'Subtitle link must reference the original audio clip and file.'
+        });
+      }
+    }
 
     validateTrackId(track.id, [...trackPath, 'id']);
 

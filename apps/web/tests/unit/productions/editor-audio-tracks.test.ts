@@ -964,3 +964,110 @@ describe('Audio clip trimming and gain', () => {
     expect(setAudioClipGain(composition, id(90), id(91), 0.5).ok).toBe(false);
   });
 });
+
+describe('Linked audio edits', () => {
+  function linked() {
+    const input = createInput({ purpose: 'NARRATION', startMs: 1000 });
+    const doc = unwrap(insertAudioClip(createComposition(), input));
+    const words = [
+      { text: 'Uno', startMs: 0, durationMs: 800 },
+      { text: 'dos', startMs: 1000, durationMs: 1000 }
+    ];
+    doc.tracks.push({
+      id: id(93),
+      type: 'SUBTITLE',
+      name: 'Subtítulos',
+      enabled: true,
+      style: {
+        transform: { x: 100, y: 100, width: 600, height: 100, rotation: 0 },
+        opacity: 1,
+        textStyle: {
+          fontFamily: 'Geist',
+          fontSize: 48,
+          fontWeight: 600,
+          fontStyle: 'NORMAL',
+          color: '#FFFFFF',
+          alignment: 'CENTER',
+          verticalAlignment: 'MIDDLE',
+          lineHeight: 1.2,
+          letterSpacing: 0
+        }
+      },
+      narrationLink: {
+        clipId: input.clipId,
+        resultId: id(94),
+        assetFileId: input.asset.file.id,
+        checksum: input.asset.file.checksum,
+        durationMs: 3000,
+        groups: [{ id: id(95), words }]
+      },
+      items: [
+        {
+          id: id(95),
+          text: 'Uno dos',
+          startMs: 1000,
+          durationMs: 2000,
+          words: structuredClone(words)
+        }
+      ]
+    });
+    return doc;
+  }
+
+  it('moves the narration and subtitles together without mutating the original', () => {
+    const doc = linked();
+    const next = unwrap(moveAudioClip(doc, id(90), id(91), 5000));
+    expect(next.tracks[1]).toMatchObject({
+      items: [{ startMs: 5000, text: 'Uno dos' }]
+    });
+    expect(doc.tracks[1]).toMatchObject({ items: [{ startMs: 1000 }] });
+  });
+  it('recovers hidden words on extending the clip after reopening', () => {
+    const doc = linked();
+    const next = unwrap(trimAudioClip(doc, id(90), id(91), 'trim-start', 2000));
+    expect(next.tracks[1]).toMatchObject({
+      items: [{ startMs: 2000, text: 'dos' }]
+    });
+    const restored = unwrap(
+      trimAudioClip(
+        JSON.parse(JSON.stringify(next)),
+        id(90),
+        id(91),
+        'trim-start',
+        1000
+      )
+    );
+    expect(restored).toEqual(doc);
+  });
+  it('updates partial words on interval changes', () => {
+    const next = unwrap(
+      setAudioClipInterval(linked(), id(90), id(91), 3000, 1200)
+    );
+    expect(next.tracks[1]).toMatchObject({
+      items: [
+        {
+          startMs: 3000,
+          durationMs: 1200,
+          words: [{ durationMs: 800 }, { durationMs: 200 }]
+        }
+      ]
+    });
+  });
+  it('preserves subtitles as independent items after deleting their clip', () => {
+    const doc = linked();
+    const next = unwrap(removeAudioClip(doc, id(90), id(91)));
+    expect(next.tracks[0]).not.toHaveProperty('narrationLink');
+    expect(next.tracks[0]?.items).toEqual(doc.tracks[1]?.items);
+  });
+  it('does not overwrite ambiguous corrections on trim', () => {
+    const doc = linked();
+    const track = doc.tracks[1];
+    if (track?.type !== 'SUBTITLE') throw new Error('Missing subtitles');
+    track.items[0].text = 'Uno y dos';
+    expect(trimAudioClip(doc, id(90), id(91), 'trim-end', 2500)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('sincronizar')
+    });
+    expect(track.items[0].text).toBe('Uno y dos');
+  });
+});

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendNarrationSubtitles,
+  syncNarrationSubtitles,
+  updateProductionDraftSchema,
+  temporalCompositionDocumentSchema,
   evaluateCompositionFrame,
   type AppendNarrationSubtitlesInput,
   type CompositionAudioClip,
@@ -259,5 +262,121 @@ describe('appendNarrationSubtitles', () => {
     const { input } = setup();
     input.createId = () => id(4);
     expect(() => appendNarrationSubtitles(input)).toThrow();
+  });
+});
+
+describe('Linked narration subtitles', () => {
+  it('persists source words outside the trimmed interval through draft serialization', () => {
+    const { input, clip } = setup();
+    clip.sourceStartMs = 500;
+    clip.durationMs = 500;
+    const composition = appendNarrationSubtitles(input);
+    const draft = updateProductionDraftSchema.parse(
+      JSON.parse(JSON.stringify({ composition, expectedRevision: 3 }))
+    );
+    expect(draft.composition).toEqual(composition);
+    expect(composition.tracks[1]).toMatchObject({
+      narrationLink: {
+        clipId: clip.id,
+        resultId: input.result.id,
+        groups: [
+          { words: [{ text: 'Uno' }, { text: 'dos.' }] },
+          { words: [{ text: 'Tres.' }] }
+        ]
+      },
+      items: [{ text: 'dos.' }]
+    });
+  });
+
+  it('keeps previously unlinked subtitle tracks editable', () => {
+    const { input, clip } = setup();
+    const doc = appendNarrationSubtitles(input);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Missing track');
+    delete track.narrationLink;
+    expect(temporalCompositionDocumentSchema.parse(doc)).toEqual(doc);
+    expect(
+      syncNarrationSubtitles(doc.tracks, clip, { ...clip, startMs: 0 })?.[1]
+    ).toEqual(track);
+  });
+
+  it.each([
+    { clipId: id(77) },
+    { assetFileId: id(77) },
+    { checksum: 'f'.repeat(64) },
+    { durationMs: 1500 }
+  ])('rejects stale link %o', (change) => {
+    const { input } = setup();
+    const doc = appendNarrationSubtitles(input);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE' || !track.narrationLink)
+      throw new Error('Missing link');
+    Object.assign(track.narrationLink, change);
+    expect(temporalCompositionDocumentSchema.safeParse(doc).success).toBe(
+      false
+    );
+  });
+
+  it('preserves free text and relative word timing on a move', () => {
+    const { input, clip } = setup();
+    const doc = appendNarrationSubtitles(input);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Missing track');
+    track.items[0]!.text = 'Mi propia frase editada';
+    const moved = syncNarrationSubtitles(doc.tracks, clip, {
+      ...clip,
+      startMs: 200
+    });
+    expect(moved?.[1]).toMatchObject({
+      items: [
+        {
+          text: 'Mi propia frase editada',
+          startMs: 300,
+          words: track.items[0]!.words
+        },
+        { startMs: 1300 }
+      ]
+    });
+    expect(track.items[0]!.startMs).toBe(1100);
+  });
+
+  it('recovers corrected words and stable block ids after trimming to silence', () => {
+    const { input, clip } = setup();
+    const doc = appendNarrationSubtitles(input);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Missing track');
+    track.items[0]!.text = 'Una dos.';
+    track.style.opacity = 0.4;
+    const silent = { ...clip, sourceStartMs: 400, durationMs: 200 };
+    const trimmed = syncNarrationSubtitles(doc.tracks, clip, silent)!;
+    expect(trimmed[1]).toMatchObject({ items: [] });
+    const restored = syncNarrationSubtitles(
+      JSON.parse(JSON.stringify(trimmed)),
+      silent,
+      clip
+    );
+    expect(restored?.[1]).toMatchObject({
+      style: track.style,
+      items: [
+        {
+          id: track.items[0]!.id,
+          text: 'Una dos.',
+          words: [{ text: 'Una' }, { text: 'dos.' }]
+        },
+        track.items[1]
+      ]
+    });
+  });
+
+  it('declines an ambiguous trim rather than overwriting manual text', () => {
+    const { input, clip } = setup();
+    const doc = appendNarrationSubtitles(input);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Missing track');
+    track.items[0]!.text = 'Cambio de varias palabras';
+    expect(
+      syncNarrationSubtitles(doc.tracks, clip, { ...clip, durationMs: 350 })
+    ).toBeNull();
+    expect(track.items[0]!.text).toBe('Cambio de varias palabras');
   });
 });

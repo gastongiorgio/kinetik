@@ -4,14 +4,14 @@ import {
 } from '../compositions/composition-document.schema.js';
 import type {
   CompositionAudioClip,
-  CompositionSubtitleBlock,
+  NarrationLink,
   CompositionSubtitleStyle
 } from '../compositions/composition-tracks.schema.js';
 import {
   narrationResultSchema,
   type NarrationResult
 } from './narration-operation.schema.js';
-import type { SubtitleSegmentationResult } from './subtitle-segmentation.schema.js';
+import { projectNarrationBlocks } from './sync-narration-subtitles.js';
 
 export interface AppendNarrationSubtitlesInput {
   productionId: string;
@@ -25,43 +25,6 @@ export interface AppendNarrationSubtitlesInput {
 
 function sameId(a: string, b: string) {
   return a.toLowerCase() === b.toLowerCase();
-}
-
-function projectBlocks(
-  output: SubtitleSegmentationResult,
-  clip: CompositionAudioClip,
-  createId: () => string
-): CompositionSubtitleBlock[] {
-  const blocks: CompositionSubtitleBlock[] = [];
-  const from = clip.sourceStartMs;
-  const to = from + clip.durationMs;
-  for (const group of output.groups) {
-    if (group.endMs <= from) continue;
-    if (group.startMs >= to) break;
-    // Half-open intervals exclude words that only touch the trim boundary.
-    const words = output.transcription.words
-      .slice(group.startWordIndex, group.endWordIndexExclusive)
-      .filter((word) => word.startMs < to && word.endMs > from);
-    if (!words.length) continue;
-
-    const start = Math.max(from, words[0]!.startMs);
-    const end = Math.min(to, words[words.length - 1]!.endMs);
-    blocks.push({
-      id: createId(),
-      text: words.map((word) => word.text).join(' '),
-      startMs: clip.startMs + (start - from),
-      durationMs: end - start,
-      words: words.map((word) => {
-        const visibleStart = Math.max(from, word.startMs);
-        return {
-          text: word.text,
-          startMs: visibleStart - start,
-          durationMs: Math.min(to, word.endMs) - visibleStart
-        };
-      })
-    });
-  }
-  return blocks;
 }
 
 /** Return a new draft document without replacing manually edited tracks. */
@@ -101,7 +64,22 @@ export function appendNarrationSubtitles(
     throw new Error('Subtitle source does not match the narration clip');
   }
 
-  const items = projectBlocks(result.output, clip, input.createId);
+  const link: NarrationLink = {
+    clipId: clip.id,
+    resultId: result.id,
+    ...source,
+    groups: result.output.groups.map((group) => ({
+      id: input.createId(),
+      words: result.output.transcription.words
+        .slice(group.startWordIndex, group.endWordIndexExclusive)
+        .map(({ text, startMs, endMs }) => ({
+          text,
+          startMs,
+          durationMs: endMs - startMs
+        }))
+    }))
+  };
+  const items = projectNarrationBlocks(link, clip);
   if (!items.length)
     throw new Error('No transcribed words in the narration clip');
   return temporalCompositionDocumentSchema.parse({
@@ -114,6 +92,7 @@ export function appendNarrationSubtitles(
         enabled: true,
         name: input.name,
         style: input.style,
+        narrationLink: link,
         items
       }
     ]
