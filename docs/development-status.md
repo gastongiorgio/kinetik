@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | a386ef3 |
+| Último commit local revisado | f649ac1 |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Adaptador TypeORM de resultados de narración |
+| Última unidad validada | 12.6 (parcial) — Adaptador TypeORM e inyección en NarrationResourcesModule |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Registrar el repositorio en NarrationModule y probar su inyección |
+| Próxima acción | Integrar el registro de resultados con la validación de producción y audio |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes del adaptador | a386ef3 |
+| Base publicada antes de integrar el proveedor | f649ac1 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -36,7 +36,7 @@
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
 
-Validación local del módulo de narración sobre la rama feature/narration-subtitles. Pasaron TypeScript y ESLint de la API, 363 pruebas unitarias en 19 archivos y 20 pruebas E2E en kinetik_test, incluidas las de persistencia y migración. La rama se publicó hasta a386ef3 antes de este cambio.
+Validación local del módulo de narración sobre la rama feature/narration-subtitles. Pasaron TypeScript y ESLint de la API, 364 pruebas unitarias en 20 archivos y 20 pruebas E2E en kinetik_test, incluidas las de persistencia y migración. La prueba de inyección verifica que un módulo consumidor pueda consultar el repositorio y acceder al caso de uso de almacenamiento.
 
 
 Issue anterior: https://github.com/gastongiorgio/kinetik/issues/19
@@ -1760,9 +1760,9 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-Las unidades 12.1, 12.2, 12.3 y 12.4 están completadas.
+Las unidades 12.1 a 12.5 están completadas.
 
-Continuar con la unidad 12.6. Registrar el repositorio TypeORM en NarrationModule y comprobar la inyección del proveedor sin ejecutar los motores de audio.
+Continuar con la unidad 12.6. El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. El próximo paso es validar la producción y el recurso de audio antes de insertar cada resultado desde la capa de aplicación.
 
 Qwen3-TTS y Whisper.cpp están integrados en NarrationModule.
 Ambos motores admiten configuración independiente y opcional.
