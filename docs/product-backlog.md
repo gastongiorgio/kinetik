@@ -1089,12 +1089,12 @@ El flujo esperado es generar, revisar y seleccionar las piezas aptas para export
 
 Permitir elegir, guardar y reutilizar perfiles como dinámico, natural, educativo, reflexivo o personalizado. Son ejemplos abiertos. El perfil podrá indicar cómo tratar preguntas, revelaciones, cambios de concepto, tiempos de lectura y cierres. Aplicar criterios compartidos al lote y admitir ajustes por pieza.
 
-Planificar silencios donde aporten intención. Aprovechar los intervalos naturales de la voz y evitar cortar palabras. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. La voz y los subtítulos de un fragmento se editan juntos por defecto y pueden desvincularse de forma explícita.
+Conservar la cadencia natural de la voz. Dividir un fragmento mantiene la continuidad del audio. Decidir si hace falta una pausa adicional según el sentido de la frase, la relación con lo que sigue y la entonación. Preferir ajustes breves y evitar duraciones fijas por signo de puntuación, cambio de escena o perfil. Reservar los silencios prolongados para una intención expresiva explícita. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. La voz y los subtítulos de un fragmento se editan juntos por defecto y pueden desvincularse de forma explícita.
 
 #### Escenarios de aceptación
 
 1. Una imagen aparece en el segundo cero y la voz empieza 800 ms después. Los subtítulos acompañan a la voz. Ampliar la imagen deja ambos tiempos intactos.
-2. Tras una pregunta, el perfil pide 900 ms de pausa y la locución ya deja 350 ms. Agregar solo los 550 ms restantes si hay espacio. Si la pausa natural ya alcanza el objetivo, conservarla sin añadir otro silencio.
+2. Si una pregunta y su respuesta forman una idea continua, respetar la transición de la voz. Si la respuesta introduce una revelación, evaluar si la cadencia existente ya aporta el énfasis buscado. Solo añadir la pausa breve que falte. Reaplicar el perfil no debe acumular silencios.
 3. Dividir una narración entre dos frases, insertar una pausa y mover el segundo fragmento junto con sus subtítulos. Recuperar el montaje anterior al deshacer, incluso si los fragmentos cruzan escenas.
 4. Si una pausa no cabe en una duración fija, conservar la narración completa, señalar la pieza afectada y permitir revisar alternativas sin bloquear las demás.
 5. En un lote de veinte piezas, si dos necesitan ajustes, permitir revisar y seleccionar las otras dieciocho sin abrirlas en el editor. Este escenario prueba el flujo y no establece una tasa de acierto esperada.

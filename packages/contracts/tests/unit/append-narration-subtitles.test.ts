@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  splitLinkedNarration,
   appendNarrationSubtitles,
   syncNarrationSubtitles,
   updateProductionDraftSchema,
@@ -378,5 +379,164 @@ describe('Linked narration subtitles', () => {
       syncNarrationSubtitles(doc.tracks, clip, { ...clip, durationMs: 350 })
     ).toBeNull();
     expect(track.items[0]!.text).toBe('Cambio de varias palabras');
+  });
+});
+
+describe('splitLinkedNarration', () => {
+  function prepare() {
+    const { input } = setup();
+    const composition = appendNarrationSubtitles(input);
+    return {
+      composition,
+      clipId: input.clipId,
+      createId: input.createId,
+      atMs: 1500
+    };
+  }
+
+  it('preserves audio continuity and existing silence without shifting the scene', () => {
+    const args = prepare();
+    const original = structuredClone(args.composition);
+    const next = splitLinkedNarration(args);
+    expect(args.composition).toEqual(original);
+    expect(next.scenes).toEqual(original.scenes);
+    expect(next.resources).toEqual(original.resources);
+    expect(next.tracks[0]).toMatchObject({
+      items: [
+        { id: args.clipId, startMs: 1000, sourceStartMs: 0, durationMs: 500 },
+        { startMs: 1500, sourceStartMs: 500, durationMs: 1500 }
+      ]
+    });
+    for (const time of [1000, 1399, 1400, 1499, 1500, 1599, 1600, 2999]) {
+      const frame = evaluateCompositionFrame(next, time)!;
+      expect(frame.audioClips.map((item) => item.sourceTimeMs)).toEqual([
+        time - 1000
+      ]);
+    }
+    expect(next.tracks[1]).toMatchObject({
+      items: [{ text: 'Uno', startMs: 1100, durationMs: 300 }]
+    });
+    expect(next.tracks[2]).toMatchObject({
+      items: [
+        { text: 'dos.', startMs: 1600 },
+        { text: 'Tres.', startMs: 2100 }
+      ]
+    });
+  });
+
+  it.each([1400, 1600, 1900, 2100])(
+    'keeps each word exactly once at boundary %i',
+    (atMs) => {
+      const doc = splitLinkedNarration({ ...prepare(), atMs });
+      expect(
+        doc.tracks.flatMap((t) =>
+          t.type === 'SUBTITLE'
+            ? t.items.flatMap((b) => b.words.map((w) => w.text))
+            : []
+        )
+      ).toEqual(['Uno', 'dos.', 'Tres.']);
+    }
+  );
+
+  it('uses the source offset of a previously trimmed clip', () => {
+    const { input, clip } = setup();
+    clip.sourceStartMs = 300;
+    clip.durationMs = 1500;
+    const next = splitLinkedNarration({
+      composition: appendNarrationSubtitles(input),
+      clipId: clip.id,
+      atMs: 1700,
+      createId: input.createId
+    });
+    expect(next.tracks[0]).toMatchObject({
+      items: [
+        { sourceStartMs: 300, durationMs: 700 },
+        { sourceStartMs: 1000, durationMs: 800 }
+      ]
+    });
+    expect(next.tracks[2]).toMatchObject({
+      items: [{ text: 'Tres.', startMs: 1800 }]
+    });
+  });
+
+  it('allows independent moves after reopening and keeps corrections', () => {
+    const args = prepare();
+    const sub = args.composition.tracks[1]!;
+    if (sub.type !== 'SUBTITLE') throw new Error('Missing captions');
+    args.composition.scenes[1]!.durationMs += 500;
+    sub.items[0]!.text = 'Una vez.';
+    sub.style.opacity = 0.6;
+    const doc = temporalCompositionDocumentSchema.parse(
+      JSON.parse(JSON.stringify(splitLinkedNarration(args)))
+    );
+    const [audio, left, right] = doc.tracks;
+    if (audio?.type !== 'AUDIO' || right?.type !== 'SUBTITLE')
+      throw new Error('Missing tracks');
+    const clip = audio.items[1]!;
+    expect(right.narrationLink?.clipId).toBe(clip.id);
+    expect(right.style).toEqual(sub.style);
+    const moved = syncNarrationSubtitles(doc.tracks, clip, {
+      ...clip,
+      startMs: 1600
+    })!;
+    expect(moved[1]).toEqual(left);
+    expect(moved[2]).toMatchObject({
+      items: [
+        { text: 'vez.', startMs: 1700 },
+        { text: 'Tres.', startMs: 2200 }
+      ]
+    });
+  });
+
+  it('splits the second fragment again without losing words or sharing clip ids', () => {
+    const args = prepare();
+    const first = splitLinkedNarration(args);
+    const audio = first.tracks[0]!;
+    if (audio.type !== 'AUDIO') throw new Error('Missing narration');
+    const next = splitLinkedNarration({
+      ...args,
+      composition: first,
+      clipId: audio.items[1]!.id,
+      atMs: 2000
+    });
+    const clips = next.tracks[0]!;
+    if (clips.type !== 'AUDIO') throw new Error('Missing narration');
+    const captions = next.tracks.filter((t) => t.type === 'SUBTITLE');
+    expect(captions.map((t) => t.narrationLink?.clipId)).toEqual(
+      clips.items.map((c) => c.id)
+    );
+    expect(captions.map((t) => t.items.map((item) => item.text))).toEqual([
+      ['Uno'],
+      ['dos.'],
+      ['Tres.']
+    ]);
+  });
+
+  it('protects ambiguous edits', () => {
+    const args = prepare();
+    const sub = args.composition.tracks[1]!;
+    if (sub.type !== 'SUBTITLE') throw new Error('Missing captions');
+    sub.items[0]!.text = 'Una frase distinta';
+    expect(() => splitLinkedNarration(args)).toThrow('manual subtitle edits');
+  });
+
+  it('rejects a cut inside a word', () => {
+    expect(() => splitLinkedNarration({ ...prepare(), atMs: 1700 })).toThrow(
+      'inside a transcribed word'
+    );
+  });
+
+  it.each([1000, 3000, 1499.5])('rejects invalid cut %i', (atMs) => {
+    expect(() => splitLinkedNarration({ ...prepare(), atMs })).toThrow(
+      'strictly inside'
+    );
+  });
+
+  it('requires a link to check the word boundaries', () => {
+    const args = prepare();
+    args.composition.tracks.pop();
+    expect(() => splitLinkedNarration(args)).toThrow(
+      'Linked subtitles required'
+    );
   });
 });

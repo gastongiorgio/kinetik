@@ -13,19 +13,19 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 001d8d2 |
+| Último commit local revisado | 2f8b47e |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Persistencia de subtítulos vinculados y recortes reversibles en PostgreSQL |
+| Última unidad validada | 12.6 (parcial) — División de narraciones vinculadas en Contracts |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Definir la división no destructiva de una narración y sus subtítulos por fragmento |
+| Próxima acción | Verificar en PostgreSQL el guardado de dos fragmentos y el desplazamiento independiente tras reabrir el borrador |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
-| Última validación de Contracts | 1338/1338, en 25 archivos (23/12/2026) |
+| Última validación de Contracts | 1352/1352, en 25 archivos (23/12/2026) |
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de las pruebas de borradores vinculados | 001d8d2 |
+| Base publicada antes de la división de narraciones | 2f8b47e |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -46,7 +46,9 @@ Validación local del 23/12/2026. Contracts superó Prettier, TypeScript, ESLint
 
 La API superó TypeScript, ESLint y 50 pruebas E2E de production-drafts.e2e.test.ts en kinetik_test. Los dos casos nuevos verifican que el vínculo y las palabras ocultas sobreviven al guardado y la lectura, que ampliar de nuevo el clip restaura la composición original y que la API conserva el borrador ante una revisión obsoleta (409) o un vínculo sin clip (400). Los tres mensajes Internal persistence failure corresponden a errores simulados en las pruebas de creación, consulta y actualización.
 
-Quedan pendientes la integración del flujo de generación con el editor y la revisión visual. Para la división por fragmentos, mantener independientes los recursos visuales y evitar que un corte duplique palabras o pierda correcciones manuales.
+splitLinkedNarration divide un clip y sus subtítulos vinculados sin añadir silencio ni mover recursos visuales. Ambos fragmentos conservan el archivo de origen y pueden desplazarse por separado. La función rechaza cortes dentro de una palabra según las marcas de transcripción y protege las correcciones manuales ambiguas. PB-024 prioriza la cadencia de la voz y el sentido del discurso. Una pregunta no determina por sí sola la duración de una pausa.
+
+El 23/12/2026 pasaron Prettier, TypeScript, ESLint, build y las 1352 pruebas de Contracts en 25 archivos, incluidas 14 nuevas. La división se validó en el modelo de composición. Quedan pendientes la persistencia de los fragmentos en PostgreSQL, los controles del editor, la comprobación audiovisual y la planificación automática de pausas.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
 
