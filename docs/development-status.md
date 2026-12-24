@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 5c66143 |
+| Último commit local revisado | 488e20f |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.4 — Cliente web de la API de narración |
+| Última unidad validada | 12.7.5 — Seguimiento de operaciones con TanStack Query |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.5 — Integrar las consultas y el seguimiento de operaciones con TanStack Query |
+| Próxima acción | 12.7.6 — Diseñar la integración de los controles de narración y subtítulos en el editor |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar el cliente web de narración | 5c66143 |
+| Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -114,9 +114,17 @@ El cliente web usa Axios y valida con Zod las respuestas de los seis endpoints. 
 
 Pasaron TypeScript, ESLint y las 50 pruebas de narration-api.test.ts y production-drafts-api.test.ts. Las 22 pruebas nuevas de narración simulan las respuestas HTTP. La integración con React y los controles visuales quedan pendientes.
 
+### 12.7.5 — Seguimiento de operaciones con TanStack Query (24/12/2026)
+
+Los hooks de React separan las voces por finalidad y los resultados por producción. Mientras la consulta está activa, el cliente pide el estado cada segundo. El seguimiento periódico se detiene ante un estado final o un error de consulta. Dejar de consultar el estado no cancela el trabajo del servidor. El inicio y la cancelación requieren acciones explícitas y no se reintentan automáticamente.
+
+Una operación exitosa invalida el historial de la producción. Si la síntesis generó audio nuevo, también se invalidan los listados de recursos. Una respuesta tardía de cancelación no reemplaza un estado final en caché.
+
+Pasaron TypeScript, ESLint y 56 pruebas web en tres archivos, incluidas 15 pruebas nuevas con HTTP simulado. Queda pendiente conectar estos hooks con los controles del editor y comprobar el flujo en pantalla.
+
 #### Pendientes de la issue #20
 
-- 12.7. Integrar el seguimiento con TanStack Query, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.7. Conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1129,7 +1137,8 @@ Plan interno inicial:
   - [x] 12.7.2 — Inicio, consulta y cancelación por HTTP.
   - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
   - [x] 12.7.4 — Cliente web de la API de narración.
-  - [ ] 12.7.5 — Seguimiento de operaciones con TanStack Query.
+  - [x] 12.7.5 — Seguimiento de operaciones con TanStack Query.
+  - [ ] 12.7.6 — Diseño de los controles de narración y subtítulos en el editor.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
