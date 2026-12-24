@@ -12,7 +12,16 @@ import { MediaAssetsService } from '../resources/application/media-assets.servic
 
 import type { SpeechSynthesizer } from './application/ports/speech-synthesizer.js';
 import { GenerateNarrationUseCase } from './application/use-cases/generate-narration.use-case.js';
-import { NarrationModule, SPEECH_SYNTHESIZER } from './narration.module.js';
+import { GenerateSubtitlesUseCase } from './application/use-cases/generate-subtitles.use-case.js';
+import type { AudioTranscriber } from './application/ports/audio-transcriber.js';
+import { createTranscriptionAudioReader } from './infrastructure/read-transcription-audio.js';
+import { MediaRuntimeModule } from '../resources/infrastructure/storage/media-runtime.module.js';
+import { LocalMediaFileStorage } from '../resources/infrastructure/storage/local-media-file-storage.js';
+import {
+  NarrationModule,
+  AUDIO_TRANSCRIBER,
+  SPEECH_SYNTHESIZER
+} from './narration.module.js';
 
 import { VoiceCatalog } from './domain/voice-catalog.js';
 
@@ -28,12 +37,34 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
 
 @Module({
   imports: [
+    MediaRuntimeModule,
     NarrationModule,
     ResourcesModule,
     ProductionsModule,
     ProjectsModule
   ],
   providers: [
+    {
+      provide: GenerateSubtitlesUseCase,
+      inject: [
+        MediaAssetsService,
+        LocalMediaFileStorage,
+        AUDIO_TRANSCRIBER,
+        RegisterNarrationResultUseCase
+      ],
+      useFactory: (
+        resources: MediaAssetsService,
+        storage: LocalMediaFileStorage,
+        transcriber: AudioTranscriber,
+        register: RegisterNarrationResultUseCase
+      ) =>
+        new GenerateSubtitlesUseCase(
+          resources,
+          createTranscriptionAudioReader(storage),
+          transcriber,
+          register
+        )
+    },
     {
       provide: GenerateNarrationUseCase,
       inject: [
@@ -84,6 +115,7 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     }
   ],
   exports: [
+    GenerateSubtitlesUseCase,
     GenerateNarrationUseCase,
     StoreNarrationAudioUseCase,
     RegisterNarrationResultUseCase,

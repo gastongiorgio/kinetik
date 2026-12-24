@@ -26,21 +26,13 @@ export class NarrationResultIntegrityError extends Error {
   }
 }
 
-export function validateNarrationResult(
-  result: NarrationResult,
+export function requireNarrationAudio(
   production: Production,
   asset: MediaAsset
-): NarrationResult {
-  const validated = narrationResultSchema.parse(result);
-
+) {
   const current = production.toSnapshot();
   const resource = asset.toSnapshot();
   const { file, scope } = resource;
-
-  if (validated.productionId.toLowerCase() !== current.id.toLowerCase()) {
-    throw new NarrationResultIntegrityError('PRODUCTION_MISMATCH');
-  }
-
   if (
     (scope.type !== 'GLOBAL' &&
       scope.projectId.toLowerCase() !== current.projectId.toLowerCase()) ||
@@ -58,6 +50,26 @@ export function validateNarrationResult(
     throw new NarrationResultIntegrityError('INVALID_AUDIO_RESOURCE');
   }
 
+  return { resource, file, durationMs: file.metadata.durationMs };
+}
+
+export function validateNarrationResult(
+  result: NarrationResult,
+  production: Production,
+  asset: MediaAsset
+): NarrationResult {
+  const validated = narrationResultSchema.parse(result);
+
+  const current = production.toSnapshot();
+
+  if (validated.productionId.toLowerCase() !== current.id.toLowerCase()) {
+    throw new NarrationResultIntegrityError('PRODUCTION_MISMATCH');
+  }
+
+  const { resource, file, durationMs } = requireNarrationAudio(
+    production,
+    asset
+  );
   const synthesis = validated.kind === 'SPEECH_SYNTHESIS';
 
   const audioAssetId = synthesis
@@ -94,10 +106,7 @@ export function validateNarrationResult(
     ) {
       throw new NarrationResultIntegrityError('AUDIO_METADATA_MISMATCH');
     }
-  } else if (
-    validated.output.transcription.source.durationMs !==
-    file.metadata.durationMs
-  ) {
+  } else if (validated.output.transcription.source.durationMs !== durationMs) {
     throw new NarrationResultIntegrityError('AUDIO_METADATA_MISMATCH');
   }
 

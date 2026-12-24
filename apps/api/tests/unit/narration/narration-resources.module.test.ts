@@ -1,3 +1,6 @@
+import { GenerateSubtitlesUseCase } from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
+import { MediaRuntime } from '../../../src/resources/infrastructure/storage/media-runtime.module.js';
+import { LocalMediaFileStorage } from '../../../src/resources/infrastructure/storage/local-media-file-storage.js';
 import { GenerateNarrationUseCase } from '../../../src/narration/application/use-cases/generate-narration.use-case.js';
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
@@ -36,18 +39,23 @@ describe('NarrationResourcesModule', () => {
             NARRATION_RESULT_REPOSITORY,
             StoreNarrationAudioUseCase,
             GenerateNarrationUseCase,
+            GenerateSubtitlesUseCase,
             RegisterNarrationResultUseCase
           ],
           useFactory: (
             results: NarrationResultRepository,
             storage: StoreNarrationAudioUseCase,
             generate: GenerateNarrationUseCase,
-
+            subtitles: GenerateSubtitlesUseCase,
             register: RegisterNarrationResultUseCase
-          ) => ({ results, storage, generate, register })
+          ) => ({ results, storage, generate, subtitles, register })
         }
       ]
     })
+      .overrideProvider(MediaRuntime)
+      .useValue({})
+      .overrideProvider(LocalMediaFileStorage)
+      .useValue({})
       .overrideModule(ResourcesModule)
       .useModule(StubResourcesModule)
       .useMocker((token) =>
@@ -56,12 +64,14 @@ describe('NarrationResourcesModule', () => {
       .compile();
 
     try {
-      const { results, storage, generate, register } = context.get<{
+      const { results, storage, generate, subtitles, register } = context.get<{
         results: NarrationResultRepository;
         storage: StoreNarrationAudioUseCase;
         generate: GenerateNarrationUseCase;
+        subtitles: GenerateSubtitlesUseCase;
         register: RegisterNarrationResultUseCase;
       }>(consumer);
+      expect(subtitles).toBeInstanceOf(GenerateSubtitlesUseCase);
       expect(generate).toBeInstanceOf(GenerateNarrationUseCase);
       expect(register).toBeInstanceOf(RegisterNarrationResultUseCase);
       expect(storage).toBeInstanceOf(StoreNarrationAudioUseCase);
