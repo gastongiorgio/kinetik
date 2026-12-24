@@ -13,10 +13,21 @@ import {
   vi
 } from 'vitest';
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { MediaAssetsService } from '../../../src/resources/application/media-assets.service.js';
+import { GenerateSubtitlesUseCase } from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
+import { WhisperAudioTranscriber } from '../../../src/narration/infrastructure/whisper/whisper-audio-transcriber.js';
+import {
+  WHISPER_MODEL_CHECKSUM,
+  type WhisperRuntime
+} from '../../../src/narration/infrastructure/whisper/whisper-runtime.js';
 import type { SpeechSynthesizer } from '../../../src/narration/application/ports/speech-synthesizer.js';
 import { GenerateNarrationUseCase } from '../../../src/narration/application/use-cases/generate-narration.use-case.js';
-import { SPEECH_SYNTHESIZER } from '../../../src/narration/narration.module.js';
+import {
+  AUDIO_TRANSCRIBER,
+  SPEECH_SYNTHESIZER
+} from '../../../src/narration/narration.module.js';
 import { builtinVoiceProfiles } from '../../../src/narration/infrastructure/builtin-voice-profiles.js';
 import { LocalMediaFileStorage } from '../../../src/resources/infrastructure/storage/local-media-file-storage.js';
 import { MediaAssetEntity } from '../../../src/resources/infrastructure/persistence/media-asset.entity.js';
@@ -39,6 +50,7 @@ import { TypeOrmMediaAssetRepository } from '../../../src/resources/infrastructu
 import { createNarrationResultsFixture } from '../../fixtures/narration/narration-results.fixture.js';
 
 describe('Narration generation and registration (e2e)', () => {
+  const whisper = vi.fn<WhisperRuntime['execute']>();
   const synthesize = vi.fn<SpeechSynthesizer['synthesize']>();
   let runner: QueryRunner;
   let context: TestingModule;
@@ -69,6 +81,8 @@ describe('Narration generation and registration (e2e)', () => {
     context = await Test.createTestingModule({
       imports: [NarrationResourcesModule]
     })
+      .overrideProvider(AUDIO_TRANSCRIBER)
+      .useValue(new WhisperAudioTranscriber({ execute: whisper }))
       .overrideProvider(SPEECH_SYNTHESIZER)
       .useValue({ synthesize })
       .overrideProvider(ConfigService)
@@ -84,6 +98,7 @@ describe('Narration generation and registration (e2e)', () => {
   });
 
   beforeEach(async () => {
+    whisper.mockReset();
     synthesize.mockReset();
     // A nested TypeORM transaction creates a PostgreSQL savepoint.
     await runner.startTransaction();
@@ -140,19 +155,7 @@ describe('Narration generation and registration (e2e)', () => {
     return runner.manager.getRepository(NarrationResultEntity).count();
   }
 
-  async function prepareGeneration() {
-    const fixture = createNarrationResultsFixture();
-    const { projectId, productionId, speech } = fixture;
-    await seedProduction(projectId, productionId);
-    const profile = builtinVoiceProfiles[0];
-    const { output } = speech;
-    output.input.voiceProfile = { id: profile.id, version: profile.version };
-    output.reference = {
-      id: profile.reference.id,
-      checksum: profile.reference.checksum
-    };
-    output.provenance = profile.provenance;
-
+  function silentWav() {
     // One second of silence, mono PCM16 at 24 kHz, for real FFprobe inspection.
     const audio = Buffer.alloc(48044);
     audio.write('RIFF', 0);
@@ -167,6 +170,23 @@ describe('Narration generation and registration (e2e)', () => {
     audio.writeUInt16LE(16, 34);
     audio.write('data', 36);
     audio.writeUInt32LE(audio.length - 44, 40);
+    return audio;
+  }
+
+  async function prepareGeneration() {
+    const fixture = createNarrationResultsFixture();
+    const { projectId, productionId, speech } = fixture;
+    await seedProduction(projectId, productionId);
+    const profile = builtinVoiceProfiles[0];
+    const { output } = speech;
+    output.input.voiceProfile = { id: profile.id, version: profile.version };
+    output.reference = {
+      id: profile.reference.id,
+      checksum: profile.reference.checksum
+    };
+    output.provenance = profile.provenance;
+
+    const audio = silentWav();
     output.audio.checksum = createHash('sha256').update(audio).digest('hex');
     synthesize.mockResolvedValueOnce({ audio, output });
     const request = { kind: speech.kind, productionId, input: output.input };
@@ -178,6 +198,157 @@ describe('Narration generation and registration (e2e)', () => {
       generate: context.get(GenerateNarrationUseCase)
     };
   }
+
+  async function importAudio() {
+    const projectId = randomUUID();
+    const productionId = randomUUID();
+    await seedProduction(projectId, productionId);
+    const audio = silentWav();
+    const asset = await context
+      .get(MediaAssetsService)
+      .importAsset(
+        { name: 'Imported recording', scope: { type: 'PROJECT', projectId } },
+        'recording.wav',
+        Readable.from([audio])
+      );
+    const { id: audioAssetId, file } = asset.toSnapshot();
+    return { productionId, audio, audioAssetId, assetFileId: file.id };
+  }
+
+  async function generateAudio() {
+    const { request, audio, generate } = await prepareGeneration();
+    const speech = await generate.execute(request);
+    return { ...speech, audio };
+  }
+
+  function whisperResponse() {
+    return {
+      version: '1.9.6',
+      modelChecksum: WHISPER_MODEL_CHECKSUM,
+      threads: 8,
+      dtwEnabled: true,
+      rawOutput: {
+        model: { type: 'small', multilingual: true },
+        params: { language: 'es', translate: false },
+        result: { language: 'es' },
+        transcription: [
+          {
+            text: 'Organizá tus gastos.',
+            offsets: { from: 0, to: 1000 },
+            tokens: [
+              { id: 1, text: 'Organizá', t_dtw: 15 },
+              { id: 2, text: ' tus', t_dtw: 50 },
+              { id: 3, text: ' gastos.', t_dtw: 65 }
+            ]
+          }
+        ]
+      }
+    };
+  }
+
+  it.each(['GENERATED', 'IMPORTED'] as const)(
+    'persists word timings and the initial gap for %s audio',
+    async (origin) => {
+      const source =
+        origin === 'GENERATED' ? await generateAudio() : await importAudio();
+      const { audioAssetId, productionId, audio, assetFileId } = source;
+      const asset = await context
+        .get(MediaAssetsService)
+        .getAsset(audioAssetId);
+      expect(asset.toSnapshot().originType).toBe(origin);
+      whisper.mockResolvedValueOnce(whisperResponse());
+      const result = await context.get(GenerateSubtitlesUseCase).execute({
+        kind: 'SUBTITLE_GENERATION',
+        productionId,
+        input: { audioAssetId }
+      });
+      expect(whisper).toHaveBeenCalledTimes(1);
+      expect(whisper.mock.calls[0][0].audio.equals(audio)).toBe(true);
+      expect(synthesize).toHaveBeenCalledTimes(origin === 'GENERATED' ? 1 : 0);
+      const saved = await results.findById(result.id);
+      expect(saved).toEqual(result);
+      expect(saved).toMatchObject({
+        kind: 'SUBTITLE_GENERATION',
+        productionId,
+        output: {
+          transcription: {
+            input: { audioAssetId, method: 'DTW', language: 'es' },
+            source: {
+              assetFileId,
+              checksum: createHash('sha256').update(audio).digest('hex'),
+              durationMs: 1000
+            },
+            words: [
+              { text: 'Organizá', startMs: 150, endMs: 500 },
+              { text: 'tus', startMs: 500, endMs: 650 },
+              { text: 'gastos.', startMs: 650, endMs: 1000 }
+            ]
+          },
+          groups: [
+            {
+              text: 'Organizá tus gastos.',
+              startMs: 150,
+              endMs: 1000,
+              startWordIndex: 0,
+              endWordIndexExclusive: 3
+            }
+          ]
+        }
+      });
+      const linked = await results.findByAudioAssetId(audioAssetId);
+      expect(linked).toContainEqual(result);
+      expect(linked).toHaveLength(origin === 'GENERATED' ? 2 : 1);
+      if ('id' in source)
+        expect(linked).toContainEqual(
+          expect.objectContaining({ kind: 'SPEECH_SYNTHESIS', id: source.id })
+        );
+      expect(
+        await results.findCompatibleCandidates({
+          productionId,
+          kind: result.kind,
+          compatibilityKey: result.compatibilityKey
+        })
+      ).toEqual([result]);
+    }
+  );
+
+  it('keeps the original synthesis when no speech is recognized', async () => {
+    const { id, productionId, audioAssetId } = await generateAudio();
+    const response = whisperResponse();
+    response.rawOutput.transcription = [];
+    whisper.mockResolvedValueOnce(response);
+    await expect(
+      context.get(GenerateSubtitlesUseCase).execute({
+        kind: 'SUBTITLE_GENERATION',
+        productionId,
+        input: { audioAssetId }
+      })
+    ).rejects.toMatchObject({ code: 'NO_SPEECH' });
+    expect(await results.findByAudioAssetId(audioAssetId)).toMatchObject([
+      { id, kind: 'SPEECH_SYNTHESIS' }
+    ]);
+    expect(await countResults()).toBe(1);
+  });
+
+  it('rejects a changed imported file before invoking Whisper', async () => {
+    const { productionId, audioAssetId, audio } = await importAudio();
+    const asset = await context.get(MediaAssetsService).getAsset(audioAssetId);
+    const path = await context
+      .get(LocalMediaFileStorage)
+      .getManagedPath(asset.toSnapshot().file.storageKey);
+    const altered = Buffer.from(audio);
+    altered[altered.length - 1] = 1;
+    await writeFile(path, altered, { flag: 'r+' });
+    await expect(
+      context.get(GenerateSubtitlesUseCase).execute({
+        kind: 'SUBTITLE_GENERATION',
+        productionId,
+        input: { audioAssetId }
+      })
+    ).rejects.toMatchObject({ code: 'SOURCE_UNAVAILABLE' });
+    expect(whisper).not.toHaveBeenCalled();
+    expect(await countResults()).toBe(0);
+  });
 
   it('publishes the synthesized WAV and reloads the linked production result', async () => {
     const { projectId, request, audio, output, generate } =

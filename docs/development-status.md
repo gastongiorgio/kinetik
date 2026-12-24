@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 323deaa |
+| Último commit local revisado | 71dfe67 |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Generación de subtítulos a partir de audio generado o importado |
+| Última unidad validada | 12.6 (parcial) — Persistencia de subtítulos para audio generado e importado |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Validar la generación de subtítulos con almacenamiento local y PostgreSQL para ambos orígenes de audio |
+| Próxima acción | Incorporar al borrador la narración completa y sus subtítulos vinculados sin modificar los elementos visuales |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar la generación de subtítulos | 323deaa |
+| Base publicada antes de validar la persistencia de subtítulos | 71dfe67 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -66,11 +66,15 @@ En la segunda validación del 23/12/2026 pasaron TypeScript, ESLint y las 28 pru
 
 GenerateSubtitlesUseCase comprueba el acceso al audio antes de leer el archivo, solicita la transcripción por palabra y verifica que la respuesta corresponda al archivo y a las opciones solicitadas. Después aplica la segmentación semántica y registra el resultado con una clave de compatibilidad versionada.
 
-El 23/12/2026 pasaron TypeScript, ESLint, 397 pruebas unitarias y 28 E2E de narración. Las 13 pruebas unitarias nuevas cubren, entre otros casos, audio generado e importado, silencio inicial, ausencia de voz y cancelación. Las pruebas del caso de uso simulan el transcriptor. Falta comprobar el flujo integrado de subtítulos con almacenamiento local y PostgreSQL.
+El 23/12/2026 pasaron TypeScript, ESLint, 397 pruebas unitarias y 28 E2E de narración. Las 13 pruebas unitarias nuevas cubren, entre otros casos, audio generado e importado, silencio inicial, ausencia de voz y cancelación. Las pruebas del caso de uso simulan el transcriptor.
+
+En la validación posterior del 23/12/2026 pasaron TypeScript, ESLint y las 32 pruebas E2E de narración con el almacenamiento local original y PostgreSQL. Las pruebas simulan los motores de voz y transcripción. El adaptador de Whisper procesa las marcas temporales simuladas y la segmentación usa los tiempos resultantes.
+
+Dos casos verifican que el audio generado y el importado conservan al recuperar el resultado los tiempos de cada palabra y el inicio del primer subtítulo a los 150 ms. Ese valor pertenece al ejemplo de prueba. Otros dos casos verifican que se conserva la narración si no se reconoce voz y que un archivo importado alterado se rechaza antes de invocar el motor.
 
 #### Pendientes de la issue #20
 
-- 12.6. Verificar la persistencia de los subtítulos para audio generado e importado. Verificar cómo se incorpora el resultado al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
+- 12.6. Incorporar la narración y sus subtítulos vinculados al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
 - 12.7. Exponer las operaciones de narración y su estado, conectar los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
