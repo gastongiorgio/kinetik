@@ -5,6 +5,7 @@ import {
   transcriptionResultSchema,
   type NarrationOperationRequestInput,
   type NarrationResult,
+  type NarrationOperationStage,
   type SubtitleSegmentationResult
 } from '@kinetik/contracts';
 import type { MediaAssetsService } from '../../../resources/application/media-assets.service.js';
@@ -66,7 +67,11 @@ export class GenerateSubtitlesUseCase {
       'execute' | 'requireActiveProduction'
     >
   ) {}
-  async execute(request: Request, signal?: AbortSignal): Promise<Result> {
+  async execute(
+    request: Request,
+    signal?: AbortSignal,
+    report?: (stage: NarrationOperationStage) => void
+  ): Promise<Result> {
     signal?.throwIfAborted();
     const parsed = narrationOperationRequestSchema.parse(request);
     if (
@@ -94,6 +99,7 @@ export class GenerateSubtitlesUseCase {
     signal?.throwIfAborted();
     const audio = await this.readAudio(file.storageKey, file.sizeBytes, signal);
     signal?.throwIfAborted();
+    report?.('TRANSCRIBING');
     const raw = await this.transcriber.transcribe(
       { ...input },
       { audioAssetId: resource.id, source: { ...source }, audio },
@@ -107,6 +113,7 @@ export class GenerateSubtitlesUseCase {
       !isDeepStrictEqual(source, checked.data.source)
     )
       throw new TranscriptionError('RESULT_INCOMPATIBLE');
+    report?.('SEGMENTING');
     const output = segmentTranscription(checked.data);
     const result: Result = {
       id: randomUUID(),
@@ -116,6 +123,7 @@ export class GenerateSubtitlesUseCase {
       compatibilityKey: subtitleCompatibilityKey(output),
       output
     };
+    report?.('FINALIZING');
     await this.register.execute(result);
     return result;
   }

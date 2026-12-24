@@ -63,7 +63,9 @@ describe('GenerateNarrationUseCase', () => {
   it('registers the stored file and production with the validated speech output', async () => {
     const f = setup();
     const { signal } = new AbortController();
-    const result = await f.generate.execute(f.request, signal);
+    const report = vi.fn();
+    const result = await f.generate.execute(f.request, signal, report);
+    expect(report.mock.calls).toEqual([['SYNTHESIZING'], ['FINALIZING']]);
     expect(f.requireActiveProduction).toHaveBeenCalledExactlyOnceWith(
       f.request.productionId
     );

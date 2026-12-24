@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | cd054d2 |
+| Último commit local revisado | 459c713 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.6 — Inserción, guardado y reapertura de narración vinculada |
+| Última unidad validada | 12.7.1 — Coordinación de operaciones de narración y subtítulos |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | Definir cómo iniciar, consultar y cancelar las operaciones de narración y subtítulos desde la API |
+| Próxima acción | 12.7.2 — Exponer por HTTP el inicio, la consulta y la cancelación de operaciones por producción |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de validar la reapertura del borrador | cd054d2 |
+| Base publicada antes de integrar la coordinación de operaciones | 459c713 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -83,6 +83,14 @@ El 23/12/2026 pasaron TypeScript, ESLint y las 599 pruebas de editor-audio-track
 Pasaron TypeScript y ESLint de Web, 112 pruebas de pistas de audio y del cliente de borradores y 51 pruebas E2E de la API de borradores. Los dos casos nuevos de Web simulan el transporte HTTP. Verifican la inserción manual y automática, la reapertura, el desplazamiento de la voz y la actualización de la revisión sin alterar la música ni las escenas.
 
 En una comprobación temporal independiente se enviaron a la API las dos revisiones de cada composición generada por el editor. Se compararon los documentos recuperados con PostgreSQL en kinetik_test y se comprobó cuándo aparece el primer subtítulo. Ambos escenarios pasaron. Esta comprobación adicional no forma parte de la suite permanente.
+
+### 12.7.1 — Coordinación de operaciones (23/12/2026)
+
+NarrationOperations admite una sola operación de síntesis o subtitulado a la vez por instancia de la API. Rechaza solicitudes simultáneas y comunica la etapa que informa cada caso de uso. La cancelación de una operación en curso mantiene la reserva hasta que termina el procesamiento. Durante FINALIZING se permite completar el guardado.
+
+La API mantiene en memoria los últimos 100 estados, incluida la operación activa. Al reiniciar se pierde ese historial. Los resultados registrados se conservan en PostgreSQL. La exposición por HTTP y los controles del editor siguen pendientes.
+
+Pasaron TypeScript y ESLint de la API, 406 pruebas unitarias y 32 E2E de narración. Las nueve pruebas unitarias nuevas cubren la coordinación, incluida la cancelación y la separación entre producciones.
 
 #### Pendientes de la issue #20
 
@@ -1095,6 +1103,8 @@ Plan interno inicial:
 - [x] 12.5 — Segmentación semántica de subtítulos.
 - [x] 12.6 — Integración con recursos y composiciones.
 - [ ] 12.7 — Controles de generación y edición.
+  - [x] 12.7.1 — Coordinación de operaciones de narración y subtítulos.
+  - [ ] 12.7.2 — Inicio, consulta y cancelación por HTTP.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

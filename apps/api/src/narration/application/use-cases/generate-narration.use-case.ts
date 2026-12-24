@@ -5,6 +5,7 @@ import {
   speechSynthesisResultSchema,
   type NarrationOperationRequestInput,
   type NarrationResult,
+  type NarrationOperationStage,
   type SpeechSynthesisResult
 } from '@kinetik/contracts';
 import {
@@ -68,7 +69,11 @@ export class GenerateNarrationUseCase {
     >
   ) {}
 
-  async execute(request: Request, signal?: AbortSignal): Promise<Result> {
+  async execute(
+    request: Request,
+    signal?: AbortSignal,
+    report?: (stage: NarrationOperationStage) => void
+  ): Promise<Result> {
     signal?.throwIfAborted();
     const parsed = narrationOperationRequestSchema.parse(request);
     if (
@@ -82,6 +87,7 @@ export class GenerateNarrationUseCase {
     );
     const { id: productionId, projectId } = production.toSnapshot();
     signal?.throwIfAborted();
+    report?.('SYNTHESIZING');
     const speech = await this.synthesizer.synthesize(
       structuredClone(parsed.input),
       signal
@@ -96,6 +102,7 @@ export class GenerateNarrationUseCase {
     }
     const output = checked.data;
     const compatibilityKey = synthesisCompatibilityKey(output);
+    report?.('FINALIZING');
     const asset = await this.storage.execute(
       {
         name: 'Narración',

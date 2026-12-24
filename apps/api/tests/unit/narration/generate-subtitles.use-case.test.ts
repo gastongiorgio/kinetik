@@ -81,7 +81,13 @@ describe('GenerateSubtitlesUseCase', () => {
     async (generated) => {
       const f = setup(generated);
       const { signal } = new AbortController();
-      const result = await f.generate.execute(f.request, signal);
+      const report = vi.fn();
+      const result = await f.generate.execute(f.request, signal, report);
+      expect(report.mock.calls).toEqual([
+        ['TRANSCRIBING'],
+        ['SEGMENTING'],
+        ['FINALIZING']
+      ]);
       const { file } = f.asset.toSnapshot();
       expect(f.read).toHaveBeenCalledExactlyOnceWith(
         file.storageKey,

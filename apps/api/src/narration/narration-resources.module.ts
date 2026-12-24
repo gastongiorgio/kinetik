@@ -1,3 +1,4 @@
+import { NarrationOperations } from './application/narration-operations.js';
 import { Module } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -44,6 +45,14 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     ProjectsModule
   ],
   providers: [
+    {
+      provide: NarrationOperations,
+      inject: [GenerateNarrationUseCase, GenerateSubtitlesUseCase],
+      useFactory: (
+        speech: GenerateNarrationUseCase,
+        subtitles: GenerateSubtitlesUseCase
+      ) => new NarrationOperations(speech, subtitles)
+    },
     {
       provide: GenerateSubtitlesUseCase,
       inject: [
@@ -115,6 +124,7 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     }
   ],
   exports: [
+    NarrationOperations,
     GenerateSubtitlesUseCase,
     GenerateNarrationUseCase,
     StoreNarrationAudioUseCase,
