@@ -1,3 +1,5 @@
+import { NarrationQueriesController } from './presentation/narration-queries.controller.js';
+import { QueryNarrationResultsUseCase } from './application/use-cases/query-narration-results.use-case.js';
 import { NarrationOperationsController } from './presentation/narration-operations.controller.js';
 import { NarrationOperations } from './application/narration-operations.js';
 import { Module } from '@nestjs/common';
@@ -45,8 +47,16 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     ProductionsModule,
     ProjectsModule
   ],
-  controllers: [NarrationOperationsController],
+  controllers: [NarrationOperationsController, NarrationQueriesController],
   providers: [
+    {
+      provide: QueryNarrationResultsUseCase,
+      inject: [GetProductionUseCase, NARRATION_RESULT_REPOSITORY],
+      useFactory: (
+        production: GetProductionUseCase,
+        results: NarrationResultRepository
+      ) => new QueryNarrationResultsUseCase(production, results)
+    },
     {
       provide: NarrationOperations,
       inject: [GenerateNarrationUseCase, GenerateSubtitlesUseCase],

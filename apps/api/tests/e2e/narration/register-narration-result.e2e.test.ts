@@ -1,3 +1,6 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -54,6 +57,7 @@ describe('Narration generation and registration (e2e)', () => {
   const synthesize = vi.fn<SpeechSynthesizer['synthesize']>();
   let runner: QueryRunner;
   let context: TestingModule;
+  let app: INestApplication<App>;
   let register: RegisterNarrationResultUseCase;
   let results: NarrationResultRepository;
 
@@ -91,6 +95,8 @@ describe('Narration generation and registration (e2e)', () => {
       )
       .useMocker((token) => (token === DataSource ? runner.manager : undefined))
       .compile();
+    app = context.createNestApplication();
+    await app.init();
     register = context.get(RegisterNarrationResultUseCase);
     results = context.get<NarrationResultRepository>(
       NARRATION_RESULT_REPOSITORY
@@ -110,7 +116,8 @@ describe('Narration generation and registration (e2e)', () => {
 
   afterAll(async () => {
     try {
-      await context?.close();
+      if (app) await app.close();
+      else await context?.close();
     } finally {
       try {
         if (runner?.isTransactionActive) await runner.rollbackTransaction();
@@ -150,6 +157,119 @@ describe('Narration generation and registration (e2e)', () => {
     await context.get(TypeOrmMediaAssetRepository).insert(audio);
     return fixture;
   }
+
+  describe('Narration queries HTTP', () => {
+    const api = () => request(app.getHttpServer());
+    const voices = '/narration/voices';
+    const url = (id: string) => `/productions/${id}/narration/results`;
+
+    it('lists only public selection fields for private evaluation', async () => {
+      const response = await api()
+        .get(voices)
+        .query({ purpose: 'PRIVATE_EVALUATION' })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      expect(response.body).toEqual(
+        builtinVoiceProfiles
+          .filter((profile) => profile.provenance.privateEvaluationAllowed)
+          .map(({ id, version, name, gender, locale }) => ({
+            id,
+            version,
+            name,
+            gender,
+            locale
+          }))
+      );
+      expect(response.body.length).toBeGreaterThan(0);
+    });
+    it('excludes unverified voices from commercial use', async () => {
+      await api().get(voices).query({ purpose: 'COMMERCIAL' }).expect(200, []);
+    });
+    it('requires a single valid purpose', async () => {
+      await api().get(voices).expect(400);
+      await api()
+        .get(voices + '?purpose=INVALID')
+        .expect(400);
+      await api()
+        .get(voices + '?purpose=COMMERCIAL&purpose=PRIVATE_EVALUATION')
+        .expect(400);
+    });
+    it('distinguishes an empty production from a missing production', async () => {
+      const { productionId } = await seed();
+      await api().get(url(productionId)).expect(200, []);
+      await api().get(url(randomUUID())).expect(404);
+    });
+    it('lists summaries newest first with both audio references and supports filtering', async () => {
+      const { productionId, speech, subtitles, audioAssetId, assetFileId } =
+        await seed();
+      await register.execute(speech);
+      await register.execute(subtitles);
+      const summaries = [subtitles, speech].map(({ id, kind, createdAt }) => ({
+        id,
+        productionId,
+        kind,
+        createdAt,
+        audioAssetId,
+        assetFileId
+      }));
+      const response = await api()
+        .get(url(productionId))
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      expect(response.body).toEqual(summaries);
+      for (const summary of summaries) {
+        await api()
+          .get(url(productionId))
+          .query({ kind: summary.kind })
+          .expect(200, [summary]);
+      }
+    });
+    it('retrieves complete synthesis and subtitle results without invoking engines', async () => {
+      const { productionId, speech, subtitles } = await seed();
+      for (const result of [speech, subtitles]) {
+        await register.execute(result);
+        const response = await api()
+          .get(url(productionId) + '/' + result.id)
+          .expect(200)
+          .expect('Cache-Control', 'no-store');
+        expect(response.body).toEqual(result);
+      }
+      expect(synthesize).not.toHaveBeenCalled();
+      expect(whisper).not.toHaveBeenCalled();
+    });
+    it('keeps imported audio results scoped to their production', async () => {
+      const { subtitles } = await seed('IMPORTED');
+      const other = await seed();
+      await register.execute(subtitles);
+      await api().get(url(other.productionId)).expect(200, []);
+      const foreign = await api()
+        .get(url(other.productionId) + '/' + subtitles.id)
+        .expect(404);
+      const missing = await api()
+        .get(url(other.productionId) + '/' + randomUUID())
+        .expect(404);
+      expect(foreign.body).toEqual(missing.body);
+      await api()
+        .get(url(subtitles.productionId) + '/' + subtitles.id)
+        .expect(200, subtitles);
+    });
+    it('rejects invalid identifiers, unknown filters and repeated kinds', async () => {
+      const path = url(randomUUID());
+      await api().get(url('invalid')).expect(400);
+      await api()
+        .get(path + '/invalid')
+        .expect(400);
+      await api()
+        .get(path + '?kind=INVALID')
+        .expect(400);
+      await api()
+        .get(path + '?kind=SPEECH_SYNTHESIS&kind=SUBTITLE_GENERATION')
+        .expect(400);
+      await api()
+        .get(path + '?other=1')
+        .expect(400);
+    });
+  });
 
   function countResults() {
     return runner.manager.getRepository(NarrationResultEntity).count();

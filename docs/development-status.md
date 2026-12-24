@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 1212b6f |
+| Último commit local revisado | 3cf54a3 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.2 — Inicio, consulta y cancelación por HTTP |
+| Última unidad validada | 12.7.3 — Catálogo de voces y consulta de resultados por producción |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.3 — Consultar las voces permitidas según la finalidad y recuperar resultados por producción |
+| Próxima acción | 12.7.4 — Implementar y probar el cliente web de la API de narración |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de exponer las operaciones por HTTP | 1212b6f |
+| Base publicada antes de integrar las consultas de narración | 3cf54a3 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -100,9 +100,17 @@ La API responde con 409 si el motor está ocupado o el proyecto está archivado.
 
 Pasaron TypeScript, ESLint, 406 pruebas unitarias y 42 E2E de narración. Las 10 pruebas HTTP nuevas ejercitan el controlador y el coordinador reales con los casos de uso de generación y la comprobación de producción simulados.
 
+### 12.7.3 — Catálogo de voces y resultados por producción (23/12/2026)
+
+GET /narration/voices exige una finalidad de uso mediante purpose. Alejandro y Valentina están disponibles para PRIVATE_EVALUATION. La consulta COMMERCIAL devuelve una lista vacía con los perfiles actuales. La ampliación a seis voces quedó registrada en PB-025, fuera del alcance de la issue #20.
+
+GET /productions/:productionId/narration/results devuelve resúmenes ordenados del más reciente al más antiguo, con los identificadores del audio y del archivo. Admite el filtro kind. GET /productions/:productionId/narration/results/:resultId recupera el detalle sin ejecutar los motores. Un resultado inexistente o de otra producción devuelve 404.
+
+Pasaron TypeScript, ESLint, 406 pruebas unitarias y 50 E2E de narración en la API. Los ocho casos HTTP nuevos cubren permisos del catálogo, filtros, consultas de resultados y aislamiento por producción con PostgreSQL de prueba.
+
 #### Pendientes de la issue #20
 
-- 12.7. Exponer el catálogo de voces y los resultados por producción, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.7. Implementar el cliente web, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1113,7 +1121,8 @@ Plan interno inicial:
 - [ ] 12.7 — Controles de generación y edición.
   - [x] 12.7.1 — Coordinación de operaciones de narración y subtítulos.
   - [x] 12.7.2 — Inicio, consulta y cancelación por HTTP.
-  - [ ] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
+  - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
+  - [ ] 12.7.4 — Cliente web de la API de narración.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
