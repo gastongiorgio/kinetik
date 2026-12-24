@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 3ab5cc2 |
-| Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Inserción conjunta de narración y subtítulos en el modelo del editor |
-| Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Verificar el guardado y la reapertura del borrador tras la inserción conjunta |
+| Último commit local revisado | cd054d2 |
+| Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
+| Última unidad validada | 12.6 — Inserción, guardado y reapertura de narración vinculada |
+| Unidad actual | 12.7 - Controles de generación y edición |
+| Próxima acción | Definir cómo iniciar, consultar y cancelar las operaciones de narración y subtítulos desde la API |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,12 +25,12 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de incorporar la inserción vinculada | 3ab5cc2 |
+| Base publicada antes de validar la reapertura del borrador | cd054d2 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
 | Última issue integrada | #19, PR #34 |
-| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia en curso. Controles web pendientes. |
+| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia e inserción vinculada verificadas. Controles web pendientes. |
 
 ### Decisión de producto del 23/12/2026
 
@@ -38,7 +38,7 @@ PB-024 y la especificación 1.19 registran el objetivo de generar piezas listas 
 
 La unidad 12.6 incluye la sincronización de subtítulos con su clip de narración. Los perfiles, la planificación de pausas y su aplicación por lotes quedan registrados para etapas posteriores. No se amplía el alcance de la issue #20.
 
-### Avance local de la unidad 12.6 (23/12/2026)
+### Integración de la unidad 12.6 (23/12/2026)
 
 Las pistas generadas por appendNarrationSubtitles incorporan narrationLink con la identidad del clip, el resultado y las marcas originales de las palabras. Las pistas anteriores sin vínculo mantienen su comportamiento. El editor aplica syncNarrationSubtitles al mover, trasladar o recortar el clip. Al ampliar el intervalo recupera palabras ocultas. Si una corrección manual impide reconstruir los tiempos con seguridad, el recorte se rechaza. Al eliminar el clip desde removeAudioClip, los subtítulos visibles quedan independientes.
 
@@ -78,9 +78,14 @@ insertLinkedNarration devuelve una nueva composición con el audio completo y lo
 
 El 23/12/2026 pasaron TypeScript, ESLint y las 599 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. Los 11 casos nuevos cubren la lógica de inserción. La interfaz todavía no invoca esta operación. La selección automática de un intervalo no planifica pausas narrativas.
 
+#### Cierre de la unidad 12.6 (23/12/2026)
+
+Pasaron TypeScript y ESLint de Web, 112 pruebas de pistas de audio y del cliente de borradores y 51 pruebas E2E de la API de borradores. Los dos casos nuevos de Web simulan el transporte HTTP. Verifican la inserción manual y automática, la reapertura, el desplazamiento de la voz y la actualización de la revisión sin alterar la música ni las escenas.
+
+En una comprobación temporal independiente se enviaron a la API las dos revisiones de cada composición generada por el editor. Se compararon los documentos recuperados con PostgreSQL en kinetik_test y se comprobó cuándo aparece el primer subtítulo. Ambos escenarios pasaron. Esta comprobación adicional no forma parte de la suite permanente.
+
 #### Pendientes de la issue #20
 
-- 12.6. Verificar que al guardar y reabrir la composición generada por la inserción conjunta se conserven los tiempos y el vínculo.
 - 12.7. Exponer las operaciones de narración y su estado, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
@@ -1088,7 +1093,7 @@ Plan interno inicial:
   - [x] 12.4.4 — Configuración e integración con NestJS.
   - [x] 12.4.5 — Transcripción real y regresión de la API.
 - [x] 12.5 — Segmentación semántica de subtítulos.
-- [ ] 12.6 — Integración con recursos y composiciones.
+- [x] 12.6 — Integración con recursos y composiciones.
 - [ ] 12.7 — Controles de generación y edición.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
@@ -1813,9 +1818,9 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-Las unidades 12.1 a 12.5 están completadas.
+Las unidades 12.1 a 12.6 están completadas.
 
-Continuar con la unidad 12.6. El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado.
+Continuar con la unidad 12.7. El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado.
 
 appendNarrationSubtitles en packages/contracts crea una pista SUBTITLE a partir de un clip AUDIO de propósito NARRATION ya presente. Valida la producción y el archivo de origen, conserva las pistas previas y respeta la duración de la composición. Los bloques usan tiempos globales y las palabras usan tiempos relativos al bloque. Las palabras parcialmente audibles conservan el texto completo y solo se muestran durante su intersección con el clip.
 

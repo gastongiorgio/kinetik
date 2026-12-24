@@ -1,10 +1,20 @@
+import {
+  createProductionDraftSchema,
+  updateProductionDraftSchema
+} from '@kinetik/contracts';
 import type {
   MediaAsset,
   TemporalCompositionDocument
 } from '@kinetik/contracts';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { apiClient } from '@/lib/api/client';
+import {
+  createProductionDraft,
+  getProductionDraft,
+  updateProductionDraft
+} from '@/lib/api/production-drafts';
 import { createInitialComposition } from '@/features/productions/create-initial-composition';
 
 import {
@@ -1236,6 +1246,112 @@ describe('Linked narration insertion', () => {
       )
     );
   }
+
+  it.each([4000, 'AUTO'] as const)(
+    'keeps linked timing after creating, reopening and updating a draft at %s',
+    async (start) => {
+      const music = withAudio(createComposition(), 0, 10000, 120, 'MUSIC');
+      const base = withAudio(music, 0, 3500, 130);
+      const input = linkedInput(start);
+      const inserted = unwrap(insertLinkedNarration(base, input));
+      const position = start === 'AUTO' ? 3500 : start;
+      const endpoint = `/productions/${productionId}/draft`;
+      const timestamp = '2026-12-23T12:00:00.000Z';
+      let json = '';
+      function save(composition: unknown, revision: number) {
+        json = JSON.stringify({
+          productionId,
+          composition,
+          revision,
+          createdAt: timestamp,
+          updatedAt: timestamp
+        });
+        return { data: JSON.parse(json) };
+      }
+      const post = vi
+        .spyOn(apiClient, 'post')
+        .mockImplementation(async (_url, body: unknown) =>
+          save(createProductionDraftSchema.parse(body).composition, 1)
+        );
+      const put = vi
+        .spyOn(apiClient, 'put')
+        .mockImplementation(async (_url, body: unknown) =>
+          save(updateProductionDraftSchema.parse(body).composition, 2)
+        );
+      const get = vi
+        .spyOn(apiClient, 'get')
+        .mockImplementation(async () => ({ data: JSON.parse(json) }));
+      try {
+        await createProductionDraft(productionId, { composition: inserted });
+        expect(post).toHaveBeenCalledExactlyOnceWith(endpoint, {
+          composition: inserted
+        });
+        const reopened = await getProductionDraft(productionId);
+        expect(reopened.composition).toEqual(inserted);
+        expect(reopened.composition).not.toBe(inserted);
+        if (reopened.composition.mode !== 'TEMPORAL')
+          throw new Error('Expected reel');
+        const voice = reopened.composition.tracks.find(
+          (track) => track.type === 'AUDIO' && track.purpose === 'NARRATION'
+        );
+        if (!voice) throw new Error('Missing narration');
+        expect(voice.items[1]).toMatchObject({
+          id: input.clipId,
+          startMs: position,
+          durationMs: 3000
+        });
+        const moved = unwrap(
+          moveAudioClip(reopened.composition, voice.id, input.clipId, 6000)
+        );
+        await updateProductionDraft(productionId, {
+          composition: moved,
+          expectedRevision: reopened.revision
+        });
+        expect(put).toHaveBeenCalledExactlyOnceWith(endpoint, {
+          composition: moved,
+          expectedRevision: 1
+        });
+        const final = await getProductionDraft(productionId);
+        expect(get).toHaveBeenCalledTimes(2);
+        if (final.composition.mode !== 'TEMPORAL')
+          throw new Error('Expected reel');
+        expect(final.revision).toBe(2);
+        expect(final.composition).toEqual(moved);
+        expect(final.composition.scenes).toEqual(base.scenes);
+        expect(final.composition.resources).toEqual(inserted.resources);
+        expect(final.composition.tracks[0]).toEqual(music.tracks[0]);
+        expect(final.composition.tracks[1]).toMatchObject({
+          items: [
+            base.tracks[1].items[0],
+            {
+              id: input.clipId,
+              startMs: 6000,
+              durationMs: 3000,
+              sourceStartMs: 0
+            }
+          ]
+        });
+        expect(final.composition.tracks[2]).toMatchObject({
+          type: 'SUBTITLE',
+          narrationLink: { clipId: input.clipId, resultId: input.result.id },
+          items: [
+            {
+              startMs: 6250,
+              durationMs: 1750,
+              words: [
+                { startMs: 0, durationMs: 550 },
+                { startMs: 850, durationMs: 900 }
+              ]
+            }
+          ]
+        });
+      } finally {
+        post.mockRestore();
+        put.mockRestore();
+        get.mockRestore();
+      }
+    }
+  );
   it('fits between existing voices across scenes and ignores music', () => {
     const music = withAudio(createComposition(), 0, 10000, 120, 'MUSIC');
     const first = withAudio(music, 0, 3500, 130);
