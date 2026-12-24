@@ -6,18 +6,18 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 23/12/2026 |
+| Última actualización | 24/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 3cf54a3 |
+| Último commit local revisado | 5c66143 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.3 — Catálogo de voces y consulta de resultados por producción |
+| Última unidad validada | 12.7.4 — Cliente web de la API de narración |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.4 — Implementar y probar el cliente web de la API de narración |
+| Próxima acción | 12.7.5 — Integrar las consultas y el seguimiento de operaciones con TanStack Query |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar las consultas de narración | 3cf54a3 |
+| Base publicada antes de integrar el cliente web de narración | 5c66143 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -108,9 +108,15 @@ GET /productions/:productionId/narration/results devuelve resúmenes ordenados d
 
 Pasaron TypeScript, ESLint, 406 pruebas unitarias y 50 E2E de narración en la API. Los ocho casos HTTP nuevos cubren permisos del catálogo, filtros, consultas de resultados y aislamiento por producción con PostgreSQL de prueba.
 
+### 12.7.4 — Cliente web de narración (24/12/2026)
+
+El cliente web usa Axios y valida con Zod las respuestas de los seis endpoints. Consulta el catálogo de voces, inicia y cancela operaciones, obtiene su estado y recupera el historial y el detalle de los resultados de cada producción. Interrumpir una consulta de estado no cancela la generación en el servidor.
+
+Pasaron TypeScript, ESLint y las 50 pruebas de narration-api.test.ts y production-drafts-api.test.ts. Las 22 pruebas nuevas de narración simulan las respuestas HTTP. La integración con React y los controles visuales quedan pendientes.
+
 #### Pendientes de la issue #20
 
-- 12.7. Implementar el cliente web, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.7. Integrar el seguimiento con TanStack Query, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1122,7 +1128,8 @@ Plan interno inicial:
   - [x] 12.7.1 — Coordinación de operaciones de narración y subtítulos.
   - [x] 12.7.2 — Inicio, consulta y cancelación por HTTP.
   - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
-  - [ ] 12.7.4 — Cliente web de la API de narración.
+  - [x] 12.7.4 — Cliente web de la API de narración.
+  - [ ] 12.7.5 — Seguimiento de operaciones con TanStack Query.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
