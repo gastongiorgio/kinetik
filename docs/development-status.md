@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 1b3d4cb |
+| Último commit local revisado | 6ff9ddc |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Integración de síntesis, almacenamiento y registro en la API |
+| Última unidad validada | 12.6 (parcial) — Validación E2E de generación con almacenamiento local y PostgreSQL |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Probar el flujo de generación con almacenamiento real y PostgreSQL usando un sintetizador de prueba |
+| Próxima acción | Integrar la transcripción por palabra y la segmentación de subtítulos para audio generado o importado |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar la generación de voz | 1b3d4cb |
+| Base publicada antes de validar la persistencia de la generación | 6ff9ddc |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -58,11 +58,13 @@ GenerateNarrationUseCase comprueba la producción y el proyecto antes de sinteti
 
 Una vez guardado el audio, una cancelación tardía permite completar el registro. Si el registro falla, NarrationRegistrationError conserva el resultado y la causa en memoria. La recuperación automática queda pendiente.
 
-El 23/12/2026 pasaron TypeScript, ESLint, 384 pruebas unitarias y 26 E2E de narración. Las 10 pruebas nuevas usan dobles de prueba. Falta verificar el caso de uso completo con persistencia real.
+El 23/12/2026 pasaron TypeScript, ESLint, 384 pruebas unitarias y 26 E2E de narración. Las 10 pruebas nuevas usan dobles de prueba.
+
+En la segunda validación del 23/12/2026 pasaron TypeScript, ESLint y las 28 pruebas E2E de narración. El sintetizador de prueba entrega un WAV silencioso. FFprobe inspecciona el archivo y el almacenamiento local lo publica. La prueba recupera el resultado desde PostgreSQL, comprueba su vínculo con la producción y compara los bytes del archivo guardado con el original. Otra prueba altera un byte y verifica que se rechace el audio sin insertar registros de recurso, archivo ni resultado. Estas pruebas no ejecutan Qwen.
 
 #### Pendientes de la issue #20
 
-- 12.6. Verificar la persistencia del flujo de generación. Integrar después la transcripción por palabra y la segmentación con audio generado o importado. Verificar cómo se incorpora el resultado al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
+- 12.6. Integrar la transcripción por palabra y la segmentación con audio generado o importado. Verificar cómo se incorpora el resultado al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
 - 12.7. Exponer las operaciones de narración y su estado, conectar los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.

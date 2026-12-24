@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { DataSource, type QueryRunner } from 'typeorm';
@@ -9,9 +9,18 @@ import {
   beforeEach,
   describe,
   expect,
-  it
+  it,
+  vi
 } from 'vitest';
 
+import { readFile } from 'node:fs/promises';
+import type { SpeechSynthesizer } from '../../../src/narration/application/ports/speech-synthesizer.js';
+import { GenerateNarrationUseCase } from '../../../src/narration/application/use-cases/generate-narration.use-case.js';
+import { SPEECH_SYNTHESIZER } from '../../../src/narration/narration.module.js';
+import { builtinVoiceProfiles } from '../../../src/narration/infrastructure/builtin-voice-profiles.js';
+import { LocalMediaFileStorage } from '../../../src/resources/infrastructure/storage/local-media-file-storage.js';
+import { MediaAssetEntity } from '../../../src/resources/infrastructure/persistence/media-asset.entity.js';
+import { AssetFileEntity } from '../../../src/resources/infrastructure/persistence/asset-file.entity.js';
 import dataSource from '../../../src/database/data-source-test.js';
 import { RegisterNarrationResultUseCase } from '../../../src/narration/application/use-cases/register-narration-result.use-case.js';
 import type { NarrationResultRepository } from '../../../src/narration/domain/narration-result.repository.js';
@@ -29,7 +38,8 @@ import { MediaAsset } from '../../../src/resources/domain/media-asset.js';
 import { TypeOrmMediaAssetRepository } from '../../../src/resources/infrastructure/persistence/typeorm-media-asset.repository.js';
 import { createNarrationResultsFixture } from '../../fixtures/narration/narration-results.fixture.js';
 
-describe('RegisterNarrationResultUseCase (e2e)', () => {
+describe('Narration generation and registration (e2e)', () => {
+  const synthesize = vi.fn<SpeechSynthesizer['synthesize']>();
   let runner: QueryRunner;
   let context: TestingModule;
   let register: RegisterNarrationResultUseCase;
@@ -59,6 +69,8 @@ describe('RegisterNarrationResultUseCase (e2e)', () => {
     context = await Test.createTestingModule({
       imports: [NarrationResourcesModule]
     })
+      .overrideProvider(SPEECH_SYNTHESIZER)
+      .useValue({ synthesize })
       .overrideProvider(ConfigService)
       .useValue(
         new ConfigService({ NODE_ENV: 'test', MEDIA_MAX_IMPORT_BYTES: 1048576 })
@@ -72,6 +84,7 @@ describe('RegisterNarrationResultUseCase (e2e)', () => {
   });
 
   beforeEach(async () => {
+    synthesize.mockReset();
     // A nested TypeORM transaction creates a PostgreSQL savepoint.
     await runner.startTransaction();
   });
@@ -93,10 +106,7 @@ describe('RegisterNarrationResultUseCase (e2e)', () => {
     }
   });
 
-  async function seed(origin: 'GENERATED' | 'IMPORTED' = 'GENERATED') {
-    const fixture = createNarrationResultsFixture();
-    const { projectId, productionId, audioAssetId, assetFileId, speech } =
-      fixture;
+  async function seedProduction(projectId: string, productionId: string) {
     const now = new Date('2026-12-22T09:00:00.000Z');
     const project = Project.create({ name: 'Narration test' }, projectId, now);
     const production = Production.create(
@@ -104,6 +114,16 @@ describe('RegisterNarrationResultUseCase (e2e)', () => {
       productionId,
       now
     );
+    await context.get(TypeOrmProjectRepository).insert(project);
+    await context.get(TypeOrmProductionRepository).insert(production);
+  }
+
+  async function seed(origin: 'GENERATED' | 'IMPORTED' = 'GENERATED') {
+    const fixture = createNarrationResultsFixture();
+    const { projectId, productionId, audioAssetId, assetFileId, speech } =
+      fixture;
+    const now = new Date('2026-12-22T09:00:00.000Z');
+    await seedProduction(projectId, productionId);
     const create =
       origin === 'GENERATED' ? MediaAsset.createGenerated : MediaAsset.create;
     const audio = create(
@@ -112,8 +132,6 @@ describe('RegisterNarrationResultUseCase (e2e)', () => {
       { ...speech.output.audio, originalFileName: 'audio.wav' },
       now
     );
-    await context.get(TypeOrmProjectRepository).insert(project);
-    await context.get(TypeOrmProductionRepository).insert(production);
     await context.get(TypeOrmMediaAssetRepository).insert(audio);
     return fixture;
   }
@@ -121,6 +139,99 @@ describe('RegisterNarrationResultUseCase (e2e)', () => {
   function countResults() {
     return runner.manager.getRepository(NarrationResultEntity).count();
   }
+
+  async function prepareGeneration() {
+    const fixture = createNarrationResultsFixture();
+    const { projectId, productionId, speech } = fixture;
+    await seedProduction(projectId, productionId);
+    const profile = builtinVoiceProfiles[0];
+    const { output } = speech;
+    output.input.voiceProfile = { id: profile.id, version: profile.version };
+    output.reference = {
+      id: profile.reference.id,
+      checksum: profile.reference.checksum
+    };
+    output.provenance = profile.provenance;
+
+    // One second of silence, mono PCM16 at 24 kHz, for real FFprobe inspection.
+    const audio = Buffer.alloc(48044);
+    audio.write('RIFF', 0);
+    audio.writeUInt32LE(audio.length - 8, 4);
+    audio.write('WAVEfmt ', 8);
+    audio.writeUInt32LE(16, 16);
+    audio.writeUInt16LE(1, 20);
+    audio.writeUInt16LE(1, 22);
+    audio.writeUInt32LE(24000, 24);
+    audio.writeUInt32LE(48000, 28);
+    audio.writeUInt16LE(2, 32);
+    audio.writeUInt16LE(16, 34);
+    audio.write('data', 36);
+    audio.writeUInt32LE(audio.length - 44, 40);
+    output.audio.checksum = createHash('sha256').update(audio).digest('hex');
+    synthesize.mockResolvedValueOnce({ audio, output });
+    const request = { kind: speech.kind, productionId, input: output.input };
+    return {
+      projectId,
+      request,
+      audio,
+      output,
+      generate: context.get(GenerateNarrationUseCase)
+    };
+  }
+
+  it('publishes the synthesized WAV and reloads the linked production result', async () => {
+    const { projectId, request, audio, output, generate } =
+      await prepareGeneration();
+    const result = await generate.execute(request);
+    expect(synthesize).toHaveBeenCalledExactlyOnceWith(
+      request.input,
+      undefined
+    );
+    expect(result.output).toEqual(output);
+    expect(await results.findById(result.id)).toEqual(result);
+    expect(
+      await results.findCompatibleCandidates({
+        productionId: request.productionId,
+        kind: request.kind,
+        compatibilityKey: result.compatibilityKey
+      })
+    ).toEqual([result]);
+    const asset = await context
+      .get(TypeOrmMediaAssetRepository)
+      .findById(result.audioAssetId);
+    if (!asset) throw new Error('Missing generated audio');
+    const snapshot = asset.toSnapshot();
+    expect(snapshot).toMatchObject({
+      scope: {
+        type: 'PRODUCTION',
+        projectId,
+        productionId: request.productionId
+      },
+      originType: 'GENERATED',
+      file: {
+        ...output.audio,
+        id: result.assetFileId,
+        availability: 'AVAILABLE'
+      }
+    });
+    const path = await context
+      .get(LocalMediaFileStorage)
+      .getManagedPath(snapshot.file.storageKey);
+    expect((await readFile(path)).equals(audio)).toBe(true);
+  });
+
+  it('rejects altered WAV bytes before persisting an asset, file or result', async () => {
+    const { request, audio, generate } = await prepareGeneration();
+    audio[audio.length - 1] = 1;
+    await expect(generate.execute(request)).rejects.toThrow(
+      'Generated audio does not match the synthesis result'
+    );
+    expect(await runner.manager.getRepository(MediaAssetEntity).count()).toBe(
+      0
+    );
+    expect(await runner.manager.getRepository(AssetFileEntity).count()).toBe(0);
+    expect(await countResults()).toBe(0);
+  });
 
   it('persists synthesis and subtitles linked to the same generated audio', async () => {
     const { speech, subtitles, productionId, audioAssetId } = await seed();
