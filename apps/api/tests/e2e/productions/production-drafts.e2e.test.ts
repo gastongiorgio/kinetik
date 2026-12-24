@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 
 import {
   appendNarrationSubtitles,
+  evaluateCompositionFrame,
+  splitLinkedNarration,
   productionDraftSchema,
   syncNarrationSubtitles,
   type CompositionDocument,
@@ -332,6 +334,112 @@ describe('ProductionDraftsController (e2e)', () => {
         )
       };
     }
+
+    it('keeps split narration independent after saving, reopening and moving the second clip', async () => {
+      const production = await createProduction();
+      const path = draftPath(production.id);
+      const api = request(app.getHttpServer());
+      const original = linkedReel(production.id);
+      const audio = original.tracks[0];
+      if (audio?.type !== 'AUDIO') throw new Error('Expected narration');
+      const clip = audio.items[0]!;
+      original.scenes[0]!.layers.push({
+        startMs: 300,
+        durationMs: 3400,
+        element: {
+          id: randomUUID(),
+          name: 'Fondo',
+          type: 'SHAPE',
+          transform: { x: 10, y: 20, width: 250, height: 150, rotation: 0 },
+          opacity: 1,
+          visible: true,
+          properties: {
+            shape: 'RECTANGLE',
+            fillColor: '#336699',
+            stroke: { color: '#FFFFFF', width: 2 },
+            cornerRadius: 12
+          }
+        }
+      });
+
+      const atMs = clip.startMs + 500;
+      const split = splitLinkedNarration({
+        composition: original,
+        clipId: clip.id,
+        atMs,
+        createId: () => randomUUID()
+      });
+      await createDraft(production.id, split);
+      const reopened = productionDraftSchema.parse(
+        (await api.get(path).expect(200)).body
+      );
+      expect(reopened.revision).toBe(1);
+      expect(reopened.composition).toEqual(split);
+      const doc = reopened.composition;
+      if (doc.mode !== 'TEMPORAL') throw new Error('Expected reel');
+      const [voice, left, right] = doc.tracks;
+      if (
+        voice?.type !== 'AUDIO' ||
+        left?.type !== 'SUBTITLE' ||
+        right?.type !== 'SUBTITLE'
+      )
+        throw new Error('Expected two linked fragments');
+      const [first, second] = voice.items;
+      if (!first || !second) throw new Error('Missing audio fragment');
+      expect(left.narrationLink?.clipId).toBe(first.id);
+      expect(right.narrationLink?.clipId).toBe(second.id);
+      expect(first.startMs + first.durationMs).toBe(second.startMs);
+      expect(second.sourceStartMs).toBe(500);
+      expect(evaluateCompositionFrame(doc, atMs)?.subtitles).toMatchObject([
+        { block: { text: 'hoy.' } }
+      ]);
+
+      // A deliberate user edit, not a default pause added by splitting.
+      const moved = { ...second, startMs: atMs + 150 };
+      const synced = syncNarrationSubtitles(doc.tracks, second, moved);
+      if (!synced) throw new Error('Unexpected sync conflict');
+      const composition = {
+        ...doc,
+        tracks: synced.map((track) =>
+          track.id === voice.id ? { ...voice, items: [first, moved] } : track
+        )
+      };
+      await api
+        .put(path)
+        .send({ composition, expectedRevision: reopened.revision })
+        .expect(200);
+
+      const stored = await dataSource
+        .getRepository(ProductionDraftEntity)
+        .findOneByOrFail({ productionId: production.id });
+      const saved = productionDraftSchema.parse(
+        (await api.get(path).expect(200)).body
+      );
+      expect(saved.revision).toBe(2);
+      expect(stored.revision).toBe(2);
+      expect(saved.composition).toEqual(stored.composition);
+      const final = saved.composition;
+      if (final.mode !== 'TEMPORAL') throw new Error('Expected saved reel');
+      expect(final.scenes).toEqual(original.scenes);
+      expect(final.resources).toEqual(original.resources);
+      expect(final.tracks[0]).toEqual({ ...voice, items: [first, moved] });
+      expect(final.tracks[1]).toEqual(split.tracks[1]);
+      expect(final.tracks[2]).toMatchObject({
+        narrationLink: right.narrationLink,
+        items: [{ text: 'hoy.', startMs: moved.startMs, durationMs: 400 }]
+      });
+      expect(
+        evaluateCompositionFrame(final, atMs - 1)?.subtitles
+      ).toMatchObject([{ block: { text: 'Ahorrá' } }]);
+      expect(evaluateCompositionFrame(final, atMs)).toMatchObject({
+        audioClips: [],
+        subtitles: []
+      });
+      expect(evaluateCompositionFrame(final, moved.startMs)).toMatchObject({
+        audioClips: [{ sourceTimeMs: 500 }],
+        subtitles: [{ block: { text: 'hoy.' }, activeWordIndex: 0 }]
+      });
+    });
 
     it('restores hidden words from the saved clip and rejects a stale edit', async () => {
       const production = await createProduction();

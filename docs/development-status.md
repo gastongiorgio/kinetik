@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 2f8b47e |
+| Último commit local revisado | 06c8f35 |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — División de narraciones vinculadas en Contracts |
+| Última unidad validada | 12.6 (parcial) — Persistencia y desplazamiento independiente de fragmentos vinculados |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Verificar en PostgreSQL el guardado de dos fragmentos y el desplazamiento independiente tras reabrir el borrador |
+| Próxima acción | Conectar la síntesis con el almacenamiento del audio y el registro del resultado en la API |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de la división de narraciones | 2f8b47e |
+| Base publicada antes de probar la persistencia de fragmentos | 06c8f35 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -48,7 +48,16 @@ La API superó TypeScript, ESLint y 50 pruebas E2E de production-drafts.e2e.test
 
 splitLinkedNarration divide un clip y sus subtítulos vinculados sin añadir silencio ni mover recursos visuales. Ambos fragmentos conservan el archivo de origen y pueden desplazarse por separado. La función rechaza cortes dentro de una palabra según las marcas de transcripción y protege las correcciones manuales ambiguas. PB-024 prioriza la cadencia de la voz y el sentido del discurso. Una pregunta no determina por sí sola la duración de una pausa.
 
-El 23/12/2026 pasaron Prettier, TypeScript, ESLint, build y las 1352 pruebas de Contracts en 25 archivos, incluidas 14 nuevas. La división se validó en el modelo de composición. Quedan pendientes la persistencia de los fragmentos en PostgreSQL, los controles del editor, la comprobación audiovisual y la planificación automática de pausas.
+El 23/12/2026 pasaron Prettier, TypeScript, ESLint, build y las 1352 pruebas de Contracts en 25 archivos, incluidas 14 nuevas. La división se validó en el modelo de composición.
+
+Validación de borradores del 23/12/2026. Pasaron TypeScript y ESLint de la API y las 51 pruebas E2E de production-drafts.e2e.test.ts en kinetik_test. Tras reabrir el borrador, la prueba nueva desplaza el segundo fragmento 150 ms y vuelve a guardar. Comprueba los tiempos de voz y subtítulos en los fotogramas, la continuidad previa al desplazamiento y la conservación del primer fragmento, las escenas y los recursos. Los 150 ms simulan una edición manual. Queda pendiente la escucha en el editor.
+
+#### Pendientes de la issue #20
+
+- 12.6. Conectar la síntesis con el almacenamiento y el registro. Integrar después la transcripción por palabra y la segmentación con audio generado o importado. Verificar cómo se incorpora el resultado al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
+- 12.7. Exponer las operaciones de narración y su estado, conectar los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
+- 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
 
