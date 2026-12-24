@@ -228,9 +228,10 @@ export type LinkedNarrationInput = Omit<
   };
 
 // Solo se reservan los intervalos de voz habilitados. La música puede sonar en paralelo.
-function firstNarrationGap(
+export function firstNarrationGap(
   doc: TemporalCompositionDocument,
-  durationMs: number
+  durationMs: number,
+  fromMs = 0
 ): number | null {
   const clips = doc.tracks
     .flatMap((track) =>
@@ -239,7 +240,7 @@ function firstNarrationGap(
         : []
     )
     .sort((a, b) => a.startMs - b.startMs);
-  let cursor = 0;
+  let cursor = fromMs;
   for (const clip of clips) {
     if (clip.startMs - cursor >= durationMs) return cursor;
     cursor = Math.max(cursor, clip.startMs + clip.durationMs);

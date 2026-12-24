@@ -13,7 +13,11 @@ import {
   X
 } from 'lucide-react';
 
-import { Popover } from 'radix-ui';
+import {
+  EditorNarrationPanel,
+  type NarrationPanelProps
+} from './editor-narration-panel';
+import { Tabs, Popover } from 'radix-ui';
 
 import { Button } from '@/components/ui/button';
 
@@ -27,6 +31,7 @@ import { getMediaAssetContentUrl } from '@/lib/api/resources';
 import { EDITOR_MEDIA_DRAG_TYPE } from './editor-media-drag';
 
 interface EditorResourcePanelProps {
+  narration?: NarrationPanelProps;
   assets: readonly MediaAsset[];
   loading: boolean;
   failed: boolean;
@@ -232,6 +237,7 @@ function ResourceItem({
 }
 
 export function EditorResourcePanel({
+  narration,
   assets,
   loading,
   failed,
@@ -243,6 +249,9 @@ export function EditorResourcePanel({
   canRemoveResources,
   onRemove
 }: EditorResourcePanelProps) {
+  const [tab, setTab] = useState('resources');
+  const [opened, setOpened] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<ResourceFilter>('ALL');
 
   const [search, setSearch] = useState('');
@@ -260,17 +269,9 @@ export function EditorResourcePanel({
     return matchesType && matchesSearch;
   });
 
-  return (
-    <section
-      aria-label="Recursos del editor"
-      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-r desktop:bg-transparent"
-    >
-      <header className="shrink-0 px-3 py-2">
-        <h2 className="text-[0.8125rem] font-semibold">Recursos</h2>
-
-        <div className="mt-2 flex flex-wrap gap-1.5">{resourceActions}</div>
-      </header>
-
+  const resources = (
+    <>
+      <div className="flex flex-wrap gap-1.5 px-3 pb-2">{resourceActions}</div>
       <div className="kinetik-editor-scroll space-y-3 p-3 desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-2.5 desktop:pt-1 desktop:pb-2.5">
         <label className="block space-y-1">
           <span className="text-xs text-muted-foreground">Buscar recursos</span>
@@ -333,6 +334,70 @@ export function EditorResourcePanel({
           </ul>
         )}
       </div>
+    </>
+  );
+  return (
+    <section
+      aria-label="Recursos del editor"
+      className="min-w-0 overflow-hidden rounded-xl border bg-card desktop:flex desktop:h-full desktop:min-h-0 desktop:flex-col desktop:rounded-none desktop:border-0 desktop:border-r desktop:bg-transparent"
+    >
+      {!narration ? (
+        <>
+          <h2 className="px-3 py-2 text-[0.8125rem] font-semibold">Recursos</h2>
+          {resources}
+        </>
+      ) : (
+        <Tabs.Root
+          className="flex min-h-0 flex-1 flex-col"
+          value={tab}
+          onValueChange={(value) => {
+            setTab(value);
+            if (value === 'narration') setOpened(true);
+          }}
+        >
+          <Tabs.List
+            aria-label="Contenido del editor"
+            className="mx-2 my-2 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+          >
+            {['resources', 'narration'].map((value) => (
+              <Tabs.Trigger
+                key={value}
+                value={value}
+                className="flex min-h-8 items-center justify-center gap-1 rounded-md text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              >
+                {value === 'resources' ? 'Recursos' : 'Narración'}
+                {value === 'narration' && busy && (
+                  <span
+                    aria-label="Generación en curso"
+                    role="status"
+                    className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse"
+                  />
+                )}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          <Tabs.Content
+            value="resources"
+            className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+          >
+            {resources}
+          </Tabs.Content>
+          <Tabs.Content
+            value="narration"
+            forceMount
+            className="kinetik-editor-scroll min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden"
+            hidden={tab !== 'narration'}
+          >
+            {opened && (
+              <EditorNarrationPanel
+                assets={assets}
+                {...narration}
+                onBusy={setBusy}
+              />
+            )}
+          </Tabs.Content>
+        </Tabs.Root>
+      )}
     </section>
   );
 }

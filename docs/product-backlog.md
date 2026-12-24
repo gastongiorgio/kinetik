@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.18 |
+| Versión del documento | 1.19 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 24/12/2026 |
 | Estado | Documento vivo |
@@ -1099,6 +1099,10 @@ El flujo esperado es generar, revisar y seleccionar las piezas aptas para export
 
 Permitir elegir, guardar y reutilizar perfiles como dinámico, natural, educativo, reflexivo o personalizado. Son ejemplos abiertos. El perfil podrá indicar cómo tratar preguntas, revelaciones, cambios de concepto, tiempos de lectura y cierres. Aplicar criterios compartidos al lote y admitir ajustes por pieza.
 
+**Ritmo entre escenas (24/12/2026).** Al planificar cada cambio de escena, considerar el final de la idea anterior, las pausas ya presentes, la duración real de la transición y cuándo se entiende el elemento visual al que alude la frase siguiente. Si una cifra se revela tras la transición, dejar que se vea antes de nombrarla cuando el relato lo requiera. Si ambos efectos se solapan, contar el tiempo compartido una sola vez. Añadir solo el silencio que falte en un límite seguro del habla y desplazar el fragmento de voz y sus subtítulos juntos. No recortar palabras, mover los elementos visuales ni silenciar la música. Respetar ajustes manuales.
+
+Probar una revelación con entrada diferida, una pausa natural ya suficiente y una frase que continúa sobre un cambio de plano. La primera puede necesitar una pausa breve. Las otras dos deben conservar su continuidad. Comparar el resultado con la voz original y comprobar que no se acumule desfase ni se exceda la duración disponible. Si falta espacio, informar y ofrecer alternativas antes de alterar la composición.
+
 Conservar la cadencia natural de la voz. Dividir un fragmento mantiene la continuidad del audio. Decidir si hace falta una pausa adicional según el sentido de la frase, la relación con lo que sigue y la entonación. Preferir ajustes breves y evitar duraciones fijas por signo de puntuación, cambio de escena o perfil. Reservar los silencios prolongados para una intención expresiva explícita. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. La voz y los subtítulos de un fragmento se editan juntos por defecto y pueden desvincularse de forma explícita.
 
 #### Escenarios de aceptación
@@ -1223,3 +1227,4 @@ Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la di
 | 23/12/2026 | 1.16 | PB-024 aceptada. Perfiles narrativos, pausas y revisión por excepción. |
 | 23/12/2026 | 1.17 | PB-025 aceptada. Seis perfiles vocales y selección por finalidad, marca y pieza. |
 | 24/12/2026 | 1.18 | PB-026 a PB-028 aceptadas. Se coordina PB-016 con el rediseño. |
+| 24/12/2026 | 1.19 | PB-024 refinada tras la primera escucha desde el editor. Coordinar pausas con transiciones y entradas visuales. |

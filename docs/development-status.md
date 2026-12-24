@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 0a02c2f |
+| Último commit local revisado | b4b6afd |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.5 — Seguimiento de operaciones con TanStack Query |
+| Última unidad validada | 12.7.6 — Panel de narración y primera prueba real con Alejandro |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.6 — Integrar y validar los controles reutilizables de narración en el panel actual |
+| Próxima acción | 12.7 — Continuar con la edición de subtítulos vinculados y la recuperación ante falta de espacio |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -125,6 +125,14 @@ Los hooks de React separan las voces por finalidad y los resultados por producci
 Una operación exitosa invalida el historial de la producción. Si la síntesis generó audio nuevo, también se invalidan los listados de recursos. Una respuesta tardía de cancelación no reemplaza un estado final en caché.
 
 Pasaron TypeScript, ESLint y 56 pruebas web en tres archivos, incluidas 15 pruebas nuevas con HTTP simulado. Queda pendiente conectar estos hooks con los controles del editor y comprobar el flujo en pantalla.
+
+### 12.7.6 — Panel de narración y primera prueba real (24/12/2026)
+
+El panel temporal conserva el guion al alternar con Recursos. Permite elegir voz y finalidad, generar voz con subtítulos por defecto o transcribir audio existente, consultar la etapa y solicitar cancelación. La inserción busca espacio libre o respeta el cabezal. Si la narración no cabe, se puede reintentar dentro de la sesión.
+
+TypeScript y ESLint correctos. Pasaron 623 pruebas web en cuatro archivos del panel, pistas, hooks y espacio de trabajo. Prueba privada con Alejandro y Whisper en desarrollo. La voz de 18,24 s y nueve segmentos se insertaron tras ampliar la escena de 5 a 30 s. Valoración de escucha de 9/10. Ver la entrada 24 de la bitácora y PB-024.
+
+Queda por comprobar el guardado y la reapertura de esta pieza, la precisión de la transcripción y la sincronización durante toda la reproducción. Evaluar mostrar duración y faltante y ofrecer ampliar e insertar en una acción cuando sea compatible. No modificar escenas sin elección explícita en el editor manual. La planificación de pausas entre escenas sigue fuera de esta unidad.
 
 #### Pendientes de la issue #20
 
@@ -1142,7 +1150,7 @@ Plan interno inicial:
   - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
   - [x] 12.7.4 — Cliente web de la API de narración.
   - [x] 12.7.5 — Seguimiento de operaciones con TanStack Query.
-  - [ ] 12.7.6 — Diseño aprobado. Integración y validación en el editor pendientes.
+  - [x] 12.7.6 — Panel de narración, generación encadenada e inserción con reintento.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

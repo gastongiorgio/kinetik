@@ -125,6 +125,37 @@ La evaluación geométrica de zonas seguras está implementada y validada localm
 
 La identidad Graphite Blue y su variante clara Hybrid Studio guían la implementación incremental. La fidelidad definitiva a las referencias se refinará conforme evolucione el editor.
 
+## Propuesta de interacción para narración y subtítulos (12.7.6)
+
+Diseño aprobado el 24/12/2026, de implementación progresiva. Aplica a composiciones temporales. Los controles no deben estrechar el lienzo ni ocultar el cabezal de reproducción.
+
+### Crear desde el panel izquierdo
+
+- Alternar entre Recursos y Narración en el encabezado del panel actual. Mantener el ancho, la altura y los filtros de Recursos. Conservar el guion y la selección de voz de la producción al cambiar de pestaña durante la sesión. En pantallas pequeñas, usar un panel desplegable.
+- Mostrar un campo de guion ampliable con contador, un selector de voz y la finalidad de uso visible. Conservar la voz elegida mientras siga habilitada para esa finalidad. Si no hay voces disponibles, explicar el motivo y mantener accesible la importación. Nunca sustituir el uso comercial por evaluación privada.
+- Activar Subtítulos por defecto. La acción principal es «Generar voz y subtítulos». Si se desactiva, cambia a «Generar voz». Mostrar una opción de escucha previa solo cuando exista una muestra autorizada para ese perfil y versión.
+- En «Opciones» ofrecer «Primer espacio libre» como ubicación inicial y «Desde el cabezal» para respetar un instante exacto. Capturar la posición al iniciar la solicitud. No seguir el cabezal durante la generación.
+- Ofrecer «Usar audio existente» sin exigir un guion ni elegir una voz. Desde el menú de un audio de la biblioteca, «Usar como narración» abre el mismo flujo con el recurso seleccionado. Si ya hay un clip de narración seleccionado, generar sus subtítulos sin duplicar la voz. Mantener independiente la inserción de música.
+
+### Generar y colocar
+
+Una acción inicia la síntesis, obtiene el audio y, si corresponde, solicita la transcripción y segmentación. Esperar el resultado de cada paso antes de iniciar el siguiente. Insertar voz y subtítulos vinculados como un cambio del borrador actual, sin guardar automáticamente ni sobrescribir las ediciones hechas durante la espera.
+
+Mostrar la etapa real, el tiempo transcurrido y la cancelación en el panel. Al volver a Recursos, conservar un indicador compacto en la pestaña Narración. No mostrar porcentajes estimados. Solicitar cancelación detiene el encadenamiento. Distinguir «Cancelando» de «Cancelado» y respetar el guardado final. Un error de consulta permite volver a consultar la misma operación.
+
+- Al finalizar, comprobar la producción de origen y el borrador vigente. Si el usuario cambió de producción, conservar el resultado en su historial sin modificar la producción abierta.
+- Buscar un intervalo continuo libre de otras narraciones habilitadas. Respetar el tiempo elegido y los silencios del archivo. No vincular la voz al inicio de escena ni mover recursos visuales o música. La planificación contextual de pausas pertenece a PB-024.
+- Si el audio no cabe, conservarlo en el historial. Para un inicio explícito, mostrar cuánto tiempo falta y ofrecer «Buscar espacio libre». Si no hay un intervalo suficiente, conservar el borrador sin truncar la voz ni alargar escenas automáticamente.
+- Si se generó la voz pero falló la transcripción, ofrecer «Reintentar subtítulos» o «Insertar solo voz». El reintento usa el audio existente. Si no se detectó voz, explicar el resultado y permitir elegir otro audio.
+
+### Corregir desde la línea de tiempo
+
+Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener disponibles los ajustes de texto, tiempos y estilo, y las acciones de división y resincronización. Conservar correcciones compatibles y avisar ante ambigüedades. Al mover o recortar la voz se actualizan solo sus subtítulos vinculados.
+
+### Comprobaciones visuales previstas
+
+Probar ambos temas, navegación por teclado, foco al alternar pestañas, panel estrecho y línea de tiempo plegada. Verificar el inicio a mitad de escena, la reproducción durante una generación, la cancelación, la falta de espacio y la recuperación de un resultado sin repetir la síntesis.
+
 ## Criterios de interpretación
 
 - Los paneles cambian de distribución, no el modelo de composición. En escritorio se mantiene la dirección visual aprobada.

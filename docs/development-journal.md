@@ -996,3 +996,13 @@ de evaluación en PB-023.
 - Aislamiento de archivos temporales.
 - Pruebas unitarias independientes de motores instalados.
 - Validación complementaria con motores y recursos reales.
+
+## 24. Primera generación de voz y subtítulos desde el editor (24/12/2026)
+
+### Resultado
+
+Evaluación privada de Alejandro V1 con un guion de 354 caracteres. Una acción inició la síntesis y la transcripción. El resultado de 18,24 segundos no cabía en la única escena de 5 segundos. Al ampliarla a 30 segundos y reintentar la inserción aparecieron la narración y nueve bloques de subtítulos. PostgreSQL registró una síntesis y una generación de subtítulos para el mismo recurso.
+
+### Evaluación y aprendizaje
+
+Valoración del usuario de 9/10. Destacó pronunciación, entonación y fluidez. Las pausas lingüísticas resultaron naturales, aunque las ideas se percibieron demasiado seguidas. La prueba utilizó una sola escena y no permite evaluar transiciones reales. Conservar esta voz como referencia de escucha privada. Probar el ritmo audiovisual con varias escenas según PB-024 antes de cambiar la velocidad general de la voz.

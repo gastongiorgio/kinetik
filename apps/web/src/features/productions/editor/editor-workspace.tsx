@@ -116,6 +116,8 @@ import { updateSceneDuration } from '../editor-scene-duration';
 
 import {
   canInsertAudioAsset,
+  firstNarrationGap,
+  insertLinkedNarration,
   insertAudioClip,
   relocateAudioClip,
   trimAudioClip,
@@ -2107,6 +2109,85 @@ export function EditorWorkspace({
       >
         <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:row-span-2 desktop:min-h-0">
           <EditorResourcePanel
+            key={state.productionId}
+            narration={
+              composition.mode === 'TEMPORAL'
+                ? {
+                    productionId: state.productionId,
+                    canEdit,
+                    playheadMs: playback.frameTimeMs ?? selectedSceneStartMs,
+                    onInsert: ({ asset, subtitles, at }) => {
+                      if (!canModifyComposition || activeGeometryPreview)
+                        return 'Pausá la reproducción o finalizá la edición antes de insertar.';
+                      const meta = asset.file.metadata;
+                      if (meta.mediaType !== 'AUDIO' || !meta.durationMs)
+                        return 'La duración del audio no está disponible.';
+                      const startMs =
+                        at === 'AUTO'
+                          ? firstNarrationGap(composition, meta.durationMs)
+                          : at;
+                      if (startMs === null)
+                        return 'No hay espacio libre para la narración completa.';
+                      if (
+                        at !== 'AUTO' &&
+                        firstNarrationGap(composition, meta.durationMs, at) !==
+                          at
+                      )
+                        return 'La voz no cabe desde el cabezal sin superponerse o quedar recortada.';
+                      const input = {
+                        asset,
+                        productionId: state.productionId,
+                        projectId,
+                        startMs,
+                        resourceId: crypto.randomUUID(),
+                        trackId: crypto.randomUUID(),
+                        clipId: crypto.randomUUID()
+                      };
+                      const { width, height } = composition.canvas;
+                      const next = subtitles
+                        ? insertLinkedNarration(composition, {
+                            ...input,
+                            result: subtitles,
+                            createId: () => crypto.randomUUID(),
+                            name: 'Subtítulos',
+                            style: {
+                              transform: {
+                                x: Math.round(width * 0.08),
+                                y: Math.round(height * 0.67),
+                                width: Math.round(width * 0.84),
+                                height: Math.round(height * 0.18),
+                                rotation: 0
+                              },
+                              opacity: 1,
+                              textStyle: {
+                                fontFamily: 'Geist',
+                                fontSize: Math.round(
+                                  Math.min(width, height) * 0.05
+                                ),
+                                fontWeight: 600,
+                                fontStyle: 'NORMAL',
+                                color: '#FFFFFF',
+                                alignment: 'CENTER',
+                                verticalAlignment: 'MIDDLE',
+                                lineHeight: 1.2,
+                                letterSpacing: 0
+                              }
+                            }
+                          })
+                        : insertAudioClip(composition, {
+                            ...input,
+                            purpose: 'NARRATION'
+                          });
+                      if (!next.ok) return next.message;
+                      dispatch({
+                        type: 'replace-composition',
+                        composition: next.composition
+                      });
+                      return null;
+                    }
+                  }
+                : undefined
+            }
             assets={selectedAssets}
             resourceActions={
               <>

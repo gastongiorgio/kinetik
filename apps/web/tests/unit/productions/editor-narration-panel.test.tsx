@@ -1,0 +1,289 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import type {
+  MediaAsset,
+  TemporalCompositionDocument
+} from '@kinetik/contracts';
+import { apiClient } from '@/lib/api/client';
+import { EditorResourcePanel } from '@/features/productions/editor/editor-resource-panel';
+import {
+  firstNarrationGap,
+  insertAudioClip
+} from '@/features/productions/editor-audio-tracks';
+import { createInitialComposition } from '@/features/productions/create-initial-composition';
+import { asset, projectId, productionId } from '../resources/fixtures';
+
+const mocks = vi.hoisted(() => ({ result: vi.fn(), media: vi.fn() }));
+vi.mock('@/lib/api/narration', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/narration')>()),
+  getNarrationResult: mocks.result
+}));
+vi.mock('@/lib/api/resources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/resources')>()),
+  getMediaAsset: mocks.media
+}));
+
+const id = (suffix: number) =>
+  `550e8400-e29b-41d4-a716-${String(suffix).padStart(12, '0')}`;
+
+function createComposition(): TemporalCompositionDocument {
+  const composition = createInitialComposition(
+    {
+      mode: 'TEMPORAL',
+      contentType: 'REEL'
+    },
+    () => id(70)
+  );
+
+  if (composition.mode !== 'TEMPORAL') {
+    throw new Error('Expected temporal composition.');
+  }
+
+  composition.scenes.push({
+    id: id(71),
+    name: 'Escena 2',
+    durationMs: 5000,
+    layers: []
+  });
+
+  return composition;
+}
+
+function createAudio(durationMs = 3000): MediaAsset {
+  return {
+    ...structuredClone(asset),
+    id: id(80),
+    name: 'Audio de prueba',
+    file: {
+      ...asset.file,
+      id: id(81),
+      originalFileName: 'audio.wav',
+      metadata: {
+        mediaType: 'AUDIO',
+        format: 'WAV',
+        durationMs,
+        audioCodec: 'pcm_s16le',
+        sampleRate: 44100,
+        channels: 1
+      }
+    }
+  };
+}
+
+const audio = createAudio();
+const createdAt = '2026-12-24T12:00:00.000Z';
+const done = {
+  id: id(1),
+  productionId,
+  createdAt,
+  startedAt: createdAt,
+  finishedAt: createdAt,
+  status: 'SUCCEEDED',
+  resultId: id(2),
+  reused: false,
+  kind: 'SPEECH_SYNTHESIS'
+};
+const subtitles = {
+  ...done,
+  id: id(3),
+  resultId: id(4),
+  kind: 'SUBTITLE_GENERATION'
+};
+const voice = {
+  id: 'sample',
+  version: 1,
+  locale: 'es-419',
+  gender: 'FEMALE',
+  name: 'Sample'
+};
+function setup(temporal = true, assets: MediaAsset[] = []) {
+  const get = vi
+    .spyOn(apiClient, 'get')
+    .mockResolvedValueOnce({ data: [voice] });
+  const post = vi.spyOn(apiClient, 'post');
+  const onInsert = vi.fn().mockReturnValue(null);
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { gcTime: Infinity },
+      mutations: { gcTime: Infinity }
+    }
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <EditorResourcePanel
+        assets={assets}
+        loading={false}
+        failed={false}
+        resourceActions={null}
+        canRemoveResources={false}
+        getInsertionBlockReason={() => null}
+        onInsertAsset={vi.fn()}
+        onRemove={vi.fn()}
+        onStartMediaDrag={vi.fn()}
+        onEndMediaDrag={vi.fn()}
+        narration={
+          temporal
+            ? { productionId, canEdit: true, playheadMs: 450, onInsert }
+            : undefined
+        }
+      />
+    </QueryClientProvider>
+  );
+  return { get, post, onInsert };
+}
+function tab(name: string) {
+  fireEvent.mouseDown(screen.getByRole('tab', { name }), {
+    button: 0,
+    ctrlKey: false
+  });
+}
+async function open() {
+  tab('Narración');
+  await screen.findByText(/Sample/);
+  fireEvent.change(screen.getByPlaceholderText(/pegá tu guion/), {
+    target: { value: 'Hola' }
+  });
+}
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+describe('Editor narration', () => {
+  it('keeps static productions resource-only', () => {
+    const { get } = setup(false);
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+  });
+  it('loads on demand and preserves search, script and subtitle preference', async () => {
+    const { get } = setup();
+    expect(get).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText('Nombre o archivo'), {
+      target: { value: 'foto' }
+    });
+    await open();
+    fireEvent.click(screen.getByRole('checkbox'));
+    tab('Recursos');
+    expect(screen.getByPlaceholderText('Nombre o archivo')).toHaveValue('foto');
+    tab('Narración');
+    expect(screen.getByDisplayValue('Hola')).toBeVisible();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
+  it('blocks generation without an authorized voice', async () => {
+    const { get } = setup();
+    get.mockResolvedValueOnce({ data: [] });
+    await open();
+    fireEvent.change(screen.getByLabelText(/Finalidad/), {
+      target: { value: 'COMMERCIAL' }
+    });
+    await screen.findByText(/No hay voces/);
+    expect(screen.getByText('Generar voz y subtítulos')).toBeDisabled();
+  });
+  it('chains speech and captions once and retries only placement', async () => {
+    const { post, onInsert } = setup();
+    post
+      .mockResolvedValueOnce({ data: done })
+      .mockResolvedValueOnce({ data: subtitles });
+    mocks.result
+      .mockResolvedValueOnce({
+        kind: done.kind,
+        audioAssetId: audio.id,
+        assetFileId: audio.file.id
+      })
+      .mockResolvedValueOnce({ kind: subtitles.kind });
+    mocks.media.mockResolvedValueOnce(audio);
+    onInsert.mockReturnValueOnce('Sin espacio');
+    await open();
+    fireEvent.click(screen.getByText('Generar voz y subtítulos'));
+    await screen.findByText('Sin espacio');
+    expect(onInsert).toHaveBeenCalledWith({
+      asset: audio,
+      at: 'AUTO',
+      subtitles: { kind: subtitles.kind }
+    });
+    fireEvent.click(screen.getByText('Opciones'));
+    fireEvent.change(screen.getByLabelText(/Inicio/), {
+      target: { value: 'manual' }
+    });
+    fireEvent.click(screen.getByText('Reintentar inserción'));
+    expect(onInsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ at: 450 })
+    );
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+  it('transcribes available audio directly', async () => {
+    const { post, onInsert } = setup(true, [audio]);
+    post.mockResolvedValueOnce({ data: subtitles });
+    mocks.result.mockResolvedValueOnce({ kind: subtitles.kind });
+    await open();
+    fireEvent.change(screen.getByLabelText(/Origen/), {
+      target: { value: audio.id }
+    });
+    fireEvent.click(screen.getByText('Generar subtítulos'));
+    await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(mocks.media).not.toHaveBeenCalled();
+  });
+  it('keeps the script after cancellation without inserting', async () => {
+    const { get, post, onInsert } = setup();
+    const pending = {
+      id: id(1),
+      productionId,
+      createdAt,
+      status: 'PENDING',
+      kind: done.kind
+    };
+    get.mockResolvedValue({ data: pending });
+    post
+      .mockResolvedValueOnce({ data: pending })
+      .mockResolvedValueOnce({
+        data: {
+          ...pending,
+          startedAt: createdAt,
+          finishedAt: createdAt,
+          status: 'CANCELLED'
+        }
+      });
+    await open();
+    fireEvent.click(screen.getByText('Generar voz y subtítulos'));
+    fireEvent.click(await screen.findByText('Cancelar generación'));
+    await screen.findByText('Generación cancelada.');
+    expect(screen.getByDisplayValue('Hola')).toBeVisible();
+    expect(onInsert).not.toHaveBeenCalled();
+  });
+  it('finds room for the entire recording and ignores music', () => {
+    const doc = createComposition();
+    const length = doc.scenes.reduce((sum, s) => sum + s.durationMs, 0);
+    expect(firstNarrationGap(doc, length)).toBe(0);
+    for (const purpose of ['NARRATION', 'MUSIC'] as const) {
+      const next = insertAudioClip(doc, {
+        asset: audio,
+        projectId,
+        productionId,
+        trackId: id(90),
+        clipId: id(91),
+        resourceId: id(92),
+        purpose,
+        startMs: 500
+      });
+      if (!next.ok) throw Error(next.message);
+      expect(firstNarrationGap(next.composition, 500, 300)).toBe(
+        purpose === 'MUSIC' ? 300 : 3500
+      );
+      expect(firstNarrationGap(next.composition, 500)).toBe(0);
+      expect(firstNarrationGap(next.composition, 501)).toBe(
+        purpose === 'MUSIC' ? 0 : 3500
+      );
+      expect(firstNarrationGap(next.composition, length)).toBe(
+        purpose === 'MUSIC' ? 0 : null
+      );
+    }
+  });
+});

@@ -1,0 +1,471 @@
+import { useState, useEffect, useEffectEvent } from 'react';
+import type {
+  MediaAsset,
+  NarrationOperationRequestInput,
+  NarrationResult,
+  VoiceUsePurpose
+} from '@kinetik/contracts';
+import { AudioLines, LoaderCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { resourceFieldClassName } from '@/features/resources/resource-presentation';
+import { getNarrationResult } from '@/lib/api/narration';
+import { getMediaAsset } from '@/lib/api/resources';
+import {
+  useNarrationVoices,
+  useStartNarrationOperation,
+  useCancelNarrationOperation,
+  useNarrationOperation
+} from '../hooks/use-narration';
+
+type SubtitleResult = Extract<NarrationResult, { kind: 'SUBTITLE_GENERATION' }>;
+type Placement = number | 'AUTO';
+type Insertion = {
+  asset: MediaAsset;
+  subtitles?: SubtitleResult;
+  at: Placement;
+};
+export interface NarrationPanelProps {
+  productionId: string;
+  canEdit: boolean;
+  playheadMs: number;
+  onInsert: (input: Insertion) => string | null;
+}
+type Job = {
+  id: string;
+  at: Placement;
+  withSubtitles: boolean;
+  asset?: MediaAsset;
+};
+const labels = {
+  PREPARING: 'Preparando',
+  SYNTHESIZING: 'Generando voz',
+  TRANSCRIBING: 'Transcribiendo',
+  SEGMENTING: 'Agrupando subtítulos',
+  FINALIZING: 'Guardando'
+};
+const field = resourceFieldClassName + ' mt-1.5 min-w-0 text-xs';
+export function EditorNarrationPanel({
+  productionId,
+  canEdit,
+  playheadMs,
+  onInsert,
+  onBusy,
+  assets
+}: NarrationPanelProps & {
+  onBusy: (busy: boolean) => void;
+  assets: readonly MediaAsset[];
+}) {
+  const [text, setText] = useState('');
+  const [purpose, setPurpose] = useState<VoiceUsePurpose>('PRIVATE_EVALUATION');
+  const [selected, setSelected] = useState('');
+  const [source, setSource] = useState('');
+  const [captions, setCaptions] = useState(true);
+  const [manual, setManual] = useState(false);
+  const [job, setJob] = useState<Job | null>(null);
+  const [message, setMessage] = useState('');
+  const [retry, setRetry] = useState<Insertion | null>(null);
+  const [deliveryError, setDeliveryError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const voices = useNarrationVoices(purpose);
+  const start = useStartNarrationOperation();
+  const cancel = useCancelNarrationOperation();
+  const query = useNarrationOperation(productionId, job?.id ?? null);
+  const op = query.data;
+  const busy = !!job || start.isPending;
+  const audios = assets.filter(
+    (asset) =>
+      asset.file.availability === 'AVAILABLE' &&
+      asset.file.metadata.mediaType === 'AUDIO'
+  );
+  const existing = audios.find((asset) => asset.id === source);
+  const choices = voices.data ?? [];
+  const voice =
+    choices.find((v) => v.id + '@' + v.version === selected) ?? choices[0];
+  const placement = manual ? playheadMs : 'AUTO';
+  useEffect(() => {
+    onBusy(busy);
+  }, [busy, onBusy]);
+
+  function insert(input: Insertion) {
+    const error = onInsert(input);
+    setRetry(error ? input : null);
+    setMessage(
+      error ??
+        (input.subtitles
+          ? 'Voz y subtítulos añadidos al borrador.'
+          : 'Voz añadida al borrador.')
+    );
+  }
+
+  async function launch(
+    request: NarrationOperationRequestInput,
+    at: Placement,
+    withSubtitles: boolean,
+    asset?: MediaAsset
+  ) {
+    setMessage('');
+    setRetry(null);
+    setDeliveryError(false);
+    cancel.reset();
+    try {
+      const operation = await start.mutateAsync(request);
+      setJob({ id: operation.id, at, withSubtitles, asset });
+    } catch {
+      setJob(null);
+      if (asset) setRetry({ asset, at });
+      setMessage(
+        'No se pudo iniciar. Revisá la conexión y si hay otra generación en curso.'
+      );
+    }
+  }
+
+  function transcribe(asset: MediaAsset, at: Placement) {
+    return launch(
+      {
+        productionId,
+        kind: 'SUBTITLE_GENERATION',
+        input: { audioAssetId: asset.id }
+      },
+      at,
+      true,
+      asset
+    );
+  }
+
+  function generate() {
+    if (!canEdit || busy) return;
+    if (source) {
+      if (existing) void transcribe(existing, placement);
+      return;
+    }
+    if (!voice || !text.trim()) return;
+    void launch(
+      {
+        productionId,
+        kind: 'SPEECH_SYNTHESIS',
+        input: {
+          text,
+          purpose,
+          voiceProfile: { id: voice.id, version: voice.version }
+        }
+      },
+      placement,
+      captions
+    );
+  }
+
+  const apply = useEffectEvent((input: Insertion) => {
+    insert(input);
+    setJob(null);
+  });
+  const deliver = useEffectEvent(async (signal: AbortSignal) => {
+    if (!job || !op || job.id !== op.id) return;
+    if (op.status === 'FAILED' || op.status === 'CANCELLED') {
+      setMessage(
+        op.status === 'FAILED' ? op.error.message : 'Generación cancelada.'
+      );
+      if (job.asset) setRetry({ asset: job.asset, at: job.at });
+      setJob(null);
+      return;
+    }
+    if (op.status !== 'SUCCEEDED') return;
+    try {
+      const result = await getNarrationResult(
+        productionId,
+        op.resultId,
+        signal
+      );
+      if (signal.aborted) return;
+      if (result.kind !== op.kind) throw new Error('Unexpected result');
+      if (result.kind === 'SPEECH_SYNTHESIS') {
+        const asset = await getMediaAsset(result.audioAssetId, signal);
+        if (signal.aborted) return;
+        if (
+          asset.id.toLowerCase() !== result.audioAssetId.toLowerCase() ||
+          asset.file.id.toLowerCase() !== result.assetFileId.toLowerCase()
+        )
+          throw new Error('Unexpected audio');
+        if (job.withSubtitles) {
+          void transcribe(asset, job.at);
+          return;
+        }
+        apply({ asset, at: job.at });
+      } else {
+        if (!job.asset) throw new Error('Missing audio');
+        apply({ asset: job.asset, subtitles: result, at: job.at });
+      }
+    } catch {
+      if (!signal.aborted) setDeliveryError(true);
+    }
+  });
+  useEffect(() => {
+    if (
+      !op ||
+      !job ||
+      !['SUCCEEDED', 'CANCELLED', 'FAILED'].includes(op.status)
+    )
+      return;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void deliver(controller.signal);
+    });
+    return () => controller.abort();
+  }, [op, job, attempt]);
+
+  const status =
+    op?.status === 'RUNNING'
+      ? labels[op.stage]
+      : op?.status === 'CANCELLING'
+        ? 'Cancelando'
+        : op?.status === 'SUCCEEDED'
+          ? 'Recuperando resultado'
+          : 'Preparando';
+  return (
+    <div className="space-y-3 px-3 pb-4 text-xs">
+      <fieldset
+        disabled={busy || !canEdit}
+        className="min-w-0 space-y-3 disabled:opacity-75"
+      >
+        {audios.length > 0 || source ? (
+          <label className="block font-medium">
+            Origen
+            <select
+              className={field}
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            >
+              <option value="">Escribir guion</option>
+              {source && !existing && (
+                <option value={source}>Audio no disponible</option>
+              )}
+              {audios.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {!source && (
+          <>
+            <label className="block font-medium">
+              <span className="flex justify-between">
+                Guion
+                <span
+                  aria-hidden="true"
+                  className="text-muted-foreground text-[11px]"
+                >
+                  {text.length} / 10.000
+                </span>
+              </span>
+              <textarea
+                className={
+                  field + ' min-h-28 resize-y leading-relaxed font-normal'
+                }
+                rows={6}
+                maxLength={10000}
+                value={text}
+                placeholder="Escribí o pegá tu guion…"
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+            <label className="block font-medium">
+              Finalidad
+              <select
+                className={field}
+                value={purpose}
+                onChange={(e) => {
+                  setPurpose(
+                    e.target.value === 'COMMERCIAL'
+                      ? 'COMMERCIAL'
+                      : 'PRIVATE_EVALUATION'
+                  );
+                  setSelected('');
+                }}
+              >
+                <option value="PRIVATE_EVALUATION">Evaluación privada</option>
+                <option value="COMMERCIAL">Uso comercial</option>
+              </select>
+            </label>
+            {voices.isPending ? (
+              <p role="status">Cargando voces…</p>
+            ) : voices.isError ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void voices.refetch()}
+              >
+                Reintentar carga de voces
+              </Button>
+            ) : voice ? (
+              <label className="block font-medium">
+                Voz
+                <select
+                  className={field}
+                  value={voice.id + '@' + voice.version}
+                  onChange={(e) => setSelected(e.target.value)}
+                >
+                  {choices.map((v) => (
+                    <option
+                      key={v.id + '@' + v.version}
+                      value={v.id + '@' + v.version}
+                    >
+                      {v.name} · {v.locale}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p role="status">
+                No hay voces autorizadas para esta finalidad. Podés importar un
+                audio desde Recursos.
+              </p>
+            )}
+            <label className="flex items-center gap-2 py-1">
+              <input
+                className="size-4 accent-primary"
+                type="checkbox"
+                checked={captions}
+                onChange={(e) => setCaptions(e.target.checked)}
+              />
+              Incluir subtítulos
+            </label>
+          </>
+        )}
+        <details>
+          <summary className="cursor-pointer py-1 font-medium">
+            Opciones
+          </summary>
+          <label className="mt-2 block">
+            Inicio
+            <select
+              value={manual ? 'manual' : 'auto'}
+              className={field}
+              onChange={(e) => setManual(e.target.value === 'manual')}
+            >
+              <option value="auto">Primer espacio libre</option>
+              <option value="manual">Desde el cabezal</option>
+            </select>
+          </label>
+        </details>
+        {!busy && (
+          <Button
+            type="button"
+            className="w-full px-1 text-xs"
+            disabled={!canEdit || (source ? !existing : !voice || !text.trim())}
+            onClick={generate}
+          >
+            <AudioLines />
+            {source
+              ? 'Generar subtítulos'
+              : captions
+                ? 'Generar voz y subtítulos'
+                : 'Generar voz'}
+          </Button>
+        )}
+      </fieldset>
+      {busy && (
+        <div className="space-y-2">
+          {deliveryError || query.isError ? (
+            <>
+              {' '}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (query.isError) void query.refetch();
+                  else {
+                    setDeliveryError(false);
+                    setAttempt((n) => n + 1);
+                  }
+                }}
+              >
+                Reintentar consulta
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setJob(null);
+                  setDeliveryError(false);
+                  setMessage(
+                    'Seguimiento cerrado. La operación puede continuar en el servidor.'
+                  );
+                }}
+              >
+                Cerrar seguimiento
+              </Button>
+            </>
+          ) : (
+            <p className="flex gap-2 items-center" role="status">
+              <LoaderCircle className="size-4 motion-safe:animate-spin" />
+              {status}…
+            </p>
+          )}
+          {job &&
+            op &&
+            (op.status === 'PENDING' ||
+              (op.status === 'RUNNING' && op.stage !== 'FINALIZING')) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={cancel.isPending}
+                onClick={() =>
+                  cancel.mutate({ productionId, operationId: job.id })
+                }
+              >
+                Cancelar generación
+              </Button>
+            )}
+          {cancel.isError && (
+            <p role="alert">No se pudo cancelar. Consultá el estado.</p>
+          )}
+        </div>
+      )}
+      {message && (
+        <p role="status" className="leading-relaxed">
+          {message}
+        </p>
+      )}
+      {retry && !busy && (
+        <div className="grid gap-2">
+          <Button
+            disabled={!canEdit}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => insert({ ...retry, at: placement })}
+          >
+            {retry.subtitles ? 'Reintentar inserción' : 'Insertar solo voz'}
+          </Button>
+          {retry.at !== 'AUTO' && (
+            <Button
+              type="button"
+              disabled={!canEdit}
+              size="sm"
+              variant="outline"
+              onClick={() => insert({ ...retry, at: 'AUTO' })}
+            >
+              Buscar espacio libre
+            </Button>
+          )}
+          {!retry.subtitles && (
+            <Button
+              disabled={!canEdit}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void transcribe(retry.asset, placement)}
+            >
+              Reintentar subtítulos
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
