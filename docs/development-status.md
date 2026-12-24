@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 71dfe67 |
+| Último commit local revisado | 3ab5cc2 |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Persistencia de subtítulos para audio generado e importado |
+| Última unidad validada | 12.6 (parcial) — Inserción conjunta de narración y subtítulos en el modelo del editor |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Incorporar al borrador la narración completa y sus subtítulos vinculados sin modificar los elementos visuales |
+| Próxima acción | Verificar el guardado y la reapertura del borrador tras la inserción conjunta |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de validar la persistencia de subtítulos | 71dfe67 |
+| Base publicada antes de incorporar la inserción vinculada | 3ab5cc2 |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -72,10 +72,16 @@ En la validación posterior del 23/12/2026 pasaron TypeScript, ESLint y las 32 p
 
 Dos casos verifican que el audio generado y el importado conservan al recuperar el resultado los tiempos de cada palabra y el inicio del primer subtítulo a los 150 ms. Ese valor pertenece al ejemplo de prueba. Otros dos casos verifican que se conserva la narración si no se reconoce voz y que un archivo importado alterado se rechaza antes de invocar el motor.
 
+#### 12.6 (parcial) — Inserción vinculada en el editor
+
+insertLinkedNarration devuelve una nueva composición con el audio completo y los subtítulos vinculados. En modo AUTO busca el primer intervalo continuo libre entre las narraciones habilitadas. La música y los límites de escena no condicionan la ubicación. Si se indica un inicio exacto y falta espacio al final, comunica los milisegundos faltantes. Un error deja intacto el borrador original.
+
+El 23/12/2026 pasaron TypeScript, ESLint y las 599 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. Los 11 casos nuevos cubren la lógica de inserción. La interfaz todavía no invoca esta operación. La selección automática de un intervalo no planifica pausas narrativas.
+
 #### Pendientes de la issue #20
 
-- 12.6. Incorporar la narración y sus subtítulos vinculados al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
-- 12.7. Exponer las operaciones de narración y su estado, conectar los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.6. Verificar que al guardar y reabrir la composición generada por la inserción conjunta se conserven los tiempos y el vínculo.
+- 12.7. Exponer las operaciones de narración y su estado, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 

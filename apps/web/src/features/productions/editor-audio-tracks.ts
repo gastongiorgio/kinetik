@@ -1,4 +1,7 @@
 import {
+  appendNarrationSubtitles,
+  narrationResultSchema,
+  type AppendNarrationSubtitlesInput,
   mediaAssetSchema,
   syncNarrationSubtitles,
   compositionAudioGainSchema,
@@ -120,7 +123,14 @@ export function insertAudioClip(
     };
   }
 
-  const durationMs = Math.min(metadata.durationMs, totalDurationMs - startMs);
+  const remainingMs = totalDurationMs - startMs;
+  if (input.purpose === 'NARRATION' && metadata.durationMs > remainingMs) {
+    return {
+      ok: false,
+      message: `Faltan ${metadata.durationMs - remainingMs} ms para insertar la narración completa.`
+    };
+  }
+  const durationMs = Math.min(metadata.durationMs, remainingMs);
 
   const existingResource = composition.resources.find(
     (resource): resource is CompositionAudioResource =>
@@ -204,6 +214,97 @@ export function insertAudioClip(
     ok: true,
     composition: result.data
   };
+}
+
+export type LinkedNarrationInput = Omit<
+  AudioInsertionInput,
+  'purpose' | 'startMs'
+> &
+  Pick<
+    AppendNarrationSubtitlesInput,
+    'result' | 'name' | 'style' | 'createId'
+  > & {
+    startMs: number | 'AUTO';
+  };
+
+// Solo se reservan los intervalos de voz habilitados. La música puede sonar en paralelo.
+function firstNarrationGap(
+  doc: TemporalCompositionDocument,
+  durationMs: number
+): number | null {
+  const clips = doc.tracks
+    .flatMap((track) =>
+      track.type === 'AUDIO' && track.enabled && track.purpose === 'NARRATION'
+        ? track.items
+        : []
+    )
+    .sort((a, b) => a.startMs - b.startMs);
+  let cursor = 0;
+  for (const clip of clips) {
+    if (clip.startMs - cursor >= durationMs) return cursor;
+    cursor = Math.max(cursor, clip.startMs + clip.durationMs);
+  }
+  return getTotalDurationMs(doc.scenes) - cursor >= durationMs ? cursor : null;
+}
+
+export function insertLinkedNarration(
+  composition: CompositionDocument,
+  input: LinkedNarrationInput
+): AudioTrackUpdateResult {
+  const { result, name, style, createId, startMs, ...audio } = input;
+  const parsed = narrationResultSchema.safeParse(result);
+  if (
+    !parsed.success ||
+    parsed.data.kind !== 'SUBTITLE_GENERATION' ||
+    !sameId(parsed.data.productionId, audio.productionId) ||
+    !sameId(parsed.data.output.transcription.input.audioAssetId, audio.asset.id)
+  ) {
+    return {
+      ok: false,
+      message:
+        'Los subtítulos no corresponden a esta producción o a este audio.'
+    };
+  }
+  const position =
+    startMs === 'AUTO'
+      ? composition.mode === 'TEMPORAL'
+        ? firstNarrationGap(
+            composition,
+            parsed.data.output.transcription.source.durationMs
+          )
+        : null
+      : startMs;
+  if (position === null)
+    return {
+      ok: false,
+      message: 'No hay un intervalo libre para la narración completa.'
+    };
+  const inserted = insertAudioClip(composition, {
+    ...audio,
+    purpose: 'NARRATION',
+    startMs: position
+  });
+  if (!inserted.ok) return inserted;
+  try {
+    return {
+      ok: true,
+      composition: appendNarrationSubtitles({
+        composition: inserted.composition,
+        productionId: audio.productionId,
+        clipId: audio.clipId,
+        result: parsed.data,
+        name,
+        style,
+        createId
+      })
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        'No se pudo vincular la narración con sus subtítulos. El borrador sigue sin cambios.'
+    };
+  }
 }
 
 export function removeAudioClip(

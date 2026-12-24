@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { createInitialComposition } from '@/features/productions/create-initial-composition';
 
 import {
+  insertLinkedNarration,
+  type LinkedNarrationInput,
   canInsertAudioAsset,
   insertAudioClip,
   removeAudioClip,
@@ -1069,5 +1071,211 @@ describe('Linked audio edits', () => {
       message: expect.stringContaining('sincronizar')
     });
     expect(track.items[0].text).toBe('Uno y dos');
+  });
+});
+
+describe('Linked narration insertion', () => {
+  function linkedInput(
+    startMs: LinkedNarrationInput['startMs'] = 4000
+  ): LinkedNarrationInput {
+    const audio = createInput();
+    let next = 300;
+    return {
+      asset: audio.asset,
+      projectId,
+      productionId,
+      trackId: audio.trackId,
+      clipId: audio.clipId,
+      resourceId: audio.resourceId,
+      startMs,
+      name: 'Subtítulos',
+      createId: () => id(next++),
+      style: {
+        transform: { x: 100, y: 100, width: 600, height: 100, rotation: 0 },
+        opacity: 1,
+        textStyle: {
+          fontFamily: 'Geist',
+          fontSize: 48,
+          fontWeight: 600,
+          fontStyle: 'NORMAL',
+          color: '#FFFFFF',
+          alignment: 'CENTER',
+          verticalAlignment: 'MIDDLE',
+          lineHeight: 1.2,
+          letterSpacing: 0
+        }
+      },
+
+      result: {
+        id: id(101),
+        productionId,
+        kind: 'SUBTITLE_GENERATION',
+        createdAt: '2026-12-23T12:00:00.000Z',
+        compatibilityKey: 'c'.repeat(64),
+        output: {
+          algorithmVersion: '1',
+          transcription: {
+            input: {
+              audioAssetId: audio.asset.id,
+              language: 'es',
+              method: 'DTW'
+            },
+            source: {
+              assetFileId: audio.asset.file.id,
+              checksum: audio.asset.file.checksum,
+              durationMs: 3000
+            },
+            engine: {
+              id: 'whisper.cpp',
+              version: '1',
+              model: 'small',
+              modelChecksum: 'd'.repeat(64),
+              parameters: {}
+            },
+            text: 'Uno dos',
+            words: [
+              { text: 'Uno', startMs: 250, endMs: 800 },
+              { text: 'dos', startMs: 1100, endMs: 2000 }
+            ],
+            warnings: []
+          },
+          groups: [
+            {
+              text: 'Uno dos',
+              startMs: 250,
+              endMs: 2000,
+              startWordIndex: 0,
+              endWordIndexExclusive: 2
+            }
+          ]
+        }
+      }
+    };
+  }
+  it.each(['IMPORTED', 'GENERATED'] as const)(
+    'inserts %s audio across scenes without stretching speech or moving visuals',
+    (origin) => {
+      const doc = createComposition();
+      const before = structuredClone(doc);
+      const input = linkedInput();
+      input.asset.originType = origin;
+      const next = unwrap(insertLinkedNarration(doc, input));
+      expect(next.scenes).toEqual(before.scenes);
+      expect(doc).toEqual(before);
+      expect(next.tracks).toMatchObject([
+        {
+          type: 'AUDIO',
+          purpose: 'NARRATION',
+          items: [
+            {
+              id: input.clipId,
+              startMs: 4000,
+              durationMs: 3000,
+              sourceStartMs: 0
+            }
+          ]
+        },
+        {
+          type: 'SUBTITLE',
+          narrationLink: { clipId: input.clipId, resultId: input.result.id },
+          items: [
+            {
+              startMs: 4250,
+              durationMs: 1750,
+              words: [
+                { startMs: 0, durationMs: 550 },
+                { startMs: 850, durationMs: 900 }
+              ]
+            }
+          ]
+        }
+      ]);
+      const moved = unwrap(
+        moveAudioClip(next, input.trackId, input.clipId, 6000)
+      );
+      expect(moved.tracks[1]).toMatchObject({ items: [{ startMs: 6250 }] });
+    }
+  );
+  it('accepts an exact fit and rejects even a one millisecond overflow without shifting', () => {
+    const doc = createComposition();
+    const before = structuredClone(doc);
+    expect(
+      unwrap(insertLinkedNarration(doc, linkedInput(7000))).tracks[0]
+    ).toMatchObject({ items: [{ startMs: 7000, durationMs: 3000 }] });
+    expect(insertLinkedNarration(doc, linkedInput(7001))).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('1 ms')
+    });
+    expect(
+      insertAudioClip(doc, createInput({ purpose: 'NARRATION', startMs: 7001 }))
+        .ok
+    ).toBe(false);
+    expect(doc).toEqual(before);
+  });
+  function withAudio(
+    doc: TemporalCompositionDocument,
+    startMs: number,
+    durationMs: number,
+    n: number,
+    purpose: AudioInsertionInput['purpose'] = 'NARRATION'
+  ) {
+    const audio = createAudio(durationMs);
+    audio.id = id(n + 3);
+    audio.file.id = id(n + 4);
+    return unwrap(
+      insertAudioClip(
+        doc,
+        createInput({
+          purpose,
+          asset: audio,
+          startMs,
+          trackId: id(n),
+          clipId: id(n + 1),
+          resourceId: id(n + 2)
+        })
+      )
+    );
+  }
+  it('fits between existing voices across scenes and ignores music', () => {
+    const music = withAudio(createComposition(), 0, 10000, 120, 'MUSIC');
+    const first = withAudio(music, 0, 3500, 130);
+    const doc = withAudio(first, 6500, 3500, 140);
+    const next = unwrap(insertLinkedNarration(doc, linkedInput('AUTO')));
+    expect(next.tracks[0]).toEqual(music.tracks[0]);
+    expect(next.tracks[1]).toMatchObject({
+      items: [
+        { startMs: 0 },
+        { startMs: 3500, durationMs: 3000 },
+        { startMs: 6500 }
+      ]
+    });
+    expect(next.tracks[2]).toMatchObject({ items: [{ startMs: 3750 }] });
+  });
+  it('does not split a voice across disconnected gaps', () => {
+    const doc = withAudio(createComposition(), 2500, 5000, 120);
+    const before = structuredClone(doc);
+    expect(insertLinkedNarration(doc, linkedInput('AUTO')).ok).toBe(false);
+    expect(doc).toEqual(before);
+  });
+  it.each([
+    'production',
+    'asset',
+    'file',
+    'checksum',
+    'duration',
+    'duplicate id'
+  ] as const)('keeps the draft intact on a mismatched %s', (field) => {
+    const input = linkedInput();
+    const { transcription } = input.result.output;
+    if (field === 'production') input.result.productionId = id(400);
+    if (field === 'asset') transcription.input.audioAssetId = id(401);
+    if (field === 'file') transcription.source.assetFileId = id(402);
+    if (field === 'checksum') transcription.source.checksum = 'f'.repeat(64);
+    if (field === 'duration') transcription.source.durationMs = 3500;
+    if (field === 'duplicate id') input.createId = () => input.clipId;
+    const doc = createComposition();
+    const before = structuredClone(doc);
+    expect(insertLinkedNarration(doc, input).ok).toBe(false);
+    expect(doc).toEqual(before);
   });
 });
