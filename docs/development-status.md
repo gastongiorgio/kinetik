@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | cf9c4b1 |
+| Último commit local revisado | c70b5df |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.7 — Tiempo transcurrido y ampliación de escena (pruebas automatizadas) |
+| Última unidad validada | 12.7.7 — Tiempo transcurrido y ampliación de escena (pruebas automatizadas y prueba con Valentina) |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7 — Comprobar el contador y la ampliación en el editor. Continuar con la edición de subtítulos vinculados |
+| Próxima acción | 12.7 — Comprobar guardado y reapertura del reel de Valentina. Continuar con la edición de subtítulos vinculados |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -138,7 +138,9 @@ Queda por comprobar el guardado y la reapertura de esta pieza, la precisión de 
 
 El panel muestra el tiempo transcurrido durante la generación y mantiene la evaluación privada con un aviso junto a la voz. Ante falta de espacio, ofrece ampliar solo la última escena por el tiempo faltante e insertar con los resultados existentes. Si cambia el borrador, vuelve a comprobar la propuesta. Ampliar no resuelve el solapamiento con otra voz en el inicio elegido.
 
-TypeScript y ESLint correctos. Pasaron 690 pruebas web en seis archivos tras simplificar el panel. La captura confirma el panel sin selector de finalidad. Quedan pendientes la comprobación manual del contador y de «Ampliar e insertar», el guardado y la reapertura. El selector de estilo está previsto en PB-024 y no forma parte de esta entrega.
+TypeScript y ESLint correctos. Pasaron 690 pruebas web en seis archivos tras simplificar el panel. La captura confirma el panel sin selector de finalidad. Quedan pendientes de confirmar el guardado y la reapertura. El selector de estilo está previsto en PB-024 y no forma parte de esta entrega.
+
+Prueba privada de Valentina V2 del 24/12/2026. Guion de 354 caracteres, procesamiento de aproximadamente 2 min 30 s según el usuario y contador visible en 00:45. La escena pasó de 5 a 19,84 s y se observan nueve bloques de subtítulos y la narración insertada. El usuario valoró la voz y la reproducción tan favorablemente como las de Alejandro. La última captura muestra cambios sin guardar. Ver PB-024 y PB-029 para los futuros controles del panel.
 
 #### Pendientes de la issue #20
 
