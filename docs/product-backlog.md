@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.16 |
+| Versión del documento | 1.17 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 23/12/2026 |
 | Estado | Documento vivo |
@@ -226,6 +226,7 @@ automáticamente el roadmap oficial.
 | PB-022 | Indicadores de progreso y seguimiento de operaciones | Producción multimedia | Alta | Por evaluar | v0.2.0 (alcance inicial) | Planificada |
 | PB-023 | Alineación de subtítulos con el guion original | Narración y subtítulos | Por evaluar | Por evaluar | Por definir | Propuesta |
 | PB-024 | Perfiles narrativos y pausas automáticas | Producción multimedia | Alta | Por evaluar | v0.4.0 (orientativa) | Aceptada |
+| PB-025 | Biblioteca de voces y selección automática de perfiles vocales | Producción multimedia | Alta | Por evaluar | Después de #20, antes de lotes | Aceptada |
 
 ## 10. Detalle de propuestas
 
@@ -1107,6 +1108,32 @@ Conservar la cadencia natural de la voz. Dividir un fragmento mantiene la contin
 
 Medir el tiempo activo y las piezas aceptadas sin edición según RF-41. Validar ritmo y claridad con material real antes de fijar valores predeterminados.
 
+### PB-025 — Biblioteca de voces y selección automática de perfiles vocales
+
+Fecha de registro y aceptación 23/12/2026. Prioridad alta. Complejidad por evaluar.
+
+#### Objetivo
+
+Ofrecer inicialmente seis identidades vocales diferenciadas en español latinoamericano neutro. Permitir que una marca mantenga una voz reconocible o varíe las voces entre publicaciones sin elegir una manualmente para cada pieza. Configurar la identidad vocal por separado del ritmo y las pausas de PB-024.
+
+#### Selección y permisos
+
+- Voz fija para toda la producción o el lote.
+- Rotación entre las voces elegidas, sin repetición inmediata cuando exista otra opción compatible.
+- Selección contextual según la intención del guion, el tono y las preferencias de la marca. Permitir cambiar la elección por pieza.
+- Filtrar por finalidad antes de seleccionar. Si no hay voces autorizadas, informar el motivo y omitir la síntesis. Nunca cambiar automáticamente a evaluación privada.
+- Conservar el identificador y la versión del perfil utilizado en cada resultado.
+
+#### Criterios de aceptación
+
+1. Comparar los seis perfiles con los mismos guiones de prueba, incluidos preguntas, importes, porcentajes y llamados a la acción. Evaluar naturalidad, pronunciación, neutralidad del acento y diferenciación entre voces.
+2. Verificar la procedencia, integridad y permisos de cada referencia. Alejandro y Valentina son referencias iniciales de evaluación privada. Solo podrán utilizarse comercialmente si se acredita la autorización. Evaluar sustituciones cuando corresponda.
+3. Comprobar con un lote de prueba que los tres modos respetan las voces habilitadas, la finalidad y las preferencias por pieza. Cambiar la voz de una pieza debe conservar las demás.
+
+#### Entrega prevista
+
+Ampliar y validar el catálogo después de la issue #20, antes de consolidar los lotes. Evaluar las referencias con el motor existente según PB-018. Integrar la selección automática con los flujos de producción. La versión queda por definir.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -1155,3 +1182,4 @@ Medir el tiempo activo y las piezas aceptadas sin edición según RF-41. Validar
 | 21/12/2026 | 1.14 | PB-022 registrada: indicadores de progreso de generación y seguimiento incremental de operaciones. |
 | 22/12/2026 | 1.15 | PB-023 registrada para evaluar la alineación de subtítulos con el guion original. |
 | 23/12/2026 | 1.16 | PB-024 aceptada. Perfiles narrativos, pausas y revisión por excepción. |
+| 23/12/2026 | 1.17 | PB-025 aceptada. Seis perfiles vocales y selección por finalidad, marca y pieza. |
