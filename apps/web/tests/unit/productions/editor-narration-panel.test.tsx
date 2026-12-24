@@ -15,6 +15,7 @@ import { apiClient } from '@/lib/api/client';
 import { EditorResourcePanel } from '@/features/productions/editor/editor-resource-panel';
 import {
   firstNarrationGap,
+  prepareNarrationPlacement,
   insertAudioClip
 } from '@/features/productions/editor-audio-tracks';
 import { createInitialComposition } from '@/features/productions/create-initial-composition';
@@ -103,10 +104,14 @@ const voice = {
   gender: 'FEMALE',
   name: 'Sample'
 };
-function setup(temporal = true, assets: MediaAsset[] = []) {
+function setup(
+  temporal = true,
+  assets: MediaAsset[] = [],
+  catalog: (typeof voice)[] = [voice]
+) {
   const get = vi
     .spyOn(apiClient, 'get')
-    .mockResolvedValueOnce({ data: [voice] });
+    .mockResolvedValueOnce({ data: catalog });
   const post = vi.spyOn(apiClient, 'post');
   const onInsert = vi.fn().mockReturnValue(null);
   const client = new QueryClient({
@@ -177,13 +182,12 @@ describe('Editor narration', () => {
     expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
   it('blocks generation without an authorized voice', async () => {
-    const { get } = setup();
-    get.mockResolvedValueOnce({ data: [] });
-    await open();
-    fireEvent.change(screen.getByLabelText(/Finalidad/), {
-      target: { value: 'COMMERCIAL' }
-    });
+    setup(true, [], []);
+    tab('Narración');
     await screen.findByText(/No hay voces/);
+    fireEvent.change(screen.getByPlaceholderText(/pegá tu guion/), {
+      target: { value: 'Hola' }
+    });
     expect(screen.getByText('Generar voz y subtítulos')).toBeDisabled();
   });
   it('chains speech and captions once and retries only placement', async () => {
@@ -203,6 +207,11 @@ describe('Editor narration', () => {
     await open();
     fireEvent.click(screen.getByText('Generar voz y subtítulos'));
     await screen.findByText('Sin espacio');
+    expect(screen.queryByLabelText(/Finalidad/)).toBeNull();
+    expect(screen.getByText(/Solo para pruebas privadas/)).toBeVisible();
+    expect(post.mock.calls[0]?.[1]).toMatchObject({
+      input: { purpose: 'PRIVATE_EVALUATION' }
+    });
     expect(onInsert).toHaveBeenCalledWith({
       asset: audio,
       at: 'AUTO',
@@ -241,20 +250,21 @@ describe('Editor narration', () => {
       kind: done.kind
     };
     get.mockResolvedValue({ data: pending });
-    post
-      .mockResolvedValueOnce({ data: pending })
-      .mockResolvedValueOnce({
-        data: {
-          ...pending,
-          startedAt: createdAt,
-          finishedAt: createdAt,
-          status: 'CANCELLED'
-        }
-      });
+    post.mockResolvedValueOnce({ data: pending }).mockResolvedValueOnce({
+      data: {
+        ...pending,
+        startedAt: createdAt,
+        finishedAt: createdAt,
+        status: 'CANCELLED'
+      }
+    });
     await open();
     fireEvent.click(screen.getByText('Generar voz y subtítulos'));
-    fireEvent.click(await screen.findByText('Cancelar generación'));
+    const cancel = await screen.findByText('Cancelar generación');
+    expect(screen.getByRole('timer')).toHaveTextContent(/^\d+:\d{2}$/);
+    fireEvent.click(cancel);
     await screen.findByText('Generación cancelada.');
+    expect(screen.queryByRole('timer')).toBeNull();
     expect(screen.getByDisplayValue('Hola')).toBeVisible();
     expect(onInsert).not.toHaveBeenCalled();
   });
@@ -285,5 +295,83 @@ describe('Editor narration', () => {
         purpose === 'MUSIC' ? 0 : null
       );
     }
+  });
+
+  it('extends only the last scene after explicit confirmation', () => {
+    const doc = createComposition();
+    const before = structuredClone(doc);
+    const total = doc.scenes.reduce((n, s) => n + s.durationMs, 0);
+    const plan = prepareNarrationPlacement(doc, total + 13240, 'AUTO');
+    if (typeof plan === 'string' || !('extraMs' in plan))
+      throw Error('Expected extension');
+    expect(plan.extraMs).toBe(13240);
+    const result = prepareNarrationPlacement(doc, total + 13240, 'AUTO', plan);
+    if (typeof result === 'string' || !('composition' in result))
+      throw Error('Expected composition');
+    expect(result.composition.scenes[0]).toEqual(before.scenes[0]);
+    expect(result.composition.scenes.at(-1)?.durationMs).toBe(18240);
+    expect(doc).toEqual(before);
+    doc.scenes[1]!.durationMs += 1000;
+    expect(
+      prepareNarrationPlacement(doc, total + 13240, 'AUTO', plan)
+    ).toMatchObject({ extraMs: 12240 });
+  });
+  it('preserves fixed starts and never offers extension for an overlap', () => {
+    const doc = createComposition();
+    const total = doc.scenes.reduce((n, s) => n + s.durationMs, 0);
+    const result = insertAudioClip(doc, {
+      asset: audio,
+      projectId,
+      productionId,
+      trackId: id(90),
+      clipId: id(91),
+      resourceId: id(92),
+      purpose: 'NARRATION',
+      startMs: 500
+    });
+    if (!result.ok) throw Error(result.message);
+    expect(prepareNarrationPlacement(result.composition, total, 500)).toMatch(
+      /otra voz/
+    );
+    expect(
+      prepareNarrationPlacement(result.composition, total, 'AUTO')
+    ).toMatchObject({ startMs: 3500, extraMs: 3500 });
+    expect(prepareNarrationPlacement(doc, total, 500)).toMatchObject({
+      startMs: 500,
+      extraMs: 500
+    });
+    expect(prepareNarrationPlacement(doc, total, 0)).toMatchObject({
+      composition: doc,
+      startMs: 0
+    });
+  });
+  it('reuses both results when accepting a duration change', async () => {
+    const { post, onInsert } = setup(true, [audio]);
+    post.mockResolvedValueOnce({ data: subtitles });
+    mocks.result.mockResolvedValueOnce({ kind: subtitles.kind });
+    const extension = {
+      durationMs: 3000,
+      extraMs: 1240,
+      totalMs: 1760,
+      startMs: 0,
+      sceneId: id(71)
+    };
+    onInsert.mockReturnValueOnce(extension);
+    await open();
+    fireEvent.change(screen.getByLabelText(/Origen/), {
+      target: { value: audio.id }
+    });
+    fireEvent.click(screen.getByText('Generar subtítulos'));
+    const accept = await screen.findByText('Ampliar e insertar');
+    expect(screen.getByText(/última escena en/)).toHaveTextContent('1,24 s');
+    fireEvent.click(accept);
+    expect(onInsert).toHaveBeenLastCalledWith({
+      asset: audio,
+      subtitles: { kind: subtitles.kind },
+      at: 'AUTO',
+      extension
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Ampliar e insertar')).toBeNull();
   });
 });

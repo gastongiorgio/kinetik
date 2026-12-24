@@ -116,7 +116,7 @@ import { updateSceneDuration } from '../editor-scene-duration';
 
 import {
   canInsertAudioAsset,
-  firstNarrationGap,
+  prepareNarrationPlacement,
   insertLinkedNarration,
   insertAudioClip,
   relocateAudioClip,
@@ -2116,24 +2116,21 @@ export function EditorWorkspace({
                     productionId: state.productionId,
                     canEdit,
                     playheadMs: playback.frameTimeMs ?? selectedSceneStartMs,
-                    onInsert: ({ asset, subtitles, at }) => {
+                    onInsert: ({ asset, subtitles, at, extension }) => {
                       if (!canModifyComposition || activeGeometryPreview)
                         return 'Pausá la reproducción o finalizá la edición antes de insertar.';
                       const meta = asset.file.metadata;
                       if (meta.mediaType !== 'AUDIO' || !meta.durationMs)
                         return 'La duración del audio no está disponible.';
-                      const startMs =
-                        at === 'AUTO'
-                          ? firstNarrationGap(composition, meta.durationMs)
-                          : at;
-                      if (startMs === null)
-                        return 'No hay espacio libre para la narración completa.';
-                      if (
-                        at !== 'AUTO' &&
-                        firstNarrationGap(composition, meta.durationMs, at) !==
-                          at
-                      )
-                        return 'La voz no cabe desde el cabezal sin superponerse o quedar recortada.';
+                      const plan = prepareNarrationPlacement(
+                        composition,
+                        meta.durationMs,
+                        at,
+                        extension
+                      );
+                      if (typeof plan === 'string' || !('composition' in plan))
+                        return plan;
+                      const { startMs, composition: target } = plan;
                       const input = {
                         asset,
                         productionId: state.productionId,
@@ -2145,7 +2142,7 @@ export function EditorWorkspace({
                       };
                       const { width, height } = composition.canvas;
                       const next = subtitles
-                        ? insertLinkedNarration(composition, {
+                        ? insertLinkedNarration(target, {
                             ...input,
                             result: subtitles,
                             createId: () => crypto.randomUUID(),
@@ -2174,7 +2171,7 @@ export function EditorWorkspace({
                               }
                             }
                           })
-                        : insertAudioClip(composition, {
+                        : insertAudioClip(target, {
                             ...input,
                             purpose: 'NARRATION'
                           });

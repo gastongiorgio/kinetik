@@ -2,7 +2,7 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.19 |
+| Versión del documento | 1.21 |
 | Fecha de creación | 14/12/2026 |
 | Última actualización | 24/12/2026 |
 | Estado | Documento vivo |
@@ -391,6 +391,8 @@ especificación de ingeniería.
 
 Decisión: reconsiderar cuando exista evidencia suficiente
 de utilización, calidad y productividad.
+
+Actualización del 24/12/2026. Mantener Kinetik como herramienta personal. Reconsiderar su comercialización como última etapa, después del despliegue en la nube y la integración de los modelos de IA previstos, si el producto demuestra utilidad. La autorización de uso comercial de una voz para contenido promocional es independiente de la venta de la aplicación. Revisarla antes de utilizar la voz en campañas.
 
 ### PB-013 — Gestión multimedia integrada en el editor
 
@@ -1097,7 +1099,24 @@ El flujo esperado es generar, revisar y seleccionar las piezas aptas para export
 
 #### Comportamiento esperado
 
-Permitir elegir, guardar y reutilizar perfiles como dinámico, natural, educativo, reflexivo o personalizado. Son ejemplos abiertos. El perfil podrá indicar cómo tratar preguntas, revelaciones, cambios de concepto, tiempos de lectura y cierres. Aplicar criterios compartidos al lote y admitir ajustes por pieza.
+#### Selector de estilo de narración
+
+Propuesta del 24/12/2026. Ubicar «Estilo de narración» debajo de «Voz» y antes de «Incluir subtítulos». La voz identifica quién habla. El estilo orienta el ritmo del montaje. Usar «Automático» como opción inicial cuando se pueda resolver con el contexto de la pieza. Respetar las preferencias de la marca, permitir una elección por lote y excepciones por publicación. Ante contexto insuficiente, conservar la cadencia natural.
+
+| Opción propuesta | Criterio de montaje |
+| --- | --- |
+| Natural | Conservar la fluidez original y corregir solo desajustes con lo visual. |
+| Educativo | Dar tiempo para leer cifras y distinguir los pasos de una explicación. |
+| Ventas | Separar el problema, el beneficio y la llamada a la acción cuando lo necesiten. |
+| Motivacional | Dar espacio a una frase clave antes del cierre. |
+| Dinámico | Mantener la continuidad entre ideas breves y cortes rápidos. |
+| Reflexivo | Dejar un momento para pensar tras una pregunta que lo justifique. |
+
+Reservar la personalización de perfiles para opciones avanzadas. «Ventas» describe la intención narrativa y no cambia los permisos de la voz. La generación de voz con subtítulos sigue siendo una sola acción.
+
+Para validar, comparar el mismo guion, voz y montaje con dos estilos. Por ejemplo, al mostrar una cifra, comprobar que Educativo deja leerla y que Ventas coordina el cierre con la aparición de la llamada a la acción. Si el audio ya incluye la pausa necesaria, conservarla. Verificar el vínculo de los subtítulos y que aplicar el mismo perfil dos veces no prolongue el resultado.
+
+El adaptador de síntesis actual no envía instrucciones de estilo. Empezar con decisiones de montaje verificables sobre fragmentos seguros. No ofrecer cambios de emoción o entonación hasta comprobar que el motor puede aplicarlos. Mostrar el selector cuando tenga efecto real.
 
 **Ritmo entre escenas (24/12/2026).** Al planificar cada cambio de escena, considerar el final de la idea anterior, las pausas ya presentes, la duración real de la transición y cuándo se entiende el elemento visual al que alude la frase siguiente. Si una cifra se revela tras la transición, dejar que se vea antes de nombrarla cuando el relato lo requiera. Si ambos efectos se solapan, contar el tiempo compartido una sola vez. Añadir solo el silencio que falte en un límite seguro del habla y desplazar el fragmento de voz y sus subtítulos juntos. No recortar palabras, mover los elementos visuales ni silenciar la música. Respetar ajustes manuales.
 
@@ -1228,3 +1247,5 @@ Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la di
 | 23/12/2026 | 1.17 | PB-025 aceptada. Seis perfiles vocales y selección por finalidad, marca y pieza. |
 | 24/12/2026 | 1.18 | PB-026 a PB-028 aceptadas. Se coordina PB-016 con el rediseño. |
 | 24/12/2026 | 1.19 | PB-024 refinada tras la primera escucha desde el editor. Coordinar pausas con transiciones y entradas visuales. |
+| 24/12/2026 | 1.20 | PB-012 aclarada. La comercialización de la aplicación se evaluará en último término. |
+| 24/12/2026 | 1.21 | PB-024 precisa el selector de estilo narrativo y agrega Ventas y Motivacional como opciones propuestas. |

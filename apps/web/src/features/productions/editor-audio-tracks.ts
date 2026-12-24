@@ -14,6 +14,7 @@ import {
   type TemporalCompositionDocument
 } from '@kinetik/contracts';
 
+import { updateSceneDuration } from './editor-scene-duration';
 import { canAccessMediaAsset } from './create-media-insertion';
 import { getTotalDurationMs } from './editor-time';
 import {
@@ -228,11 +229,11 @@ export type LinkedNarrationInput = Omit<
   };
 
 // Solo se reservan los intervalos de voz habilitados. La música puede sonar en paralelo.
-export function firstNarrationGap(
+function nextVoiceStart(
   doc: TemporalCompositionDocument,
   durationMs: number,
   fromMs = 0
-): number | null {
+): number {
   const clips = doc.tracks
     .flatMap((track) =>
       track.type === 'AUDIO' && track.enabled && track.purpose === 'NARRATION'
@@ -245,7 +246,62 @@ export function firstNarrationGap(
     if (clip.startMs - cursor >= durationMs) return cursor;
     cursor = Math.max(cursor, clip.startMs + clip.durationMs);
   }
-  return getTotalDurationMs(doc.scenes) - cursor >= durationMs ? cursor : null;
+  return cursor;
+}
+export function firstNarrationGap(
+  doc: TemporalCompositionDocument,
+  durationMs: number,
+  fromMs = 0
+) {
+  const start = nextVoiceStart(doc, durationMs, fromMs);
+  return getTotalDurationMs(doc.scenes) - start >= durationMs ? start : null;
+}
+
+export interface NarrationExtension {
+  durationMs: number;
+  extraMs: number;
+  startMs: number;
+  sceneId: string;
+  totalMs: number;
+}
+
+export function prepareNarrationPlacement(
+  doc: TemporalCompositionDocument,
+  durationMs: number,
+  at: number | 'AUTO',
+  confirmed?: NarrationExtension
+):
+  | string
+  | NarrationExtension
+  | { composition: TemporalCompositionDocument; startMs: number } {
+  const totalMs = getTotalDurationMs(doc.scenes);
+  if (
+    !Number.isSafeInteger(durationMs) ||
+    durationMs <= 0 ||
+    (at !== 'AUTO' && (!Number.isSafeInteger(at) || at < 0 || at > totalMs))
+  )
+    return 'Revisá la duración y el inicio de la narración.';
+  const startMs = nextVoiceStart(doc, durationMs, at === 'AUTO' ? 0 : at);
+  if (at !== 'AUTO' && startMs !== at)
+    return 'Ya hay otra voz en ese intervalo. Elegí otro inicio o buscá espacio libre.';
+  const extraMs = startMs + durationMs - totalMs;
+  if (extraMs <= 0) return { composition: doc, startMs };
+  const last = doc.scenes.at(-1);
+  if (!last) return 'Agregá una escena para insertar la voz.';
+  const plan = { startMs, durationMs, extraMs, totalMs, sceneId: last.id };
+  if (
+    !confirmed ||
+    confirmed.sceneId !== last.id ||
+    confirmed.totalMs !== totalMs ||
+    confirmed.startMs !== startMs ||
+    confirmed.extraMs !== extraMs ||
+    confirmed.durationMs !== durationMs
+  )
+    return plan;
+  const updated = updateSceneDuration(doc, last.id, last.durationMs + extraMs);
+  return updated.ok
+    ? { composition: updated.composition, startMs }
+    : updated.message;
 }
 
 export function insertLinkedNarration(

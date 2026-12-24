@@ -17,9 +17,11 @@ import {
   useNarrationOperation
 } from '../hooks/use-narration';
 
+import type { NarrationExtension } from '../editor-audio-tracks';
 type SubtitleResult = Extract<NarrationResult, { kind: 'SUBTITLE_GENERATION' }>;
 type Placement = number | 'AUTO';
 type Insertion = {
+  extension?: NarrationExtension;
   asset: MediaAsset;
   subtitles?: SubtitleResult;
   at: Placement;
@@ -28,7 +30,7 @@ export interface NarrationPanelProps {
   productionId: string;
   canEdit: boolean;
   playheadMs: number;
-  onInsert: (input: Insertion) => string | null;
+  onInsert: (input: Insertion) => string | NarrationExtension | null;
 }
 type Job = {
   id: string;
@@ -36,6 +38,33 @@ type Job = {
   withSubtitles: boolean;
   asset?: MediaAsset;
 };
+
+function seconds(ms: number) {
+  return (
+    (ms / 1000).toLocaleString('es-AR', { maximumFractionDigits: 3 }) + ' s'
+  );
+}
+function Elapsed() {
+  const [since] = useState(() => performance.now());
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setElapsed(Math.floor((performance.now() - since) / 1000)),
+      1000
+    );
+    return () => window.clearInterval(timer);
+  }, [since]);
+  return (
+    <span
+      role="timer"
+      aria-label="Tiempo transcurrido"
+      className="tabular-nums text-muted-foreground"
+    >
+      {String(Math.floor(elapsed / 60)).padStart(2, '0')}:
+      {String(elapsed % 60).padStart(2, '0')}
+    </span>
+  );
+}
 const labels = {
   PREPARING: 'Preparando',
   SYNTHESIZING: 'Generando voz',
@@ -55,8 +84,9 @@ export function EditorNarrationPanel({
   onBusy: (busy: boolean) => void;
   assets: readonly MediaAsset[];
 }) {
+  const [extension, setExtension] = useState<NarrationExtension | null>(null);
   const [text, setText] = useState('');
-  const [purpose, setPurpose] = useState<VoiceUsePurpose>('PRIVATE_EVALUATION');
+  const purpose: VoiceUsePurpose = 'PRIVATE_EVALUATION';
   const [selected, setSelected] = useState('');
   const [source, setSource] = useState('');
   const [captions, setCaptions] = useState(true);
@@ -87,8 +117,27 @@ export function EditorNarrationPanel({
   }, [busy, onBusy]);
 
   function insert(input: Insertion) {
-    const error = onInsert(input);
-    setRetry(error ? input : null);
+    const result = onInsert(input);
+    const plan = typeof result === 'object' ? result : null;
+    setExtension(plan);
+    const error = plan
+      ? 'La voz dura ' +
+        seconds(plan.durationMs) +
+        '. Para insertarla completa, podemos ampliar la última escena en ' +
+        seconds(plan.extraMs) +
+        '. El contenido pasaría de ' +
+        seconds(plan.totalMs) +
+        ' a ' +
+        seconds(plan.totalMs + plan.extraMs) +
+        '.'
+      : typeof result === 'string'
+        ? result
+        : null;
+    setRetry(
+      error
+        ? { asset: input.asset, subtitles: input.subtitles, at: input.at }
+        : null
+    );
     setMessage(
       error ??
         (input.subtitles
@@ -104,6 +153,7 @@ export function EditorNarrationPanel({
     asset?: MediaAsset
   ) {
     setMessage('');
+    setExtension(null);
     setRetry(null);
     setDeliveryError(false);
     cancel.reset();
@@ -269,24 +319,6 @@ export function EditorNarrationPanel({
                 onChange={(e) => setText(e.target.value)}
               />
             </label>
-            <label className="block font-medium">
-              Finalidad
-              <select
-                className={field}
-                value={purpose}
-                onChange={(e) => {
-                  setPurpose(
-                    e.target.value === 'COMMERCIAL'
-                      ? 'COMMERCIAL'
-                      : 'PRIVATE_EVALUATION'
-                  );
-                  setSelected('');
-                }}
-              >
-                <option value="PRIVATE_EVALUATION">Evaluación privada</option>
-                <option value="COMMERCIAL">Uso comercial</option>
-              </select>
-            </label>
             {voices.isPending ? (
               <p role="status">Cargando voces…</p>
             ) : voices.isError ? (
@@ -299,27 +331,33 @@ export function EditorNarrationPanel({
                 Reintentar carga de voces
               </Button>
             ) : voice ? (
-              <label className="block font-medium">
-                Voz
-                <select
-                  className={field}
-                  value={voice.id + '@' + voice.version}
-                  onChange={(e) => setSelected(e.target.value)}
-                >
-                  {choices.map((v) => (
-                    <option
-                      key={v.id + '@' + v.version}
-                      value={v.id + '@' + v.version}
-                    >
-                      {v.name} · {v.locale}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <>
+                <label className="block font-medium">
+                  Voz
+                  <select
+                    className={field}
+                    value={voice.id + '@' + voice.version}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    {choices.map((v) => (
+                      <option
+                        key={v.id + '@' + v.version}
+                        value={v.id + '@' + v.version}
+                      >
+                        {v.name} · {v.locale}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Solo para pruebas privadas. Uso comercial pendiente de
+                  verificación.
+                </p>
+              </>
             ) : (
               <p role="status">
-                No hay voces autorizadas para esta finalidad. Podés importar un
-                audio desde Recursos.
+                No hay voces disponibles para pruebas privadas. Podés importar
+                un audio desde Recursos.
               </p>
             )}
             <label className="flex items-center gap-2 py-1">
@@ -367,6 +405,7 @@ export function EditorNarrationPanel({
       </fieldset>
       {busy && (
         <div className="space-y-2">
+          <Elapsed />
           {deliveryError || query.isError ? (
             <>
               {' '}
@@ -433,6 +472,16 @@ export function EditorNarrationPanel({
       )}
       {retry && !busy && (
         <div className="grid gap-2">
+          {extension && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={!canEdit}
+              onClick={() => insert({ ...retry, at: placement, extension })}
+            >
+              Ampliar e insertar
+            </Button>
+          )}
           <Button
             disabled={!canEdit}
             type="button"

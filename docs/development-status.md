@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | b4b6afd |
+| Último commit local revisado | cf9c4b1 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.6 — Panel de narración y primera prueba real con Alejandro |
+| Última unidad validada | 12.7.7 — Tiempo transcurrido y ampliación de escena (pruebas automatizadas) |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7 — Continuar con la edición de subtítulos vinculados y la recuperación ante falta de espacio |
+| Próxima acción | 12.7 — Comprobar el contador y la ampliación en el editor. Continuar con la edición de subtítulos vinculados |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -134,9 +134,15 @@ TypeScript y ESLint correctos. Pasaron 623 pruebas web en cuatro archivos del pa
 
 Queda por comprobar el guardado y la reapertura de esta pieza, la precisión de la transcripción y la sincronización durante toda la reproducción. Evaluar mostrar duración y faltante y ofrecer ampliar e insertar en una acción cuando sea compatible. No modificar escenas sin elección explícita en el editor manual. La planificación de pausas entre escenas sigue fuera de esta unidad.
 
+### 12.7.7 — Seguimiento y ampliación de la última escena (24/12/2026)
+
+El panel muestra el tiempo transcurrido durante la generación y mantiene la evaluación privada con un aviso junto a la voz. Ante falta de espacio, ofrece ampliar solo la última escena por el tiempo faltante e insertar con los resultados existentes. Si cambia el borrador, vuelve a comprobar la propuesta. Ampliar no resuelve el solapamiento con otra voz en el inicio elegido.
+
+TypeScript y ESLint correctos. Pasaron 690 pruebas web en seis archivos tras simplificar el panel. La captura confirma el panel sin selector de finalidad. Quedan pendientes la comprobación manual del contador y de «Ampliar e insertar», el guardado y la reapertura. El selector de estilo está previsto en PB-024 y no forma parte de esta entrega.
+
 #### Pendientes de la issue #20
 
-- 12.7. Conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.7. Completar los controles de edición de texto, tiempos y estilo de subtítulos y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1151,6 +1157,7 @@ Plan interno inicial:
   - [x] 12.7.4 — Cliente web de la API de narración.
   - [x] 12.7.5 — Seguimiento de operaciones con TanStack Query.
   - [x] 12.7.6 — Panel de narración, generación encadenada e inserción con reintento.
+  - [x] 12.7.7 — Contador, ampliación con confirmación y simplificación del panel.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
