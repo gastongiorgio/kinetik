@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 459c713 |
+| Último commit local revisado | 1212b6f |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.1 — Coordinación de operaciones de narración y subtítulos |
+| Última unidad validada | 12.7.2 — Inicio, consulta y cancelación por HTTP |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.2 — Exponer por HTTP el inicio, la consulta y la cancelación de operaciones por producción |
+| Próxima acción | 12.7.3 — Consultar las voces permitidas según la finalidad y recuperar resultados por producción |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de integrar la coordinación de operaciones | 459c713 |
+| Base publicada antes de exponer las operaciones por HTTP | 1212b6f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -92,9 +92,17 @@ La API mantiene en memoria los últimos 100 estados, incluida la operación acti
 
 Pasaron TypeScript y ESLint de la API, 406 pruebas unitarias y 32 E2E de narración. Las nueve pruebas unitarias nuevas cubren la coordinación, incluida la cancelación y la separación entre producciones.
 
+### 12.7.2 — Operaciones de narración por HTTP (23/12/2026)
+
+La ruta base es `/productions/:productionId/narration/operations`. POST acepta la solicitud con HTTP 202 y devuelve el estado inicial con su identificador. El cuerpo incluye kind e input. La producción se indica solo en la ruta. GET /:operationId consulta el estado y POST /:operationId/cancel devuelve el estado tras solicitar la cancelación. El editor debe seguir consultando mientras el estado sea CANCELLING.
+
+La API responde con 409 si el motor está ocupado o el proyecto está archivado. Consultar o cancelar una operación ajena a la producción devuelve 404. La reutilización explícita de resultados queda pendiente para 12.8.
+
+Pasaron TypeScript, ESLint, 406 pruebas unitarias y 42 E2E de narración. Las 10 pruebas HTTP nuevas ejercitan el controlador y el coordinador reales con los casos de uso de generación y la comprobación de producción simulados.
+
 #### Pendientes de la issue #20
 
-- 12.7. Exponer las operaciones de narración y su estado, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
+- 12.7. Exponer el catálogo de voces y los resultados por producción, conectar la inserción vinculada y los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1104,7 +1112,8 @@ Plan interno inicial:
 - [x] 12.6 — Integración con recursos y composiciones.
 - [ ] 12.7 — Controles de generación y edición.
   - [x] 12.7.1 — Coordinación de operaciones de narración y subtítulos.
-  - [ ] 12.7.2 — Inicio, consulta y cancelación por HTTP.
+  - [x] 12.7.2 — Inicio, consulta y cancelación por HTTP.
+  - [ ] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

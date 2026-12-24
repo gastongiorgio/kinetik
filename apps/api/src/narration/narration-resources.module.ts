@@ -1,3 +1,4 @@
+import { NarrationOperationsController } from './presentation/narration-operations.controller.js';
 import { NarrationOperations } from './application/narration-operations.js';
 import { Module } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -44,6 +45,7 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     ProductionsModule,
     ProjectsModule
   ],
+  controllers: [NarrationOperationsController],
   providers: [
     {
       provide: NarrationOperations,
