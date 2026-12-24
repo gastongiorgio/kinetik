@@ -539,7 +539,7 @@ La distribución de escritorio prioriza el área de edición, los controles comp
 
 La referencia visual clara todavía no está versionada. La fidelidad definitiva a las referencias se refinará conforme evolucionen las funcionalidades.
 
-La [referencia visual del editor](docs/assets/kinetik-editor-reference.webp) representa el objetivo visual y funcional de Kinetik, no el estado actual de implementación. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
+Los [bocetos del editor](docs/assets/kinetik-interface.html) muestran el diseño aprobado. Abrir el archivo local en un navegador para recorrer las vistas. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
 
 ## Verificación
 
@@ -654,7 +654,7 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. Desde esta ver
 - [Product Backlog y control de alcance](docs/product-backlog.md)
 - [Bitácora de desarrollo y aprendizajes](docs/development-journal.md)
 - [Diagramas de ingeniería](docs/diagrams/README.md)
-- [Referencia visual del editor](docs/assets/kinetik-editor-reference.webp)
+- [Referencia visual del editor](docs/assets/kinetik-interface.html)
 - [Organización del editor](docs/diagrams/editor-layout.md)
 
 ### Validación e integraciones multimedia

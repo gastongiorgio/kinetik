@@ -200,7 +200,7 @@ La producción rápida, la producción por lotes y la edición manual deben comp
 
 Mostrar herramientas avanzadas cuando el usuario las necesite, sin imponer complejidad en el flujo habitual.
 
-La referencia visual del editor es `docs/assets/kinetik-editor-reference.webp`.
+La referencia visual del editor es `docs/assets/kinetik-interface.html`.
 
 No replicar indiscriminadamente otras aplicaciones de edición. Incorporar las capacidades necesarias para el flujo creativo de Kinetik conforme al roadmap.
 

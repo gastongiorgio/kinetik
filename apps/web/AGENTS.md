@@ -55,7 +55,7 @@ Incorporar las dependencias adicionales aprobadas en la especificación únicame
 - No presentar datos ficticios como información real.
 - No incorporar controles sin una funcionalidad implementada, salvo que su estado pendiente esté indicado explícitamente.
 
-La referencia visual principal del editor se encuentra en `../../docs/assets/kinetik-editor-reference.webp`. Mantenerla como objetivo visual y funcional a largo plazo. El esquema de `../../docs/diagrams/editor-layout.md` complementa la imagen y no la sustituye.
+La referencia visual principal del editor se encuentra en `../../docs/assets/kinetik-interface.html`. Mantenerla como objetivo visual y funcional a largo plazo. El esquema de `../../docs/diagrams/editor-layout.md` describe las responsabilidades de cada panel. Abrir el HTML en un navegador local para consultar la distribución aprobada.
 
 Construir la interfaz incrementalmente, incorporando controles vinculados con funcionalidades reales.
 

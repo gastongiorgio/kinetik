@@ -1,5 +1,7 @@
 # Organización conceptual del editor visual
 
+La [distribución aprobada el 24/12/2026](../creation-experience.md) y sus [bocetos](../assets/kinetik-interface.html) guían la evolución del editor.
+
 Esquema funcional de paneles y responsabilidades, no un mockup final. La dirección Graphite Blue se mantiene.
 
 ```mermaid

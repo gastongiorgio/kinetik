@@ -201,11 +201,9 @@ El proveedor de temas se encuentra integrado en la estructura compartida de la a
 
 ### Referencia visual
 
-El objetivo visual y funcional del editor de producciones se encuentra documentado en la siguiente imagen:
+Abrir los [bocetos navegables de Kinetik](../../docs/assets/kinetik-interface.html) en un navegador local para consultar la distribución aprobada y alternar entre los temas claro y oscuro.
 
-![Referencia visual del editor de Kinetik](../../docs/assets/kinetik-editor-reference.webp)
-
-El [esquema del editor de producciones](../../docs/diagrams/editor-layout.md) complementa la referencia visual mediante una descripción conceptual de su organización. La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales. La imagen representa el objetivo del producto y no el estado actual de implementación.
+El [esquema del editor de producciones](../../docs/diagrams/editor-layout.md) complementa la referencia visual mediante una descripción conceptual de su organización. La implementación se realizará incrementalmente, vinculando los componentes de la interfaz con funcionalidades reales. Los bocetos ilustran el diseño previsto.
 
 Las funcionalidades relacionadas con suscripciones, planes premium y comercialización de la aplicación quedan fuera del alcance actual.
 
@@ -637,7 +635,7 @@ El acceso desde celulares y tablets mediante un despliegue cloud autónomo se ev
 - [Backend y API REST](../api/README.md).
 - [Especificación de ingeniería de software](../../docs/software-engineering-specification.md).
 - [Instrucciones de desarrollo](./AGENTS.md).
-- [Referencia visual del editor](../../docs/assets/kinetik-editor-reference.webp).
+- [Referencia visual del editor](../../docs/assets/kinetik-interface.html).
 - [Organización del editor](../../docs/diagrams/editor-layout.md).
 - [Contratos compartidos y modelo de composición](../../packages/contracts/README.md).
 - [Modelo de composición](../../docs/decisions/004-composition-model.md).

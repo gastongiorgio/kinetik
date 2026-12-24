@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 488e20f |
+| Último commit local revisado | 0a02c2f |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
 | Última unidad validada | 12.7.5 — Seguimiento de operaciones con TanStack Query |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.6 — Diseñar la integración de los controles de narración y subtítulos en el editor |
+| Próxima acción | 12.7.6 — Integrar y validar los controles reutilizables de narración en el panel actual |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -113,6 +113,10 @@ Pasaron TypeScript, ESLint, 406 pruebas unitarias y 50 E2E de narración en la A
 El cliente web usa Axios y valida con Zod las respuestas de los seis endpoints. Consulta el catálogo de voces, inicia y cancela operaciones, obtiene su estado y recupera el historial y el detalle de los resultados de cada producción. Interrumpir una consulta de estado no cancela la generación en el servidor.
 
 Pasaron TypeScript, ESLint y las 50 pruebas de narration-api.test.ts y production-drafts-api.test.ts. Las 22 pruebas nuevas de narración simulan las respuestas HTTP. La integración con React y los controles visuales quedan pendientes.
+
+### Decisión de interfaz y continuidad (24/12/2026)
+
+Leer [Experiencia de creación](creation-experience.md) y los [bocetos](assets/kinetik-interface.html) antes de retomar la interfaz. PB-026 a PB-028 precisan la dirección de producto. En #20 usar Recursos y Narración en el panel existente como transición. Mantener la generación conjunta y separar el componente para reutilizarlo en la futura barra vertical. La guía, el rediseño global y la analítica ampliada no forman parte de #20. El diseño aprobado no acredita implementación.
 
 ### 12.7.5 — Seguimiento de operaciones con TanStack Query (24/12/2026)
 
@@ -505,7 +509,7 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | `packages/contracts/` | Contratos y validaciones compartidas |
 | `docs/product-backlog.md` | Registro de propuestas, aplazamientos y control de alcance |
 | `docs/development-journal.md` | Evidencia de desafíos técnicos, decisiones y aprendizajes |
-| `docs/assets/kinetik-editor-reference.webp` | Referencia visual del editor |
+| `docs/assets/kinetik-interface.html` | Referencia visual del editor |
 | `packages/contracts/src/compositions/composition-safe-area-geometry.ts` | Geometría de zonas seguras |
 | `packages/contracts/src/compositions/composition-safe-area-policy.ts` | Evaluación y corrección de políticas |
 | `packages/contracts/src/compositions/composition-safe-area-profiles.ts` | Perfiles predefinidos |
@@ -1138,7 +1142,7 @@ Plan interno inicial:
   - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
   - [x] 12.7.4 — Cliente web de la API de narración.
   - [x] 12.7.5 — Seguimiento de operaciones con TanStack Query.
-  - [ ] 12.7.6 — Diseño de los controles de narración y subtítulos en el editor.
+  - [ ] 12.7.6 — Diseño aprobado. Integración y validación en el editor pendientes.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

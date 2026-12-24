@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.17 |
+| Versión del documento | 1.18 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 23/12/2026 |
+| Última actualización | 24/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -217,7 +217,7 @@ automáticamente el roadmap oficial.
 | PB-013 | Gestión multimedia integrada en el editor | Editor y recursos | Alta | Media | v0.2.0 | Implementada |
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 | PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
-| PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
+| PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | v0.3.0 sugerida | Aceptada |
 | PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Implementada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
 | PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
@@ -227,6 +227,9 @@ automáticamente el roadmap oficial.
 | PB-023 | Alineación de subtítulos con el guion original | Narración y subtítulos | Por evaluar | Por evaluar | Por definir | Propuesta |
 | PB-024 | Perfiles narrativos y pausas automáticas | Producción multimedia | Alta | Por evaluar | v0.4.0 (orientativa) | Aceptada |
 | PB-025 | Biblioteca de voces y selección automática de perfiles vocales | Producción multimedia | Alta | Por evaluar | Después de #20, antes de lotes | Aceptada |
+| PB-026 | Navegación del editor y temas | UX/UI | Alta | Por evaluar | v0.3.0 sugerida | Aceptada |
+| PB-027 | Creación automática y guía opcional | Producción | Alta | Por evaluar | v0.3.0 a v0.4.0 sugeridas | Aceptada |
+| PB-028 | Seguimiento por marca y aprendizaje de campañas | Inicio | Alta | Por evaluar | Progresiva según roadmap | Aceptada |
 
 ## 10. Detalle de propuestas
 
@@ -586,6 +589,12 @@ Decisión: postergar el rediseño. No constituye una
 dependencia del primer flujo audiovisual ni modifica
 el alcance de la issue #17.
 
+
+Actualización del 24/12/2026. Se acepta coordinar el tema claro con PB-026 para v0.3.0 como objetivo orientativo. Se mantiene fuera del primer flujo audiovisual.
+
+Durante la modernización de la interfaz, revisar de forma integral la paleta clara de toda la aplicación. La distribución aprobada no fija los colores claros del prototipo. Comparar alternativas en Inicio, biblioteca, editor, diálogos y configuración antes de elegir la nueva paleta.
+
+Revisar fondos, superficies, bordes, sombras, textos, iconos, acentos, pistas y estados de foco, selección, interacción, desactivación, aviso y error. Comprobar la legibilidad en sesiones de edición y que los estados se distingan también sin depender del color. Conservar la identidad oscura, los colores de marca y el resultado exportado. Registrar los valores elegidos y actualizar los bocetos tras la validación visual.
 
 ### PB-017 — Mostrar y ocultar la línea temporal
 
@@ -1134,6 +1143,36 @@ Ofrecer inicialmente seis identidades vocales diferenciadas en español latinoam
 
 Ampliar y validar el catálogo después de la issue #20, antes de consolidar los lotes. Evaluar las referencias con el motor existente según PB-018. Integrar la selección automática con los flujos de producción. La versión queda por definir.
 
+### PB-026 — Navegación del editor y temas
+
+24/12/2026 · Aceptada · UX/UI · Prioridad alta · v0.3.0 sugerida
+
+Concentrar las herramientas en una barra vertical y conservar el lienzo, las propiedades contextuales y la reproducción al plegar paneles. Coordinar con PB-016 sin exigir la personalización completa de PB-015.
+
+Reutilizar controles de #20. Probar ocho herramientas, dos temas y ambos modos de composición antes de sustituir la distribución actual.
+
+Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
+
+### PB-027 — Creación automática y guía opcional
+
+24/12/2026 · Aceptada · Producción · Prioridad alta · v0.3.0 a v0.4.0 sugeridas
+
+Reducir el tiempo activo y la dificultad de empezar sin experiencia en edición. Ampliar RNF-03 con una ruta visual reanudable, lenguaje sencillo y acceso a controles avanzados sobre el mismo borrador.
+
+Probar primero una pieza y después lotes compatibles. Poder crear una variante y corregir excepciones sin rehacer el resto. Depende de borradores, plantillas, trabajos y reutilización según la etapa.
+
+Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
+
+### PB-028 — Seguimiento por marca y aprendizaje de campañas
+
+24/12/2026 · Aceptada · Inicio · Prioridad alta · Progresiva según roadmap
+
+Refinar RF-47 a RF-53 con conteos por pieza y distribución, próximos pasos por cuenta y comparación de variantes con un objetivo explícito. Conectar resultados con la creación de una nueva prueba.
+
+Usar datos locales primero. Validar una pieza en dos redes, períodos sin datos y calendario manual. Las métricas externas dependen de importación o acceso autorizado.
+
+Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -1183,3 +1222,4 @@ Ampliar y validar el catálogo después de la issue #20, antes de consolidar los
 | 22/12/2026 | 1.15 | PB-023 registrada para evaluar la alineación de subtítulos con el guion original. |
 | 23/12/2026 | 1.16 | PB-024 aceptada. Perfiles narrativos, pausas y revisión por excepción. |
 | 23/12/2026 | 1.17 | PB-025 aceptada. Seis perfiles vocales y selección por finalidad, marca y pieza. |
+| 24/12/2026 | 1.18 | PB-026 a PB-028 aceptadas. Se coordina PB-016 con el rediseño. |

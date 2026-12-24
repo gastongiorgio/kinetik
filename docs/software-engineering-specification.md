@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.19 — requisitos de producto | Ritmo narrativo y revisión de piezas generadas | 23 de diciembre de 2026 |
+| 1.20 — requisitos de producto | Creación accesible y seguimiento por marca | 24 de diciembre de 2026 |
 
 ### Propósito
 
@@ -55,6 +55,8 @@ Edición 1.17 | 20/12/2026 | Seguimiento de la issue #19: evaluación audiovisua
 Edición 1.18 | 21/12/2026 | Cierre de la issue #19 mediante PR #34, integración continua aprobada y preparación de la issue #20. Se conservan el alcance de los requisitos y el roadmap vigente.
 
 Edición 1.19 | 23/12/2026 | Se precisan los estilos narrativos, las pausas y la revisión de lotes en PB-024. Se mantiene el roadmap vigente.
+
+Edición 1.20 | 24/12/2026 | Se precisan RNF-03 y RF-47 a RF-53. Ver PB-026 a PB-028.
 
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
@@ -1203,9 +1205,9 @@ Estas referencias son puntos de comprobación, no una nueva auditoría de licenc
 
 Dirección aprobada: Graphite Studio + simplicidad de Slate + azul eléctrico. Estética propia de un estudio multimedia, inspirada de manera general en herramientas profesionales sin replicar su identidad. Modo claro y oscuro con persistencia local; la base utiliza contexto de tema, Zustand se reserva para estado cliente compartido cuando se justifique. Colores de cada proyecto independientes de la interfaz.
 
-Referencia visual conceptual con datos genéricos: estudio Graphite Blue, navegación lateral, biblioteca, vista previa central, secuencia inferior y panel de configuración. No representa una interfaz implementada. La referencia objetivo del editor se complementa con la siguiente imagen, aprobada como dirección visual y funcional a largo plazo, sin las funciones comerciales de planes o suscripciones del software.
+Los [bocetos navegables de Kinetik](assets/kinetik-interface.html) definen la distribución aprobada el 24/12/2026. Abrir el archivo local en un navegador. El editor sustituye el menú general por una barra de herramientas, con lienzo central, propiedades contextuales y pistas o páginas en la zona inferior. Los datos son ilustrativos. La implementación es progresiva.
 
-![Referencia objetivo del editor Kinetik](assets/kinetik-editor-reference.webp)
+La columna Claro y los colores claros de los bocetos son provisionales. Revisar la paleta completa de la aplicación durante la modernización de la interfaz (PB-016 y PB-026).
 
 | Token | Oscuro | Claro |
 | --- | --- | --- |
@@ -1271,6 +1273,10 @@ El principio de diseño es simplificar la creación y la edición habitual sin s
 Como referencia de interacción audiovisual, considerar la edición multipista de Canva: regla temporal, cabezal de reproducción, clips visuales, textos, subtítulos, videos y pistas de audio ajustables de forma independiente. Contemplar desplazamiento, recorte, duración, solapamiento y reproducción sincronizada. Mantener una vista compacta de escenas y una vista temporal detallada cuando se desarrollen las capacidades correspondientes, sin convertir esta referencia en una exigencia de paridad completa ni alterar el roadmap.
 
 Opciones avanzadas plegables y herramientas independientes accesibles directamente. Componentes reutilizables: AppSidebar, MediaPreview, SceneStrip, ConfigurationPanel, JobProgress, ReviewPanel y ExportDialog, creados cuando se necesiten.
+
+### Creación accesible y control avanzado
+
+Aplicar RNF-03 desde la primera pieza. Priorizar la generación automática, permitir una guía visual opcional y conservar la edición avanzada sobre los mismos datos. La persona debe poder retomar el trabajo, corregir una excepción y reutilizar lo compatible al probar otro enfoque. Medir el tiempo de intervención por separado de la espera. Ver [Experiencia de creación](creation-experience.md) para la distribución aprobada, criterios de aceptación y evolución de Inicio por marca.
 
 ### Referencia funcional del dashboard de Inicio
 
@@ -1473,7 +1479,7 @@ Primera entrega v0.2: un operador crea un reel desde la interfaz, importa recurs
 | v0.1.0 | PoC | CLI y comparativas, salida real 10 s → 30 s; reutilización, diagnóstico básico. |
 | v0.1.x | CLI utilizable | Plantillas iniciales y primer reel representativo revisado y exportado. |
 | v0.2.0 | Primera producción multimedia utilizable | Base web, proyecto mínimo, gestión común de reels, historias y carruseles, composición y borradores compartidos, importación directa, lienzo inicial, escenas y capas editables, zonas seguras, vista previa y exportación. Mantener como objetivo el primer reel completo con controles temporales básicos, narración/subtítulos, versiones, trabajos y MP4. Adelantar historias estáticas y carruseles básicos si las capacidades comunes lo permiten sin bloquear el flujo de reels. Diseño adaptable y contratos portables. |
-| v0.3.0 | Proyectos y contenido | Marca, contexto creativo, buyer personas, estrategia, publicaciones, campañas/series e importación de datos validada. |
+| v0.3.0 | Proyectos y contenido | Marca, contexto creativo, buyer personas, estrategia, publicaciones, campañas/series e importación de datos validada. Coordinar PB-026 con PB-016 y validar la guía individual de PB-027. |
 | v0.4.0 | Reutilización y lotes de reels | Biblioteca completa, configuraciones independientes, plantillas visuales y variables, perfiles creativos, herramientas, flujos predefinidos, preparación y render explícito de lotes homogéneos, recuperación y cambios colectivos básicos. |
 | v0.5.0 | Consolidación de historias | Completar las capacidades pendientes de edición, previsualización, secuencias estáticas/animadas, adaptación compatible, producción individual y por lotes, PNG/MP4. Aprovechar las capacidades adelantadas en entregas anteriores. |
 | v0.6.0 | Consolidación de carruseles | Completar las capacidades pendientes de páginas editables de cantidad variable, estilos compartidos, reordenamiento, producción individual y por lotes, imágenes ordenadas. Aprovechar las capacidades adelantadas en entregas anteriores. |
