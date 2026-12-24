@@ -22,11 +22,10 @@ export class RegisterNarrationResultUseCase {
     private readonly results: Pick<NarrationResultRepository, 'insert'>
   ) {}
 
-  async execute(input: NarrationResult): Promise<void> {
-    const result = narrationResultSchema.parse(input);
-    const production = await this.getProduction.execute(result.productionId);
+  async requireActiveProduction(productionId: string) {
+    const production = await this.getProduction.execute(productionId);
     if (!production) {
-      throw new ProductionNotFoundError(result.productionId);
+      throw new ProductionNotFoundError(productionId);
     }
 
     const { projectId } = production.toSnapshot();
@@ -37,6 +36,12 @@ export class RegisterNarrationResultUseCase {
     if (project.toSnapshot().status === 'ARCHIVED') {
       throw new ProductionProjectArchivedError(projectId);
     }
+    return production;
+  }
+
+  async execute(input: NarrationResult): Promise<void> {
+    const result = narrationResultSchema.parse(input);
+    const production = await this.requireActiveProduction(result.productionId);
 
     const audioAssetId =
       result.kind === 'SPEECH_SYNTHESIS'

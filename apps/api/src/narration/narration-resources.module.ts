@@ -10,7 +10,9 @@ import { ResourcesModule } from '../resources/resources.module.js';
 
 import { MediaAssetsService } from '../resources/application/media-assets.service.js';
 
-import { NarrationModule } from './narration.module.js';
+import type { SpeechSynthesizer } from './application/ports/speech-synthesizer.js';
+import { GenerateNarrationUseCase } from './application/use-cases/generate-narration.use-case.js';
+import { NarrationModule, SPEECH_SYNTHESIZER } from './narration.module.js';
 
 import { VoiceCatalog } from './domain/voice-catalog.js';
 
@@ -32,6 +34,19 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     ProjectsModule
   ],
   providers: [
+    {
+      provide: GenerateNarrationUseCase,
+      inject: [
+        SPEECH_SYNTHESIZER,
+        StoreNarrationAudioUseCase,
+        RegisterNarrationResultUseCase
+      ],
+      useFactory: (
+        synthesizer: SpeechSynthesizer,
+        storage: StoreNarrationAudioUseCase,
+        register: RegisterNarrationResultUseCase
+      ) => new GenerateNarrationUseCase(synthesizer, storage, register)
+    },
     {
       provide: NARRATION_RESULT_REPOSITORY,
       inject: [DataSource],
@@ -69,6 +84,7 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     }
   ],
   exports: [
+    GenerateNarrationUseCase,
     StoreNarrationAudioUseCase,
     RegisterNarrationResultUseCase,
     NARRATION_RESULT_REPOSITORY

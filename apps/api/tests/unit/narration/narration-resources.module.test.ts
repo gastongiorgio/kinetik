@@ -1,3 +1,4 @@
+import { GenerateNarrationUseCase } from '../../../src/narration/application/use-cases/generate-narration.use-case.js';
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -34,13 +35,16 @@ describe('NarrationResourcesModule', () => {
           inject: [
             NARRATION_RESULT_REPOSITORY,
             StoreNarrationAudioUseCase,
+            GenerateNarrationUseCase,
             RegisterNarrationResultUseCase
           ],
           useFactory: (
             results: NarrationResultRepository,
             storage: StoreNarrationAudioUseCase,
+            generate: GenerateNarrationUseCase,
+
             register: RegisterNarrationResultUseCase
-          ) => ({ results, storage, register })
+          ) => ({ results, storage, generate, register })
         }
       ]
     })
@@ -52,11 +56,13 @@ describe('NarrationResourcesModule', () => {
       .compile();
 
     try {
-      const { results, storage, register } = context.get<{
+      const { results, storage, generate, register } = context.get<{
         results: NarrationResultRepository;
         storage: StoreNarrationAudioUseCase;
+        generate: GenerateNarrationUseCase;
         register: RegisterNarrationResultUseCase;
       }>(consumer);
+      expect(generate).toBeInstanceOf(GenerateNarrationUseCase);
       expect(register).toBeInstanceOf(RegisterNarrationResultUseCase);
       expect(storage).toBeInstanceOf(StoreNarrationAudioUseCase);
       expect(getRepository).toHaveBeenCalledWith(NarrationResultEntity);

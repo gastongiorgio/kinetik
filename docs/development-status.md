@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 06c8f35 |
+| Último commit local revisado | 1b3d4cb |
 | Última unidad funcional implementada | 12.5 - Segmentación semántica (dcc0f52) |
-| Última unidad validada | 12.6 (parcial) — Persistencia y desplazamiento independiente de fragmentos vinculados |
+| Última unidad validada | 12.6 (parcial) — Integración de síntesis, almacenamiento y registro en la API |
 | Unidad actual | 12.6 - Integración con recursos y composiciones |
-| Próxima acción | Conectar la síntesis con el almacenamiento del audio y el registro del resultado en la API |
+| Próxima acción | Probar el flujo de generación con almacenamiento real y PostgreSQL usando un sintetizador de prueba |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -25,7 +25,7 @@
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
-| Base publicada antes de probar la persistencia de fragmentos | 06c8f35 |
+| Base publicada antes de integrar la generación de voz | 1b3d4cb |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
@@ -52,9 +52,17 @@ El 23/12/2026 pasaron Prettier, TypeScript, ESLint, build y las 1352 pruebas de 
 
 Validación de borradores del 23/12/2026. Pasaron TypeScript y ESLint de la API y las 51 pruebas E2E de production-drafts.e2e.test.ts en kinetik_test. Tras reabrir el borrador, la prueba nueva desplaza el segundo fragmento 150 ms y vuelve a guardar. Comprueba los tiempos de voz y subtítulos en los fotogramas, la continuidad previa al desplazamiento y la conservación del primer fragmento, las escenas y los recursos. Los 150 ms simulan una edición manual. Queda pendiente la escucha en el editor.
 
+#### 12.6 (parcial) — Generación de narración en la API
+
+GenerateNarrationUseCase comprueba la producción y el proyecto antes de sintetizar, valida que el resultado corresponda a la solicitud y guarda el audio en la producción. El registro vuelve a comprobar el acceso y conserva una clave de compatibilidad versionada.
+
+Una vez guardado el audio, una cancelación tardía permite completar el registro. Si el registro falla, NarrationRegistrationError conserva el resultado y la causa en memoria. La recuperación automática queda pendiente.
+
+El 23/12/2026 pasaron TypeScript, ESLint, 384 pruebas unitarias y 26 E2E de narración. Las 10 pruebas nuevas usan dobles de prueba. Falta verificar el caso de uso completo con persistencia real.
+
 #### Pendientes de la issue #20
 
-- 12.6. Conectar la síntesis con el almacenamiento y el registro. Integrar después la transcripción por palabra y la segmentación con audio generado o importado. Verificar cómo se incorpora el resultado al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
+- 12.6. Verificar la persistencia del flujo de generación. Integrar después la transcripción por palabra y la segmentación con audio generado o importado. Verificar cómo se incorpora el resultado al borrador sin truncar la voz. La inserción genérica de la biblioteca todavía usa MUSIC y limita la duración al tiempo disponible.
 - 12.7. Exponer las operaciones de narración y su estado, conectar los controles de generación y edición de texto, tiempos y estilo, y ofrecer la división vinculada en el editor.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
