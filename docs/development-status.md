@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | a54c369 |
+| Último commit local revisado | f8c3c23 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.8 — Corrección de texto desde la línea temporal |
+| Última unidad validada | 12.7.9 - División vinculada desde un subtítulo (pruebas automatizadas y arrastre manual) |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7 — Verificar la corrección guardada al reabrir desde la aplicación y continuar con división y pausas vinculadas |
+| Próxima acción | 12.7.10 - Selector único de pausas para la narración vinculada |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -146,11 +146,17 @@ Prueba privada de Valentina V2 del 24/12/2026. Guion de 354 caracteres, procesam
 
 El bloque abre un formulario de edición. Aplicar o Enter confirma y Escape cancela. Con marcas por palabra se conserva la cantidad de palabras para mantener sus tiempos. Los bloques independientes sin marcas admiten texto libre. Las pruebas incluyen corrección, recorte reversible y desplazamiento.
 
-TypeScript y ESLint correctos. Pasaron 639 pruebas web en cuatro archivos. Se verificó en PostgreSQL el borrador de Valentina de 19,84 s con nueve bloques vinculados. En Edge se corrigió una copia aislada del quinto bloque sin alterar inicio ni duración. Falta comprobar una corrección guardada y reabierta desde la aplicación completa. PB-024 y PB-030 describen mejoras futuras.
+TypeScript y ESLint correctos. Pasaron 639 pruebas web en cuatro archivos. Se verificó en PostgreSQL el borrador de Valentina de 19,84 s con nueve bloques vinculados. En Edge se corrigió una copia aislada del quinto bloque sin alterar inicio ni duración. En la aplicación completa se recuperó la corrección al recargar desde una copia temporal en PostgreSQL. Se interceptó el guardado para proteger el original, por lo que esta prueba no cubre el PUT real. PB-024 y PB-030 describen mejoras futuras.
+
+### 12.7.9 - División de narración desde los subtítulos (25/12/2026)
+
+«Dividir antes de este bloque» permite separar la voz a partir del segundo bloque vinculado. La edición del texto y la división se aplican juntas. Se conservan los tiempos y el audio original sin agregar pausas. Cada fragmento se puede mover desde el audio con sus subtítulos.
+
+TypeScript y ESLint correctos. Pasaron 643 pruebas web en cuatro archivos. En Edge, el componente aislado con una copia del borrador de Valentina produjo dos clips y dos pistas de subtítulos de cuatro y cinco bloques al dividir antes del quinto. Se conservaron los textos y tiempos. En el editor completo, Gastón amplió la escena a 25 s, dividió antes del quinto bloque, desplazó el segundo clip desde la pista de narración y guardó el borrador. Los cinco subtítulos acompañaron el movimiento y los cuatro anteriores conservaron su posición. Queda pendiente escuchar el corte. La prueba reveló dos aspectos de uso a revisar: los fragmentos de una misma narración ocupan filas de subtítulos separadas y el arrastre solo se inicia desde el audio.
 
 #### Pendientes de la issue #20
 
-- 12.7. Completar los controles de edición de texto, tiempos y estilo de subtítulos y ofrecer la división vinculada en el editor.
+- 12.7. Completar pausas, arrastre bidireccional, detección de desajustes y ajustes de estilo.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1167,6 +1173,8 @@ Plan interno inicial:
   - [x] 12.7.6 — Panel de narración, generación encadenada e inserción con reintento.
   - [x] 12.7.7 — Contador, ampliación con confirmación y simplificación del panel.
   - [x] 12.7.8 — Corrección individual del texto con conservación de tiempos.
+  - [x] 12.7.9 - División vinculada desde un bloque de subtítulos.
+  - [ ] 12.7.10 - Selector único de pausas.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

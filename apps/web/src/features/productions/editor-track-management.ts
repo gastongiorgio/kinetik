@@ -1,5 +1,6 @@
 import {
   temporalCompositionDocumentSchema,
+  splitLinkedNarration,
   type CompositionAudioPurpose,
   type CompositionDocument,
   type CompositionTrack,
@@ -7,6 +8,7 @@ import {
 } from '@kinetik/contracts';
 
 export type TrackManagementChange =
+  | { kind: 'split-before-subtitle'; blockId: string; text: string }
   | { kind: 'edit-subtitle'; blockId: string; text: string }
   | {
       kind: 'rename';
@@ -88,6 +90,50 @@ export function updateCompositionTrack(
   let updated: CompositionTrack;
 
   switch (change.kind) {
+    case 'split-before-subtitle': {
+      if (track.type !== 'SUBTITLE' || !track.narrationLink)
+        return {
+          ok: false,
+          message: 'Este subtítulo no tiene una narración vinculada.'
+        };
+      const index = track.items.findIndex((b) => sameId(b.id, change.blockId));
+      const block = track.items[index];
+      const previous = track.items[index - 1];
+      if (!block || !previous)
+        return { ok: false, message: 'Elegí un bloque posterior al primero.' };
+      const end = previous.startMs + previous.durationMs;
+      if (end > block.startMs)
+        return {
+          ok: false,
+          message:
+            'Los subtítulos se superponen. Revisá sus tiempos antes de dividir.'
+        };
+      const edited = updateCompositionTrack(context.composition, trackId, {
+        kind: 'edit-subtitle',
+        blockId: block.id,
+        text: change.text
+      });
+      if (!edited.ok) return edited;
+      // Prefer the middle of an existing gap so neither fragment loses speech.
+      const atMs = end + Math.floor((block.startMs - end) / 2);
+      try {
+        return {
+          ok: true,
+          composition: splitLinkedNarration({
+            composition: edited.composition,
+            clipId: track.narrationLink.clipId,
+            atMs,
+            createId: () => crypto.randomUUID()
+          })
+        };
+      } catch {
+        return {
+          ok: false,
+          message:
+            'No se pudo dividir sin afectar la sincronización. Revisá las palabras y sus tiempos.'
+        };
+      }
+    }
     case 'edit-subtitle': {
       if (track.type !== 'SUBTITLE')
         return { ok: false, message: 'Elegí una pista de subtítulos.' };

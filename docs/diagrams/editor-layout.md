@@ -156,6 +156,16 @@ Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener 
 
 Evolución prevista en PB-024. Ofrecer un solo control «Pausas» y ajustes individuales por arrastre del par voz y subtítulos. Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
 
+### Edición vinculada de voz y subtítulos
+
+Al dividir antes de un bloque vinculado posterior al primero, usar el punto medio del intervalo entre bloques o el límite compartido. Conservar las correcciones y los tiempos originales. Si el corte atraviesa una palabra, rechazar el cambio completo. Dividir no agrega silencio.
+
+Criterios para las siguientes entregas de PB-024
+
+- Al mover, recortar o cambiar la velocidad desde cualquiera de las dos pistas, ajustar el fragmento vinculado y sus palabras a partir de los tiempos del audio original. Mantener independientes los demás recursos.
+- Permitir corregir el texto, redistribuir líneas y cambiar el estilo sin cortar la voz. Mostrar qué fragmento se modificará antes de arrastrar.
+- Permitir ocultar los subtítulos en la reproducción y la exportación sin borrar sus datos. Mantenerlos sincronizados mientras estén ocultos y recuperarlos sin volver a transcribir.
+
 ### Comprobaciones visuales previstas
 
 Probar ambos temas, navegación por teclado, foco al alternar pestañas, panel estrecho y línea de tiempo plegada. Verificar el inicio a mitad de escena, la reproducción durante una generación, la cancelación, la falta de espacio y la recuperación de un resultado sin repetir la síntesis.

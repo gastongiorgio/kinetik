@@ -1027,6 +1027,84 @@ describe('Linked audio edits', () => {
     return doc;
   }
 
+  function twoBlocks() {
+    const doc = linked();
+    const track = doc.tracks[1];
+    if (track?.type !== 'SUBTITLE' || !track.narrationLink)
+      throw Error('Expected linked track');
+    const [one, two] = track.narrationLink.groups[0]!.words;
+    track.narrationLink.groups = [
+      { id: id(95), words: [one!] },
+      { id: id(96), words: [two!] }
+    ];
+    track.items = [one!, two!].map((word, i) => ({
+      id: id(95 + i),
+      startMs: 1000 + word.startMs,
+      durationMs: word.durationMs,
+      text: word.text,
+      words: [{ ...word, startMs: 0 }]
+    }));
+    return doc;
+  }
+  it('splits linked audio in the gap, applies the correction and preserves absolute timing', () => {
+    const doc = twoBlocks();
+    const before = structuredClone(doc);
+    const result = unwrap(
+      updateCompositionTrack(doc, id(93), {
+        kind: 'split-before-subtitle',
+        blockId: id(96),
+        text: '¡Dos!'
+      })
+    );
+    expect(doc).toEqual(before);
+    expect(result.scenes).toEqual(doc.scenes);
+    expect(result.resources).toEqual(doc.resources);
+    const audio = result.tracks[0];
+    if (audio?.type !== 'AUDIO') throw Error('Missing audio');
+    const second = audio.items[1]!;
+    expect(result.tracks).toMatchObject([
+      {
+        items: [
+          { startMs: 1000, durationMs: 900, sourceStartMs: 0 },
+          { startMs: 1900, durationMs: 2100, sourceStartMs: 900 }
+        ]
+      },
+      {
+        narrationLink: { clipId: id(91) },
+        items: [{ text: 'Uno', startMs: 1000 }]
+      },
+      {
+        narrationLink: { clipId: second.id },
+        items: [{ text: '¡Dos!', startMs: 2000 }]
+      }
+    ]);
+    const moved = unwrap(
+      moveAudioClip(JSON.parse(JSON.stringify(result)), id(90), second.id, 2500)
+    );
+    expect(moved.tracks[1]).toEqual(result.tracks[1]);
+    expect(moved.tracks[2]).toMatchObject({
+      items: [{ text: '¡Dos!', startMs: 2600 }]
+    });
+  });
+  it.each([
+    [95, 'Uno'],
+    [96, 'Dos más'],
+    [97, 'Texto']
+  ] as const)(
+    'rejects unsafe split before %s without partial edits',
+    (n, text) => {
+      const doc = twoBlocks();
+      const before = structuredClone(doc);
+      expect(
+        updateCompositionTrack(doc, id(93), {
+          kind: 'split-before-subtitle',
+          blockId: id(n),
+          text
+        }).ok
+      ).toBe(false);
+      expect(doc).toEqual(before);
+    }
+  );
   it('retains a visible correction after restoring a trimmed word and moving the clip', () => {
     const original = linked();
     const trimmed = unwrap(

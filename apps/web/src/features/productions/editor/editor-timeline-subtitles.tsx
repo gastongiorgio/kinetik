@@ -5,7 +5,7 @@ import {
 
 import type { TemporalCompositionDocument } from '@kinetik/contracts';
 
-import { Captions, Pencil } from 'lucide-react';
+import { Captions, Pencil, Scissors } from 'lucide-react';
 import { useState } from 'react';
 import { Popover } from 'radix-ui';
 import { Button } from '@/components/ui/button';
@@ -68,7 +68,7 @@ export function EditorTimelineSubtitles({
               track.enabled ? '' : 'opacity-50'
             }`}
           >
-            {track.items.map((block) => {
+            {track.items.map((block, index) => {
               const endMs = block.startMs + block.durationMs;
 
               return (
@@ -141,9 +141,19 @@ export function EditorTimelineSubtitles({
                                 'subtitle'
                               ) ?? ''
                             );
+                            const split =
+                              (
+                                event.nativeEvent as SubmitEvent
+                              ).submitter?.getAttribute('value') === 'split';
                             const message = trackActions.onUpdateTrack(
                               track.id,
-                              { kind: 'edit-subtitle', blockId: block.id, text }
+                              {
+                                kind: split
+                                  ? 'split-before-subtitle'
+                                  : 'edit-subtitle',
+                                blockId: block.id,
+                                text
+                              }
                             );
                             setError(message);
                             if (message === null) setEditing(null);
@@ -193,6 +203,24 @@ export function EditorTimelineSubtitles({
                               Aplicar
                             </Button>
                           </div>
+                          {track.narrationLink && index > 0 && (
+                            <div className="border-t pt-2 space-y-1">
+                              <Button
+                                type="submit"
+                                value="split"
+                                variant="outline"
+                                size="sm"
+                                className="w-full text-xs"
+                              >
+                                <Scissors />
+                                Dividir antes de este bloque
+                              </Button>
+                              <p className="text-xs text-muted-foreground">
+                                Aplica el texto y divide la voz con sus
+                                subtítulos sin agregar silencio.
+                              </p>
+                            </div>
+                          )}
                         </form>
                       </Popover.Content>
                     </Popover.Portal>
