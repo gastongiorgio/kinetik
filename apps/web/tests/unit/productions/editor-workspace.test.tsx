@@ -18520,6 +18520,59 @@ describe('EditorWorkspace', () => {
     return composition;
   }
 
+  it('corrects a subtitle from the timeline and preserves the other block', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(createSubtitleWorkspaceComposition());
+    await user.click(
+      screen.getByRole('button', { name: 'Editar subtítulo: Hola a todos' })
+    );
+    const field = await screen.findByRole('textbox', {
+      name: 'Editar subtítulo'
+    });
+    fireEvent.change(field, { target: { value: 'Hola' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(
+      await screen.findByText(/Para conservar la sincronización/)
+    ).toBeVisible();
+    fireEvent.change(field, { target: { value: '¡Hola   a todos!' } });
+    await user.keyboard('{Enter}');
+    expect(
+      await screen.findByRole('button', {
+        name: 'Editar subtítulo: ¡Hola a todos!'
+      })
+    ).toHaveAttribute('data-duration-ms', '2000');
+    expect(screen.getByText('Bienvenidos a Kinetik')).toBeInTheDocument();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+  it('cancels subtitle changes and allows free text without word timings', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(createSubtitleWorkspaceComposition());
+    const open = () =>
+      user.click(
+        screen.getByRole('button', {
+          name: 'Editar subtítulo: Bienvenidos a Kinetik'
+        })
+      );
+    await open();
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Editar subtítulo' }),
+      { target: { value: 'Cambio' } }
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    await open();
+    const field = await screen.findByRole('textbox', {
+      name: 'Editar subtítulo'
+    });
+    expect(field).toHaveValue('Bienvenidos a Kinetik');
+    fireEvent.change(field, { target: { value: 'Bienvenidos' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(
+      await screen.findByRole('button', {
+        name: 'Editar subtítulo: Bienvenidos'
+      })
+    ).toHaveAttribute('data-start-ms', '4000');
+  });
   it('represents subtitle blocks using their absolute temporal intervals', () => {
     renderWorkspace(createSubtitleWorkspaceComposition());
 

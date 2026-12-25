@@ -6,18 +6,18 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 24/12/2026 |
+| Última actualización | 25/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | c70b5df |
+| Último commit local revisado | a54c369 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.7 — Tiempo transcurrido y ampliación de escena (pruebas automatizadas y prueba con Valentina) |
+| Última unidad validada | 12.7.8 — Corrección de texto desde la línea temporal |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7 — Comprobar guardado y reapertura del reel de Valentina. Continuar con la edición de subtítulos vinculados |
+| Próxima acción | 12.7 — Verificar la corrección guardada al reabrir desde la aplicación y continuar con división y pausas vinculadas |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -141,6 +141,12 @@ El panel muestra el tiempo transcurrido durante la generación y mantiene la eva
 TypeScript y ESLint correctos. Pasaron 690 pruebas web en seis archivos tras simplificar el panel. La captura confirma el panel sin selector de finalidad. Quedan pendientes de confirmar el guardado y la reapertura. El selector de estilo está previsto en PB-024 y no forma parte de esta entrega.
 
 Prueba privada de Valentina V2 del 24/12/2026. Guion de 354 caracteres, procesamiento de aproximadamente 2 min 30 s según el usuario y contador visible en 00:45. La escena pasó de 5 a 19,84 s y se observan nueve bloques de subtítulos y la narración insertada. El usuario valoró la voz y la reproducción tan favorablemente como las de Alejandro. La última captura muestra cambios sin guardar. Ver PB-024 y PB-029 para los futuros controles del panel.
+
+### 12.7.8 — Corrección de subtítulos en la línea temporal (25/12/2026)
+
+El bloque abre un formulario de edición. Aplicar o Enter confirma y Escape cancela. Con marcas por palabra se conserva la cantidad de palabras para mantener sus tiempos. Los bloques independientes sin marcas admiten texto libre. Las pruebas incluyen corrección, recorte reversible y desplazamiento.
+
+TypeScript y ESLint correctos. Pasaron 639 pruebas web en cuatro archivos. Se verificó en PostgreSQL el borrador de Valentina de 19,84 s con nueve bloques vinculados. En Edge se corrigió una copia aislada del quinto bloque sin alterar inicio ni duración. Falta comprobar una corrección guardada y reabierta desde la aplicación completa. PB-024 y PB-030 describen mejoras futuras.
 
 #### Pendientes de la issue #20
 
@@ -1160,6 +1166,7 @@ Plan interno inicial:
   - [x] 12.7.5 — Seguimiento de operaciones con TanStack Query.
   - [x] 12.7.6 — Panel de narración, generación encadenada e inserción con reintento.
   - [x] 12.7.7 — Contador, ampliación con confirmación y simplificación del panel.
+  - [x] 12.7.8 — Corrección individual del texto con conservación de tiempos.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

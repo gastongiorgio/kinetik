@@ -154,6 +154,8 @@ Mostrar la etapa real, el tiempo transcurrido y la cancelación en el panel. Al 
 
 Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener disponibles los ajustes de texto, tiempos y estilo, y las acciones de división y resincronización. Conservar correcciones compatibles y avisar ante ambigüedades. Al mover o recortar la voz se actualizan solo sus subtítulos vinculados.
 
+Evolución prevista en PB-024. Ofrecer un solo control «Pausas» y ajustes individuales por arrastre del par voz y subtítulos. Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
+
 ### Comprobaciones visuales previstas
 
 Probar ambos temas, navegación por teclado, foco al alternar pestañas, panel estrecho y línea de tiempo plegada. Verificar el inicio a mitad de escena, la reproducción durante una generación, la cancelación, la falta de espacio y la recuperación de un resultado sin repetir la síntesis.

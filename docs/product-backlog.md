@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.22 |
+| Versión del documento | 1.23 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 24/12/2026 |
+| Última actualización | 25/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -231,6 +231,7 @@ automáticamente el roadmap oficial.
 | PB-027 | Creación automática y guía opcional | Producción | Alta | Por evaluar | v0.3.0 a v0.4.0 sugeridas | Aceptada |
 | PB-028 | Seguimiento por marca y aprendizaje de campañas | Inicio | Alta | Por evaluar | Progresiva según roadmap | Aceptada |
 | PB-029 | Estilo y tipografía de subtítulos al generar | Editor | Por evaluar | Por evaluar | Por definir | Propuesta |
+| PB-030 | Formas de onda en clips de audio | Editor | Alta | Por evaluar | v0.2.0 sugerida | Propuesta |
 
 ## 10. Detalle de propuestas
 
@@ -478,7 +479,7 @@ su coordinación con la issue #19, previsualización y fidelidad.
 La versión sugerida no constituye un compromiso definitivo.
 
 Las formas de onda de audio son una capacidad diferenciada
-que deberá evaluarse junto con los controles temporales.
+que se detalla en PB-030.
 
 ### PB-015 — Distribución personalizable del editor
 
@@ -1123,7 +1124,15 @@ El adaptador de síntesis actual no envía instrucciones de estilo. Empezar con 
 
 Probar una revelación con entrada diferida, una pausa natural ya suficiente y una frase que continúa sobre un cambio de plano. La primera puede necesitar una pausa breve. Las otras dos deben conservar su continuidad. Comparar el resultado con la voz original y comprobar que no se acumule desfase ni se exceda la duración disponible. Si falta espacio, informar y ofrecer alternativas antes de alterar la composición.
 
-Conservar la cadencia natural de la voz. Dividir un fragmento mantiene la continuidad del audio. Decidir si hace falta una pausa adicional según el sentido de la frase, la relación con lo que sigue y la entonación. Preferir ajustes breves y evitar duraciones fijas por signo de puntuación, cambio de escena o perfil. Reservar los silencios prolongados para una intención expresiva explícita. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. La voz y los subtítulos de un fragmento se editan juntos por defecto y pueden desvincularse de forma explícita.
+Conservar la cadencia natural de la voz. Dividir un fragmento mantiene la continuidad del audio. Decidir si hace falta una pausa adicional según el sentido de la frase, la relación con lo que sigue y la entonación. Preferir ajustes breves y evitar duraciones fijas por signo de puntuación, cambio de escena o perfil. Reservar los silencios prolongados para una intención expresiva explícita. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. Mantener siempre el vínculo temporal entre la voz y sus subtítulos asociados. Corregir el texto no modifica el audio.
+
+#### Un único control de pausas (25/12/2026)
+
+Ofrecer «Pausas» para toda la narración. Incluir automático, sin pausa adicional, valores breves predefinidos y segundos personalizados con decimales. Aplicar la separación al inicio, entre frases y al final. Descontar el silencio que ya existe y evitar acumular pausas al repetir un ajuste. La posición de inserción es independiente de esta separación. No imponer un silencio por bloque visual ni cortar una palabra.
+
+Permitir ajustar una pausa individual por valor o arrastre desde cualquiera de las dos pistas. Desplazar cada fragmento de voz con sus subtítulos. Conservar los intervalos posteriores al desplazar los siguientes pares y respetar los ajustes manuales. No desplazar música ni elementos visuales. Avisar si falta espacio.
+
+Validar los tiempos contra las marcas vinculadas. Un silencio inicial o final legítimo no es un fallo. Ante un conflicto real, señalar el fragmento con un icono, color y texto, mostrar el instante y ofrecer «Ir al problema». Bloquear la edición temporal afectada hasta resolverlo. Ofrecer «Sincronizar automáticamente» si el vínculo permite una corrección inequívoca sin perder cambios. Conservar las demás pistas.
 
 #### Escenarios de aceptación
 
@@ -1207,6 +1216,18 @@ Permitir cambiar la presentación después sin volver a sintetizar ni transcribi
 
 El alcance y la versión se definirán tras validar los datos temporales y el renderizado. Esta propuesta no amplía la issue #20.
 
+### PB-030 — Formas de onda en clips de audio
+
+25/12/2026 · Propuesta · Relacionada con PB-014, PB-020 y PB-024.
+
+Mostrar la amplitud del audio real a lo largo del tiempo dentro de cada clip de voz, música y otros audios. Permitir ubicar silencios, ataques y finales de frase al ajustar pausas y cortes. Conservar el color, nombre, controles y estado de selección. La forma de onda sirve de guía y no determina por sí sola los límites de palabras ni los errores de sincronización.
+
+Evaluar una primera versión en v0.2.0, en una tarea de edición temporal independiente de #20, junto con la división y el ajuste de pausas. No bloquear el primer render. Refinar contraste y densidad en ambos temas con PB-026.
+
+Calcular picos por intervalos a partir del recurso y reutilizarlos por identidad del archivo. Dibujar solo la porción visible según el inicio en el archivo, la duración y el zoom. Evitar decodificar otra vez durante el arrastre. Si los datos aún no están disponibles, conservar el clip editable sin inventar una señal.
+
+Validar con voz que incluya una pausa conocida, música y clips recortados o divididos de una misma fuente. Comprobar alineación con el cabezal al mover, ampliar, reducir, guardar y reabrir. Medir fluidez y memoria con varios audios largos antes de fijar la estrategia de caché.
+
 ## 11. Plantilla para nuevas propuestas
 
 ### PB-NNN — Título
@@ -1261,3 +1282,4 @@ El alcance y la versión se definirán tras validar los datos temporales y el re
 | 24/12/2026 | 1.20 | PB-012 aclarada. La comercialización de la aplicación se evaluará en último término. |
 | 24/12/2026 | 1.21 | PB-024 precisa el selector de estilo narrativo y agrega Ventas y Motivacional como opciones propuestas. |
 | 24/12/2026 | 1.22 | PB-029 propuesta. Se corrige la posición del estilo narrativo en PB-024. |
+| 25/12/2026 | 1.23 | PB-024 establece pausas unificadas y vinculación temporal permanente. PB-030 propone formas de onda reales. |

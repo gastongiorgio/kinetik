@@ -5,7 +5,10 @@ import {
 
 import type { TemporalCompositionDocument } from '@kinetik/contracts';
 
-import { Captions } from 'lucide-react';
+import { Captions, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Popover } from 'radix-ui';
+import { Button } from '@/components/ui/button';
 
 import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
@@ -22,6 +25,11 @@ export function EditorTimelineSubtitles({
   durationMs,
   pixelsPerSecond
 }: EditorTimelineSubtitlesProps) {
+  const [editing, setEditing] = useState<{
+    trackId: string;
+    blockId: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const tracks = composition.tracks.filter(
     (track) => track.type === 'SUBTITLE' && track.items.length > 0
   );
@@ -64,30 +72,132 @@ export function EditorTimelineSubtitles({
               const endMs = block.startMs + block.durationMs;
 
               return (
-                <div
+                <Popover.Root
                   key={block.id}
-                  data-timeline-subtitle-block-id={block.id}
-                  data-timeline-track-id={track.id}
-                  data-start-ms={block.startMs}
-                  data-duration-ms={block.durationMs}
-                  title={
-                    `${block.text} · ${track.name} · ` +
-                    `${formatSceneDurationSeconds(block.startMs)}–` +
-                    `${formatSceneDurationSeconds(endMs)} s` +
-                    (track.enabled ? '' : ' · Pista desactivada')
+                  open={
+                    !!trackActions &&
+                    editing?.trackId === track.id &&
+                    editing.blockId === block.id
                   }
-                  className="absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm bg-indigo-100 px-1 text-[0.625rem] leading-none text-indigo-950 ring-1 ring-inset ring-border dark:bg-indigo-900 dark:text-indigo-100"
-                  style={{
-                    left: toPixels(block.startMs),
-                    width: toPixels(block.durationMs),
-                    paddingInline:
-                      toPixels(block.durationMs) < 12 ? 0 : undefined
+                  onOpenChange={(open) => {
+                    setEditing(
+                      open ? { trackId: track.id, blockId: block.id } : null
+                    );
+                    setError(null);
                   }}
                 >
-                  <Captions aria-hidden="true" className="size-3 shrink-0" />
+                  <Popover.Trigger asChild>
+                    <button
+                      type="button"
+                      disabled={!trackActions}
+                      aria-label={'Editar subtítulo: ' + block.text}
+                      data-timeline-subtitle-block-id={block.id}
+                      data-timeline-track-id={track.id}
+                      data-start-ms={block.startMs}
+                      data-duration-ms={block.durationMs}
+                      title={
+                        `${block.text} · ${track.name} · ` +
+                        `${formatSceneDurationSeconds(block.startMs)}–` +
+                        `${formatSceneDurationSeconds(endMs)} s` +
+                        (track.enabled ? '' : ' · Pista desactivada')
+                      }
+                      className="group/subtitle text-left enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-primary absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm bg-indigo-100 px-1 text-[0.625rem] leading-none text-indigo-950 ring-1 ring-inset ring-border dark:bg-indigo-900 dark:text-indigo-100"
+                      style={{
+                        left: toPixels(block.startMs),
+                        width: toPixels(block.durationMs),
+                        paddingInline:
+                          toPixels(block.durationMs) < 12 ? 0 : undefined
+                      }}
+                    >
+                      <Captions
+                        aria-hidden="true"
+                        className="size-3 shrink-0 group-hover/subtitle:hidden group-disabled/subtitle:block"
+                      />
+                      <Pencil
+                        aria-hidden="true"
+                        className="hidden size-3 shrink-0 group-hover/subtitle:block group-disabled/subtitle:hidden"
+                      />
 
-                  <span className="min-w-0 flex-1 truncate">{block.text}</span>
-                </div>
+                      <span className="min-w-0 flex-1 truncate">
+                        {block.text}
+                      </span>
+                    </button>
+                  </Popover.Trigger>
+                  {trackActions && (
+                    <Popover.Portal>
+                      <Popover.Content
+                        aria-label="Editar subtítulo"
+                        side="top"
+                        sideOffset={6}
+                        collisionPadding={10}
+                        className="z-50 w-72 max-w-[calc(100vw-24px)] rounded-lg border bg-card p-3 text-card-foreground shadow-lg"
+                      >
+                        <form
+                          className="space-y-3"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const text = String(
+                              new FormData(event.currentTarget).get(
+                                'subtitle'
+                              ) ?? ''
+                            );
+                            const message = trackActions.onUpdateTrack(
+                              track.id,
+                              { kind: 'edit-subtitle', blockId: block.id, text }
+                            );
+                            setError(message);
+                            if (message === null) setEditing(null);
+                          }}
+                        >
+                          <label className="block text-sm font-medium">
+                            Editar subtítulo
+                            <textarea
+                              name="subtitle"
+                              rows={3}
+                              defaultValue={block.text}
+                              aria-invalid={!!error}
+                              onChange={() => setError(null)}
+                              onKeyDown={(event) => {
+                                if (
+                                  event.key === 'Enter' &&
+                                  !event.nativeEvent.isComposing
+                                ) {
+                                  event.preventDefault();
+                                  event.currentTarget.form?.requestSubmit();
+                                }
+                              }}
+                              className="mt-2 block w-full resize-y rounded-md border bg-field-surface p-2 text-sm font-normal"
+                            />
+                          </label>
+                          {error ? (
+                            <p
+                              role="alert"
+                              className="text-xs text-destructive"
+                            >
+                              {error}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {block.words.length
+                                ? 'Podés corregir palabras y puntuación sin cambiar la cantidad de palabras.'
+                                : 'La duración del bloque se mantiene.'}
+                            </p>
+                          )}
+                          <div className="flex justify-end gap-2">
+                            <Popover.Close asChild>
+                              <Button type="button" variant="outline" size="sm">
+                                Cancelar
+                              </Button>
+                            </Popover.Close>
+                            <Button type="submit" size="sm">
+                              Aplicar
+                            </Button>
+                          </div>
+                        </form>
+                      </Popover.Content>
+                    </Popover.Portal>
+                  )}
+                </Popover.Root>
               );
             })}
           </EditorTimelineTrackRow>

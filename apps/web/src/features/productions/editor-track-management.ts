@@ -7,6 +7,7 @@ import {
 } from '@kinetik/contracts';
 
 export type TrackManagementChange =
+  | { kind: 'edit-subtitle'; blockId: string; text: string }
   | {
       kind: 'rename';
       name: string;
@@ -87,6 +88,41 @@ export function updateCompositionTrack(
   let updated: CompositionTrack;
 
   switch (change.kind) {
+    case 'edit-subtitle': {
+      if (track.type !== 'SUBTITLE')
+        return { ok: false, message: 'Elegí una pista de subtítulos.' };
+      const block = track.items.find((item) => sameId(item.id, change.blockId));
+      if (!block)
+        return { ok: false, message: 'El subtítulo ya no está disponible.' };
+      const text = change.text.trim().replace(/\s+/gu, ' ');
+      if (!text)
+        return { ok: false, message: 'Escribí el texto del subtítulo.' };
+      if (text === block.text)
+        return { ok: true, composition: context.composition };
+      const tokens = text.split(' ');
+      if (
+        (block.words.length || track.narrationLink) &&
+        tokens.length !== block.words.length
+      ) {
+        return {
+          ok: false,
+          message:
+            'Para conservar la sincronización, mantené la misma cantidad de palabras.'
+        };
+      }
+      // The source transcript stays intact. Linked trims merge visible corrections by timestamp.
+      const words = block.words.map((word, index) => ({
+        ...word,
+        text: tokens[index]!
+      }));
+      updated = {
+        ...track,
+        items: track.items.map((item) =>
+          item === block ? { ...block, text, words } : item
+        )
+      };
+      break;
+    }
     case 'rename': {
       const name = change.name.trim();
 

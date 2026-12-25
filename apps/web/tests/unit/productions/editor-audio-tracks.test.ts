@@ -9,6 +9,7 @@ import type {
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { updateCompositionTrack } from '@/features/productions/editor-track-management';
 import { apiClient } from '@/lib/api/client';
 import {
   createProductionDraft,
@@ -1026,6 +1027,59 @@ describe('Linked audio edits', () => {
     return doc;
   }
 
+  it('retains a visible correction after restoring a trimmed word and moving the clip', () => {
+    const original = linked();
+    const trimmed = unwrap(
+      trimAudioClip(original, id(90), id(91), 'trim-start', 2000)
+    );
+    const corrected = unwrap(
+      updateCompositionTrack(trimmed, id(93), {
+        kind: 'edit-subtitle',
+        blockId: id(95),
+        text: '  ¡Dos!  '
+      })
+    );
+    expect(corrected.tracks[0]).toEqual(trimmed.tracks[0]);
+    expect(trimmed.tracks[1]).toMatchObject({ items: [{ text: 'dos' }] });
+    const restored = unwrap(
+      trimAudioClip(
+        JSON.parse(JSON.stringify(corrected)),
+        id(90),
+        id(91),
+        'trim-start',
+        1000
+      )
+    );
+    const moved = unwrap(moveAudioClip(restored, id(90), id(91), 5000));
+    expect(moved.tracks[1]).toMatchObject({
+      items: [
+        {
+          text: 'Uno ¡Dos!',
+          startMs: 5000,
+          durationMs: 2000,
+          words: [
+            { text: 'Uno', startMs: 0, durationMs: 800 },
+            { text: '¡Dos!', startMs: 1000, durationMs: 1000 }
+          ]
+        }
+      ]
+    });
+  });
+  it.each(['', '  ', 'Uno', 'Uno dos tres'])(
+    'protects word timings for invalid correction %j',
+    (text) => {
+      const doc = linked();
+      const snapshot = structuredClone(doc);
+      expect(
+        updateCompositionTrack(doc, id(93), {
+          kind: 'edit-subtitle',
+          blockId: id(95),
+          text
+        }).ok
+      ).toBe(false);
+      expect(doc).toEqual(snapshot);
+    }
+  );
   it('moves the narration and subtitles together without mutating the original', () => {
     const doc = linked();
     const next = unwrap(moveAudioClip(doc, id(90), id(91), 5000));
