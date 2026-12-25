@@ -17,10 +17,16 @@ import {
   useNarrationOperation
 } from '../hooks/use-narration';
 
-import type { NarrationExtension } from '../editor-audio-tracks';
+import { readQuietRanges, type QuietRange } from '../editor-narration-silence';
+import {
+  planNarrationPauses,
+  type NarrationExtension
+} from '../editor-audio-tracks';
 type SubtitleResult = Extract<NarrationResult, { kind: 'SUBTITLE_GENERATION' }>;
 type Placement = number | 'AUTO';
 type Insertion = {
+  pause?: number | 'AUTO';
+  quiet?: QuietRange[];
   extension?: NarrationExtension;
   asset: MediaAsset;
   subtitles?: SubtitleResult;
@@ -90,6 +96,17 @@ export function EditorNarrationPanel({
   const [selected, setSelected] = useState('');
   const [source, setSource] = useState('');
   const [captions, setCaptions] = useState(true);
+  const [pauseMode, setPauseMode] = useState('AUTO');
+  const [custom, setCustom] = useState('0,5');
+  const pause =
+    pauseMode === 'AUTO'
+      ? 'AUTO'
+      : pauseMode === 'custom'
+        ? Math.round(Number(custom.replace(',', '.')) * 1000)
+        : Number(pauseMode);
+  const invalidPause =
+    pauseMode === 'custom' &&
+    (!/^\d+(?:[.,]\d{1,3})?$/.test(custom) || !Number.isSafeInteger(pause));
   const [manual, setManual] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [message, setMessage] = useState('');
@@ -117,11 +134,16 @@ export function EditorNarrationPanel({
   }, [busy, onBusy]);
 
   function insert(input: Insertion) {
-    const result = onInsert(input);
+    const skipped = input.subtitles?.output
+      ? planNarrationPauses(input.subtitles, pause, input.quiet).skipped
+      : 0;
+    const result = onInsert(input.subtitles ? { ...input, pause } : input);
     const plan = typeof result === 'object' ? result : null;
     setExtension(plan);
     const error = plan
-      ? 'La voz dura ' +
+      ? (input.subtitles && pause !== 0
+          ? 'La voz con pausas dura '
+          : 'La voz dura ') +
         seconds(plan.durationMs) +
         '. Para insertarla completa, podemos ampliar la última escena en ' +
         seconds(plan.extraMs) +
@@ -135,13 +157,20 @@ export function EditorNarrationPanel({
         : null;
     setRetry(
       error
-        ? { asset: input.asset, subtitles: input.subtitles, at: input.at }
+        ? {
+            asset: input.asset,
+            subtitles: input.subtitles,
+            quiet: input.quiet,
+            at: input.at
+          }
         : null
     );
     setMessage(
       error ??
         (input.subtitles
-          ? 'Voz y subtítulos añadidos al borrador.'
+          ? skipped
+            ? 'Voz y subtítulos añadidos. Se omitieron pausas donde no se detectó un silencio seguro.'
+            : 'Voz y subtítulos añadidos al borrador.'
           : 'Voz añadida al borrador.')
     );
   }
@@ -242,7 +271,15 @@ export function EditorNarrationPanel({
         apply({ asset, at: job.at });
       } else {
         if (!job.asset) throw new Error('Missing audio');
-        apply({ asset: job.asset, subtitles: result, at: job.at });
+        const quiet = result.output
+          ? await readQuietRanges(
+              job.asset.id,
+              result.output.transcription.source.durationMs,
+              signal
+            )
+          : [];
+        if (signal.aborted) return;
+        apply({ asset: job.asset, subtitles: result, at: job.at, quiet });
       }
     } catch {
       if (!signal.aborted) setDeliveryError(true);
@@ -371,6 +408,52 @@ export function EditorNarrationPanel({
             </label>
           </>
         )}
+        {(captions || source || retry?.subtitles) && (
+          <>
+            <label className="block">
+              Pausas
+              <select
+                className={field}
+                value={pauseMode}
+                onChange={(e) => {
+                  setPauseMode(e.target.value);
+                  setExtension(null);
+                }}
+              >
+                <option value="AUTO">Automáticas</option>
+                <option value="0">Sin pausa adicional</option>
+                <option value="200">0,2 s</option>
+                <option value="500">0,5 s</option>
+                <option value="800">0,8 s</option>
+                <option value="1000">1 s</option>
+                <option value="custom">Personalizadas</option>
+              </select>
+            </label>
+            {pauseMode === 'custom' && (
+              <label className="block">
+                Segundos
+                <input
+                  className={field}
+                  inputMode="decimal"
+                  value={custom}
+                  onChange={(e) => {
+                    setCustom(e.target.value);
+                    setExtension(null);
+                  }}
+                />
+              </label>
+            )}
+            {invalidPause ? (
+              <p role="alert">Escribí segundos con hasta tres decimales.</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {pauseMode === 'AUTO'
+                  ? 'Pausas breves según la puntuación.'
+                  : 'Se conservan las pausas naturales más largas.'}
+              </p>
+            )}
+          </>
+        )}
         <details>
           <summary className="cursor-pointer py-1 font-medium">
             Opciones
@@ -391,7 +474,11 @@ export function EditorNarrationPanel({
           <Button
             type="button"
             className="w-full px-1 text-xs"
-            disabled={!canEdit || (source ? !existing : !voice || !text.trim())}
+            disabled={
+              !canEdit ||
+              ((source || captions) && invalidPause) ||
+              (source ? !existing : !voice || !text.trim())
+            }
             onClick={generate}
           >
             <AudioLines />
@@ -476,14 +563,14 @@ export function EditorNarrationPanel({
             <Button
               type="button"
               size="sm"
-              disabled={!canEdit}
+              disabled={!canEdit || Boolean(retry.subtitles && invalidPause)}
               onClick={() => insert({ ...retry, at: placement, extension })}
             >
               Ampliar e insertar
             </Button>
           )}
           <Button
-            disabled={!canEdit}
+            disabled={!canEdit || Boolean(retry.subtitles && invalidPause)}
             type="button"
             variant="outline"
             size="sm"
@@ -494,7 +581,7 @@ export function EditorNarrationPanel({
           {retry.at !== 'AUTO' && (
             <Button
               type="button"
-              disabled={!canEdit}
+              disabled={!canEdit || Boolean(retry.subtitles && invalidPause)}
               size="sm"
               variant="outline"
               onClick={() => insert({ ...retry, at: 'AUTO' })}
@@ -504,7 +591,7 @@ export function EditorNarrationPanel({
           )}
           {!retry.subtitles && (
             <Button
-              disabled={!canEdit}
+              disabled={!canEdit || Boolean(retry.subtitles && invalidPause)}
               type="button"
               variant="outline"
               size="sm"

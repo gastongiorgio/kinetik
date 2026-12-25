@@ -117,6 +117,7 @@ import { updateSceneDuration } from '../editor-scene-duration';
 import {
   canInsertAudioAsset,
   prepareNarrationPlacement,
+  planNarrationPauses,
   insertLinkedNarration,
   insertAudioClip,
   relocateAudioClip,
@@ -2116,7 +2117,14 @@ export function EditorWorkspace({
                     productionId: state.productionId,
                     canEdit,
                     playheadMs: playback.frameTimeMs ?? selectedSceneStartMs,
-                    onInsert: ({ asset, subtitles, at, extension }) => {
+                    onInsert: ({
+                      asset,
+                      subtitles,
+                      at,
+                      extension,
+                      quiet,
+                      pause = 0
+                    }) => {
                       if (!canModifyComposition || activeGeometryPreview)
                         return 'Pausá la reproducción o finalizá la edición antes de insertar.';
                       const meta = asset.file.metadata;
@@ -2124,7 +2132,10 @@ export function EditorWorkspace({
                         return 'La duración del audio no está disponible.';
                       const plan = prepareNarrationPlacement(
                         composition,
-                        meta.durationMs,
+                        subtitles
+                          ? planNarrationPauses(subtitles, pause, quiet)
+                              .durationMs
+                          : meta.durationMs,
                         at,
                         extension
                       );
@@ -2145,6 +2156,8 @@ export function EditorWorkspace({
                         ? insertLinkedNarration(target, {
                             ...input,
                             result: subtitles,
+                            quiet,
+                            pause,
                             createId: () => crypto.randomUUID(),
                             name: 'Subtítulos',
                             style: {

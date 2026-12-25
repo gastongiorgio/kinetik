@@ -215,6 +215,8 @@ describe('Editor narration', () => {
     expect(onInsert).toHaveBeenCalledWith({
       asset: audio,
       at: 'AUTO',
+      pause: 'AUTO',
+      quiet: [],
       subtitles: { kind: subtitles.kind }
     });
     fireEvent.click(screen.getByText('Opciones'));
@@ -235,9 +237,24 @@ describe('Editor narration', () => {
     fireEvent.change(screen.getByLabelText(/Origen/), {
       target: { value: audio.id }
     });
+    fireEvent.change(screen.getByLabelText('Pausas'), {
+      target: { value: 'custom' }
+    });
+    fireEvent.change(screen.getByLabelText('Segundos'), {
+      target: { value: '-1' }
+    });
+    expect(
+      screen.getByText('Generar subtítulos').closest('button')
+    ).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Segundos'), {
+      target: { value: '0,45' }
+    });
     fireEvent.click(screen.getByText('Generar subtítulos'));
     await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
     expect(post).toHaveBeenCalledTimes(1);
+    expect(onInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ pause: 450 })
+    );
     expect(mocks.media).not.toHaveBeenCalled();
   });
   it('keeps the script after cancellation without inserting', async () => {
@@ -367,6 +384,8 @@ describe('Editor narration', () => {
     fireEvent.click(accept);
     expect(onInsert).toHaveBeenLastCalledWith({
       asset: audio,
+      pause: 'AUTO',
+      quiet: [],
       subtitles: { kind: subtitles.kind },
       at: 'AUTO',
       extension

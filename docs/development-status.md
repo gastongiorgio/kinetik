@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | f8c3c23 |
+| Último commit local revisado | 6c24154 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.9 - División vinculada desde un subtítulo (pruebas automatizadas y arrastre manual) |
+| Última unidad validada | 12.7.10 - Pausas en narración vinculada |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.10 - Selector único de pausas para la narración vinculada |
+| Próxima acción | 12.7.11 - Orden predeterminado y agrupación visual de pistas |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -154,10 +154,16 @@ TypeScript y ESLint correctos. Pasaron 639 pruebas web en cuatro archivos. Se ve
 
 TypeScript y ESLint correctos. Pasaron 643 pruebas web en cuatro archivos. En Edge, el componente aislado con una copia del borrador de Valentina produjo dos clips y dos pistas de subtítulos de cuatro y cinco bloques al dividir antes del quinto. Se conservaron los textos y tiempos. En el editor completo, Gastón amplió la escena a 25 s, dividió antes del quinto bloque, desplazó el segundo clip desde la pista de narración y guardó el borrador. Los cinco subtítulos acompañaron el movimiento y los cuatro anteriores conservaron su posición. Queda pendiente escuchar el corte. La prueba reveló dos aspectos de uso a revisar: los fragmentos de una misma narración ocupan filas de subtítulos separadas y el arrastre solo se inicia desde el audio.
 
+### 12.7.10 - Pausas en narración vinculada (25/12/2026)
+
+Al insertar voz con subtítulos, el selector admite pausas automáticas según la puntuación, sin pausa adicional, valores predeterminados y segundos personalizados. Para separar frases se buscan intervalos de baja amplitud cerca de las marcas de palabra. Se añade solo el tiempo faltante y se ajustan los subtítulos. Si no hay un intervalo seguro, se omite el corte y se avisa. Los borradores anteriores no se recalculan.
+
+En la primera escucha, los cortes basados solo en la transcripción interrumpían la primera palabra de la frase siguiente. Tras analizar la señal, Gastón confirmó con Valentina y pausas de 0,5 s que la voz se escucha bien y los subtítulos aparecen a tiempo. TypeScript y ESLint correctos. Pasaron 650 pruebas web en cuatro archivos.
+
 #### Pendientes de la issue #20
 
-- 12.7. Completar pausas, arrastre bidireccional, detección de desajustes y ajustes de estilo.
-- 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio.
+- 12.7. Completar agrupación de pistas, arrastre bidireccional, detección de desajustes y ajustes de estilo.
+- 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio. Incorporar «Volver a generar» en un clic con la configuración anterior y reemplazo seguro del conjunto vinculado. Ver los casos de la unidad 12.8 en docs/diagrams/editor-layout.md.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
@@ -1174,7 +1180,8 @@ Plan interno inicial:
   - [x] 12.7.7 — Contador, ampliación con confirmación y simplificación del panel.
   - [x] 12.7.8 — Corrección individual del texto con conservación de tiempos.
   - [x] 12.7.9 - División vinculada desde un bloque de subtítulos.
-  - [ ] 12.7.10 - Selector único de pausas.
+  - [x] 12.7.10 - Selector único de pausas.
+  - [ ] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

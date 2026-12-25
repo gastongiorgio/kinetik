@@ -150,11 +150,21 @@ Mostrar la etapa real, el tiempo transcurrido y la cancelación en el panel. Al 
 - Si el audio no cabe, conservarlo en el historial. Para un inicio explícito, mostrar cuánto tiempo falta y ofrecer «Buscar espacio libre». Si no hay un intervalo suficiente, conservar el borrador sin truncar la voz ni alargar escenas automáticamente.
 - Si se generó la voz pero falló la transcripción, ofrecer «Reintentar subtítulos» o «Insertar solo voz». El reintento usa el audio existente. Si no se detectó voz, explicar el resultado y permitir elegir otro audio.
 
+### Volver a generar (unidad 12.8, comportamiento previsto)
+
+- Después de insertar una narración, el botón principal pasa a «Volver a generar». Un clic repite la generación con el mismo guion u origen, voz, idioma, estilo, subtítulos, pausas y opciones aplicables. Recuperar la configuración al reabrir el borrador. Para una voz generada, forzar una toma nueva aunque haya un resultado compatible en caché.
+- Reemplazar en el mismo inicio todos los fragmentos de la generación elegida y sus subtítulos vinculados, incluso si las pausas los dividieron. Identificar el conjunto por su inserción, nunca solo por el archivo de origen. Respetar los demás recursos y narraciones. Si hay varias y el destino no es inequívoco, pedir elegir una. «Agregar otra narración» es una acción separada.
+- Mantener la versión anterior hasta validar el resultado completo, su sincronización y el espacio disponible. Aplicar el reemplazo en un único cambio del borrador. Si falla, se cancela o no cabe, conservar la anterior. Ofrecer ampliar cuando corresponda. Avisar antes de sobrescribir correcciones manuales o cambios realizados durante la espera.
+- Ofrecer «Regenerar solo subtítulos» con el audio existente y «Recalcular pausas» desde el original sin sintetizar otra vez ni sumar pausas anteriores. Si falla la transcripción de una toma nueva, permitir reintentarla sin repetir la síntesis.
+
 ### Corregir desde la línea de tiempo
 
 Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener disponibles los ajustes de texto, tiempos y estilo, y las acciones de división y resincronización. Conservar correcciones compatibles y avisar ante ambigüedades. Al mover o recortar la voz se actualizan solo sus subtítulos vinculados.
 
-Evolución prevista en PB-024. Ofrecer un solo control «Pausas» y ajustes individuales por arrastre del par voz y subtítulos. Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
+«Pausas» se aplica al insertar la narración con subtítulos. Queda pendiente ajustar cada par arrastrando desde cualquiera de sus pistas.
+
+Orden previsto para 12.7.11, de abajo hacia arriba: escenas, música de fondo, narración, subtítulos vinculados y recursos visuales. Mostrar los fragmentos vinculados de una misma narración en una fila de subtítulos justo encima de su audio. Conservar los vínculos individuales y respetar el orden personalizado al insertar otros recursos.
+Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
 
 ### Edición vinculada de voz y subtítulos
 

@@ -1,3 +1,4 @@
+import { findQuietRanges } from '@/features/productions/editor-narration-silence';
 import {
   createProductionDraftSchema,
   updateProductionDraftSchema
@@ -20,6 +21,7 @@ import { createInitialComposition } from '@/features/productions/create-initial-
 
 import {
   insertLinkedNarration,
+  planNarrationPauses,
   type LinkedNarrationInput,
   canInsertAudioAsset,
   insertAudioClip,
@@ -1294,6 +1296,151 @@ describe('Linked narration insertion', () => {
       }
     };
   }
+  it('moves each following phrase by the cumulative deficit without changing source offsets', () => {
+    const input = spoken();
+    const output = input.result.output;
+    input.quiet = [...gaps, { startMs: 1950, endMs: 2150 }];
+    output.transcription.words[1]!.text = 'dos!';
+    output.transcription.words.push({
+      text: 'Tres',
+      startMs: 2100,
+      endMs: 2700
+    });
+    output.transcription.text = 'Uno. dos! Tres';
+    Object.assign(output.groups[0]!, {
+      text: output.transcription.text,
+      endMs: 2700,
+      endWordIndexExclusive: 3
+    });
+    const next = unwrap(
+      insertLinkedNarration(createComposition(), { ...input, pause: 500 })
+    );
+    expect(next.tracks).toMatchObject([
+      {
+        items: [
+          { startMs: 250, durationMs: 950 },
+          { startMs: 1400, sourceStartMs: 950, durationMs: 1100 },
+          { startMs: 2800, sourceStartMs: 2050, durationMs: 950 }
+        ]
+      },
+      { items: [{ startMs: 500 }] },
+      { items: [{ startMs: 1550 }] },
+      { items: [{ startMs: 2900 }] }
+    ]);
+  });
+  it('never inserts an internal cut on speech or when audio analysis is unavailable', () => {
+    const { result } = spoken();
+    expect(planNarrationPauses(result, 500)).toMatchObject({
+      cuts: [],
+      skipped: 1
+    });
+    const samples = new Float32Array(3000).fill(0.3);
+    samples.fill(0, 600, 640);
+    const quiet = findQuietRanges({
+      sampleRate: 1000,
+      length: samples.length,
+      numberOfChannels: 2,
+      getChannelData: (i) => (i ? samples : new Float32Array(3000))
+    });
+    expect(quiet).toEqual([]);
+  });
+  it('repairs a late word boundary using the source silence and leaves the transcription intact', () => {
+    const input = spoken();
+    const samples = new Float32Array(3000).fill(0.2);
+    samples.fill(0, 500, 700);
+    const quiet = findQuietRanges({
+      sampleRate: 1000,
+      length: samples.length,
+      numberOfChannels: 1,
+      getChannelData: () => samples
+    });
+    const plan = planNarrationPauses(input.result, 500, quiet);
+    expect(plan.cuts).toEqual([{ atMs: 600, shiftMs: 300 }]);
+    expect(input.result.output.transcription.words[0]!.endMs).toBe(800);
+    const doc = unwrap(
+      insertLinkedNarration(createComposition(), {
+        ...input,
+        quiet,
+        pause: 500
+      })
+    );
+    expect(doc.tracks).toMatchObject([
+      { items: [{ durationMs: 600 }, { sourceStartMs: 600, startMs: 1150 }] },
+      { items: [{ startMs: 500, durationMs: 250 }] },
+      { items: [{ startMs: 1250 }] }
+    ]);
+  });
+  const gaps = [{ startMs: 800, endMs: 1100 }];
+  function spoken() {
+    const input = linkedInput(0);
+    input.quiet = gaps;
+    const output = input.result.output;
+    output.transcription.words[0]!.text = 'Uno.';
+    output.transcription.text = 'Uno. dos';
+    output.groups[0]!.text = 'Uno. dos';
+    return input;
+  }
+  it('adds only missing silence and keeps both fragments aligned within a single display group', () => {
+    const doc = createComposition();
+    const input = spoken();
+    expect(planNarrationPauses(input.result, 500, gaps)).toMatchObject({
+      leadMs: 250,
+      cuts: [{ atMs: 950, shiftMs: 200 }],
+      durationMs: 3450
+    });
+    const next = unwrap(insertLinkedNarration(doc, { ...input, pause: 500 }));
+    expect(next.tracks).toMatchObject([
+      {
+        type: 'AUDIO',
+        items: [
+          { startMs: 250, durationMs: 950, sourceStartMs: 0 },
+          { startMs: 1400, durationMs: 2050, sourceStartMs: 950 }
+        ]
+      },
+      {
+        type: 'SUBTITLE',
+        items: [{ text: 'Uno.', startMs: 500, durationMs: 550 }]
+      },
+      {
+        type: 'SUBTITLE',
+        items: [{ text: 'dos', startMs: 1550, durationMs: 900 }]
+      }
+    ]);
+    expect(next.scenes).toEqual(doc.scenes);
+  });
+  it('leaves longer natural gaps and uninterrupted phrases alone', () => {
+    expect(planNarrationPauses(spoken().result, 'AUTO').cuts).toEqual([]);
+    expect(planNarrationPauses(linkedInput().result, 500).cuts).toEqual([]);
+    expect(planNarrationPauses(spoken().result, 0)).toMatchObject({
+      durationMs: 3000,
+      cuts: []
+    });
+  });
+  it('accounts for both edges before offering a longer scene', () => {
+    const input = spoken();
+    expect(planNarrationPauses(input.result, 1200, gaps)).toMatchObject({
+      leadMs: 950,
+      durationMs: 5050
+    });
+    expect(
+      insertLinkedNarration(createComposition(), {
+        ...input,
+        startMs: 5000,
+        pause: 1200
+      }).ok
+    ).toBe(false);
+  });
+  it('uses shorter automatic pauses for statements than for questions', () => {
+    const { result } = spoken();
+    result.output.transcription.words[1]!.startMs = 800;
+    expect(
+      planNarrationPauses(result, 'AUTO', [{ startMs: 700, endMs: 900 }]).cuts
+    ).toEqual([{ atMs: 800, shiftMs: 50 }]);
+    result.output.transcription.words[0]!.text = 'Uno?';
+    expect(
+      planNarrationPauses(result, 'AUTO', [{ startMs: 700, endMs: 900 }]).cuts
+    ).toEqual([{ atMs: 800, shiftMs: 150 }]);
+  });
   it.each(['IMPORTED', 'GENERATED'] as const)(
     'inserts %s audio across scenes without stretching speech or moving visuals',
     (origin) => {

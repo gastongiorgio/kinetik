@@ -1,9 +1,11 @@
+import type { QuietRange } from './editor-narration-silence';
 import {
   appendNarrationSubtitles,
   narrationResultSchema,
   type AppendNarrationSubtitlesInput,
   mediaAssetSchema,
   syncNarrationSubtitles,
+  splitLinkedNarration,
   compositionAudioGainSchema,
   temporalCompositionDocumentSchema,
   type CompositionAudioClip,
@@ -225,6 +227,8 @@ export type LinkedNarrationInput = Omit<
     AppendNarrationSubtitlesInput,
     'result' | 'name' | 'style' | 'createId'
   > & {
+    pause?: NarrationPause;
+    quiet?: QuietRange[];
     startMs: number | 'AUTO';
   };
 
@@ -304,11 +308,130 @@ export function prepareNarrationPlacement(
     : updated.message;
 }
 
+export type NarrationPause = 'AUTO' | number;
+
+// The source word times already include breathing room. Only fill the deficit.
+export function planNarrationPauses(
+  result: LinkedNarrationInput['result'],
+  pause: NarrationPause,
+  quiet: QuietRange[] = []
+) {
+  const aligned = structuredClone(result);
+  let skipped = 0;
+  const { words, source } = aligned.output.transcription;
+  if (pause !== 'AUTO' && (!Number.isSafeInteger(pause) || pause < 0))
+    throw new Error('Invalid pause');
+  const edge = pause === 'AUTO' ? 150 : pause;
+  const leadMs = Math.max(0, edge - words[0]!.startMs);
+  const tailMs = Math.max(0, edge - (source.durationMs - words.at(-1)!.endMs));
+  const cuts: { atMs: number; shiftMs: number }[] = [];
+  let shiftMs = 0;
+  for (let i = 1; pause !== 0 && i < words.length; i++) {
+    const prev = words[i - 1]!,
+      next = words[i]!;
+    const text = prev.text.trim().replace(/["'»”’)\]]+$/u, '');
+    if (
+      !/[.!?…]$/u.test(text) ||
+      /^(?:Sr|Sra|Dr|Dra|Ud|Uds|Ej|Prof|Lic|etc|[A-Z])\.$/iu.test(text)
+    )
+      continue;
+    // Word timestamps can extend into the next phrase. Cut only in measured quiet audio.
+    const boundary = (prev.endMs + next.startMs) / 2;
+    const candidates = quiet
+      .filter(
+        (q) =>
+          q.endMs - q.startMs >= 150 &&
+          q.startMs >= prev.startMs + 40 &&
+          q.endMs <= next.endMs - 40 &&
+          q.startMs <= boundary + 500 &&
+          q.endMs >= boundary - 500
+      )
+      .sort((a, b) => b.endMs - b.startMs - (a.endMs - a.startMs));
+    const best = candidates[0];
+    if (
+      !best ||
+      (candidates[1] &&
+        candidates[1].endMs - candidates[1].startMs >=
+          (best.endMs - best.startMs) * 0.8)
+    ) {
+      skipped++;
+      continue;
+    }
+    prev.endMs = best.startMs;
+    next.startMs = best.endMs;
+    const gap = best.endMs - best.startMs;
+    const target =
+      pause === 'AUTO' ? (/[!?…]$/u.test(text) ? 350 : 250) : pause;
+    if (target <= gap) continue;
+    shiftMs += target - gap;
+    cuts.push({ atMs: prev.endMs + Math.floor(gap / 2), shiftMs });
+  }
+  for (const group of aligned.output.groups) {
+    group.startMs = words[group.startWordIndex]!.startMs;
+    group.endMs = words[group.endWordIndexExclusive - 1]!.endMs;
+  }
+  return {
+    aligned,
+    skipped,
+    leadMs,
+    cuts,
+    durationMs: source.durationMs + leadMs + shiftMs + tailMs
+  };
+}
+
+// Work backwards so every cut is in the original clip and there is room to move each suffix.
+function spaceNarration(
+  doc: TemporalCompositionDocument,
+  clipId: string,
+  cuts: ReturnType<typeof planNarrationPauses>['cuts'],
+  createId: () => string
+) {
+  if (!cuts.length) return doc;
+  const track = doc.tracks.find(
+    (t) => t.type === 'AUDIO' && t.items.some((c) => c.id === clipId)
+  );
+  if (track?.type !== 'AUDIO') throw new Error('Missing narration');
+  const start = track.items.find((c) => c.id === clipId)!.startMs;
+  let current = doc;
+  for (const cut of [...cuts].reverse()) {
+    const atMs = start + cut.atMs;
+    const split = splitLinkedNarration({
+      composition: current,
+      clipId,
+      atMs,
+      createId
+    });
+    const audio = split.tracks.find((t) => t.id === track.id);
+    const right =
+      audio?.type === 'AUDIO' && audio.items.find((c) => c.startMs === atMs);
+    if (!right) throw new Error('Missing fragment');
+    const moved = relocateAudioClip(
+      split,
+      track.id,
+      right.id,
+      { kind: 'existing', trackId: track.id },
+      atMs + cut.shiftMs
+    );
+    if (!moved.ok) throw new Error(moved.message);
+    current = moved.composition;
+  }
+  return current;
+}
+
 export function insertLinkedNarration(
   composition: CompositionDocument,
   input: LinkedNarrationInput
 ): AudioTrackUpdateResult {
-  const { result, name, style, createId, startMs, ...audio } = input;
+  const {
+    result,
+    name,
+    style,
+    createId,
+    startMs,
+    pause = 0,
+    quiet,
+    ...audio
+  } = input;
   const parsed = narrationResultSchema.safeParse(result);
   if (
     !parsed.success ||
@@ -322,16 +445,19 @@ export function insertLinkedNarration(
         'Los subtítulos no corresponden a esta producción o a este audio.'
     };
   }
+  const timing = planNarrationPauses(parsed.data, pause, quiet);
   const position =
     startMs === 'AUTO'
       ? composition.mode === 'TEMPORAL'
-        ? firstNarrationGap(
-            composition,
-            parsed.data.output.transcription.source.durationMs
-          )
+        ? firstNarrationGap(composition, timing.durationMs)
         : null
       : startMs;
-  if (position === null)
+  if (
+    position === null ||
+    composition.mode !== 'TEMPORAL' ||
+    (pause !== 0 &&
+      firstNarrationGap(composition, timing.durationMs, position) !== position)
+  )
     return {
       ok: false,
       message: 'No hay un intervalo libre para la narración completa.'
@@ -339,21 +465,26 @@ export function insertLinkedNarration(
   const inserted = insertAudioClip(composition, {
     ...audio,
     purpose: 'NARRATION',
-    startMs: position
+    startMs: position + timing.leadMs
   });
   if (!inserted.ok) return inserted;
   try {
     return {
       ok: true,
-      composition: appendNarrationSubtitles({
-        composition: inserted.composition,
-        productionId: audio.productionId,
-        clipId: audio.clipId,
-        result: parsed.data,
-        name,
-        style,
+      composition: spaceNarration(
+        appendNarrationSubtitles({
+          composition: inserted.composition,
+          productionId: audio.productionId,
+          clipId: audio.clipId,
+          result: timing.aligned,
+          name,
+          style,
+          createId
+        }),
+        audio.clipId,
+        timing.cuts,
         createId
-      })
+      )
     };
   } catch {
     return {
