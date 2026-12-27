@@ -27,6 +27,21 @@ No inventar resultados de pruebas, commits, funcionalidades, estructuras de arch
 
 Si la documentación y el código no coinciden, identificar la discrepancia y verificar el estado real antes de modificar archivos.
 
+## Selección de modelo y esfuerzo de razonamiento
+
+Utilizar Sol (Alto) como modelo habitual para desarrollar Kinetik y reservar Astra para decisiones de mayor riesgo. El objetivo es aprovechar la cuota disponible y reducir interrupciones, manteniendo los mismos estándares de arquitectura, calidad y validación.
+
+Antes de cada tarea de desarrollo, evaluar su complejidad, alcance y riesgo. Comenzar la respuesta con un diagnóstico breve:
+
+- 🟢 MODELO ÓPTIMO: Sol (Alto) — Tarea estándar, seguro continuar aquí. Aplicable a implementaciones que siguen patrones ya establecidos, componentes de interfaz, hooks, endpoints, casos de uso, contratos, pruebas, correcciones, refactorizaciones acotadas y documentación. Continuar directamente.
+- 🔴 ALERTA DE ARQUITECTURA: Se recomienda cambiar a Astra (Medio/Alto). Usar cuando existan decisiones nuevas o riesgos relevantes para contratos fundamentales, sincronización audiovisual, concurrencia, cancelación, procesos multimedia, integridad de datos, colas, generación por lotes, seguridad o integración entre módulos. Explicar el riesgo concreto en una o dos líneas y recomendar el esfuerzo adecuado.
+
+Priorizar Astra (Medio) para el diseño y la revisión de cambios críticos. Reservar Astra (Alto) para decisiones especialmente complejas o cuando el esfuerzo medio resulte insuficiente. Si hace falta cambiar de modelo, detenerse antes de generar el código definitivo hasta que el usuario confirme el cambio o indique expresamente que se continúe con el modelo actual. Si ya se dispone del modelo adecuado, continuar sin una confirmación redundante. No afirmar conocer el modelo activo o la cuota restante cuando no estén disponibles.
+
+Cuando sea viable, separar el diseño y la revisión arquitectónica de la implementación rutinaria. Astra puede definir una solución y sus criterios de aceptación, y Sol puede implementarla, probarla y documentarla. Reevaluar el riesgo si aparecen decisiones técnicas nuevas o problemas imprevistos durante el trabajo.
+
+Mantener las unidades pequeñas, dejar documentadas las decisiones y los pasos pendientes en los archivos correspondientes, y aprovechar los resultados de validaciones anteriores cuando sigan siendo vigentes. No omitir pruebas necesarias, revisiones de integridad ni requisitos del proyecto por motivos de cuota. Evitar repetir análisis y comprobaciones sin cambios que los justifiquen.
+
 ## Fuentes de información
 
 - `AGENTS.md`: metodología y reglas generales.
