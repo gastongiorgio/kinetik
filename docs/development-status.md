@@ -13,16 +13,16 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | d837e69 |
+| Último commit local revisado | 7642d69 |
 | Última unidad funcional implementada | 12.7 - Controles de generación y edición |
-| Última unidad validada | 12.8.3 - Resolución de la clave de compatibilidad en el servidor |
+| Última unidad validada | 12.8.4 - Reutilización explícita en el coordinador de operaciones |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.4 - Integrar la resolución y verificación de candidatos con la coordinación de operaciones |
+| Próxima acción | 12.8.5 - Habilitar la reutilización por HTTP y comprobarla con pruebas E2E |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
 | Última validación de Contracts | 1352/1352, en 25 archivos (27/12/2026) |
-| Última validación de API (narración) | 430/430 unitarias y 60/60 E2E (27/12/2026) |
+| Última validación de API (narración) | 449/449 unitarias y 60/60 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
 | Inventario histórico de suites con POC | 3995 (corte 3d2e77f) |
@@ -211,6 +211,14 @@ Los adaptadores consultan los metadatos del motor sin sintetizar ni transcribir.
 Validación local del 27/12/2026. Qwen respondió con la versión 0.1.1, modelo Qwen/Qwen3-TTS-12Hz-0.6B-Base, revisión 5d83992436eae1d760afd27aff78a71d676296fc y parámetros CPU sin generar audio. Pasaron las 18 pruebas de Python, TypeScript, ESLint, 430 pruebas unitarias en 26 archivos y 60 E2E en tres archivos de narración. Las nueve nuevas pruebas TypeScript y la nueva prueba Python cubren la resolución de claves y la consulta de metadatos. La prueba de escritura WAV que falló por permisos en el entorno aislado pasó en la ejecución local. No se realizó una nueva síntesis ni una validación integral del monorepositorio.
 
 La metodología de selección del modelo de asistencia según el riesgo quedó publicada en AGENTS.md mediante d837e69. Para 12.8.4 revisar el diseño con Astra (Medio) antes de implementar la integración: conservar la reserva de operación activa, la cancelación, el alcance por producción y la verificación de integridad del resultado. La regeneración explícita debe evitar reutilizar una toma anterior.
+
+### 12.8.4 - Reutilización explícita en el coordinador (27/12/2026)
+
+NarrationOperations admite internamente las solicitudes con reuseResultId. Reserva la operación antes de consultar la clave vigente mediante ResolveNarrationQueryUseCase y comprobar el candidato con VerifyNarrationCandidateUseCase. Si el resultado es compatible e íntegro, devuelve SUCCEEDED con el identificador existente y reused=true sin ejecutar los casos de uso de generación. Las solicitudes sin reuseResultId generan un resultado nuevo y devuelven reused=false. Durante la consulta y verificación se mantiene PREPARING y se permite cancelar. La reserva se libera cuando termina la operación, incluso si el trabajo de verificación estaba pendiente al solicitar la cancelación. Una respuesta tardía no convierte la cancelación en éxito.
+
+Un candidato ausente, incompatible o con inconsistencias de integridad devuelve RESULT_INCOMPATIBLE, mientras que una fuente de audio no disponible devuelve SOURCE_UNAVAILABLE. Se conservan los errores específicos de los motores y se ocultan los detalles internos. Una reutilización fallida nunca inicia una generación nueva automáticamente. El controlador HTTP todavía rechaza reuseResultId. La activación pública y sus pruebas E2E corresponden a 12.8.5. No se cambiaron contratos HTTP ni persistencia.
+
+Diseño revisado con Astra (Medio) e implementación con Sol (Alto), conforme a AGENTS.md. Validación local del 27/12/2026: TypeScript, ESLint, 449 pruebas unitarias en 26 archivos y 60 E2E de narración en tres archivos. Las 19 pruebas unitarias nuevas verifican la reutilización de voz y subtítulos, la generación normal posterior, el rechazo de resultados incompatibles, la reserva de operación y la cancelación durante la resolución o la verificación. Se amplió también la prueba de inyección de dependencias de NestJS. Las E2E existentes confirman la regresión del flujo HTTP actual. Aún no hay una prueba HTTP de reutilización exitosa.
 
 #### Pendientes de la issue #20
 
@@ -1240,7 +1248,11 @@ Plan interno inicial:
   - [x] 12.8.1 — Verificación interna de candidatos de narración.
   - [x] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
   - [x] 12.8.3 — Resolución de la clave esperada a partir de la solicitud y configuración vigente.
-  - [ ] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
+  - [x] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
+  - [ ] 12.8.5 — Reutilización por HTTP y pruebas E2E.
+  - [ ] 12.8.6 — Reutilización desde el editor.
+  - [ ] 12.8.7 — Regeneración y reemplazo seguro del conjunto vinculado.
+  - [ ] 12.8.8 — Validación funcional de la reutilización y regeneración.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
 
@@ -1965,7 +1977,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.4. Diseñar la integración de ResolveNarrationQueryUseCase y VerifyNarrationCandidateUseCase en la coordinación de operaciones con Astra (Medio). Revisar las reglas de concurrencia, cancelación, autorización, integridad y generación forzada antes de implementar. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
+Continuar con 12.8.5 usando Sol (Alto). Habilitar reuseResultId en NarrationOperationsController y probar el flujo HTTP con el coordinador, el resolutor y el verificador, utilizando PostgreSQL y almacenamiento local de prueba. Comprobar que una reutilización válida conserva el identificador y no invoca los motores de generación, que no se reutilizan resultados ajenos o incompatibles y que se preservan la cancelación y la reserva de operación. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Revisar con Astra (Medio) el diseño de reemplazo de pistas vinculadas en 12.8.7. Consultar docs/diagrams/editor-layout.md.
 
 ### Antecedentes técnicos
 

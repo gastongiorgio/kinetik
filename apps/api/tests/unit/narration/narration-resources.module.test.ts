@@ -1,3 +1,6 @@
+import { NarrationOperations } from '../../../src/narration/application/narration-operations.js';
+import { ResolveNarrationQueryUseCase } from '../../../src/narration/application/use-cases/resolve-narration-query.use-case.js';
+import { createNarrationResultsFixture } from '../../fixtures/narration/narration-results.fixture.js';
 import { VerifyNarrationCandidateUseCase } from '../../../src/narration/application/use-cases/verify-narration-candidate.use-case.js';
 import { GenerateSubtitlesUseCase } from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
 import { MediaRuntime } from '../../../src/resources/infrastructure/storage/media-runtime.module.js';
@@ -75,6 +78,34 @@ describe('NarrationResourcesModule', () => {
       expect(context.get(VerifyNarrationCandidateUseCase)).toBeInstanceOf(
         VerifyNarrationCandidateUseCase
       );
+      const { speech } = createNarrationResultsFixture();
+      const resolveQuery = vi
+        .spyOn(context.get(ResolveNarrationQueryUseCase), 'execute')
+        .mockResolvedValue({
+          productionId: speech.productionId,
+          kind: speech.kind,
+          compatibilityKey: speech.compatibilityKey
+        });
+      const verifyCandidate = vi
+        .spyOn(context.get(VerifyNarrationCandidateUseCase), 'execute')
+        .mockResolvedValue(speech);
+      const ops = context.get(NarrationOperations);
+      const request = {
+        productionId: speech.productionId,
+        kind: speech.kind,
+        input: speech.output.input,
+        reuseResultId: speech.id
+      };
+      const { id: operationId } = ops.start(request);
+      await vi.waitFor(() =>
+        expect(ops.get(speech.productionId, operationId)).toMatchObject({
+          status: 'SUCCEEDED',
+          resultId: speech.id,
+          reused: true
+        })
+      );
+      expect(resolveQuery).toHaveBeenCalledTimes(1);
+      expect(verifyCandidate).toHaveBeenCalledTimes(1);
       expect(subtitles).toBeInstanceOf(GenerateSubtitlesUseCase);
       expect(generate).toBeInstanceOf(GenerateNarrationUseCase);
       expect(register).toBeInstanceOf(RegisterNarrationResultUseCase);

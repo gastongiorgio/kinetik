@@ -99,11 +99,24 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
     },
     {
       provide: NarrationOperations,
-      inject: [GenerateNarrationUseCase, GenerateSubtitlesUseCase],
+      inject: [
+        GenerateNarrationUseCase,
+        GenerateSubtitlesUseCase,
+        ResolveNarrationQueryUseCase,
+        VerifyNarrationCandidateUseCase
+      ],
       useFactory: (
         speech: GenerateNarrationUseCase,
-        subtitles: GenerateSubtitlesUseCase
-      ) => new NarrationOperations(speech, subtitles)
+        subtitles: GenerateSubtitlesUseCase,
+        resolveQuery: ResolveNarrationQueryUseCase,
+        verifyCandidate: VerifyNarrationCandidateUseCase
+      ) =>
+        new NarrationOperations(
+          speech,
+          subtitles,
+          resolveQuery,
+          verifyCandidate
+        )
     },
     {
       provide: GenerateSubtitlesUseCase,

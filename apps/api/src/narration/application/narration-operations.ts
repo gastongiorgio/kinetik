@@ -6,8 +6,13 @@ import {
   type NarrationOperationRequestInput,
   type NarrationOperationRequest,
   type NarrationOperationError,
-  type NarrationOperationStage
+  type NarrationOperationStage,
+  type NarrationResult
 } from '@kinetik/contracts';
+import { MediaAssetApplicationError } from '../../resources/application/errors/media-asset.errors.js';
+import { NarrationResultIntegrityError } from '../domain/validate-narration-result.js';
+import type { ResolveNarrationQueryUseCase } from './use-cases/resolve-narration-query.use-case.js';
+import type { VerifyNarrationCandidateUseCase } from './use-cases/verify-narration-candidate.use-case.js';
 import { SpeechSynthesisError } from './ports/speech-synthesizer.js';
 import { TranscriptionError } from './ports/audio-transcriber.js';
 import {
@@ -22,6 +27,8 @@ export class NarrationBusyError extends Error {
   }
 }
 
+class NarrationReuseError extends Error {}
+
 const messages: Record<NarrationOperationError['code'], string> = {
   ENGINE_UNAVAILABLE: 'El motor no está disponible.',
   VOICE_NOT_AUTHORIZED: 'La voz no está autorizada para este uso.',
@@ -34,13 +41,33 @@ const messages: Record<NarrationOperationError['code'], string> = {
   INTERNAL_ERROR: 'No se pudo completar la operación.'
 };
 
-function failure(error: unknown): NarrationOperationError {
-  const code =
-    error instanceof SpeechSynthesisError || error instanceof TranscriptionError
-      ? error.code
-      : error instanceof NarrationRegistrationError
-        ? 'STORAGE_FAILED'
-        : 'INTERNAL_ERROR';
+function failure(
+  error: unknown,
+  reuseRequested: boolean
+): NarrationOperationError {
+  let code: NarrationOperationError['code'] = 'INTERNAL_ERROR';
+  if (
+    error instanceof SpeechSynthesisError ||
+    error instanceof TranscriptionError
+  ) {
+    code = error.code;
+  } else if (error instanceof NarrationRegistrationError) {
+    code = 'STORAGE_FAILED';
+  } else if (reuseRequested) {
+    if (error instanceof NarrationReuseError) {
+      code = 'RESULT_INCOMPATIBLE';
+    } else if (error instanceof NarrationResultIntegrityError) {
+      code =
+        error.code === 'AUDIO_UNAVAILABLE'
+          ? 'SOURCE_UNAVAILABLE'
+          : 'RESULT_INCOMPATIBLE';
+    } else if (
+      error instanceof MediaAssetApplicationError &&
+      error.code === 'ASSET_NOT_FOUND'
+    ) {
+      code = 'SOURCE_UNAVAILABLE';
+    }
+  }
   return {
     code,
     message: messages[code],
@@ -56,13 +83,19 @@ export class NarrationOperations {
   private active?: Active;
   constructor(
     private readonly speech: Pick<GenerateNarrationUseCase, 'execute'>,
-    private readonly subtitles: Pick<GenerateSubtitlesUseCase, 'execute'>
+    private readonly subtitles: Pick<GenerateSubtitlesUseCase, 'execute'>,
+    private readonly resolveQuery: Pick<
+      ResolveNarrationQueryUseCase,
+      'execute'
+    >,
+    private readonly verifyCandidate: Pick<
+      VerifyNarrationCandidateUseCase,
+      'execute'
+    >
   ) {}
 
   start(input: NarrationOperationRequestInput): NarrationOperation {
     const request = narrationOperationRequestSchema.parse(input);
-    if (request.reuseResultId !== undefined)
-      throw new Error('RESULT_INCOMPATIBLE');
     if (this.active) throw new NarrationBusyError();
     const id = randomUUID();
     const state = {
@@ -121,12 +154,42 @@ export class NarrationOperations {
     return new Date(Math.max(Date.now(), Date.parse(minimum))).toISOString();
   }
 
+  private async reuse(
+    request: NarrationOperationRequest,
+    resultId: string,
+    signal: AbortSignal
+  ): Promise<NarrationResult> {
+    signal.throwIfAborted();
+    const query = await this.resolveQuery.execute(request, signal);
+    signal.throwIfAborted();
+    if (
+      query.kind !== request.kind ||
+      query.productionId.toLowerCase() !== request.productionId.toLowerCase()
+    )
+      throw new NarrationReuseError('RESULT_INCOMPATIBLE');
+    const result = await this.verifyCandidate.execute(
+      { ...query, resultId },
+      signal
+    );
+    signal.throwIfAborted();
+    if (
+      !result ||
+      result.id.toLowerCase() !== resultId.toLowerCase() ||
+      result.kind !== query.kind ||
+      result.productionId.toLowerCase() !== query.productionId.toLowerCase() ||
+      result.compatibilityKey !== query.compatibilityKey
+    )
+      throw new NarrationReuseError('RESULT_INCOMPATIBLE');
+    return result;
+  }
+
   private async run(active: Active, request: NarrationOperationRequest) {
     const { id, controller } = active;
     const { signal } = controller;
     const { productionId, kind, createdAt } = this.states.get(id)!;
     const startedAt = this.timestamp(createdAt);
     const base = { id, productionId, kind, createdAt, startedAt };
+    const reuseResultId = request.reuseResultId;
     const report = (stage: NarrationOperationStage) => {
       if (this.active === active && !signal.aborted)
         this.states.set(
@@ -137,9 +200,12 @@ export class NarrationOperations {
     try {
       report('PREPARING');
       const result =
-        request.kind === 'SPEECH_SYNTHESIS'
-          ? await this.speech.execute(request, signal, report)
-          : await this.subtitles.execute(request, signal, report);
+        reuseResultId !== undefined
+          ? await this.reuse(request, reuseResultId, signal)
+          : request.kind === 'SPEECH_SYNTHESIS'
+            ? await this.speech.execute(request, signal, report)
+            : await this.subtitles.execute(request, signal, report);
+      if (reuseResultId !== undefined) signal.throwIfAborted();
       if (
         result.kind !== kind ||
         result.productionId.toLowerCase() !== productionId.toLowerCase()
@@ -152,7 +218,7 @@ export class NarrationOperations {
           status: 'SUCCEEDED',
           finishedAt: this.timestamp(startedAt),
           resultId: result.id,
-          reused: false
+          reused: reuseResultId !== undefined
         })
       );
     } catch (error) {
@@ -165,7 +231,12 @@ export class NarrationOperations {
         id,
         cancelled
           ? { ...base, status: 'CANCELLED', finishedAt }
-          : { ...base, status: 'FAILED', finishedAt, error: failure(error) }
+          : {
+              ...base,
+              status: 'FAILED',
+              finishedAt,
+              error: failure(error, reuseResultId !== undefined)
+            }
       );
     } finally {
       this.active = undefined;
