@@ -2166,7 +2166,10 @@ export function EditorWorkspace({
                             name: 'Subtítulos',
                             style:
                               subtitleStyle ??
-                              defaultSubtitleStyle(composition.canvas)
+                              defaultSubtitleStyle(
+                                composition.canvas,
+                                composition.safeArea
+                              )
                           })
                         : insertAudioClip(target, {
                             ...input,
@@ -2254,6 +2257,9 @@ export function EditorWorkspace({
                 composition={previewComposition}
                 elements={canvasElements}
                 subtitles={canvasSubtitles}
+                onSubtitleStyle={(id, style) =>
+                  changeTrack(id, { kind: 'set-subtitle-style', style })
+                }
                 videoPlaybackTargets={videoPlaybackTargets}
                 selectedElementId={
                   playback.isPlaying ? null : state.selectedElementId

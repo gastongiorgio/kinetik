@@ -1,0 +1,189 @@
+import { render, fireEvent, screen } from '@testing-library/react';
+import { it, expect, vi } from 'vitest';
+import {
+  getSafeAreaBounds,
+  type EvaluatedCompositionSubtitle
+} from '@kinetik/contracts';
+import { createEditorComposition } from '@/features/productions/create-initial-composition';
+import { defaultSubtitleStyle } from '@/features/productions/editor-track-management';
+import { EditableSubtitles } from '@/features/productions/editor/editable-subtitles';
+const { canvas, safeArea } = createEditorComposition({
+  mode: 'TEMPORAL',
+  contentType: 'REEL'
+});
+const item: EvaluatedCompositionSubtitle = {
+  trackId: crypto.randomUUID(),
+  block: {
+    id: crypto.randomUUID(),
+    text: 'Prueba',
+    words: [],
+    startMs: 0,
+    durationMs: 2000
+  },
+  style: defaultSubtitleStyle(canvas, safeArea),
+  activeWordIndex: null,
+  offsetMs: 0
+};
+function setup(enabled = true, snap = false) {
+  const commit = vi.fn().mockReturnValue(null);
+  render(
+    <EditableSubtitles
+      subtitles={[item]}
+      canvas={canvas}
+      safeArea={safeArea}
+      enabled={enabled}
+      onCommit={commit}
+      onSelect={vi.fn()}
+      elements={[]}
+      snap={snap}
+    />
+  );
+  return commit;
+}
+function drag(target: HTMLElement, dx: number, dy: number, abort = false) {
+  const layer = screen.getByRole('button', {
+    name: 'Mover subtítulos'
+  }).parentElement!;
+  vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue({
+    width: 540,
+    height: 960
+  } as DOMRect);
+  for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+    if (abort && type === 'pointerup')
+      fireEvent.keyDown(document, { key: 'Escape' });
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      button: 0,
+      clientX: type === 'pointerdown' ? 0 : dx,
+      clientY: type === 'pointerdown' ? 0 : dy
+    });
+    Object.defineProperty(event, 'pointerId', { value: 1 });
+    fireEvent(target, event);
+  }
+}
+it('starts inside the organic reel profile and respects custom margins', () => {
+  expect(safeArea.enabled).toBe(true);
+  expect(getSafeAreaBounds(safeArea.margins, canvas)).toMatchObject({
+    left: 60,
+    right: 920,
+    bottom: 1520
+  });
+  for (const area of [
+    safeArea,
+    {
+      enabled: true,
+      margins: { left: 0.15, right: 0.25, top: 0.1, bottom: 0.28 }
+    }
+  ]) {
+    const t = defaultSubtitleStyle(canvas, area).transform;
+    const b = getSafeAreaBounds(area.margins, canvas);
+    expect(t.x).toBeGreaterThan(b.left);
+    expect(t.x + t.width).toBeLessThan(b.right);
+    expect(t.y).toBeGreaterThanOrEqual(canvas.height / 2);
+    expect(t.y + t.height).toBeLessThan(b.bottom);
+  }
+});
+it('moves freely in canvas units, warns, and restores safe geometry on request', () => {
+  const commit = setup();
+  const btn = screen.getByRole('button', { name: 'Mover subtítulos' });
+  drag(btn, 40, 30);
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(commit).toHaveBeenCalledWith(item.trackId, {
+    ...item.style,
+    transform: {
+      ...item.style.transform,
+      x: item.style.transform.x + 80,
+      y: item.style.transform.y + 60
+    }
+  });
+});
+it('offers to move a legacy box back inside the guides', () => {
+  const commit = vi.fn().mockReturnValue(null);
+  render(
+    <EditableSubtitles
+      subtitles={[{ ...item, style: defaultSubtitleStyle(canvas) }]}
+      canvas={canvas}
+      safeArea={safeArea}
+      enabled
+      onCommit={commit}
+      onSelect={vi.fn()}
+      elements={[]}
+      snap={false}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Mover subtítulos' }));
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'fuera de la zona segura'
+  );
+  expect(
+    screen.getByTestId('element-selection-solid').firstElementChild
+  ).toHaveClass('outline-selected-border');
+  expect(
+    screen.getByTestId('element-selection-solid').firstElementChild
+  ).not.toHaveClass('outline-warning');
+  fireEvent.click(screen.getByRole('button', { name: 'Reubicar' }));
+  expect(commit).toHaveBeenCalledWith(item.trackId, item.style);
+});
+it('scales text at corners, changes width at edges and cancels a drag', () => {
+  const commit = setup();
+  const btn = screen.getByRole('button', { name: 'Mover subtítulos' });
+  drag(btn, 50, 30, true);
+  expect(commit).not.toHaveBeenCalled();
+  fireEvent.click(btn);
+  expect(
+    screen.getAllByRole('button', { name: /Redimensionar subtítulos/ })
+  ).toHaveLength(8);
+  expect(
+    screen.getByTestId('element-selection-solid').firstElementChild
+  ).toHaveClass('outline', 'outline-solid', 'outline-selected-border');
+  expect(
+    screen.getByRole('button', { name: /esquina inferior derecha/i })
+      .firstElementChild
+  ).toHaveClass(
+    'size-2.5',
+    'rounded-full',
+    'bg-white',
+    'border-selected-border'
+  );
+  expect(
+    screen.getByRole('button', { name: /borde derecho/i }).firstElementChild
+  ).toHaveClass(
+    'h-3.5',
+    'w-1.5',
+    'rounded-full',
+    'bg-white',
+    'border-selected-border'
+  );
+  expect(
+    screen.getByRole('button', { name: /borde superior/i }).firstElementChild
+  ).toHaveClass(
+    'h-1.5',
+    'w-3.5',
+    'rounded-full',
+    'bg-white',
+    'border-selected-border'
+  );
+  drag(
+    screen.getByRole('button', { name: /Esquina inferior derecha/i }),
+    40,
+    15
+  );
+  expect(commit.mock.calls[0][1].textStyle.fontSize).toBeGreaterThan(
+    item.style.textStyle.fontSize
+  );
+  drag(screen.getByRole('button', { name: /Borde derecho/i }), -20, 0);
+  expect(commit.mock.calls[1][1].transform.width).toBeCloseTo(
+    item.style.transform.width - 40
+  );
+  expect(commit.mock.calls[1][1].textStyle).toEqual(item.style.textStyle);
+});
+it('snaps to the safe edge at the displayed zoom', () => {
+  const commit = setup(true, true);
+  drag(screen.getByRole('button', { name: 'Mover subtítulos' }), -10, 0);
+  expect(commit.mock.calls[0][1].transform.x).toBeCloseTo(60);
+});
+it('leaves playback and read-only previews without handles', () => {
+  setup(false);
+  expect(screen.getByText('Prueba')).toBeVisible();
+  expect(screen.queryByRole('button')).toBeNull();
+});

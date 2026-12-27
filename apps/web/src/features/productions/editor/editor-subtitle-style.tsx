@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ColorPicker } from '@/components/ui/color-picker';
 import type {
   CompositionSubtitleTrack,
   TemporalCompositionDocument
@@ -17,22 +18,24 @@ export function EditorSubtitleStyle({
   doc,
   style,
   sample,
-
+  disabled,
   onChange
 }: {
   doc: TemporalCompositionDocument;
   style: CompositionSubtitleTrack['style'];
   sample: string;
+  disabled: boolean;
   onChange: (next: CompositionSubtitleTrack['style']) => void;
 }) {
   const [size, setSize] = useState<string>();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [previewColor, setPreviewColor] = useState<string | null>(null);
   const { textStyle: text, transform } = style;
+  const sampleColor = previewColor ?? text.color;
   const update = (patch: Partial<typeof text>) =>
     onChange({ ...style, textStyle: { ...text, ...patch } });
   const italic = text.fontStyle === 'ITALIC';
-  const weights = variants(text.fontFamily, italic);
   function changeFont(family: string, wantsItalic: boolean) {
     const useItalic = wantsItalic && variants(family, true).length > 0;
     const available = variants(family, useItalic);
@@ -46,12 +49,7 @@ export function EditorSubtitleStyle({
       )
     });
   }
-  const space = Math.max(0, doc.canvas.height - transform.height);
-  const positions = [
-    Math.round(space * 0.15),
-    Math.round(space * 0.5),
-    Math.round(space * 0.82)
-  ];
+
   return (
     <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary className="cursor-pointer py-1 text-sm font-medium">
@@ -64,9 +62,9 @@ export function EditorSubtitleStyle({
             className="rounded-md px-2 py-3 @container max-h-28 overflow-auto"
             style={{
               backgroundColor:
-                text.color.toLowerCase() ===
+                sampleColor.toLowerCase() ===
                 doc.canvas.backgroundColor.toLowerCase()
-                  ? text.color.toLowerCase() === '#ffffff'
+                  ? sampleColor.toLowerCase() === '#ffffff'
                     ? '#161b25'
                     : '#ffffff'
                   : doc.canvas.backgroundColor
@@ -74,27 +72,32 @@ export function EditorSubtitleStyle({
           >
             <CompositionTextContent
               canvasWidth={transform.width}
-              properties={{ ...text, text: sample }}
+              properties={{ ...text, color: sampleColor, text: sample }}
             />
           </div>
-          <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2">
             <div className="col-span-2 [&>button]:w-full">
               <EditorFontPicker
                 value={text.fontFamily}
-                disabled={false}
-                open={open}
+                disabled={disabled}
+                open={open && !disabled}
                 onOpenChange={setOpen}
-                onSelect={(family) => changeFont(family, italic)}
+                onSelect={(family) => {
+                  if (!disabled) {
+                    changeFont(family, italic);
+                    setOpen(false);
+                  }
+                }}
               />
-            </div>{' '}
-            <label className="min-w-20 flex-1">
+            </div>
+            <label className="block">
               Tamaño (px)
               <input
                 type="number"
                 min="0.01"
                 step="any"
                 required
-                className={field}
+                className={field + ' block max-w-16'}
                 value={size ?? text.fontSize}
                 onBlur={() => setSize(undefined)}
                 onChange={(e) => {
@@ -104,79 +107,21 @@ export function EditorSubtitleStyle({
                 }}
               />
             </label>
-            <label>
-              Color
-              <input
-                className="block h-8 w-10 cursor-pointer"
-                type="color"
-                value={text.color.slice(0, 7)}
-                onChange={(e) =>
-                  update({ color: e.target.value.toUpperCase() })
-                }
-              />
-            </label>
+            <div className="min-w-0 justify-self-end">
+              <span className="block">Color</span>
+              <div className="flex h-8 items-center">
+                <ColorPicker
+                  key={disabled ? 'readonly' : 'editable'}
+                  label="Color de subtítulos"
+                  compact
+                  value={text.color}
+                  disabled={disabled}
+                  onPreview={setPreviewColor}
+                  onCommit={(color) => update({ color })}
+                />
+              </div>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className="rounded border p-2 font-bold aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50"
-              aria-pressed={text.fontWeight >= 700}
-              disabled={new Set(weights).size < 2 || Math.max(...weights) < 700}
-              onClick={() =>
-                update({
-                  fontWeight:
-                    text.fontWeight >= 700
-                      ? Math.min(...weights)
-                      : Math.max(...weights)
-                })
-              }
-            >
-              Negrita
-            </button>
-            <button
-              type="button"
-              className="rounded border p-2 italic aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50"
-              aria-pressed={italic}
-              disabled={!italic && !variants(text.fontFamily, true).length}
-              onClick={() => changeFont(text.fontFamily, !italic)}
-            >
-              Cursiva
-            </button>
-            <select
-              aria-label="Alineación"
-              className={field + ' col-span-2'}
-              value={text.alignment}
-              onChange={(e) =>
-                update({ alignment: e.target.value as typeof text.alignment })
-              }
-            >
-              <option value="LEFT">Izquierda</option>
-              <option value="CENTER">Centro</option>
-              <option value="RIGHT">Derecha</option>
-            </select>
-          </div>
-          <label className="flex items-center gap-2">
-            Posición
-            <select
-              className={field}
-              value={transform.y}
-              onChange={(e) =>
-                onChange({
-                  ...style,
-                  transform: { ...transform, y: Number(e.target.value) }
-                })
-              }
-            >
-              {!positions.includes(transform.y) && (
-                <option value={transform.y}>Actual</option>
-              )}
-              {positions.map((y, i) => (
-                <option key={i} value={y}>
-                  {['Arriba', 'Centro', 'Abajo'][i]}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
       )}
     </details>

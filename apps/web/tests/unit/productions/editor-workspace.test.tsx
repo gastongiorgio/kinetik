@@ -1279,6 +1279,41 @@ describe('EditorWorkspace', () => {
       }
     });
 
+    it('keeps the new subtitle position when seeking to another phrase without editing its text', () => {
+      const doc = createSubtitleWorkspaceComposition();
+      renderWorkspace(doc);
+      fireEvent.click(getPlaybackButton('Escena 2'));
+      const clip = screen.getByTestId('composition-content-clip');
+      const btn = within(clip).getByRole('button', {
+        name: 'Mover subtítulos'
+      });
+      vi.spyOn(btn.parentElement!, 'getBoundingClientRect').mockReturnValue({
+        width: doc.canvas.width,
+        height: doc.canvas.height
+      } as DOMRect);
+      elementPointer(btn, 'pointerdown', 150, 200);
+      elementPointer(btn, 'pointermove', 165, 100);
+      elementPointer(btn, 'pointerup', 165, 100);
+      expect(screen.getByText('Cambios sin guardar')).toBeVisible();
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+      elementPointer(slider, 'pointerdown', 140, 10);
+      elementPointer(slider, 'pointerup', 140, 10);
+      const block = within(clip)
+        .getByText('Hola a todos')
+        .closest<HTMLElement>('[data-composition-subtitle-block-id]')!;
+      expect(parseFloat(block.style.top)).toBeCloseTo(
+        (1400 / doc.canvas.height) * 100
+      );
+      expect(parseFloat(block.style.left)).toBeCloseTo(
+        (105 / doc.canvas.width) * 100
+      );
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+    });
     it('renders subtitles at the selected scene start and during temporal seeking', () => {
       renderWorkspace(createSubtitleWorkspaceComposition());
 

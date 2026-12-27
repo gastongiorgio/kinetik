@@ -1,5 +1,6 @@
 import {
   temporalCompositionDocumentSchema,
+  getSafeAreaBounds,
   splitLinkedNarration,
   projectNarrationBlocks,
   type CompositionAudioClip,
@@ -377,16 +378,26 @@ export function removeCompositionTrack(
   );
 }
 
-export function defaultSubtitleStyle({
-  width,
-  height
-}: TemporalCompositionDocument['canvas']): CompositionSubtitleTrack['style'] {
+export function defaultSubtitleStyle(
+  { width, height }: TemporalCompositionDocument['canvas'],
+  safe?: TemporalCompositionDocument['safeArea']
+): CompositionSubtitleTrack['style'] {
+  const box = safe?.enabled
+    ? getSafeAreaBounds(safe.margins, { width, height })
+    : null;
+  const pad = box ? Math.min(width * 0.02, box.width / 12, box.height / 12) : 0;
+  const w = box
+    ? Math.min(width * 0.84, box.width - 2 * pad)
+    : Math.round(width * 0.84);
+  const h = box
+    ? Math.min(height * 0.18, box.height - 2 * pad)
+    : Math.round(height * 0.18);
   return {
     transform: {
-      x: Math.round(width * 0.08),
-      y: Math.round(height * 0.67),
-      width: Math.round(width * 0.84),
-      height: Math.round(height * 0.18),
+      x: box ? box.left + (box.width - w) / 2 : Math.round(width * 0.08),
+      y: box ? box.bottom - pad - h : Math.round(height * 0.67),
+      width: w,
+      height: h,
       rotation: 0
     },
     opacity: 1,

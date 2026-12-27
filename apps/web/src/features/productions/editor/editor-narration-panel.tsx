@@ -1,4 +1,8 @@
 import { EditorSubtitleStyle } from './editor-subtitle-style';
+import {
+  EditorNarrationReuse,
+  type NarrationReuseSelection
+} from './editor-narration-reuse';
 import { defaultSubtitleStyle } from '../editor-track-management';
 import type {
   TemporalCompositionDocument,
@@ -53,6 +57,8 @@ type Job = {
   at: Placement;
   withSubtitles: boolean;
   asset?: MediaAsset;
+  reuseResultId?: string;
+  subtitleResultId?: string;
 };
 
 function seconds(ms: number) {
@@ -111,7 +117,9 @@ export function EditorNarrationPanel({
   const [pending, setPending] = useState<Style>();
   const [styleError, setStyleError] = useState<string | null>(null);
   const style =
-    current?.style ?? pending ?? defaultSubtitleStyle(composition.canvas);
+    current?.style ??
+    pending ??
+    defaultSubtitleStyle(composition.canvas, composition.safeArea);
   const [captions, setCaptions] = useState(true);
   const [pauseMode, setPauseMode] = useState('AUTO');
   const [custom, setCustom] = useState('0,5');
@@ -146,6 +154,11 @@ export function EditorNarrationPanel({
   const voice =
     choices.find((v) => v.id + '@' + v.version === selected) ?? choices[0];
   const showSubtitleSettings = captions || Boolean(source);
+  const canGenerate =
+    canEdit &&
+    !busy &&
+    !(showSubtitleSettings && invalidPause) &&
+    (source ? Boolean(existing) : Boolean(voice && text.trim()));
   const placement = manual ? playheadMs : 'AUTO';
   useEffect(() => {
     onBusy(busy);
@@ -160,7 +173,17 @@ export function EditorNarrationPanel({
         ? {
             ...input,
             pause,
-            ...(!current && pending ? { subtitleStyle: pending } : {})
+            ...(!current && pending
+              ? {
+                  subtitleStyle: {
+                    ...defaultSubtitleStyle(
+                      composition.canvas,
+                      composition.safeArea
+                    ),
+                    textStyle: pending.textStyle
+                  }
+                }
+              : {})
           }
         : input
     );
@@ -205,7 +228,8 @@ export function EditorNarrationPanel({
     request: NarrationOperationRequestInput,
     at: Placement,
     withSubtitles: boolean,
-    asset?: MediaAsset
+    asset?: MediaAsset,
+    subtitleResultId?: string
   ) {
     setMessage('');
     setExtension(null);
@@ -214,22 +238,36 @@ export function EditorNarrationPanel({
     cancel.reset();
     try {
       const operation = await start.mutateAsync(request);
-      setJob({ id: operation.id, at, withSubtitles, asset });
+      setJob({
+        id: operation.id,
+        at,
+        withSubtitles,
+        asset,
+        reuseResultId: request.reuseResultId,
+        subtitleResultId
+      });
     } catch {
       setJob(null);
       if (asset) setRetry({ asset, at });
       setMessage(
-        'No se pudo iniciar. Revisá la conexión y si hay otra generación en curso.'
+        request.reuseResultId
+          ? 'No se pudo iniciar la reutilización. Podés volver a intentarlo o generar un resultado nuevo.'
+          : 'No se pudo iniciar. Revisá la conexión y si hay otra generación en curso.'
       );
     }
   }
 
-  function transcribe(asset: MediaAsset, at: Placement) {
+  function transcribe(
+    asset: MediaAsset,
+    at: Placement,
+    reuseResultId?: string
+  ) {
     return launch(
       {
         productionId,
         kind: 'SUBTITLE_GENERATION',
-        input: { audioAssetId: asset.id }
+        input: { audioAssetId: asset.id },
+        ...(reuseResultId ? { reuseResultId } : {})
       },
       at,
       true,
@@ -237,10 +275,10 @@ export function EditorNarrationPanel({
     );
   }
 
-  function generate() {
-    if (!canEdit || busy) return;
+  function generate(reuse?: NarrationReuseSelection) {
+    if (!canGenerate) return;
     if (source) {
-      if (existing) void transcribe(existing, placement);
+      if (existing) void transcribe(existing, placement, reuse?.resultId);
       return;
     }
     if (!voice || !text.trim()) return;
@@ -252,10 +290,13 @@ export function EditorNarrationPanel({
           text,
           purpose,
           voiceProfile: { id: voice.id, version: voice.version }
-        }
+        },
+        ...(reuse ? { reuseResultId: reuse.resultId } : {})
       },
       placement,
-      captions
+      captions,
+      undefined,
+      captions ? reuse?.subtitleResultId : undefined
     );
   }
 
@@ -267,13 +308,29 @@ export function EditorNarrationPanel({
     if (!job || !op || job.id !== op.id) return;
     if (op.status === 'FAILED' || op.status === 'CANCELLED') {
       setMessage(
-        op.status === 'FAILED' ? op.error.message : 'Generación cancelada.'
+        op.status === 'FAILED'
+          ? job.reuseResultId
+            ? `${op.error.message} Podés elegir otro resultado o generar uno nuevo.`
+            : op.error.message
+          : 'Generación cancelada.'
       );
       if (job.asset) setRetry({ asset: job.asset, at: job.at });
       setJob(null);
       return;
     }
     if (op.status !== 'SUCCEEDED') return;
+    if (
+      job.reuseResultId &&
+      (!op.reused ||
+        op.resultId.toLowerCase() !== job.reuseResultId.toLowerCase())
+    ) {
+      if (job.asset) setRetry({ asset: job.asset, at: job.at });
+      setMessage(
+        'No se pudo confirmar la reutilización del resultado solicitado.'
+      );
+      setJob(null);
+      return;
+    }
     try {
       const result = await getNarrationResult(
         productionId,
@@ -291,7 +348,7 @@ export function EditorNarrationPanel({
         )
           throw new Error('Unexpected audio');
         if (job.withSubtitles) {
-          void transcribe(asset, job.at);
+          void transcribe(asset, job.at, job.subtitleResultId);
           return;
         }
         apply({ asset, at: job.at });
@@ -327,7 +384,9 @@ export function EditorNarrationPanel({
 
   const status =
     op?.status === 'RUNNING'
-      ? labels[op.stage]
+      ? job?.reuseResultId
+        ? 'Verificando resultado guardado'
+        : labels[op.stage]
       : op?.status === 'CANCELLING'
         ? 'Cancelando'
         : op?.status === 'SUCCEEDED'
@@ -433,6 +492,7 @@ export function EditorNarrationPanel({
             <EditorSubtitleStyle
               doc={composition}
               style={style}
+              disabled={busy || !canEdit}
               sample={
                 current?.items[0]?.text ??
                 (text.trim().slice(0, 50) || 'Así se verán tus subtítulos')
@@ -506,12 +566,8 @@ export function EditorNarrationPanel({
           <Button
             type="button"
             className="w-full px-1 text-xs"
-            disabled={
-              !canEdit ||
-              (showSubtitleSettings && invalidPause) ||
-              (source ? !existing : !voice || !text.trim())
-            }
-            onClick={generate}
+            disabled={!canGenerate}
+            onClick={() => generate()}
           >
             <AudioLines />
             {source
@@ -521,6 +577,15 @@ export function EditorNarrationPanel({
                 : 'Generar voz'}
           </Button>
         )}
+        <EditorNarrationReuse
+          productionId={productionId}
+          kind={source ? 'SUBTITLE_GENERATION' : 'SPEECH_SYNTHESIS'}
+          sourceAsset={existing}
+          assets={assets}
+          captions={captions}
+          canReuse={canGenerate}
+          onReuse={generate}
+        />
       </fieldset>
       {busy && (
         <div className="space-y-2">
@@ -629,7 +694,7 @@ export function EditorNarrationPanel({
               size="sm"
               onClick={() => void transcribe(retry.asset, placement)}
             >
-              Reintentar subtítulos
+              Generar subtítulos nuevos
             </Button>
           )}
         </div>

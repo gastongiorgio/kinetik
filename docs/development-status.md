@@ -13,14 +13,15 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | a821daa |
-| Última unidad funcional implementada | 12.7 - Controles de generación y edición |
-| Última unidad validada | 12.8.5 - Reutilización por HTTP y pruebas E2E |
+| Último commit local revisado | 8ccdab3 |
+| Última unidad funcional implementada | 12.8.6 - Reutilización desde el editor |
+| Última unidad validada | 12.8.6 - Reutilización desde el editor (automatizada y confirmación visual; validación funcional integral pendiente) |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.6 - Reutilización explícita desde el editor |
+| Próxima acción | 12.8.7 - Diseñar regeneración y reemplazo seguro con Astra (Medio) |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
-| Pruebas de EditorWorkspace | 517/517 |
+| Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
+| Pruebas de EditorWorkspace | 520/520 antes del ajuste visual; 10/10 seleccionadas después |
 | Última validación de Contracts | 1352/1352, en 25 archivos (27/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
@@ -32,7 +33,7 @@
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
 | Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
 | Última issue integrada | #19, PR #34 |
-| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia e inserción vinculada verificadas. Controles web pendientes. |
+| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia e inserción vinculada verificadas. Reutilización explícita desde el editor; regeneración y validación integral pendientes. |
 
 ### Decisión de producto del 23/12/2026
 
@@ -182,6 +183,8 @@ Validación de Contracts completa (1352 pruebas en 25 archivos) y de cuatro arch
 
 ### 12.7.14 - Estilo global de subtítulos (27/12/2026)
 
+Actualización durante 12.8.6, posterior a 8ccdab3. La edición de geometría pasa al lienzo con el estilo compartido existente. El panel conserva tipografía, tamaño y color. La apertura de borradores no altera su posición. Los perfiles orgánicos se inicializan al crear reels e historias desde el editor. Se confirmó visualmente el funcionamiento y el estilo del recuadro en el editor. El recuadro y los ocho tiradores reutilizan los componentes de selección de texto; la advertencia de zona segura se conserva por separado. La comprobación específica en ambos temas y tras guardar y reabrir queda para la validación integral. El comportamiento descrito a continuación corresponde a la versión inicial de 12.7.14.
+
 El panel Narración permite elegir tipografía, tamaño, color, negrita, cursiva, alineación y posición antes o después de generar. Los cambios se aplican al conjunto de subtítulos, incluidas las pistas ocultas, sin modificar el audio, los tiempos ni el texto. Las nuevas inserciones heredan el estilo de las pistas existentes. Las correcciones de texto y la división siguen en la línea de tiempo.
 
 Al desmarcar «Incluir subtítulos» se ocultan «Estilo de subtítulos», «Pausas» e «Inicio» y el botón cambia a «Generar voz». Al marcarlo nuevamente se recuperan las preferencias. La casilla controla la generación y conserva los bloques ya insertados.
@@ -229,6 +232,14 @@ Las pruebas HTTP comprueban la respuesta 202, el estado final con reused=true y 
 Se cubrieron candidatos inexistentes, ajenos o incompatibles por configuración, autorización de voz e integridad del audio; también la cancelación durante la resolución de compatibilidad, la reserva hasta finalizar la operación y la reutilización posterior. Los motores de generación se sustituyeron por dobles de prueba; esta unidad no implica una nueva ejecución real de Qwen o Whisper.
 
 Validación local: TypeScript y ESLint correctos; 449/449 pruebas unitarias y 77/77 E2E de narración. La integración del editor y el reemplazo seguro de pistas permanecen pendientes.
+
+#### Unidad 12.8.6 - Reutilización desde el editor
+
+El cliente HTTP y los hooks admiten la selección explícita de un resultado guardado (8ccdab3). El panel Narración consulta resultados de la producción bajo demanda y ofrece reutilizar voz, subtítulos o ambos. También permite reutilizar voz y generar subtítulos nuevos mediante una acción expresa. Los candidatos de subtítulos se filtran por audio y archivo. La API determina la compatibilidad e integridad; un rechazo no inicia una generación nueva. La inserción utiliza el flujo existente y conserva el borrador ante fallos.
+
+Se simplificó el panel de estilo y se incorporó la edición en el lienzo: selección, arrastre, ajuste con guías, redimensionamiento mediante los controles compartidos de texto, advertencia de zona segura y acción Reubicar. Los reels e historias nuevos reciben su perfil orgánico y las nuevas inserciones respetan la zona segura. Las pistas existentes conservan su geometría hasta que se editen. El ajuste geométrico comparte el estilo de subtítulos sin alterar tiempos, texto ni audio.
+
+Validación local del 27/12/2026: TypeScript, ESLint, Prettier y 1479/1479 pruebas de producciones en 32 archivos antes del ajuste visual final. Después del ajuste se repitieron TypeScript, ESLint, Prettier, las 6 pruebas de subtítulos editables y 10 pruebas seleccionadas del editor, todas aprobadas (510 omitidas por filtro). Confirmación visual del usuario del comportamiento y recuadro de selección. La verificación funcional real de reutilización y regeneración corresponde a 12.8.8.
 
 #### Pendientes de la issue #20
 
@@ -1260,7 +1271,7 @@ Plan interno inicial:
   - [x] 12.8.3 — Resolución de la clave esperada a partir de la solicitud y configuración vigente.
   - [x] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
   - [x] 12.8.5 — Reutilización por HTTP y pruebas E2E.
-  - [ ] 12.8.6 — Reutilización desde el editor.
+  - [x] 12.8.6 — Reutilización desde el editor.
   - [ ] 12.8.7 — Regeneración y reemplazo seguro del conjunto vinculado.
   - [ ] 12.8.8 — Validación funcional de la reutilización y regeneración.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
@@ -1987,7 +1998,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.6 usando Sol (Alto). Integrar la reutilización explícita de resultados guardados de la producción con el cliente HTTP, los hooks de operaciones y el panel de narración. La API debe determinar la compatibilidad; el editor no debe deducirla a partir de claves propias ni iniciar una generación nueva automáticamente si la reutilización falla. Conservar el borrador ante errores y ofrecer la generación como acción explícita. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Revisar con Astra (Medio) el diseño de reemplazo de pistas vinculadas en 12.8.7, antes de implementarlo. Consultar docs/diagrams/editor-layout.md.
+Continuar con 12.8.7: regeneración explícita y reemplazo seguro del conjunto vinculado. Revisar primero el diseño con Astra (Medio), conservando el conjunto anterior hasta que el reemplazo completo esté listo. Mantener la distinción entre regenerar y reutilizar, proteger el borrador ante errores o cancelación y respetar la identidad, temporización y geometría de pistas vinculadas. Consultar docs/diagrams/editor-layout.md y los criterios de la issue #20. La validación funcional de ambos flujos corresponde a 12.8.8.
 
 ### Antecedentes técnicos
 

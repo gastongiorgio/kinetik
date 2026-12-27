@@ -4,8 +4,10 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor
+  waitFor,
+  within
 } from '@testing-library/react';
+import type { NarrationResultSummary } from '@/lib/api/narration';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type {
   MediaAsset,
@@ -163,6 +165,50 @@ async function open() {
     target: { value: 'Hola' }
   });
 }
+function savedResult(
+  kind: NarrationResultSummary['kind'],
+  resultId: string,
+  recording = audio
+): NarrationResultSummary {
+  return {
+    id: resultId,
+    productionId,
+    kind,
+    createdAt,
+    audioAssetId: recording.id,
+    assetFileId: recording.file.id
+  };
+}
+
+async function chooseSaved(
+  get: ReturnType<typeof setup>['get'],
+  rows: NarrationResultSummary[],
+  resultId: string
+) {
+  get.mockResolvedValue({ data: rows });
+  fireEvent.click(screen.getByRole('button', { name: 'Resultados guardados' }));
+  const select = await screen.findByLabelText('Resultado guardado');
+  fireEvent.change(select, { target: { value: resultId } });
+  return select;
+}
+
+function incompatible(operation: typeof done) {
+  return {
+    id: operation.id,
+    productionId,
+    kind: operation.kind,
+    createdAt,
+    startedAt: createdAt,
+    finishedAt: createdAt,
+    status: 'FAILED',
+    error: {
+      code: 'RESULT_INCOMPATIBLE',
+      message: 'El resultado no es compatible con la solicitud.',
+      retryable: false
+    }
+  };
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -247,6 +293,64 @@ describe('Editor narration', () => {
     });
     expect(screen.queryByText(/Se conservan las pausas/)).toBeNull();
   });
+  it('previews subtitle colors using the shared wheel and restores the sample on cancellation', async () => {
+    setup();
+    await open();
+    fireEvent.click(screen.getByText('Estilo de subtítulos'));
+    const edit = await screen.findByRole('button', {
+      name: 'Editar color de subtítulos'
+    });
+    const sample = screen.getByText('Hola', { selector: 'span' }).parentElement;
+    expect(sample).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+    expect(screen.getByLabelText('Tamaño (px)')).toHaveClass('max-w-16');
+    fireEvent.click(edit);
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de subtítulos'
+    });
+    expect(
+      within(picker).getByRole('button', { name: 'Rueda cromática' })
+    ).toBeVisible();
+    expect(within(picker).getByLabelText('Brillo')).toBeVisible();
+    expect(within(picker).getByText('Colores recientes')).toBeVisible();
+    fireEvent.change(
+      within(picker).getByRole('textbox', { name: 'Hexadecimal' }),
+      {
+        target: { value: '#336699' }
+      }
+    );
+    expect(sample).toHaveStyle({ color: 'rgb(51, 102, 153)' });
+    expect(screen.getByText('#FFFFFF')).toBeVisible();
+    fireEvent.click(within(picker).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(picker).not.toBeInTheDocument());
+    expect(sample).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+    expect(screen.getByText('#FFFFFF')).toBeVisible();
+  });
+  it('keeps only typeface, size and color for subtitles', async () => {
+    setup();
+    await open();
+    fireEvent.click(screen.getByText('Estilo de subtítulos'));
+    const font = await screen.findByRole('button', { name: 'Tipografía' });
+    expect(screen.getByLabelText('Tamaño (px)')).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Editar color de subtítulos' })
+    ).toBeEnabled();
+    for (const name of ['Negrita', 'Cursiva', 'Posición', 'Alineación'])
+      expect(screen.queryByLabelText(name)).toBeNull();
+    fireEvent.click(font);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Seleccionar tipografía: Anton'
+      })
+    );
+    expect(font).toHaveTextContent('Anton');
+    expect(
+      screen.getByText('Hola', { selector: 'span' }).parentElement
+    ).toHaveStyle({
+      fontFamily: 'Anton',
+      fontWeight: '400',
+      fontStyle: 'normal'
+    });
+  });
   it('blocks generation without an authorized voice', async () => {
     setup(true, [], []);
     tab('Narración');
@@ -280,9 +384,19 @@ describe('Editor narration', () => {
     fireEvent.change(await screen.findByLabelText('Tamaño (px)'), {
       target: { value: '72' }
     });
-    fireEvent.change(screen.getByLabelText('Color'), {
-      target: { value: '#ffcc00' }
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Editar color de subtítulos' })
+    );
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de subtítulos'
     });
+    fireEvent.change(
+      within(picker).getByRole('textbox', { name: 'Hexadecimal' }),
+      {
+        target: { value: '#ffcc00' }
+      }
+    );
+    fireEvent.click(within(picker).getByRole('button', { name: 'Confirmar' }));
 
     fireEvent.click(screen.getByText('Generar voz y subtítulos'));
     await screen.findByText('Sin espacio');
@@ -378,6 +492,248 @@ describe('Editor narration', () => {
     expect(screen.getByDisplayValue('Hola')).toBeVisible();
     expect(onInsert).not.toHaveBeenCalled();
   });
+  it('loads saved results on demand and explicitly reuses speech without captions', async () => {
+    const { get, post, onInsert } = setup(true, [audio]);
+    post.mockResolvedValueOnce({ data: { ...done, reused: true } });
+    mocks.result.mockResolvedValueOnce({
+      kind: done.kind,
+      audioAssetId: audio.id,
+      assetFileId: audio.file.id
+    });
+    mocks.media.mockResolvedValueOnce(audio);
+    await open();
+    expect(get).toHaveBeenCalledTimes(1);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Incluir subtítulos' })
+    );
+    await chooseSaved(
+      get,
+      [savedResult('SPEECH_SYNTHESIS', done.resultId)],
+      done.resultId
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reutilizar voz' }));
+    await waitFor(() =>
+      expect(onInsert).toHaveBeenCalledWith({ asset: audio, at: 'AUTO' })
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]?.[1]).toEqual({
+      kind: 'SPEECH_SYNTHESIS',
+      input: {
+        text: 'Hola',
+        purpose: 'PRIVATE_EVALUATION',
+        voiceProfile: { id: voice.id, version: voice.version }
+      },
+      reuseResultId: done.resultId
+    });
+  });
+
+  it('reuses explicitly selected speech and subtitles in order', async () => {
+    const { get, post, onInsert } = setup();
+    post
+      .mockResolvedValueOnce({ data: { ...done, reused: true } })
+      .mockResolvedValueOnce({ data: { ...subtitles, reused: true } });
+    mocks.result
+      .mockResolvedValueOnce({
+        kind: done.kind,
+        audioAssetId: audio.id,
+        assetFileId: audio.file.id
+      })
+      .mockResolvedValueOnce({ kind: subtitles.kind });
+    mocks.media.mockResolvedValueOnce(audio);
+    await open();
+    const differentFile = { ...audio, file: { ...audio.file, id: id(82) } };
+    await chooseSaved(
+      get,
+      [
+        savedResult('SPEECH_SYNTHESIS', done.resultId),
+        savedResult('SUBTITLE_GENERATION', subtitles.resultId),
+        savedResult('SUBTITLE_GENERATION', id(5), differentFile)
+      ],
+      done.resultId
+    );
+    const select = await screen.findByLabelText('Subtítulos guardados');
+    expect(within(select).getAllByRole('option')).toHaveLength(2);
+    fireEvent.change(select, { target: { value: subtitles.resultId } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reutilizar voz y subtítulos' })
+    );
+    await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[0]?.[1]).toMatchObject({
+      reuseResultId: done.resultId
+    });
+    expect(post.mock.calls[1]?.[1]).toEqual({
+      kind: 'SUBTITLE_GENERATION',
+      input: { audioAssetId: audio.id, language: 'es', method: 'DTW' },
+      reuseResultId: subtitles.resultId
+    });
+    expect(onInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        asset: audio,
+        subtitles: { kind: subtitles.kind }
+      })
+    );
+  });
+
+  it('generates new subtitles only from the explicit mixed action', async () => {
+    const { get, post, onInsert } = setup();
+    post
+      .mockResolvedValueOnce({ data: { ...done, reused: true } })
+      .mockResolvedValueOnce({ data: subtitles });
+    mocks.result
+      .mockResolvedValueOnce({
+        kind: done.kind,
+        audioAssetId: audio.id,
+        assetFileId: audio.file.id
+      })
+      .mockResolvedValueOnce({ kind: subtitles.kind });
+    mocks.media.mockResolvedValueOnce(audio);
+    await open();
+    await chooseSaved(
+      get,
+      [savedResult('SPEECH_SYNTHESIS', done.resultId)],
+      done.resultId
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Reutilizar voz y generar subtítulos'
+      })
+    );
+    await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[0]?.[1]).toMatchObject({
+      reuseResultId: done.resultId
+    });
+    expect(post.mock.calls[1]?.[1]).toEqual({
+      kind: 'SUBTITLE_GENERATION',
+      input: { audioAssetId: audio.id, language: 'es', method: 'DTW' }
+    });
+  });
+
+  it('offers only subtitle results for the selected audio and file', async () => {
+    const { get, post, onInsert } = setup(true, [audio]);
+    post.mockResolvedValueOnce({ data: { ...subtitles, reused: true } });
+    mocks.result.mockResolvedValueOnce({ kind: subtitles.kind });
+    await open();
+    fireEvent.change(screen.getByLabelText('Origen'), {
+      target: { value: audio.id }
+    });
+    const select = await chooseSaved(
+      get,
+      [
+        savedResult('SPEECH_SYNTHESIS', done.resultId),
+        savedResult('SUBTITLE_GENERATION', subtitles.resultId),
+        savedResult('SUBTITLE_GENERATION', id(5), { ...audio, id: id(82) }),
+        savedResult('SUBTITLE_GENERATION', id(6), {
+          ...audio,
+          file: { ...audio.file, id: id(83) }
+        })
+      ],
+      subtitles.resultId
+    );
+    expect(within(select).getAllByRole('option')).toHaveLength(2);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reutilizar subtítulos' })
+    );
+    await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]?.[1]).toEqual({
+      kind: 'SUBTITLE_GENERATION',
+      input: { audioAssetId: audio.id, language: 'es', method: 'DTW' },
+      reuseResultId: subtitles.resultId
+    });
+    expect(mocks.media).not.toHaveBeenCalled();
+  });
+
+  it('keeps the script and never falls back automatically after incompatible speech', async () => {
+    const { get, post, onInsert } = setup();
+    post.mockResolvedValueOnce({ data: incompatible(done) });
+    await open();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Incluir subtítulos' })
+    );
+    await chooseSaved(
+      get,
+      [savedResult('SPEECH_SYNTHESIS', done.resultId)],
+      done.resultId
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reutilizar voz' }));
+    await screen.findByText(/El resultado no es compatible con la solicitud/);
+    expect(onInsert).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(screen.getByDisplayValue('Hola')).toBeVisible();
+    expect(mocks.result).not.toHaveBeenCalled();
+    post.mockResolvedValueOnce({
+      data: { ...done, id: id(12), resultId: id(13) }
+    });
+    mocks.result.mockResolvedValueOnce({
+      kind: done.kind,
+      audioAssetId: audio.id,
+      assetFileId: audio.file.id
+    });
+    mocks.media.mockResolvedValueOnce(audio);
+    fireEvent.click(screen.getByRole('button', { name: 'Generar voz' }));
+    await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1]?.[1]).not.toHaveProperty('reuseResultId');
+  });
+
+  it('does not generate or insert anything when selected saved subtitles fail after reused speech', async () => {
+    const { get, post, onInsert } = setup();
+    post
+      .mockResolvedValueOnce({ data: { ...done, reused: true } })
+      .mockResolvedValueOnce({ data: incompatible(subtitles) });
+    mocks.result.mockResolvedValueOnce({
+      kind: done.kind,
+      audioAssetId: audio.id,
+      assetFileId: audio.file.id
+    });
+    mocks.media.mockResolvedValueOnce(audio);
+    await open();
+    await chooseSaved(
+      get,
+      [
+        savedResult('SPEECH_SYNTHESIS', done.resultId),
+        savedResult('SUBTITLE_GENERATION', subtitles.resultId)
+      ],
+      done.resultId
+    );
+    fireEvent.change(await screen.findByLabelText('Subtítulos guardados'), {
+      target: { value: subtitles.resultId }
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reutilizar voz y subtítulos' })
+    );
+    await screen.findByText(/El resultado no es compatible con la solicitud/);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(onInsert).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Generar subtítulos nuevos' })
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Insertar solo voz' })
+    ).toBeEnabled();
+  });
+
+  it('rejects a response that does not confirm explicit reuse of the chosen result', async () => {
+    const { get, post, onInsert } = setup();
+    post.mockResolvedValueOnce({ data: done });
+    await open();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Incluir subtítulos' })
+    );
+    await chooseSaved(
+      get,
+      [savedResult('SPEECH_SYNTHESIS', done.resultId)],
+      done.resultId
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reutilizar voz' }));
+    await screen.findByText(/No se pudo confirmar la reutilización/);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(onInsert).not.toHaveBeenCalled();
+    expect(mocks.result).not.toHaveBeenCalled();
+  });
+
   it('finds room for the entire recording and ignores music', () => {
     const doc = createComposition();
     const length = doc.scenes.reduce((sum, s) => sum + s.durationMs, 0);
