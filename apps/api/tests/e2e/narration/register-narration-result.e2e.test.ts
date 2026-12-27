@@ -16,17 +16,26 @@ import {
   vi
 } from 'vitest';
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { VerifyNarrationCandidateUseCase } from '../../../src/narration/application/use-cases/verify-narration-candidate.use-case.js';
+import { MediaRuntime } from '../../../src/resources/infrastructure/storage/media-runtime.module.js';
+import { dirname, join } from 'node:path';
+import { mkdir, readFile, writeFile, truncate, unlink } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { MediaAssetsService } from '../../../src/resources/application/media-assets.service.js';
-import { GenerateSubtitlesUseCase } from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
+import {
+  GenerateSubtitlesUseCase,
+  subtitleCompatibilityKey
+} from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
 import { WhisperAudioTranscriber } from '../../../src/narration/infrastructure/whisper/whisper-audio-transcriber.js';
 import {
   WHISPER_MODEL_CHECKSUM,
   type WhisperRuntime
 } from '../../../src/narration/infrastructure/whisper/whisper-runtime.js';
 import type { SpeechSynthesizer } from '../../../src/narration/application/ports/speech-synthesizer.js';
-import { GenerateNarrationUseCase } from '../../../src/narration/application/use-cases/generate-narration.use-case.js';
+import {
+  GenerateNarrationUseCase,
+  synthesisCompatibilityKey
+} from '../../../src/narration/application/use-cases/generate-narration.use-case.js';
 import {
   AUDIO_TRANSCRIBER,
   SPEECH_SYNTHESIZER
@@ -140,12 +149,20 @@ describe('Narration generation and registration (e2e)', () => {
     await context.get(TypeOrmProductionRepository).insert(production);
   }
 
-  async function seed(origin: 'GENERATED' | 'IMPORTED' = 'GENERATED') {
+  async function seed(
+    origin: 'GENERATED' | 'IMPORTED' = 'GENERATED',
+    wav?: Buffer
+  ) {
     const fixture = createNarrationResultsFixture();
     const { projectId, productionId, audioAssetId, assetFileId, speech } =
       fixture;
     const now = new Date('2026-12-22T09:00:00.000Z');
     await seedProduction(projectId, productionId);
+    if (wav) {
+      const checksum = createHash('sha256').update(wav).digest('hex');
+      speech.output.audio.checksum = checksum;
+      fixture.subtitles.output.transcription.source.checksum = checksum;
+    }
     const create =
       origin === 'GENERATED' ? MediaAsset.createGenerated : MediaAsset.create;
     const audio = create(
@@ -155,6 +172,16 @@ describe('Narration generation and registration (e2e)', () => {
       now
     );
     await context.get(TypeOrmMediaAssetRepository).insert(audio);
+    if (wav) {
+      // Preparar directamente un archivo ya registrado en el directorio temporal de la prueba.
+      const runtime = context.get(MediaRuntime);
+      const path = join(
+        runtime.storageRoot,
+        audio.toSnapshot().file.storageKey
+      );
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, wav, { flag: 'wx' });
+    }
     return fixture;
   }
 
@@ -340,6 +367,103 @@ describe('Narration generation and registration (e2e)', () => {
     const speech = await generate.execute(request);
     return { ...speech, audio };
   }
+
+  describe('Stored narration candidate verification', () => {
+    async function candidate(kind: 'speech' | 'subtitles') {
+      const { speech, subtitles } = await seed(
+        kind === 'speech' ? 'GENERATED' : 'IMPORTED',
+        silentWav()
+      );
+      const result = kind === 'speech' ? speech : subtitles;
+      result.compatibilityKey =
+        result.kind === 'SPEECH_SYNTHESIS'
+          ? synthesisCompatibilityKey(result.output)
+          : subtitleCompatibilityKey(result.output);
+      await register.execute(result);
+      return result;
+    }
+    function queryFor(result: Awaited<ReturnType<typeof candidate>>) {
+      return {
+        resultId: result.id,
+        productionId: result.productionId,
+        kind: result.kind,
+        compatibilityKey: result.compatibilityKey
+      };
+    }
+    it.each(['speech', 'subtitles'] as const)(
+      'reloads %s without invoking either engine or duplicating results',
+      async (kind) => {
+        const result = await candidate(kind);
+
+        const verify = context.get(VerifyNarrationCandidateUseCase);
+        await expect(verify.execute(queryFor(result))).resolves.toEqual(result);
+        expect(synthesize).not.toHaveBeenCalled();
+        expect(whisper).not.toHaveBeenCalled();
+        expect(await countResults()).toBe(1);
+        expect(
+          await runner.manager.getRepository(AssetFileEntity).count()
+        ).toBe(1);
+      }
+    );
+    describe.each(['speech', 'subtitles'] as const)('%s source', (kind) => {
+      it.each(['missing', 'truncated', 'changed'] as const)(
+        'rejects a %s audio file without changing the saved result',
+        async (damage) => {
+          const result = await candidate(kind);
+          const audioAssetId =
+            result.kind === 'SPEECH_SYNTHESIS'
+              ? result.audioAssetId
+              : result.output.transcription.input.audioAssetId;
+          const asset = await context
+            .get(MediaAssetsService)
+            .getAsset(audioAssetId);
+          const path = await context
+            .get(LocalMediaFileStorage)
+            .getManagedPath(asset.toSnapshot().file.storageKey);
+          const audio = await readFile(path);
+          if (damage === 'missing') await unlink(path);
+          else if (damage === 'truncated')
+            await truncate(path, audio.length - 1);
+          else {
+            audio[audio.length - 1] ^= 1;
+            await writeFile(path, audio, { flag: 'r+' });
+          }
+
+          await expect(
+            context
+              .get(VerifyNarrationCandidateUseCase)
+              .execute(queryFor(result))
+          ).rejects.toMatchObject({
+            code:
+              damage === 'changed'
+                ? 'AUDIO_CHECKSUM_MISMATCH'
+                : 'SOURCE_UNAVAILABLE'
+          });
+          expect(await results.findById(result.id)).toEqual(result);
+          expect(synthesize).not.toHaveBeenCalled();
+          expect(whisper).not.toHaveBeenCalled();
+        }
+      );
+    });
+    it('rejects a result from another active production', async () => {
+      const result = await candidate('speech');
+      const productionId = randomUUID();
+      await seedProduction(randomUUID(), productionId);
+      await expect(
+        context
+          .get(VerifyNarrationCandidateUseCase)
+          .execute({ ...queryFor(result), productionId })
+      ).resolves.toBeNull();
+    });
+    it('rejects a stale compatibility key even when the file is intact', async () => {
+      const result = await candidate('subtitles');
+      await expect(
+        context
+          .get(VerifyNarrationCandidateUseCase)
+          .execute({ ...queryFor(result), compatibilityKey: '0'.repeat(64) })
+      ).resolves.toBeNull();
+    });
+  });
 
   function whisperResponse() {
     return {

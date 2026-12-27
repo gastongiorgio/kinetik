@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 708f0f5 |
+| Último commit local revisado | 7cf8917 |
 | Última unidad funcional implementada | 12.7 - Controles de generación y edición |
-| Última unidad validada | 12.8.1 - Verificación interna de candidatos de narración |
+| Última unidad validada | 12.8.2 - Integración del verificador con PostgreSQL y almacenamiento local |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.2 - Probar el verificador con PostgreSQL y archivos locales de prueba |
+| Próxima acción | 12.8.3 - Calcular la clave esperada a partir de la solicitud y la configuración vigente |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -192,7 +192,13 @@ VerifyNarrationCandidateUseCase se registra en NarrationResourcesModule. Verific
 
 La clave esperada debe proceder de la configuración vigente del servidor. El verificador no autoriza voces ni activa la reutilización por HTTP. Siguen pendientes el cálculo de la clave para una solicitud nueva y la integración con las operaciones.
 
-Validación local de la API con TypeScript, ESLint y las suites de narración. Pasaron 421 pruebas unitarias en 25 archivos y 50 E2E en tres archivos. Las 15 pruebas nuevas del verificador son unitarias. La cobertura E2E directa del verificador queda para 12.8.2.
+Validación local de la API con TypeScript, ESLint y las suites de narración. Pasaron 421 pruebas unitarias en 25 archivos y 50 E2E en tres archivos. Las 15 pruebas nuevas del verificador son unitarias.
+
+### 12.8.2 - Verificación con PostgreSQL y almacenamiento local (27/12/2026)
+
+Se añadieron diez casos E2E para resultados de síntesis y subtítulos con archivos WAV temporales y registros de kinetik_test. Se comprueban la lectura sin duplicados ni nuevas llamadas a motores, el rechazo de archivos ausentes, truncados o alterados sin cambiar de tamaño, el aislamiento entre producciones y las claves incompatibles. La preparación de las muestras es independiente de la publicación de archivos.
+
+Validación local de TypeScript, ESLint y la suite E2E de narración. La reutilización por HTTP sigue pendiente.
 
 #### Pendientes de la issue #20
 
@@ -1220,7 +1226,7 @@ Plan interno inicial:
   - [x] 12.7.14 - Controles de estilo de subtítulos.
 - [ ] 12.8 — Reutilización de resultados compatibles.
   - [x] 12.8.1 — Verificación interna de candidatos de narración.
-  - [ ] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
+  - [x] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
 
@@ -1945,7 +1951,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.2. Comprobar con PostgreSQL y almacenamiento local que el verificador acepta un candidato válido y rechaza archivos ausentes o alterados incluso si mantienen el tamaño original. Usar recursos de prueba aislados. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
+Continuar con 12.8.3. Derivar la clave de compatibilidad en el servidor antes de elegir candidatos. Verificar las versiones y parámetros vigentes y la autorización de la voz. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
 
 ### Antecedentes técnicos
 
