@@ -162,18 +162,15 @@ describe('Narration operations HTTP', () => {
 
   it.each([
     { ...voice, productionId: randomUUID() },
-    { ...voice, reuseResultId: randomUUID() },
+    { ...voice, reuseResultId: 'invalid' },
     { ...voice, input: { ...voice.input, text: ' ' } },
     { ...captions, input: { audioAssetId: 'invalid' } }
-  ])(
-    'rejects unsupported or invalid request %# before starting',
-    async (body) => {
-      await api().post(url).send(body).expect(400);
-      expect(requireActiveProduction).not.toHaveBeenCalled();
-      expect(synthesize).not.toHaveBeenCalled();
-      expect(transcribe).not.toHaveBeenCalled();
-    }
-  );
+  ])('rejects invalid request %# before starting', async (body) => {
+    await api().post(url).send(body).expect(400);
+    expect(requireActiveProduction).not.toHaveBeenCalled();
+    expect(synthesize).not.toHaveBeenCalled();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
 
   it('rejects missing productions and archived projects before synthesis', async () => {
     requireActiveProduction
@@ -183,6 +180,18 @@ describe('Narration operations HTTP', () => {
     const response = await api().post(url).send(voice).expect(409);
     expect(response.body.code).toBe('PROJECT_ARCHIVED');
     expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('checks production availability before accepting explicit reuse', async () => {
+    requireActiveProduction
+      .mockRejectedValueOnce(new ProductionNotFoundError(productionId))
+      .mockRejectedValueOnce(new ProductionProjectArchivedError(projectId));
+    const body = { ...voice, reuseResultId: speech.id };
+    await api().post(url).send(body).expect(404);
+    const response = await api().post(url).send(body).expect(409);
+    expect(response.body.code).toBe('PROJECT_ARCHIVED');
+    expect(synthesize).not.toHaveBeenCalled();
+    expect(transcribe).not.toHaveBeenCalled();
   });
 
   it('exposes a safe failure status for unexpected engine errors', async () => {

@@ -66,10 +66,6 @@ export class NarrationOperationsController {
     });
     if (!parsed.success)
       throw new BadRequestException('Los datos de generación no son válidos.');
-    if (parsed.data.reuseResultId !== undefined)
-      throw new BadRequestException(
-        'La reutilización de resultados todavía no está disponible.'
-      );
     try {
       await this.registration.requireActiveProduction(productionId);
       return narrationOperationSchema.parse(this.operations.start(parsed.data));

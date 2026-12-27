@@ -1,3 +1,8 @@
+import {
+  narrationOperationSchema,
+  type NarrationOperationRequestInput
+} from '@kinetik/contracts';
+import { SpeechSynthesisError } from '../../../src/narration/application/ports/speech-synthesizer.js';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -64,6 +69,8 @@ import { createNarrationResultsFixture } from '../../fixtures/narration/narratio
 describe('Narration generation and registration (e2e)', () => {
   const whisper = vi.fn<WhisperRuntime['execute']>();
   const synthesize = vi.fn<SpeechSynthesizer['synthesize']>();
+  const describeSpeech = vi.fn<NonNullable<SpeechSynthesizer['describe']>>();
+  const describeWhisper = vi.fn<NonNullable<WhisperRuntime['describe']>>();
   let runner: QueryRunner;
   let context: TestingModule;
   let app: INestApplication<App>;
@@ -95,9 +102,14 @@ describe('Narration generation and registration (e2e)', () => {
       imports: [NarrationResourcesModule]
     })
       .overrideProvider(AUDIO_TRANSCRIBER)
-      .useValue(new WhisperAudioTranscriber({ execute: whisper }))
+      .useValue(
+        new WhisperAudioTranscriber({
+          execute: whisper,
+          describe: describeWhisper
+        })
+      )
       .overrideProvider(SPEECH_SYNTHESIZER)
-      .useValue({ synthesize })
+      .useValue({ synthesize, describe: describeSpeech })
       .overrideProvider(ConfigService)
       .useValue(
         new ConfigService({ NODE_ENV: 'test', MEDIA_MAX_IMPORT_BYTES: 1048576 })
@@ -115,6 +127,8 @@ describe('Narration generation and registration (e2e)', () => {
   beforeEach(async () => {
     whisper.mockReset();
     synthesize.mockReset();
+    describeSpeech.mockReset();
+    describeWhisper.mockReset();
     // A nested TypeORM transaction creates a PostgreSQL savepoint.
     await runner.startTransaction();
   });
@@ -462,6 +476,343 @@ describe('Narration generation and registration (e2e)', () => {
           .get(VerifyNarrationCandidateUseCase)
           .execute({ ...queryFor(result), compatibilityKey: '0'.repeat(64) })
       ).resolves.toBeNull();
+    });
+  });
+
+  describe('Explicit narration reuse over HTTP', () => {
+    const api = () => request(app.getHttpServer());
+    const url = (productionId: string) =>
+      '/productions/' + productionId + '/narration/operations';
+    type OperationBody = Omit<NarrationOperationRequestInput, 'productionId'>;
+
+    async function prepareReuse(kind: 'speech' | 'subtitles') {
+      const audio = silentWav();
+      const { speech, productionId, audioAssetId } = await seed(
+        kind === 'speech' ? 'GENERATED' : 'IMPORTED',
+        audio
+      );
+      if (kind === 'speech') {
+        const profile = builtinVoiceProfiles[0];
+        speech.output.input.voiceProfile = {
+          id: profile.id,
+          version: profile.version
+        };
+        speech.output.reference = {
+          id: profile.reference.id,
+          checksum: profile.reference.checksum
+        };
+        speech.output.provenance = profile.provenance;
+        speech.compatibilityKey = synthesisCompatibilityKey(speech.output);
+        await register.execute(speech);
+        describeSpeech.mockResolvedValue({
+          reference: speech.output.reference,
+          engine: speech.output.engine
+        });
+        return {
+          result: speech,
+          audio,
+          audioAssetId,
+          body: {
+            kind: speech.kind,
+            input: speech.output.input,
+            reuseResultId: speech.id
+          }
+        };
+      }
+      const response = whisperResponse();
+      whisper.mockResolvedValueOnce(response);
+      describeWhisper.mockResolvedValue({
+        version: response.version,
+        modelChecksum: response.modelChecksum,
+        threads: response.threads
+      });
+      const result = await context.get(GenerateSubtitlesUseCase).execute({
+        kind: 'SUBTITLE_GENERATION',
+        productionId,
+        input: { audioAssetId }
+      });
+      return {
+        result,
+        audio,
+        audioAssetId,
+        body: {
+          kind: result.kind,
+          input: result.output.transcription.input,
+          reuseResultId: result.id
+        }
+      };
+    }
+
+    async function accept(productionId: string, body: OperationBody) {
+      const response = await api()
+        .post(url(productionId))
+        .send(body)
+        .expect(202)
+        .expect('Cache-Control', 'no-store');
+      const operation = narrationOperationSchema.parse(response.body);
+      expect(operation).toMatchObject({
+        productionId,
+        kind: body.kind,
+        status: 'PENDING'
+      });
+      return operation;
+    }
+
+    async function waitForTerminal(productionId: string, id: string) {
+      return vi.waitFor(
+        async () => {
+          const response = await api()
+            .get(url(productionId) + '/' + id)
+            .expect(200)
+            .expect('Cache-Control', 'no-store');
+          const operation = narrationOperationSchema.parse(response.body);
+          expect(operation.id).toBe(id);
+          expect(['SUCCEEDED', 'FAILED', 'CANCELLED']).toContain(
+            operation.status
+          );
+          return operation;
+        },
+        { timeout: 5000, interval: 25 }
+      );
+    }
+    async function run(productionId: string, body: OperationBody) {
+      const operation = await accept(productionId, body);
+      return waitForTerminal(productionId, operation.id);
+    }
+    async function storagePath(audioAssetId: string) {
+      const asset = await context
+        .get(MediaAssetsService)
+        .getAsset(audioAssetId);
+      return context
+        .get(LocalMediaFileStorage)
+        .getManagedPath(asset.toSnapshot().file.storageKey);
+    }
+
+    async function inventory() {
+      return {
+        results: await countResults(),
+        assets: await runner.manager.getRepository(MediaAssetEntity).count(),
+        files: await runner.manager.getRepository(AssetFileEntity).count()
+      };
+    }
+
+    it.each(['speech', 'subtitles'] as const)(
+      'reuses persisted %s twice, without generating again or inserting new records',
+      async (kind) => {
+        const { result, audio, audioAssetId, body } = await prepareReuse(kind);
+        const before = await inventory();
+        const path = await storagePath(audioAssetId);
+        for (let i = 0; i < 2; i++) {
+          expect(await run(result.productionId, body)).toMatchObject({
+            status: 'SUCCEEDED',
+            resultId: result.id,
+            reused: true
+          });
+        }
+        expect(await inventory()).toEqual(before);
+        expect(await results.findById(result.id)).toEqual(result);
+        expect(await readFile(path)).toEqual(audio);
+        expect(synthesize).not.toHaveBeenCalled();
+        expect(whisper).toHaveBeenCalledTimes(kind === 'subtitles' ? 1 : 0);
+        expect(describeSpeech).toHaveBeenCalledTimes(kind === 'speech' ? 2 : 0);
+        expect(describeWhisper).toHaveBeenCalledTimes(
+          kind === 'subtitles' ? 2 : 0
+        );
+      }
+    );
+
+    it('does not silently reuse a candidate when generation is requested again', async () => {
+      const { result, audioAssetId, body } = await prepareReuse('subtitles');
+      expect(await run(result.productionId, body)).toMatchObject({
+        status: 'SUCCEEDED',
+        resultId: result.id,
+        reused: true
+      });
+      const before = await inventory();
+      whisper.mockResolvedValueOnce(whisperResponse());
+      const generated = await run(result.productionId, {
+        kind: 'SUBTITLE_GENERATION',
+        input: { audioAssetId }
+      });
+      expect(generated).toMatchObject({ status: 'SUCCEEDED', reused: false });
+      if (generated.status !== 'SUCCEEDED')
+        throw new Error('Generation did not succeed');
+      expect(generated.resultId).not.toBe(result.id);
+      expect(await results.findById(result.id)).toEqual(result);
+      expect(await inventory()).toEqual({
+        ...before,
+        results: before.results + 1
+      });
+      expect(whisper).toHaveBeenCalledTimes(2);
+      expect(describeWhisper).toHaveBeenCalledTimes(1);
+      expect(synthesize).not.toHaveBeenCalled();
+    });
+
+    it.each(['missing', 'foreign', 'text', 'engine'] as const)(
+      'reports an incompatible speech candidate (%s) without starting a new synthesis',
+      async (reason) => {
+        const { result, body } = await prepareReuse('speech');
+        if (result.kind !== 'SPEECH_SYNTHESIS')
+          throw new Error('Expected synthesis');
+        const before = await inventory();
+        let productionId = result.productionId;
+        let requestBody: OperationBody = body;
+        if (reason === 'missing')
+          requestBody = { ...body, reuseResultId: randomUUID() };
+        if (reason === 'foreign') {
+          productionId = randomUUID();
+          await seedProduction(randomUUID(), productionId);
+        }
+        if (reason === 'text')
+          requestBody = {
+            ...body,
+            input: { ...result.output.input, text: 'Otro guion' }
+          };
+        if (reason === 'engine')
+          describeSpeech.mockResolvedValueOnce({
+            reference: result.output.reference,
+            engine: { ...result.output.engine, version: 'new-version' }
+          });
+
+        expect(await run(productionId, requestBody)).toMatchObject({
+          status: 'FAILED',
+          error: { code: 'RESULT_INCOMPATIBLE', retryable: false }
+        });
+        expect(await inventory()).toEqual(before);
+        expect(await results.findById(result.id)).toEqual(result);
+        expect(synthesize).not.toHaveBeenCalled();
+        expect(whisper).not.toHaveBeenCalled();
+      }
+    );
+
+    it('rejects an outdated subtitle configuration without transcribing again', async () => {
+      const { result, body } = await prepareReuse('subtitles');
+      const before = await inventory();
+      const response = whisperResponse();
+      describeWhisper.mockResolvedValueOnce({
+        version: response.version,
+        modelChecksum: response.modelChecksum,
+        threads: response.threads + 1
+      });
+      expect(await run(result.productionId, body)).toMatchObject({
+        status: 'FAILED',
+        error: { code: 'RESULT_INCOMPATIBLE', retryable: false }
+      });
+      expect(await results.findById(result.id)).toEqual(result);
+      expect(await inventory()).toEqual(before);
+      expect(whisper).toHaveBeenCalledTimes(1);
+      expect(synthesize).not.toHaveBeenCalled();
+    });
+
+    it('preserves the saved result if the voice is no longer authorized', async () => {
+      const { result, body } = await prepareReuse('speech');
+      const before = await inventory();
+      describeSpeech.mockRejectedValueOnce(
+        new SpeechSynthesisError('VOICE_NOT_AUTHORIZED')
+      );
+      expect(await run(result.productionId, body)).toMatchObject({
+        status: 'FAILED',
+        error: { code: 'VOICE_NOT_AUTHORIZED', retryable: false }
+      });
+      expect(await results.findById(result.id)).toEqual(result);
+      expect(await inventory()).toEqual(before);
+      expect(synthesize).not.toHaveBeenCalled();
+      expect(whisper).not.toHaveBeenCalled();
+    });
+
+    describe.each(['speech', 'subtitles'] as const)(
+      '%s file integrity over HTTP',
+      (kind) => {
+        it.each(['missing', 'truncated', 'changed'] as const)(
+          'rejects a %s source without generating a replacement',
+          async (damage) => {
+            const { result, body, audioAssetId, audio } =
+              await prepareReuse(kind);
+            const before = await inventory();
+            const path = await storagePath(audioAssetId);
+            if (damage === 'missing') await unlink(path);
+            else if (damage === 'truncated')
+              await truncate(path, audio.length - 1);
+            else {
+              const changed = Buffer.from(audio);
+              changed[changed.length - 1] ^= 1;
+              await writeFile(path, changed, { flag: 'r+' });
+            }
+            expect(await run(result.productionId, body)).toMatchObject({
+              status: 'FAILED',
+              error: {
+                code:
+                  damage === 'changed'
+                    ? 'RESULT_INCOMPATIBLE'
+                    : 'SOURCE_UNAVAILABLE',
+                retryable: false
+              }
+            });
+            expect(await inventory()).toEqual(before);
+            expect(await results.findById(result.id)).toEqual(result);
+            expect(synthesize).not.toHaveBeenCalled();
+            expect(whisper).toHaveBeenCalledTimes(kind === 'subtitles' ? 1 : 0);
+          }
+        );
+      }
+    );
+
+    it('holds the operation reservation until cancellation of a reuse is confirmed', async () => {
+      const { result, body } = await prepareReuse('speech');
+      if (result.kind !== 'SPEECH_SYNTHESIS')
+        throw new Error('Expected synthesis');
+      const before = await inventory();
+      let finish!: () => void;
+      describeSpeech.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({
+                reference: result.output.reference,
+                engine: result.output.engine
+              });
+          })
+      );
+      const operation = await accept(result.productionId, body);
+      const path = url(result.productionId) + '/' + operation.id;
+      try {
+        await vi.waitFor(() => expect(describeSpeech).toHaveBeenCalledTimes(1));
+        const foreign = url(randomUUID()) + '/' + operation.id;
+        await api().get(foreign).expect(404);
+        await api()
+          .post(foreign + '/cancel')
+          .expect(404);
+        expect((await api().get(path).expect(200)).body).toMatchObject({
+          status: 'RUNNING',
+          stage: 'PREPARING'
+        });
+        expect(
+          (await api().post(url(result.productionId)).send(body).expect(409))
+            .body.code
+        ).toBe('NARRATION_BUSY');
+        expect(
+          (
+            await api()
+              .post(path + '/cancel')
+              .expect(200)
+          ).body.status
+        ).toBe('CANCELLING');
+        expect(describeSpeech.mock.calls[0][1]?.aborted).toBe(true);
+        await api().post(url(result.productionId)).send(body).expect(409);
+      } finally {
+        finish?.();
+      }
+      expect(
+        await waitForTerminal(result.productionId, operation.id)
+      ).toMatchObject({ status: 'CANCELLED' });
+      expect(await run(result.productionId, body)).toMatchObject({
+        status: 'SUCCEEDED',
+        resultId: result.id,
+        reused: true
+      });
+      expect(await inventory()).toEqual(before);
+      expect(synthesize).not.toHaveBeenCalled();
+      expect(whisper).not.toHaveBeenCalled();
     });
   });
 

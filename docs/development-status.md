@@ -13,16 +13,16 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 7642d69 |
+| Último commit local revisado | a821daa |
 | Última unidad funcional implementada | 12.7 - Controles de generación y edición |
-| Última unidad validada | 12.8.4 - Reutilización explícita en el coordinador de operaciones |
+| Última unidad validada | 12.8.5 - Reutilización por HTTP y pruebas E2E |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.5 - Habilitar la reutilización por HTTP y comprobarla con pruebas E2E |
+| Próxima acción | 12.8.6 - Reutilización explícita desde el editor |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
 | Última validación de Contracts | 1352/1352, en 25 archivos (27/12/2026) |
-| Última validación de API (narración) | 449/449 unitarias y 60/60 E2E (27/12/2026) |
+| Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
 | Inventario histórico de suites con POC | 3995 (corte 3d2e77f) |
@@ -219,6 +219,16 @@ NarrationOperations admite internamente las solicitudes con reuseResultId. Reser
 Un candidato ausente, incompatible o con inconsistencias de integridad devuelve RESULT_INCOMPATIBLE, mientras que una fuente de audio no disponible devuelve SOURCE_UNAVAILABLE. Se conservan los errores específicos de los motores y se ocultan los detalles internos. Una reutilización fallida nunca inicia una generación nueva automáticamente. El controlador HTTP todavía rechaza reuseResultId. La activación pública y sus pruebas E2E corresponden a 12.8.5. No se cambiaron contratos HTTP ni persistencia.
 
 Diseño revisado con Astra (Medio) e implementación con Sol (Alto), conforme a AGENTS.md. Validación local del 27/12/2026: TypeScript, ESLint, 449 pruebas unitarias en 26 archivos y 60 E2E de narración en tres archivos. Las 19 pruebas unitarias nuevas verifican la reutilización de voz y subtítulos, la generación normal posterior, el rechazo de resultados incompatibles, la reserva de operación y la cancelación durante la resolución o la verificación. Se amplió también la prueba de inyección de dependencias de NestJS. Las E2E existentes confirman la regresión del flujo HTTP actual. Aún no hay una prueba HTTP de reutilización exitosa.
+
+#### Unidad 12.8.5 - Reutilización por HTTP y pruebas E2E
+
+Se habilitó reuseResultId en el controlador de operaciones sin cambiar los contratos ni la persistencia. La reutilización explícita pasa por el mismo coordinador, resolutor de compatibilidad y verificador de integridad que la unidad anterior.
+
+Las pruebas HTTP comprueban la respuesta 202, el estado final con reused=true y el identificador original. Se verificó con PostgreSQL y almacenamiento local de prueba que la reutilización repetida no duplica resultados, recursos ni archivos, conserva los bytes originales y no ejecuta la generación de voz o subtítulos. Sin reuseResultId, la generación sigue creando un resultado nuevo.
+
+Se cubrieron candidatos inexistentes, ajenos o incompatibles por configuración, autorización de voz e integridad del audio; también la cancelación durante la resolución de compatibilidad, la reserva hasta finalizar la operación y la reutilización posterior. Los motores de generación se sustituyeron por dobles de prueba; esta unidad no implica una nueva ejecución real de Qwen o Whisper.
+
+Validación local: TypeScript y ESLint correctos; 449/449 pruebas unitarias y 77/77 E2E de narración. La integración del editor y el reemplazo seguro de pistas permanecen pendientes.
 
 #### Pendientes de la issue #20
 
@@ -1249,7 +1259,7 @@ Plan interno inicial:
   - [x] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
   - [x] 12.8.3 — Resolución de la clave esperada a partir de la solicitud y configuración vigente.
   - [x] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
-  - [ ] 12.8.5 — Reutilización por HTTP y pruebas E2E.
+  - [x] 12.8.5 — Reutilización por HTTP y pruebas E2E.
   - [ ] 12.8.6 — Reutilización desde el editor.
   - [ ] 12.8.7 — Regeneración y reemplazo seguro del conjunto vinculado.
   - [ ] 12.8.8 — Validación funcional de la reutilización y regeneración.
@@ -1977,7 +1987,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.5 usando Sol (Alto). Habilitar reuseResultId en NarrationOperationsController y probar el flujo HTTP con el coordinador, el resolutor y el verificador, utilizando PostgreSQL y almacenamiento local de prueba. Comprobar que una reutilización válida conserva el identificador y no invoca los motores de generación, que no se reutilizan resultados ajenos o incompatibles y que se preservan la cancelación y la reserva de operación. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Revisar con Astra (Medio) el diseño de reemplazo de pistas vinculadas en 12.8.7. Consultar docs/diagrams/editor-layout.md.
+Continuar con 12.8.6 usando Sol (Alto). Integrar la reutilización explícita de resultados guardados de la producción con el cliente HTTP, los hooks de operaciones y el panel de narración. La API debe determinar la compatibilidad; el editor no debe deducirla a partir de claves propias ni iniciar una generación nueva automáticamente si la reutilización falla. Conservar el borrador ante errores y ofrecer la generación como acción explícita. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Revisar con Astra (Medio) el diseño de reemplazo de pistas vinculadas en 12.8.7, antes de implementarlo. Consultar docs/diagrams/editor-layout.md.
 
 ### Antecedentes técnicos
 
