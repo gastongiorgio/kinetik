@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | d67d53a |
+| Último commit local revisado | 0e595e1 |
 | Última unidad funcional implementada | 12.8.6 - Reutilización desde el editor |
 | Última unidad validada | 12.8.6 - Reutilización desde el editor (automatizada y confirmación visual; validación funcional integral pendiente) |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.7 B - Diseñar la persistencia de configuración y el reemplazo seguro con Astra (Medio) |
+| Próxima acción | 12.8.7 C - Implementar y probar la configuración por inserción según el diseño de 12.8.7 B |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
@@ -246,6 +246,10 @@ Validación local del 27/12/2026: TypeScript, ESLint, Prettier y 1479/1479 prueb
 Cada inserción nueva de voz asigna narrationInsertionId en el clip de audio. Los fragmentos conservan esa identidad al dividirse por pausas o cortes, y al reabrir el borrador. Los vínculos de subtítulos continúan apuntando a su clip concreto. Dos inserciones del mismo recurso conservan identidades independientes. El contrato permite el identificador únicamente en pistas de narración y exige que los fragmentos de una misma inserción referencien un único recurso. El campo es opcional para mantener la compatibilidad con borradores anteriores; no se deduce una identidad para clips antiguos.
 
 Validación local del 27/12/2026: formato, lint y TypeScript de Contracts; 1356/1356 pruebas en 25 archivos. TypeScript de Web, formato y lint de los archivos modificados, 632/632 pruebas en dos archivos (112 de pistas de audio y 520 de EditorWorkspace). Sin cambios visuales. Pendiente persistir la configuración reproducible, resolver el destino, proteger ediciones concurrentes y realizar el reemplazo completo; todavía no se habilitó la regeneración desde el editor.
+
+#### Unidad 12.8.7 B - Diseño de la regeneración (27/12/2026)
+
+La identidad de inserción quedó publicada en 0e595e1. El diseño en docs/diagrams/editor-layout.md define la recuperación de configuración, el inicio anterior al silencio añadido, la protección de correcciones y la validación del reemplazo contra el borrador vigente. Esta etapa es documental. La regeneración continúa pendiente.
 
 #### Pendientes de la issue #20
 
@@ -2004,7 +2008,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.7 B. La identidad persistente de las nuevas inserciones ya está implementada y validada en 12.8.7 A. Diseñar la persistencia de la configuración original y el reemplazo seguro del conjunto vinculado. Revisar primero el diseño con Astra (Medio), conservando el conjunto anterior hasta que el reemplazo completo esté listo. Mantener la distinción entre regenerar y reutilizar, proteger el borrador ante errores o cancelación y respetar la identidad, temporización y geometría de pistas vinculadas. Consultar docs/diagrams/editor-layout.md y los criterios de la issue #20. La validación funcional de ambos flujos corresponde a 12.8.8.
+Continuar con 12.8.7 C. Implementar los contratos de configuración por inserción, su conservación al editar y la recuperación al reabrir. Seguir el diseño de 12.8.7 B en docs/diagrams/editor-layout.md. Luego implementar el reemplazo en memoria y su integración con el editor. Mantener 12.8.7 abierta hasta validar el flujo completo. La validación funcional de reutilización y regeneración corresponde a 12.8.8.
 
 ### Antecedentes técnicos
 
