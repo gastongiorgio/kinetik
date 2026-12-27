@@ -13,16 +13,16 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 8ccdab3 |
+| Último commit local revisado | d67d53a |
 | Última unidad funcional implementada | 12.8.6 - Reutilización desde el editor |
 | Última unidad validada | 12.8.6 - Reutilización desde el editor (automatizada y confirmación visual; validación funcional integral pendiente) |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.7 - Diseñar regeneración y reemplazo seguro con Astra (Medio) |
+| Próxima acción | 12.8.7 B - Diseñar la persistencia de configuración y el reemplazo seguro con Astra (Medio) |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
-| Pruebas de EditorWorkspace | 520/520 antes del ajuste visual; 10/10 seleccionadas después |
-| Última validación de Contracts | 1352/1352, en 25 archivos (27/12/2026) |
+| Pruebas de EditorWorkspace | 520/520 (12.8.7 A) |
+| Última validación de Contracts | 1356/1356, en 25 archivos (27/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
@@ -240,6 +240,12 @@ El cliente HTTP y los hooks admiten la selección explícita de un resultado gua
 Se simplificó el panel de estilo y se incorporó la edición en el lienzo: selección, arrastre, ajuste con guías, redimensionamiento mediante los controles compartidos de texto, advertencia de zona segura y acción Reubicar. Los reels e historias nuevos reciben su perfil orgánico y las nuevas inserciones respetan la zona segura. Las pistas existentes conservan su geometría hasta que se editen. El ajuste geométrico comparte el estilo de subtítulos sin alterar tiempos, texto ni audio.
 
 Validación local del 27/12/2026: TypeScript, ESLint, Prettier y 1479/1479 pruebas de producciones en 32 archivos antes del ajuste visual final. Después del ajuste se repitieron TypeScript, ESLint, Prettier, las 6 pruebas de subtítulos editables y 10 pruebas seleccionadas del editor, todas aprobadas (510 omitidas por filtro). Confirmación visual del usuario del comportamiento y recuadro de selección. La verificación funcional real de reutilización y regeneración corresponde a 12.8.8.
+
+#### Unidad 12.8.7 A - Identidad de las inserciones de narración
+
+Cada inserción nueva de voz asigna narrationInsertionId en el clip de audio. Los fragmentos conservan esa identidad al dividirse por pausas o cortes, y al reabrir el borrador. Los vínculos de subtítulos continúan apuntando a su clip concreto. Dos inserciones del mismo recurso conservan identidades independientes. El contrato permite el identificador únicamente en pistas de narración y exige que los fragmentos de una misma inserción referencien un único recurso. El campo es opcional para mantener la compatibilidad con borradores anteriores; no se deduce una identidad para clips antiguos.
+
+Validación local del 27/12/2026: formato, lint y TypeScript de Contracts; 1356/1356 pruebas en 25 archivos. TypeScript de Web, formato y lint de los archivos modificados, 632/632 pruebas en dos archivos (112 de pistas de audio y 520 de EditorWorkspace). Sin cambios visuales. Pendiente persistir la configuración reproducible, resolver el destino, proteger ediciones concurrentes y realizar el reemplazo completo; todavía no se habilitó la regeneración desde el editor.
 
 #### Pendientes de la issue #20
 
@@ -1998,7 +2004,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.7: regeneración explícita y reemplazo seguro del conjunto vinculado. Revisar primero el diseño con Astra (Medio), conservando el conjunto anterior hasta que el reemplazo completo esté listo. Mantener la distinción entre regenerar y reutilizar, proteger el borrador ante errores o cancelación y respetar la identidad, temporización y geometría de pistas vinculadas. Consultar docs/diagrams/editor-layout.md y los criterios de la issue #20. La validación funcional de ambos flujos corresponde a 12.8.8.
+Continuar con 12.8.7 B. La identidad persistente de las nuevas inserciones ya está implementada y validada en 12.8.7 A. Diseñar la persistencia de la configuración original y el reemplazo seguro del conjunto vinculado. Revisar primero el diseño con Astra (Medio), conservando el conjunto anterior hasta que el reemplazo completo esté listo. Mantener la distinción entre regenerar y reutilizar, proteger el borrador ante errores o cancelación y respetar la identidad, temporización y geometría de pistas vinculadas. Consultar docs/diagrams/editor-layout.md y los criterios de la issue #20. La validación funcional de ambos flujos corresponde a 12.8.8.
 
 ### Antecedentes técnicos
 

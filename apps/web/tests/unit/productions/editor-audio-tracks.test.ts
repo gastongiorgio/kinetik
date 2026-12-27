@@ -122,6 +122,29 @@ function unwrap(result: AudioTrackUpdateResult): TemporalCompositionDocument {
 }
 
 describe('Editor audio tracks', () => {
+  it('distinguishes two insertions of the same narration asset', () => {
+    const input = createInput({
+      purpose: 'NARRATION',
+      asset: createAudio(1000)
+    });
+    const first = unwrap(insertAudioClip(createComposition(), input));
+    const next = unwrap(
+      insertAudioClip(first, {
+        ...input,
+        startMs: 1000,
+        clipId: id(93),
+        trackId: id(94),
+        resourceId: id(95)
+      })
+    );
+    const track = next.tracks[0]!;
+    if (track.type !== 'AUDIO') throw new Error('Missing audio');
+    expect(track.items.map((c) => c.narrationInsertionId)).toEqual([
+      input.clipId,
+      id(93)
+    ]);
+    expect(track.items[0]!.resourceId).toBe(track.items[1]!.resourceId);
+  });
   it('creates an independent audio track', () => {
     const composition = createComposition();
 

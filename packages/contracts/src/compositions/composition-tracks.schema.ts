@@ -48,6 +48,8 @@ export const compositionAudioClipSchema = z
   .strictObject({
     id: z.uuid(),
     resourceId: z.uuid(),
+    // Stable across cuts. Older drafts have no reliable insertion identity.
+    narrationInsertionId: z.uuid().optional(),
     startMs: compositionStartMsSchema,
     durationMs: compositionDurationMsSchema,
     sourceStartMs: compositionStartMsSchema,
@@ -71,12 +73,25 @@ export const compositionAudioClipSchema = z
     }
   });
 
-export const compositionAudioTrackSchema = z.strictObject({
-  ...compositionTrackShape,
-  type: z.literal('AUDIO'),
-  purpose: compositionAudioPurposeSchema,
-  items: z.array(compositionAudioClipSchema)
-});
+export const compositionAudioTrackSchema = z
+  .strictObject({
+    ...compositionTrackShape,
+    type: z.literal('AUDIO'),
+    purpose: compositionAudioPurposeSchema,
+    items: z.array(compositionAudioClipSchema)
+  })
+  .superRefine((track, ctx) => {
+    if (track.purpose === 'NARRATION') return;
+    for (const [index, clip] of track.items.entries()) {
+      if (clip.narrationInsertionId !== undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', index, 'narrationInsertionId'],
+          message:
+            'Only narration clips can carry a narration insertion identifier.'
+        });
+    }
+  });
 
 export const compositionSubtitleWordSchema = z.strictObject({
   text: compositionSubtitleTextSchema,
@@ -231,6 +246,7 @@ export const compositionTracksSchema = z
   .array(compositionTrackSchema)
   .superRefine((tracks, ctx) => {
     const seenIds = new Set<string>();
+    const narrationResources = new Map<string, string>();
 
     function registerId(id: string, path: (string | number)[]): void {
       const normalizedId = id.toLowerCase();
@@ -250,6 +266,22 @@ export const compositionTracksSchema = z
 
     for (const [trackIndex, track] of tracks.entries()) {
       registerId(track.id, [trackIndex, 'id']);
+      if (track.type === 'AUDIO' && track.purpose === 'NARRATION') {
+        for (const [index, clip] of track.items.entries()) {
+          const key = clip.narrationInsertionId?.toLowerCase();
+          if (!key) continue;
+          const resource = clip.resourceId.toLowerCase();
+          const previous = narrationResources.get(key);
+          if (previous && previous !== resource) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [trackIndex, 'items', index, 'narrationInsertionId'],
+              message:
+                'A narration insertion must reference a single audio resource.'
+            });
+          } else narrationResources.set(key, resource);
+        }
+      }
 
       if (track.type === 'OVERLAY') {
         for (const [itemIndex, item] of track.items.entries()) {

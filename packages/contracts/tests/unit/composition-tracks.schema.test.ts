@@ -374,6 +374,42 @@ describe('compositionAudioClipSchema', () => {
 });
 
 describe('compositionAudioTrackSchema', () => {
+  it('limits insertion identifiers to narration and rejects invalid IDs', () => {
+    const clip = { ...audioClip, narrationInsertionId: createId(99) };
+    for (const purpose of ['MUSIC', 'SOUND_EFFECT']) {
+      expect(
+        compositionAudioTrackSchema.safeParse({
+          ...audioTrack,
+          purpose,
+          items: [clip]
+        }).success
+      ).toBe(false);
+    }
+    expect(
+      compositionAudioClipSchema.safeParse({
+        ...clip,
+        narrationInsertionId: 'bad'
+      }).success
+    ).toBe(false);
+  });
+  it('rejects one insertion spanning different resources across tracks', () => {
+    const clip = { ...audioClip, narrationInsertionId: createId(99) };
+    const a = { ...audioTrack, purpose: 'NARRATION', items: [clip] };
+    const b = {
+      ...a,
+      id: createId(431),
+      items: [
+        {
+          ...clip,
+          id: createId(432),
+          narrationInsertionId: createId(99).toUpperCase()
+        }
+      ]
+    };
+    expect(compositionTracksSchema.safeParse([a, b]).success).toBe(true);
+    b.items[0]!.resourceId = createId(433);
+    expect(compositionTracksSchema.safeParse([a, b]).success).toBe(false);
+  });
   it.each(['NARRATION', 'MUSIC', 'SOUND_EFFECT'])(
     'accepts audio purpose %s',
     (purpose) => {

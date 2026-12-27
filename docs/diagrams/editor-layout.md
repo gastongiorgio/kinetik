@@ -161,6 +161,12 @@ Mostrar la etapa real, el tiempo transcurrido y la cancelación en el panel. Al 
 - Mantener la versión anterior hasta validar el resultado completo, su sincronización y el espacio disponible. Aplicar el reemplazo en un único cambio del borrador. Si falla, se cancela o no cabe, conservar la anterior. Ofrecer ampliar cuando corresponda. Avisar antes de sobrescribir correcciones manuales o cambios realizados durante la espera.
 - Ofrecer «Regenerar solo subtítulos» con el audio existente y «Recalcular pausas» desde el original sin sintetizar otra vez ni sumar pausas anteriores. Si falla la transcripción de una toma nueva, permitir reintentarla sin repetir la síntesis.
 
+#### Identidad y reemplazo de una inserción (12.8.7)
+
+- Cada inserción nueva de narración conserva en sus clips un identificador estable (narrationInsertionId), inicializado con el UUID del primer clip. Los cortes lo copian incluso cuando se agregan pausas. Los subtítulos siguen apuntando al clip concreto mediante narrationLink.clipId. El recurso identifica el audio y puede compartirse entre inserciones independientes.
+- Los borradores previos conservan los campos originales. Sin identidad persistida, evitar deducir el conjunto a partir del audio, del resultado o de la cercanía temporal. Requerir una selección explícita de alcance antes de reemplazar fragmentos ambiguos.
+- Para la siguiente etapa, persistir la configuración reproducible por inserción. Al iniciar la operación, capturar destino y estado de referencia. Construir y validar el reemplazo en memoria contra el borrador vigente. Si cambió el destino o hay correcciones manuales, advertir antes de sustituir. Preservar los recursos compartidos y los cambios ajenos. Aplicar un único cambio tras verificar duración, espacio, vínculos y sincronización. Cancelar o fallar conserva la versión anterior.
+
 ### Corregir desde la línea de tiempo
 
 Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener disponibles los ajustes de texto, tiempos y estilo, y las acciones de división y resincronización. Conservar correcciones compatibles y avisar ante ambigüedades. Al mover o recortar la voz se actualizan solo sus subtítulos vinculados.

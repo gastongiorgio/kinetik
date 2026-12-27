@@ -512,6 +512,39 @@ describe('splitLinkedNarration', () => {
     ]);
   });
 
+  it('preserves insertion identity through repeated cuts and JSON round trips', () => {
+    const args = prepare();
+    const track = args.composition.tracks[0]!;
+    if (track.type !== 'AUDIO') throw new Error('Missing narration');
+    track.items[0]!.narrationInsertionId = args.clipId;
+    const first = splitLinkedNarration(args);
+    const audio = first.tracks[0]!;
+    if (audio.type !== 'AUDIO') throw new Error('Missing audio');
+    const next = splitLinkedNarration({
+      ...args,
+      composition: first,
+      clipId: audio.items[1]!.id,
+      atMs: 2000
+    });
+    const restored = temporalCompositionDocumentSchema.parse(
+      JSON.parse(JSON.stringify(next))
+    );
+    const clips = restored.tracks[0]!;
+    if (clips.type !== 'AUDIO') throw new Error('Missing clips');
+    expect(clips.items.map((c) => c.narrationInsertionId)).toEqual([
+      args.clipId,
+      args.clipId,
+      args.clipId
+    ]);
+    expect(new Set(clips.items.map((c) => c.id)).size).toBe(3);
+  });
+  it('never infers an insertion for legacy clips', () => {
+    const doc = splitLinkedNarration(prepare());
+    const track = doc.tracks[0]!;
+    if (track.type !== 'AUDIO') throw new Error('Missing audio');
+    for (const clip of track.items)
+      expect(clip).not.toHaveProperty('narrationInsertionId');
+  });
   it('protects ambiguous edits', () => {
     const args = prepare();
     const sub = args.composition.tracks[1]!;

@@ -155,6 +155,10 @@ export function insertAudioClip(
 
   const clip: CompositionAudioClip = {
     id: input.clipId,
+    // The initial clip UUID remains the insertion key even if that clip is removed.
+    ...(input.purpose === 'NARRATION'
+      ? { narrationInsertionId: input.clipId }
+      : {}),
     resourceId: resource.id,
     startMs,
     durationMs,
