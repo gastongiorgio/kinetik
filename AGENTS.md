@@ -137,6 +137,8 @@ Cuando la implementación se realice mediante instrucciones manuales:
 - Controlar los códigos de salida de los comandos de validación.
 - Evitar instrucciones de edición manual dispersas y ambiguas.
 
+Para ejecutar scripts desde el portapapeles, usar la función temporal `function kscript { & ([scriptblock]::Create((Get-Clipboard -Raw))) }`. Definirla una sola vez en cada terminal de Kinetik; no modificar el perfil global de PowerShell. Copiar el bloque de ejecución y escribir `kscript` para obtener solo las salidas, sin repetir el script en la terminal. Cuando el asistente pueda preparar archivos en el espacio de trabajo local autorizado, entregar un comando corto que lea y ejecute el archivo con codificación UTF-8 explícita. Si ese acceso no está disponible, entregar un bloque reproducible completo para el portapapeles. Separar implementación, validación y confirmación de cambios; conservar los controles de rama, coincidencias y códigos de salida. No descargar scripts de terceros para este flujo.
+
 Cuando sea necesario solicitar archivos locales, proporcionar comandos con `Get-Content -Raw` y `Set-Clipboard`.
 
 Para varios archivos, incluir encabezados que identifiquen claramente cada ruta.
