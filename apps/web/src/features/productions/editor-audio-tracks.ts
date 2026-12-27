@@ -478,7 +478,9 @@ export function insertLinkedNarration(
           clipId: audio.clipId,
           result: timing.aligned,
           name,
-          style,
+          style:
+            composition.tracks.find((t) => t.type === 'SUBTITLE')?.style ??
+            style,
           createId
         }),
         audio.clipId,

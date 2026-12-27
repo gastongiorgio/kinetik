@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | ffd8862 |
-| Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.13 - Detección y reparación de desajustes de sincronización |
-| Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.14 - Controles de estilo de subtítulos |
+| Último commit local revisado | a7c8a2a |
+| Última unidad funcional implementada | 12.7 - Controles de generación y edición |
+| Última unidad validada | 12.7.14 - Estilo global de subtítulos |
+| Unidad actual | 12.8 - Reutilización de resultados compatibles |
+| Próxima acción | Verificar la compatibilidad y disponibilidad del audio antes de reutilizar resultados |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -136,7 +136,7 @@ Queda por comprobar el guardado y la reapertura de esta pieza, la precisión de 
 
 ### 12.7.7 — Seguimiento y ampliación de la última escena (24/12/2026)
 
-El panel muestra el tiempo transcurrido durante la generación y mantiene la evaluación privada con un aviso junto a la voz. Ante falta de espacio, ofrece ampliar solo la última escena por el tiempo faltante e insertar con los resultados existentes. Si cambia el borrador, vuelve a comprobar la propuesta. Ampliar no resuelve el solapamiento con otra voz en el inicio elegido.
+El panel muestra el tiempo transcurrido durante la generación y mantiene la evaluación privada sin un aviso fijo junto a la voz. Ante falta de espacio, ofrece ampliar solo la última escena por el tiempo faltante e insertar con los resultados existentes. Si cambia el borrador, vuelve a comprobar la propuesta. Ampliar no resuelve el solapamiento con otra voz en el inicio elegido.
 
 TypeScript y ESLint correctos. Pasaron 690 pruebas web en seis archivos tras simplificar el panel. La captura confirma el panel sin selector de finalidad. Quedan pendientes de confirmar el guardado y la reapertura. El selector de estilo está previsto en PB-024 y no forma parte de esta entrega.
 
@@ -178,9 +178,16 @@ El editor compara los tiempos visibles de bloques y palabras con la proyección 
 
 Validación de Contracts completa (1352 pruebas en 25 archivos) y de cuatro archivos web (658 pruebas). En una copia aislada del reel de Valentina en Edge, el editor detectó un adelanto simulado de 200 ms. Tras la reparación, el primer bloque volvió de 0,500 a 0,700 s y desapareció la alerta. No se guardó la simulación.
 
+### 12.7.14 - Estilo global de subtítulos (27/12/2026)
+
+El panel Narración permite elegir tipografía, tamaño, color, negrita, cursiva, alineación y posición antes o después de generar. Los cambios se aplican al conjunto de subtítulos, incluidas las pistas ocultas, sin modificar el audio, los tiempos ni el texto. Las nuevas inserciones heredan el estilo de las pistas existentes. Las correcciones de texto y la división siguen en la línea de tiempo.
+
+Al desmarcar «Incluir subtítulos» se ocultan «Estilo de subtítulos», «Pausas» e «Inicio» y el botón cambia a «Generar voz». Al marcarlo nuevamente se recuperan las preferencias. La casilla controla la generación y conserva los bloques ya insertados.
+
+Validación local de la web con TypeScript, ESLint y 663 pruebas aprobadas en cuatro archivos. El usuario probó y aprobó el estilo en un reel. En Edge se comprobó el cambio de botón y la visibilidad de las tres secciones sin alterar los nueve bloques existentes. La galería animada y el karaoke siguen como propuesta PB-029.
+
 #### Pendientes de la issue #20
 
-- 12.7. Completar los ajustes de estilo de subtítulos.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio. Incorporar «Volver a generar» en un clic con la configuración anterior y reemplazo seguro del conjunto vinculado. Ver los casos de la unidad 12.8 en docs/diagrams/editor-layout.md.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1188,7 +1195,7 @@ Plan interno inicial:
   - [x] 12.4.5 — Transcripción real y regresión de la API.
 - [x] 12.5 — Segmentación semántica de subtítulos.
 - [x] 12.6 — Integración con recursos y composiciones.
-- [ ] 12.7 — Controles de generación y edición.
+- [x] 12.7 — Controles de generación y edición.
   - [x] 12.7.1 — Coordinación de operaciones de narración y subtítulos.
   - [x] 12.7.2 — Inicio, consulta y cancelación por HTTP.
   - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
@@ -1202,7 +1209,7 @@ Plan interno inicial:
   - [x] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
   - [x] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
   - [x] 12.7.13 - Detección y reparación de desajustes de sincronización.
-  - [ ] 12.7.14 - Controles de estilo de subtítulos.
+  - [x] 12.7.14 - Controles de estilo de subtítulos.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
@@ -1491,7 +1498,7 @@ cancelación efectiva ni cálculo de compatibilidad.
 
 #### Indicadores de generación y renderizado
 
-Implementar en 12.7 los indicadores acotados a narración y
+La unidad 12.7 incorpora los indicadores acotados a narración y
 subtítulos (PB-022), con etapas reales, tiempo transcurrido,
 estado final y cancelación cuando esté disponible.
 
@@ -1926,9 +1933,13 @@ La issue #19 está integrada en main mediante PR #34.
 La rama feature/narration-subtitles ha sido creada desde
 el commit de merge `2d0fff4`.
 
-Las unidades 12.1 a 12.6 están completadas.
+Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con la unidad 12.7. El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado.
+Continuar con 12.8. Comprobar la integridad del audio y la compatibilidad por producción y operación. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
+
+### Antecedentes técnicos
+
+El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado.
 
 appendNarrationSubtitles en packages/contracts crea una pista SUBTITLE a partir de un clip AUDIO de propósito NARRATION ya presente. Valida la producción y el archivo de origen, conserva las pistas previas y respeta la duración de la composición. Los bloques usan tiempos globales y las palabras usan tiempos relativos al bloque. Las palabras parcialmente audibles conservan el texto completo y solo se muestran durante su intersección con el clip.
 

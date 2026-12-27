@@ -2,6 +2,7 @@ import type { AudioClipEditHandler } from './editor-timeline-audio';
 
 import {
   removeCompositionTrack,
+  defaultSubtitleStyle,
   updateCompositionTrack,
   type TrackManagementChange
 } from '../editor-track-management';
@@ -2117,12 +2118,16 @@ export function EditorWorkspace({
                     productionId: state.productionId,
                     canEdit,
                     playheadMs: playback.frameTimeMs ?? selectedSceneStartMs,
+                    composition,
+                    onStyle: (id, style) =>
+                      changeTrack(id, { kind: 'set-subtitle-style', style }),
                     onInsert: ({
                       asset,
                       subtitles,
                       at,
                       extension,
                       quiet,
+                      subtitleStyle,
                       pause = 0
                     }) => {
                       if (!canModifyComposition || activeGeometryPreview)
@@ -2151,7 +2156,6 @@ export function EditorWorkspace({
                         trackId: crypto.randomUUID(),
                         clipId: crypto.randomUUID()
                       };
-                      const { width, height } = composition.canvas;
                       const next = subtitles
                         ? insertLinkedNarration(target, {
                             ...input,
@@ -2160,29 +2164,9 @@ export function EditorWorkspace({
                             pause,
                             createId: () => crypto.randomUUID(),
                             name: 'Subtítulos',
-                            style: {
-                              transform: {
-                                x: Math.round(width * 0.08),
-                                y: Math.round(height * 0.67),
-                                width: Math.round(width * 0.84),
-                                height: Math.round(height * 0.18),
-                                rotation: 0
-                              },
-                              opacity: 1,
-                              textStyle: {
-                                fontFamily: 'Geist',
-                                fontSize: Math.round(
-                                  Math.min(width, height) * 0.05
-                                ),
-                                fontWeight: 600,
-                                fontStyle: 'NORMAL',
-                                color: '#FFFFFF',
-                                alignment: 'CENTER',
-                                verticalAlignment: 'MIDDLE',
-                                lineHeight: 1.2,
-                                letterSpacing: 0
-                              }
-                            }
+                            style:
+                              subtitleStyle ??
+                              defaultSubtitleStyle(composition.canvas)
                           })
                         : insertAudioClip(target, {
                             ...input,

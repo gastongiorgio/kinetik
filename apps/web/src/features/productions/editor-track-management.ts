@@ -97,6 +97,7 @@ export function findNarrationMismatches(
 }
 
 export type TrackManagementChange =
+  | { kind: 'set-subtitle-style'; style: CompositionSubtitleTrack['style'] }
   | { kind: 'repair-narration' }
   | { kind: 'split-before-subtitle'; blockId: string; text: string }
   | { kind: 'edit-subtitle'; blockId: string; text: string }
@@ -236,6 +237,16 @@ export function updateCompositionTrack(
         };
       }
     }
+    case 'set-subtitle-style': {
+      if (track.type !== 'SUBTITLE')
+        return { ok: false, message: 'Elegí una pista de subtítulos.' };
+      return replaceTracks(
+        context.composition,
+        context.composition.tracks.map((t) =>
+          t.type === 'SUBTITLE' ? { ...t, style: change.style } : t
+        )
+      );
+    }
     case 'edit-subtitle': {
       if (track.type !== 'SUBTITLE')
         return { ok: false, message: 'Elegí una pista de subtítulos.' };
@@ -364,4 +375,31 @@ export function removeCompositionTrack(
       (candidate) => !sameId(candidate.id, trackId)
     )
   );
+}
+
+export function defaultSubtitleStyle({
+  width,
+  height
+}: TemporalCompositionDocument['canvas']): CompositionSubtitleTrack['style'] {
+  return {
+    transform: {
+      x: Math.round(width * 0.08),
+      y: Math.round(height * 0.67),
+      width: Math.round(width * 0.84),
+      height: Math.round(height * 0.18),
+      rotation: 0
+    },
+    opacity: 1,
+    textStyle: {
+      fontFamily: 'Geist',
+      fontSize: Math.round(Math.min(width, height) * 0.05),
+      fontWeight: 600,
+      fontStyle: 'NORMAL',
+      color: '#FFFFFF',
+      alignment: 'CENTER',
+      verticalAlignment: 'MIDDLE',
+      lineHeight: 1.2,
+      letterSpacing: 0
+    }
+  };
 }

@@ -132,11 +132,13 @@ Diseño aprobado el 24/12/2026, de implementación progresiva. Aplica a composic
 ### Crear desde el panel izquierdo
 
 - Alternar entre Recursos y Narración en el encabezado del panel actual. Mantener el ancho, la altura y los filtros de Recursos. Conservar el guion y la selección de voz de la producción al cambiar de pestaña durante la sesión. En pantallas pequeñas, usar un panel desplegable.
-- Mostrar el guion con contador y el selector de voz. En esta etapa, indicar junto a la voz que solo se ofrece para pruebas privadas. No pedir elegir una finalidad sin voces comerciales disponibles. Mantener los controles de autorización de la API. Si falta una voz, ofrecer importar audio.
-- Evolución prevista en PB-024. Entre Guion y Voz, ofrecer «Estilo de narración» con selección automática y ajuste opcional cuando el montaje admita perfiles. Mantener los ajustes personalizados en Opciones.
-- Propuesta PB-029. Al activar «Incluir subtítulos», mostrar debajo «Tipo de subtítulo» y «Tipografía» con vista previa y valores sugeridos.
+- Mostrar el guion con contador y el selector de voz. Mantener la evaluación privada sin un aviso fijo debajo de la voz. No pedir elegir una finalidad sin voces comerciales disponibles. Mantener los controles de autorización de la API. Si falta una voz, ofrecer importar audio.
+- Evolución prevista en PB-024. Entre Guion y Voz, ofrecer «Estilo de narración» con selección automática y ajuste opcional cuando el montaje admita perfiles. Agrupar los ajustes personalizados con el perfil.
+- Propuesta PB-029. Dentro de «Estilo de subtítulos», antes de la tipografía, ofrecer «Animación» con una galería de muestras animadas comparables. Previsualizar al pasar el puntero, enfocar con teclado o tocar la muestra. Aplicar al reel al seleccionar y mostrar el color de resaltado solo si corresponde.
 - Activar Subtítulos por defecto. La acción principal es «Generar voz y subtítulos». Si se desactiva, cambia a «Generar voz». Mostrar una opción de escucha previa solo cuando exista una muestra autorizada para ese perfil y versión.
-- En «Opciones» ofrecer «Primer espacio libre» como ubicación inicial y «Desde el cabezal» para respetar un instante exacto. Capturar la posición al iniciar la solicitud. No seguir el cabezal durante la generación.
+- Al escribir un guion, mostrar u ocultar las tres secciones juntas según «Incluir subtítulos», conservando sus valores y los bloques existentes. Al transcribir audio importado, mostrar las tres. Usar secciones plegadas con el mismo diseño y sin párrafos de ayuda permanentes. El orden es «Estilo de subtítulos», «Pausas» e «Inicio». Conservar los mensajes de progreso, error y recuperación cuando correspondan.
+- El estilo se configura desde Narración antes o después de generar y se comparte entre todas las pistas de subtítulos de la producción. La edición del texto y la división permanecen en el menú contextual.
+- En «Inicio» ofrecer «Primer espacio libre» como ubicación inicial y «Desde el cabezal» para respetar un instante exacto. Capturar la posición al iniciar la solicitud. No seguir el cabezal durante la generación.
 - Ofrecer «Usar audio existente» sin exigir un guion ni elegir una voz. Desde el menú de un audio de la biblioteca, «Usar como narración» abre el mismo flujo con el recurso seleccionado. Si ya hay un clip de narración seleccionado, generar sus subtítulos sin duplicar la voz. Mantener independiente la inserción de música.
 
 ### Generar y colocar

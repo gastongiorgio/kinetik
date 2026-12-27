@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.23 |
+| Versión del documento | 1.24 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 25/12/2026 |
+| Última actualización | 27/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -230,7 +230,7 @@ automáticamente el roadmap oficial.
 | PB-026 | Navegación del editor y temas | UX/UI | Alta | Por evaluar | v0.3.0 sugerida | Aceptada |
 | PB-027 | Creación automática y guía opcional | Producción | Alta | Por evaluar | v0.3.0 a v0.4.0 sugeridas | Aceptada |
 | PB-028 | Seguimiento por marca y aprendizaje de campañas | Inicio | Alta | Por evaluar | Progresiva según roadmap | Aceptada |
-| PB-029 | Estilo y tipografía de subtítulos al generar | Editor | Por evaluar | Por evaluar | Por definir | Propuesta |
+| PB-029 | Subtítulos dinámicos y galería de animaciones | Editor | Por evaluar | Por evaluar | Por definir | Propuesta |
 | PB-030 | Formas de onda en clips de audio | Editor | Alta | Por evaluar | v0.2.0 sugerida | Propuesta |
 
 ## 10. Detalle de propuestas
@@ -1206,11 +1206,16 @@ Usar datos locales primero. Validar una pieza en dos redes, períodos sin datos 
 
 Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
 
-### PB-029 — Estilo y tipografía de subtítulos al generar
+### PB-029 — Subtítulos dinámicos y galería de animaciones
 
 24/12/2026 · Propuesta · EP-08/05 · Relacionada con PB-002 y PB-024.
 
-Cuando se active «Incluir subtítulos», ofrecer «Tipo de subtítulo» y «Tipografía» en el panel de narración. Proponer valores de marca o automáticos para conservar la generación con una sola acción. Mostrar una muestra legible antes de generar. Evaluar clásico por frases, karaoke con la palabra activa resaltada y palabra por palabra. Mantener el estilo visual separado del ritmo narrativo.
+La unidad 12.7.14 permite ajustar el estilo estático del reel. Se propone incorporar «Animación» dentro de «Estilo de subtítulos», antes de la tipografía. El objetivo es comparar los efectos sin tener que recordar sus nombres.
+
+- Mostrar tarjetas con nombre, la misma frase de ejemplo y tiempos comparables. Reproducir la muestra al pasar el puntero, enfocar con teclado o tocar el control de vista previa. Explorar las tarjetas no modifica el borrador. Ofrecer reproducción manual con movimiento reducido.
+- Al seleccionar, reflejar el efecto en el lienzo para todos los subtítulos del reel. Mostrar el color de resaltado solo cuando se utilice.
+- Evaluar primero clásico por frases, karaoke que resalta la palabra pronunciada y palabra por palabra. Considerar después resaltado progresivo, aparición acumulativa, recuadro activo, aumento breve de tamaño y desvanecido.
+- Permitir una selección automática según la marca y el estilo narrativo (PB-024), con ajuste manual. Mantener independientes la presentación y el ritmo de la voz.
 
 Permitir cambiar la presentación después sin volver a sintetizar ni transcribir, preservando tiempos, vínculo y correcciones. Ofrecer karaoke solo con tiempos fiables por palabra. Si faltan, explicar la limitación y ofrecer frases. Verificar contraste sobre fondos claros y oscuros, legibilidad móvil, pausas, recortes y coincidencia entre vista previa y exportación. Validar primero una pieza y después la reutilización por marca y lote.
 
@@ -1283,3 +1288,4 @@ Validar con voz que incluya una pausa conocida, música y clips recortados o div
 | 24/12/2026 | 1.21 | PB-024 precisa el selector de estilo narrativo y agrega Ventas y Motivacional como opciones propuestas. |
 | 24/12/2026 | 1.22 | PB-029 propuesta. Se corrige la posición del estilo narrativo en PB-024. |
 | 25/12/2026 | 1.23 | PB-024 establece pausas unificadas y vinculación temporal permanente. PB-030 propone formas de onda reales. |
+| 27/12/2026 | 1.24 | PB-029 distingue el estilo estático de la galería de animaciones con vista previa. |

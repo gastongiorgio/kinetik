@@ -1,3 +1,10 @@
+import { EditorSubtitleStyle } from './editor-subtitle-style';
+import { defaultSubtitleStyle } from '../editor-track-management';
+import type {
+  TemporalCompositionDocument,
+  CompositionSubtitleTrack
+} from '@kinetik/contracts';
+type Style = CompositionSubtitleTrack['style'];
 import { useState, useEffect, useEffectEvent } from 'react';
 import type {
   MediaAsset,
@@ -25,6 +32,7 @@ import {
 type SubtitleResult = Extract<NarrationResult, { kind: 'SUBTITLE_GENERATION' }>;
 type Placement = number | 'AUTO';
 type Insertion = {
+  subtitleStyle?: Style;
   pause?: number | 'AUTO';
   quiet?: QuietRange[];
   extension?: NarrationExtension;
@@ -33,6 +41,8 @@ type Insertion = {
   at: Placement;
 };
 export interface NarrationPanelProps {
+  composition: TemporalCompositionDocument;
+  onStyle: (id: string, style: Style) => string | null;
   productionId: string;
   canEdit: boolean;
   playheadMs: number;
@@ -81,6 +91,8 @@ const labels = {
 const field = resourceFieldClassName + ' mt-1.5 min-w-0 text-xs';
 export function EditorNarrationPanel({
   productionId,
+  composition,
+  onStyle,
   canEdit,
   playheadMs,
   onInsert,
@@ -95,6 +107,11 @@ export function EditorNarrationPanel({
   const purpose: VoiceUsePurpose = 'PRIVATE_EVALUATION';
   const [selected, setSelected] = useState('');
   const [source, setSource] = useState('');
+  const current = composition.tracks.find((t) => t.type === 'SUBTITLE');
+  const [pending, setPending] = useState<Style>();
+  const [styleError, setStyleError] = useState<string | null>(null);
+  const style =
+    current?.style ?? pending ?? defaultSubtitleStyle(composition.canvas);
   const [captions, setCaptions] = useState(true);
   const [pauseMode, setPauseMode] = useState('AUTO');
   const [custom, setCustom] = useState('0,5');
@@ -128,6 +145,7 @@ export function EditorNarrationPanel({
   const choices = voices.data ?? [];
   const voice =
     choices.find((v) => v.id + '@' + v.version === selected) ?? choices[0];
+  const showSubtitleSettings = captions || Boolean(source);
   const placement = manual ? playheadMs : 'AUTO';
   useEffect(() => {
     onBusy(busy);
@@ -137,7 +155,15 @@ export function EditorNarrationPanel({
     const skipped = input.subtitles?.output
       ? planNarrationPauses(input.subtitles, pause, input.quiet).skipped
       : 0;
-    const result = onInsert(input.subtitles ? { ...input, pause } : input);
+    const result = onInsert(
+      input.subtitles
+        ? {
+            ...input,
+            pause,
+            ...(!current && pending ? { subtitleStyle: pending } : {})
+          }
+        : input
+    );
     const plan = typeof result === 'object' ? result : null;
     setExtension(plan);
     const error = plan
@@ -368,29 +394,23 @@ export function EditorNarrationPanel({
                 Reintentar carga de voces
               </Button>
             ) : voice ? (
-              <>
-                <label className="block font-medium">
-                  Voz
-                  <select
-                    className={field}
-                    value={voice.id + '@' + voice.version}
-                    onChange={(e) => setSelected(e.target.value)}
-                  >
-                    {choices.map((v) => (
-                      <option
-                        key={v.id + '@' + v.version}
-                        value={v.id + '@' + v.version}
-                      >
-                        {v.name} · {v.locale}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Solo para pruebas privadas. Uso comercial pendiente de
-                  verificación.
-                </p>
-              </>
+              <label className="block font-medium">
+                Voz
+                <select
+                  className={field}
+                  value={voice.id + '@' + voice.version}
+                  onChange={(e) => setSelected(e.target.value)}
+                >
+                  {choices.map((v) => (
+                    <option
+                      key={v.id + '@' + v.version}
+                      value={v.id + '@' + v.version}
+                    >
+                      {v.name} · {v.locale}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : (
               <p role="status">
                 No hay voces disponibles para pruebas privadas. Podés importar
@@ -408,11 +428,31 @@ export function EditorNarrationPanel({
             </label>
           </>
         )}
-        {(captions || source || retry?.subtitles) && (
+        {showSubtitleSettings && (
           <>
-            <label className="block">
-              Pausas
+            <EditorSubtitleStyle
+              doc={composition}
+              style={style}
+              sample={
+                current?.items[0]?.text ??
+                (text.trim().slice(0, 50) || 'Así se verán tus subtítulos')
+              }
+              onChange={(next) => {
+                if (current) setStyleError(onStyle(current.id, next));
+                else setPending(next);
+              }}
+            />
+            {styleError && (
+              <p role="alert" className="text-destructive">
+                {styleError}
+              </p>
+            )}
+            <details>
+              <summary className="cursor-pointer py-1 text-sm font-medium">
+                Pausas
+              </summary>
               <select
+                aria-label="Pausas"
                 className={field}
                 value={pauseMode}
                 onChange={(e) => {
@@ -428,55 +468,47 @@ export function EditorNarrationPanel({
                 <option value="1000">1 s</option>
                 <option value="custom">Personalizadas</option>
               </select>
-            </label>
-            {pauseMode === 'custom' && (
-              <label className="block">
-                Segundos
-                <input
-                  className={field}
-                  inputMode="decimal"
-                  value={custom}
-                  onChange={(e) => {
-                    setCustom(e.target.value);
-                    setExtension(null);
-                  }}
-                />
-              </label>
-            )}
-            {invalidPause ? (
-              <p role="alert">Escribí segundos con hasta tres decimales.</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {pauseMode === 'AUTO'
-                  ? 'Pausas breves según la puntuación.'
-                  : 'Se conservan las pausas naturales más largas.'}
-              </p>
-            )}
+              {pauseMode === 'custom' && (
+                <label className="block">
+                  Segundos
+                  <input
+                    className={field}
+                    inputMode="decimal"
+                    value={custom}
+                    onChange={(e) => {
+                      setCustom(e.target.value);
+                      setExtension(null);
+                    }}
+                  />
+                </label>
+              )}
+              {invalidPause && (
+                <p role="alert">Escribí segundos con hasta tres decimales.</p>
+              )}
+            </details>
+            <details>
+              <summary className="cursor-pointer py-1 text-sm font-medium">
+                Inicio
+              </summary>
+              <select
+                aria-label="Inicio"
+                value={manual ? 'manual' : 'auto'}
+                className={field}
+                onChange={(e) => setManual(e.target.value === 'manual')}
+              >
+                <option value="auto">Primer espacio libre</option>
+                <option value="manual">Desde el cabezal</option>
+              </select>
+            </details>
           </>
         )}
-        <details>
-          <summary className="cursor-pointer py-1 font-medium">
-            Opciones
-          </summary>
-          <label className="mt-2 block">
-            Inicio
-            <select
-              value={manual ? 'manual' : 'auto'}
-              className={field}
-              onChange={(e) => setManual(e.target.value === 'manual')}
-            >
-              <option value="auto">Primer espacio libre</option>
-              <option value="manual">Desde el cabezal</option>
-            </select>
-          </label>
-        </details>
         {!busy && (
           <Button
             type="button"
             className="w-full px-1 text-xs"
             disabled={
               !canEdit ||
-              ((source || captions) && invalidPause) ||
+              (showSubtitleSettings && invalidPause) ||
               (source ? !existing : !voice || !text.trim())
             }
             onClick={generate}

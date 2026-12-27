@@ -282,18 +282,12 @@ export function EditorTimelineSubtitles({
                                 className="mt-2 block w-full resize-y rounded-md border bg-field-surface p-2 text-sm font-normal"
                               />
                             </label>
-                            {error ? (
+                            {error && (
                               <p
                                 role="alert"
                                 className="text-xs text-destructive"
                               >
                                 {error}
-                              </p>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">
-                                {block.words.length
-                                  ? 'Podés corregir palabras y puntuación sin cambiar la cantidad de palabras.'
-                                  : 'La duración del bloque se mantiene.'}
                               </p>
                             )}
                             <div className="flex justify-end gap-2">
@@ -322,10 +316,6 @@ export function EditorTimelineSubtitles({
                                   <Scissors />
                                   Dividir antes de este bloque
                                 </Button>
-                                <p className="text-xs text-muted-foreground">
-                                  Aplica el texto y divide la voz con sus
-                                  subtítulos sin agregar silencio.
-                                </p>
                               </div>
                             )}
                           </form>

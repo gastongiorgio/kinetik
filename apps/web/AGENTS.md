@@ -50,6 +50,8 @@ Incorporar las dependencias adicionales aprobadas en la especificación únicame
 - Evitar colores hardcodeados cuando exista una variable semántica apropiada.
 - Reutilizar los componentes de interfaz existentes.
 - Mantener la interfaz en español.
+- Usar etiquetas breves y claras en los menús. Evitar textos explicativos permanentes bajo los controles. Reservar la ayuda para funciones complejas y conservar los avisos de estado, errores y riesgos relevantes cuando correspondan.
+- Usar la misma presentación e interacción para secciones desplegables del mismo nivel.
 - Utilizar etiquetas accesibles y controles adecuados para cada interacción.
 - Representar explícitamente los estados de carga, error, ausencia de datos y disponibilidad.
 - No presentar datos ficticios como información real.

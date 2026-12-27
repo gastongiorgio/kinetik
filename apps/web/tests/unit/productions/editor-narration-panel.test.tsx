@@ -135,7 +135,14 @@ function setup(
         onEndMediaDrag={vi.fn()}
         narration={
           temporal
-            ? { productionId, canEdit: true, playheadMs: 450, onInsert }
+            ? {
+                productionId,
+                composition: createComposition(),
+                onStyle: vi.fn(),
+                canEdit: true,
+                playheadMs: 450,
+                onInsert
+              }
             : undefined
         }
       />
@@ -181,6 +188,65 @@ describe('Editor narration', () => {
     expect(screen.getByDisplayValue('Hola')).toBeVisible();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
+  it('toggles the three subtitle sections together and preserves their settings', async () => {
+    setup(true, [audio]);
+    await open();
+    const labels = ['Estilo de subtítulos', 'Pausas', 'Inicio'];
+    const toggle = screen.getByRole('checkbox', { name: 'Incluir subtítulos' });
+    for (const label of labels) fireEvent.click(screen.getByText(label));
+    fireEvent.change(await screen.findByLabelText('Tamaño (px)'), {
+      target: { value: '72' }
+    });
+    fireEvent.change(screen.getByLabelText('Pausas'), {
+      target: { value: '500' }
+    });
+    fireEvent.change(screen.getByLabelText('Inicio'), {
+      target: { value: 'manual' }
+    });
+    fireEvent.click(toggle);
+    for (const label of labels) expect(screen.queryByText(label)).toBeNull();
+    expect(screen.getByText('Generar voz')).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('Origen'), {
+      target: { value: audio.id }
+    });
+    for (const label of labels) expect(screen.getByText(label)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Origen'), {
+      target: { value: '' }
+    });
+    for (const label of labels) expect(screen.queryByText(label)).toBeNull();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Incluir subtítulos' })
+    );
+    for (const label of labels) fireEvent.click(screen.getByText(label));
+    expect(await screen.findByLabelText('Tamaño (px)')).toHaveValue(72);
+    expect(screen.getByLabelText('Pausas')).toHaveValue('500');
+    expect(screen.getByLabelText('Inicio')).toHaveValue('manual');
+  });
+  it('groups narration settings in three compact disclosures without permanent hints', async () => {
+    setup();
+    await open();
+    const sections = ['Estilo de subtítulos', 'Pausas', 'Inicio'].map((name) =>
+      screen.getByText(name)
+    );
+    for (const section of sections) {
+      expect(section.tagName).toBe('SUMMARY');
+      expect(section.className).toBe(sections[0]!.className);
+      expect(section.closest('details')).not.toHaveAttribute('open');
+      fireEvent.click(section);
+    }
+    expect(await screen.findByLabelText('Tamaño (px)')).toBeVisible();
+    expect(screen.getByLabelText('Pausas')).toBeVisible();
+    expect(screen.getByLabelText('Inicio')).toBeVisible();
+    expect(
+      screen.queryByText(
+        /Solo para pruebas privadas|Pausas breves|El estilo se aplica|Opciones/
+      )
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText('Pausas'), {
+      target: { value: '500' }
+    });
+    expect(screen.queryByText(/Se conservan las pausas/)).toBeNull();
+  });
   it('blocks generation without an authorized voice', async () => {
     setup(true, [], []);
     tab('Narración');
@@ -205,27 +271,53 @@ describe('Editor narration', () => {
     mocks.media.mockResolvedValueOnce(audio);
     onInsert.mockReturnValueOnce('Sin espacio');
     await open();
+    const style = screen.getByText('Estilo de subtítulos');
+    expect(
+      style.compareDocumentPosition(screen.getByLabelText('Pausas')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    fireEvent.click(style);
+    fireEvent.change(await screen.findByLabelText('Tamaño (px)'), {
+      target: { value: '72' }
+    });
+    fireEvent.change(screen.getByLabelText('Color'), {
+      target: { value: '#ffcc00' }
+    });
+
     fireEvent.click(screen.getByText('Generar voz y subtítulos'));
     await screen.findByText('Sin espacio');
+    const toggle = screen.getByRole('checkbox', { name: 'Incluir subtítulos' });
+    fireEvent.click(toggle);
+    for (const label of ['Estilo de subtítulos', 'Pausas', 'Inicio'])
+      expect(screen.queryByText(label)).toBeNull();
+    fireEvent.click(toggle);
     expect(screen.queryByLabelText(/Finalidad/)).toBeNull();
-    expect(screen.getByText(/Solo para pruebas privadas/)).toBeVisible();
+    expect(screen.queryByText(/Solo para pruebas privadas/)).toBeNull();
     expect(post.mock.calls[0]?.[1]).toMatchObject({
       input: { purpose: 'PRIVATE_EVALUATION' }
     });
     expect(onInsert).toHaveBeenCalledWith({
       asset: audio,
       at: 'AUTO',
+      subtitleStyle: expect.objectContaining({
+        textStyle: expect.objectContaining({ fontSize: 72, color: '#FFCC00' })
+      }),
       pause: 'AUTO',
       quiet: [],
       subtitles: { kind: subtitles.kind }
     });
-    fireEvent.click(screen.getByText('Opciones'));
+    fireEvent.click(screen.getByText('Inicio'));
     fireEvent.change(screen.getByLabelText(/Inicio/), {
       target: { value: 'manual' }
     });
     fireEvent.click(screen.getByText('Reintentar inserción'));
     expect(onInsert).toHaveBeenLastCalledWith(
-      expect.objectContaining({ at: 450 })
+      expect.objectContaining({
+        at: 450,
+        subtitleStyle: expect.objectContaining({
+          textStyle: expect.objectContaining({ fontSize: 72 })
+        })
+      })
     );
     expect(post).toHaveBeenCalledTimes(2);
   });
@@ -237,6 +329,7 @@ describe('Editor narration', () => {
     fireEvent.change(screen.getByLabelText(/Origen/), {
       target: { value: audio.id }
     });
+    fireEvent.click(screen.getByText('Pausas'));
     fireEvent.change(screen.getByLabelText('Pausas'), {
       target: { value: 'custom' }
     });

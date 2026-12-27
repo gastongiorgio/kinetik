@@ -1572,6 +1572,89 @@ describe('Linked narration insertion', () => {
     item.text = 'Uno y dos';
     expect(findNarrationMismatches(doc)[0]?.repair).toBeNull();
   });
+  it('styles every subtitle track including hidden standalone subtitles without moving audio', () => {
+    const doc = unwrap(
+      insertLinkedNarration(createComposition(), { ...spoken(), pause: 500 })
+    );
+    const original = doc.tracks[1];
+    if (original?.type !== 'SUBTITLE') throw Error('Missing subtitles');
+    const separate = {
+      ...original,
+      id: id(850),
+      enabled: false,
+      items: original.items.map((b) => ({ ...b, id: id(851) }))
+    };
+    delete separate.narrationLink;
+    doc.tracks.push(separate);
+    const before = structuredClone(doc);
+    const track = doc.tracks[2];
+    if (track?.type !== 'SUBTITLE') throw Error('Missing subtitles');
+    const appearance = {
+      text: { ...track.style.textStyle, fontSize: 72, color: '#FFCC00' },
+      y: 200
+    };
+    const next = unwrap(
+      updateCompositionTrack(doc, track.id, {
+        kind: 'set-subtitle-style',
+        style: {
+          ...track.style,
+          textStyle: appearance.text,
+          transform: { ...track.style.transform, y: 200 }
+        }
+      })
+    );
+    expect(doc).toEqual(before);
+    expect(next.tracks[0]).toEqual(doc.tracks[0]);
+    expect(next.tracks.slice(1)).toEqual(
+      doc.tracks.slice(1).map((t) =>
+        t.type === 'SUBTITLE'
+          ? {
+              ...t,
+              style: {
+                ...t.style,
+                textStyle: appearance.text,
+                transform: { ...t.style.transform, y: 200 }
+              }
+            }
+          : t
+      )
+    );
+    expect(findNarrationMismatches(next)).toEqual([]);
+    expect(
+      updateCompositionTrack(doc, track.id, {
+        kind: 'set-subtitle-style',
+        style: {
+          ...track.style,
+          textStyle: { ...appearance.text, fontSize: 0 }
+        }
+      }).ok
+    ).toBe(false);
+  });
+  it('keeps subtitle styling out of the block editor', () => {
+    const { block } = renderLinkedDrag();
+    fireEvent.click(block);
+    expect(document.querySelector('[name=subtitle]')).not.toBeNull();
+    expect(screen.queryByText('Estilo de subtítulos')).toBeNull();
+  });
+  it('inherits the reel subtitle style on a new insertion', () => {
+    const input = spoken();
+    const doc = unwrap(insertLinkedNarration(createComposition(), input));
+    const first = doc.tracks[1];
+    if (first?.type !== 'SUBTITLE') throw Error('Missing subtitles');
+    first.style.textStyle.color = '#CC0088';
+    let cursor = 870;
+    const next = unwrap(
+      insertLinkedNarration(doc, {
+        ...linkedInput(4000),
+        clipId: id(860),
+        trackId: id(861),
+        createId: () => id(cursor++)
+      })
+    );
+    const tracks = next.tracks.filter((t) => t.type === 'SUBTITLE');
+    expect(tracks).toHaveLength(2);
+    expect(tracks[1]?.style).toEqual(first.style);
+  });
   function spoken() {
     const input = linkedInput(0);
     input.quiet = gaps;
