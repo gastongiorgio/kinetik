@@ -164,6 +164,54 @@ describe('Narration hooks', () => {
     expect(client.getQueryData(operationKey)).toEqual(pending);
     expect(post).toHaveBeenCalledTimes(1);
   });
+  it('forwards an explicit reuse request and records its operation', async () => {
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValue({ data: pending });
+
+    const { result } = renderHook(() => useStartNarrationOperation(), {
+      wrapper
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        ...input,
+        reuseResultId: resultId
+      });
+    });
+
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      '/productions/' + productionId + '/narration/operations',
+      {
+        kind: input.kind,
+        input: input.input,
+        reuseResultId: resultId
+      }
+    );
+    expect(client.getQueryData(operationKey)).toEqual(pending);
+  });
+
+  it('does not invalidate resource lists after successful speech reuse', async () => {
+    const history = narrationKeys.results(productionId);
+    const resources = resourceKeys.list();
+    client.setQueryData(history, []);
+    client.setQueryData(resources, []);
+
+    const reused = { ...done, reused: true };
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: reused });
+
+    const { result } = renderHook(
+      () => useNarrationOperation(productionId, operationId),
+      { wrapper }
+    );
+
+    await waitFor(() => expect(result.current.data).toEqual(reused));
+
+    expect(client.getQueryState(history)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(resources)?.isInvalidated).toBe(false);
+  });
+
   it('does not retry a busy operation', async () => {
     const error = new Error('NARRATION_BUSY');
     const post = vi.spyOn(apiClient, 'post').mockRejectedValue(error);

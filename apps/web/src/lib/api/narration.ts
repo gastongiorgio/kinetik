@@ -57,11 +57,14 @@ export async function startNarrationOperation(
 ): Promise<NarrationOperation> {
   const { productionId, kind, input, reuseResultId } =
     narrationOperationRequestSchema.parse(request);
-  if (reuseResultId !== undefined)
-    throw new Error('Narration result reuse is not supported yet');
+
   const response = await apiClient.post<unknown>(
     base(productionId) + '/operations',
-    { kind, input }
+    {
+      kind,
+      input,
+      ...(reuseResultId === undefined ? {} : { reuseResultId })
+    }
   );
   const state = narrationOperationSchema.parse(response.data);
   verifyId(state.productionId, productionId);

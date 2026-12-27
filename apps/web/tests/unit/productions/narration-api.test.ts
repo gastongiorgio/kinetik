@@ -130,8 +130,11 @@ describe('Narration HTTP client', () => {
       input: { ...input, text: 'Hola' }
     });
   });
-  it('never turns explicit reuse into an unrequested generation', async () => {
-    const post = vi.spyOn(apiClient, 'post');
+  it('sends an explicit subtitle reuse candidate', async () => {
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValue({ data: pending });
+
     await expect(
       startNarrationOperation({
         productionId,
@@ -139,7 +142,69 @@ describe('Narration HTTP client', () => {
         input: { audioAssetId },
         reuseResultId: resultId
       })
+    ).resolves.toEqual(pending);
+
+    expect(post).toHaveBeenCalledExactlyOnceWith(path + '/operations', {
+      kind: 'SUBTITLE_GENERATION',
+      input: result.output.transcription.input,
+      reuseResultId: resultId
+    });
+  });
+
+  it('sends an explicit speech reuse candidate', async () => {
+    const kind = 'SPEECH_SYNTHESIS';
+    const input = {
+      voiceProfile: { id: voice.id, version: voice.version },
+      purpose: 'PRIVATE_EVALUATION' as const,
+      text: ' Hola '
+    };
+
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValue({ data: { ...pending, kind } });
+
+    await startNarrationOperation({
+      productionId,
+      kind,
+      input,
+      reuseResultId: resultId
+    });
+
+    expect(post).toHaveBeenCalledExactlyOnceWith(path + '/operations', {
+      kind,
+      input: { ...input, text: 'Hola' },
+      reuseResultId: resultId
+    });
+  });
+
+  it('never turns failed explicit reuse into unrequested generation', async () => {
+    const error = new Error('Reuse request failed');
+    const post = vi.spyOn(apiClient, 'post').mockRejectedValue(error);
+
+    await expect(
+      startNarrationOperation({
+        productionId,
+        kind: 'SUBTITLE_GENERATION',
+        input: { audioAssetId },
+        reuseResultId: resultId
+      })
+    ).rejects.toBe(error);
+
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an invalid reuse identifier before sending the request', async () => {
+    const post = vi.spyOn(apiClient, 'post');
+
+    await expect(
+      startNarrationOperation({
+        productionId,
+        kind: 'SUBTITLE_GENERATION',
+        input: { audioAssetId },
+        reuseResultId: 'invalid-id'
+      })
     ).rejects.toThrow();
+
     expect(post).not.toHaveBeenCalled();
   });
   it('preserves busy errors without retrying', async () => {
