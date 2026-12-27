@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 6c24154 |
+| Último commit local revisado | 793c7d2 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.10 - Pausas en narración vinculada |
+| Última unidad validada | 12.7.11 - Orden predeterminado y agrupación visual de pistas |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.11 - Orden predeterminado y agrupación visual de pistas |
+| Próxima acción | 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -160,9 +160,15 @@ Al insertar voz con subtítulos, el selector admite pausas automáticas según l
 
 En la primera escucha, los cortes basados solo en la transcripción interrumpían la primera palabra de la frase siguiente. Tras analizar la señal, Gastón confirmó con Valentina y pausas de 0,5 s que la voz se escucha bien y los subtítulos aparecen a tiempo. TypeScript y ESLint correctos. Pasaron 650 pruebas web en cuatro archivos.
 
+### 12.7.11 - Orden y agrupación visual de pistas (27/12/2026)
+
+Los subtítulos vinculados sin solapamiento comparten una fila encima de su pista de narración. Cada fragmento conserva su identidad y sus acciones. El menú permite seleccionar el fragmento. La presentación mantiene la música debajo de las voces y las escenas en la base. No cambia el documento guardado. Queda pendiente la reorganización manual entre categorías.
+
+TypeScript y ESLint correctos. Pasaron 651 pruebas web en cuatro archivos. En una sesión aislada de Edge con el borrador de Valentina se comprobaron nueve bloques en una fila sobre tres clips. Al mover el segundo clip 300 ms se desplazaron solo sus tres subtítulos. Editar el quinto bloque conservó los tiempos. No se guardaron los cambios de prueba.
+
 #### Pendientes de la issue #20
 
-- 12.7. Completar agrupación de pistas, arrastre bidireccional, detección de desajustes y ajustes de estilo.
+- 12.7. Completar arrastre bidireccional, detección de desajustes y ajustes de estilo.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio. Incorporar «Volver a generar» en un clic con la configuración anterior y reemplazo seguro del conjunto vinculado. Ver los casos de la unidad 12.8 en docs/diagrams/editor-layout.md.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1181,7 +1187,8 @@ Plan interno inicial:
   - [x] 12.7.8 — Corrección individual del texto con conservación de tiempos.
   - [x] 12.7.9 - División vinculada desde un bloque de subtítulos.
   - [x] 12.7.10 - Selector único de pausas.
-  - [ ] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
+  - [x] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
+  - [ ] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

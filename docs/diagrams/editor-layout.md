@@ -163,7 +163,7 @@ Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener 
 
 «Pausas» se aplica al insertar la narración con subtítulos. Queda pendiente ajustar cada par arrastrando desde cualquiera de sus pistas.
 
-Orden previsto para 12.7.11, de abajo hacia arriba: escenas, música de fondo, narración, subtítulos vinculados y recursos visuales. Mostrar los fragmentos vinculados de una misma narración en una fila de subtítulos justo encima de su audio. Conservar los vínculos individuales y respetar el orden personalizado al insertar otros recursos.
+Orden predeterminado desde 12.7.11, de abajo hacia arriba: escenas, música de fondo, narración, subtítulos vinculados y recursos visuales. Los fragmentos vinculados sin solapamiento comparten una fila sobre su pista de voz. El menú permite administrar cada fragmento por separado. Al implementar el orden manual entre categorías, conservar la distribución elegida al insertar otros recursos.
 Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
 
 ### Edición vinculada de voz y subtítulos

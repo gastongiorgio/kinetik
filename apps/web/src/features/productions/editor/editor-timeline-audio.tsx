@@ -9,7 +9,12 @@ import {
   type TimelineTrackActions
 } from './editor-timeline-track-row';
 
-import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { EditorTimelineSubtitles } from './editor-timeline-subtitles';
+import {
+  Fragment,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react';
 
 import type {
   CompositionAudioClip,
@@ -153,9 +158,13 @@ export function EditorTimelineAudio({
     setDrag(null);
   }
 
-  const tracks = composition.tracks.filter(
-    (track) => track.type === 'AUDIO' && track.items.length > 0
-  );
+  const tracks = composition.tracks
+    .filter((track) => track.type === 'AUDIO' && track.items.length > 0)
+    .sort(
+      (a, b) =>
+        Number(a.type === 'AUDIO' && a.purpose === 'MUSIC') -
+        Number(b.type === 'AUDIO' && b.purpose === 'MUSIC')
+    );
 
   if (tracks.length === 0) {
     return null;
@@ -417,9 +426,8 @@ export function EditorTimelineAudio({
 
         const Icon = audioIcons[track.purpose];
 
-        return (
+        const audioRow = (
           <EditorTimelineTrackRow
-            key={track.id}
             track={track}
             actions={canEdit && !selectionDisabled ? trackActions : null}
             selectedClipId={selectedClipId}
@@ -707,6 +715,22 @@ export function EditorTimelineAudio({
               );
             })}
           </EditorTimelineTrackRow>
+        );
+        return (
+          <Fragment key={track.id}>
+            {track.purpose === 'NARRATION' && (
+              <EditorTimelineSubtitles
+                audioTrack={track}
+                composition={composition}
+                durationMs={durationMs}
+                pixelsPerSecond={pixelsPerSecond}
+                trackActions={
+                  canEdit && !selectionDisabled ? trackActions : null
+                }
+              />
+            )}
+            {audioRow}
+          </Fragment>
         );
       })}
     </div>

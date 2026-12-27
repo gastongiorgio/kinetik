@@ -985,7 +985,7 @@ La issue #16 fue validada localmente e integrada posteriormente en main mediante
 
 El editor incorpora una línea de tiempo horizontal redimensionable, regla graduada, duración total, zoom temporal y ajuste a la escala de referencia.
 
-Las composiciones temporales se organizan mediante una fila de escenas, pistas visuales y de subtítulos superiores y pistas de audio inferiores. Una pista visual puede contener elementos de distintos tipos en intervalos independientes.
+La línea temporal muestra las escenas en la base, la música por encima y los subtítulos vinculados justo encima de la narración correspondiente. Las pistas visuales ocupan la parte superior. Una pista visual puede contener elementos de distintos tipos en intervalos independientes.
 
 Las capacidades implementadas comprenden:
 
@@ -1260,7 +1260,7 @@ Las herramientas de inserción y edición contextual permanecen separadas del es
 
 El panel inferior presenta páginas en las composiciones estáticas y una línea de tiempo multipista en las temporales.
 
-La línea temporal dispone de regla graduada, escenas proporcionales, pistas globales, desplazamientos, recortes, edición numérica y administración contextual. Las pistas visuales se organizan por orden de superposición; los audios se mantienen debajo de las escenas.
+La línea temporal dispone de regla graduada, escenas proporcionales, pistas globales, desplazamientos, recortes, edición numérica y administración contextual. Las pistas visuales se organizan por orden de superposición; las pistas de audio se muestran encima de las escenas.
 
 Los tipos de elementos se distinguen mediante colores e iconos. Los menús contextuales utilizan estilos compartidos con mayor contraste al interactuar.
 

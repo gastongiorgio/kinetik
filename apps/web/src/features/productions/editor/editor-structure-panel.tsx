@@ -664,19 +664,6 @@ export function EditorStructurePanel({
             )}
 
             {composition.mode === 'TEMPORAL' && (
-              <EditorTimelineSubtitles
-                trackActions={
-                  canChangeLayerTiming && activeResize === null
-                    ? trackActions
-                    : null
-                }
-                composition={composition}
-                durationMs={previewTotalDurationMs}
-                pixelsPerSecond={pixelsPerSecond}
-              />
-            )}
-
-            {composition.mode === 'TEMPORAL' && (
               <EditorTimelineLayers
                 trackActions={
                   canChangeLayerTiming && activeResize === null
@@ -693,6 +680,36 @@ export function EditorStructurePanel({
                 sceneDurationPreview={activeResize}
                 selectionDisabled={activeResize !== null}
                 onSelectLayer={onSelectLayer}
+              />
+            )}
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineSubtitles
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                composition={composition}
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
+              />
+            )}
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineAudio
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                canEdit={canChangeLayerTiming}
+                selectionDisabled={activeResize !== null}
+                selectedClipId={selectedAudioClipId}
+                onSelectClip={onSelectAudioClip}
+                onRelocateClip={onRelocateAudioClip}
+                onEditClip={onEditAudioClip}
+                composition={composition}
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
               />
             )}
             <div
@@ -1184,25 +1201,6 @@ export function EditorStructurePanel({
                 <Plus aria-hidden="true" className="size-4" />
               </Button>
             </div>
-
-            {composition.mode === 'TEMPORAL' && (
-              <EditorTimelineAudio
-                trackActions={
-                  canChangeLayerTiming && activeResize === null
-                    ? trackActions
-                    : null
-                }
-                canEdit={canChangeLayerTiming}
-                selectionDisabled={activeResize !== null}
-                selectedClipId={selectedAudioClipId}
-                onSelectClip={onSelectAudioClip}
-                onRelocateClip={onRelocateAudioClip}
-                onEditClip={onEditAudioClip}
-                composition={composition}
-                durationMs={previewTotalDurationMs}
-                pixelsPerSecond={pixelsPerSecond}
-              />
-            )}
           </EditorTimelineContent>
         </div>
 

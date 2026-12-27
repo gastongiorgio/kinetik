@@ -18607,7 +18607,7 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
-  it('places subtitle tracks above visual tracks and audio tracks below scenes', async () => {
+  it('places visuals above subtitles and audio above the scene row', async () => {
     const user = userEvent.setup();
 
     renderWorkspace(createSubtitleWorkspaceComposition());
@@ -18639,16 +18639,17 @@ describe('EditorWorkspace', () => {
     }
 
     expect(
-      subtitles.compareDocumentPosition(visual) &
+      visual.compareDocumentPosition(subtitles) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
     expect(
-      visual.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
+      subtitles.compareDocumentPosition(audio) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
     expect(
-      main.compareDocumentPosition(audio) & Node.DOCUMENT_POSITION_FOLLOWING
+      audio.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 

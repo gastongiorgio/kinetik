@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { render, fireEvent, screen } from '@testing-library/react';
+import { EditorTimelineAudio } from '@/features/productions/editor/editor-timeline-audio';
 import { findQuietRanges } from '@/features/productions/editor-narration-silence';
 import {
   createProductionDraftSchema,
@@ -1371,6 +1374,56 @@ describe('Linked narration insertion', () => {
     ]);
   });
   const gaps = [{ startMs: 800, endMs: 1100 }];
+  it('groups linked fragments above the narration, leaves music below and targets the right fragment', () => {
+    const music = withAudio(createComposition(), 0, 10000, 120, 'MUSIC');
+    const composition = unwrap(
+      insertLinkedNarration(music, { ...spoken(), pause: 500 })
+    );
+    const before = structuredClone(composition);
+    const onUpdateTrack = vi.fn().mockReturnValue(null);
+    const { container } = render(
+      createElement(EditorTimelineAudio, {
+        composition,
+        durationMs: 10000,
+        pixelsPerSecond: 50,
+        canEdit: true,
+        selectionDisabled: false,
+        selectedClipId: null,
+        onSelectClip: vi.fn(),
+        onRelocateClip: vi.fn(),
+        onEditClip: vi.fn(),
+        trackActions: {
+          onUpdateTrack,
+          onDeleteTrack: vi.fn(),
+          onDeleteAudioClip: vi.fn()
+        }
+      })
+    );
+    const rows = container.querySelectorAll('[data-timeline-track-type]');
+    expect(
+      Array.from(
+        rows,
+        (r) =>
+          r.getAttribute('data-timeline-audio-purpose') ??
+          r.getAttribute('data-timeline-track-type')
+      )
+    ).toEqual(['SUBTITLE', 'NARRATION', 'MUSIC']);
+    const blocks = rows[0]!.querySelectorAll(
+      '[data-timeline-subtitle-block-id]'
+    );
+    expect(blocks).toHaveLength(2);
+    const secondId = blocks[1]!.getAttribute('data-timeline-track-id');
+    expect(secondId).not.toEqual(
+      blocks[0]!.getAttribute('data-timeline-track-id')
+    );
+    fireEvent.contextMenu(blocks[1]!);
+    expect(screen.getByLabelText('Fragmento de subtítulos')).toHaveValue(
+      secondId
+    );
+    fireEvent.click(screen.getByText('Desactivar pista'));
+    expect(onUpdateTrack).toHaveBeenCalledWith(secondId, expect.anything());
+    expect(composition).toEqual(before);
+  });
   function spoken() {
     const input = linkedInput(0);
     input.quiet = gaps;
