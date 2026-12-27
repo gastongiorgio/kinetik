@@ -73,6 +73,8 @@ No confundir una consulta sobre funcionalidades futuras con una solicitud para i
 
 No modificar las prioridades del roadmap sin una decisión explícita y documentada.
 
+Desde la decisión del 27/12/2026, priorizar el primer flujo de producción completo, la calidad verificable del archivo final y la reducción del tiempo activo frente al proceso manual con Canva. Antes de ampliar una funcionalidad, identificar qué bloqueo resuelve para crear, revisar, exportar o automatizar una pieza. Si la mejora puede esperar, registrarla en el backlog sin subdividir indefinidamente la unidad actual. Advertir al usuario cuando aparezca scope creep, explicar el impacto y continuar con el siguiente objetivo acordado. Congelar las mejoras avanzadas del editor hasta contar con producción exportable; corregir errores que impidan el flujo o comprometan la calidad e integridad. Después del primer reel utilizable, adelantar la creación automática individual con plantillas y recursos autorizados; validar historias, carruseles y lotes progresivamente. No ampliar un hito por refinamientos opcionales.
+
 ## Alcance y restricciones
 
 - Priorizar el MVP local.

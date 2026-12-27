@@ -1235,6 +1235,12 @@ Validar con voz que incluya una pausa conocida, música y clips recortados o div
 
 ## 11. Plantilla para nuevas propuestas
 
+### PB-031 - Regeneración segura y selectiva de narración
+
+27/12/2026 — Postergada por decisión de producto — Producción — Después del primer flujo de renderizado y exportación.
+
+Conservar la identidad de inserciones y el contrato opcional de configuración implementados en 12.8.7 A y C.1. El diseño de 12.8.7 B permanece en docs/diagrams/editor-layout.md. Quedan pendientes la captura/recuperación de configuración real, la regeneración de una toma con reemplazo seguro, la regeneración selectiva de subtítulos y el recálculo de pausas. Retomar cuando una prueba de uso real justifique su beneficio; no condicionar el cierre de #20 ni el primer reel exportable a esta mejora. Evitar cambios destructivos y conservar la configuración existente si se decide continuar.
+
 ### PB-NNN — Título
 
 - Fecha de creación:
@@ -1289,3 +1295,4 @@ Validar con voz que incluya una pausa conocida, música y clips recortados o div
 | 24/12/2026 | 1.22 | PB-029 propuesta. Se corrige la posición del estilo narrativo en PB-024. |
 | 25/12/2026 | 1.23 | PB-024 establece pausas unificadas y vinculación temporal permanente. PB-030 propone formas de onda reales. |
 | 27/12/2026 | 1.24 | PB-029 distingue el estilo estático de la galería de animaciones con vista previa. |
+| 27/12/2026 | 1.25 | PB-031 registra regeneración avanzada postergada; prioridad al primer reel exportable y la creación automática individual. |

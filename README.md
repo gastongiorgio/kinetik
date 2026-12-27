@@ -609,6 +609,8 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
 
 ## Roadmap
 
+**Prioridad operativa acordada el 27/12/2026:** cerrar la narración y los subtítulos con las capacidades actuales, congelar las mejoras avanzadas del editor y completar las issues #21 a #24 (versiones y trabajos de renderizado, generación multimedia, revisión/exportación y prueba real de un reel sin terminal). Después, priorizar una creación automática individual basada en una plantilla y recursos del usuario, seguir con historias y carruseles exportables y validar lotes pequeños antes de escalar. El dashboard ampliado y las mejoras de edición quedan supeditados al flujo utilizable. Las versiones indicadas abajo mantienen la visión de largo plazo; el orden operativo de las entregas se revisará según el ahorro real de tiempo.
+
 - [x] v0.1.0 — Validación técnica de la prueba de concepto.
 - [ ] v0.1.x — Aprovechamiento opcional de la CLI y plantillas iniciales.
 - [ ] v0.2.0 — Primera aplicación web utilizable para producción multimedia, con un flujo completo de reels y capacidades estáticas anticipadas según viabilidad.

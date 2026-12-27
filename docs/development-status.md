@@ -13,16 +13,16 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 0e595e1 |
+| Último commit local revisado | 972c3c0 |
 | Última unidad funcional implementada | 12.8.6 - Reutilización desde el editor |
 | Última unidad validada | 12.8.6 - Reutilización desde el editor (automatizada y confirmación visual; validación funcional integral pendiente) |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.7 C - Implementar y probar la configuración por inserción según el diseño de 12.8.7 B |
+| Próxima acción | 12.9 - Validación funcional mínima y cierre de #20; continuar #21. Regeneración avanzada postergada a PB-031 |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
-| Pruebas de EditorWorkspace | 520/520 (12.8.7 A) |
-| Última validación de Contracts | 1356/1356, en 25 archivos (27/12/2026) |
+| Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
+| Última validación de Contracts | 1363/1363, en 25 archivos (27/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
@@ -251,9 +251,19 @@ Validación local del 27/12/2026: formato, lint y TypeScript de Contracts; 1356/
 
 La identidad de inserción quedó publicada en 0e595e1. El diseño en docs/diagrams/editor-layout.md define la recuperación de configuración, el inicio anterior al silencio añadido, la protección de correcciones y la validación del reemplazo contra el borrador vigente. Esta etapa es documental. La regeneración continúa pendiente.
 
+#### Unidad 12.8.7 C.1 - Contrato opcional de configuración
+
+Se incorporó la configuración opcional por inserción de narración, validada con los clips vigentes y el recurso de origen, compatible con borradores anteriores. Se conserva al eliminar parte de una inserción y se elimina al desaparecer el último clip. Incluye referencias de origen, configuración de subtítulos y referencia inicial del montaje. Todavía no se genera desde el panel ni existe reemplazo automático. Validación local del 27/12/2026: Contracts 1363/1363 en 25 archivos, API 82/82 en dos archivos de borradores, Web 634/634 en dos archivos (114 de audio y 520 de workspace); TypeScript de los tres paquetes, formato y lint de Contracts y de los archivos web modificados. Total 2079 pruebas aprobadas.
+
+#### Repriorización del MVP (27/12/2026)
+
+Decisión explícita del usuario: evitar el scope creep, congelar las mejoras avanzadas del editor y medir el objetivo de reducir el tiempo activo respecto de Canva (referencia histórica: 1–2 horas por pieza). Conservar los avances probados y postergar la integración de regeneración avanzada a PB-031. La secuencia operativa es cerrar #20 con una prueba real acotada de generación, importación, subtítulos, edición, reutilización y guardado/reapertura; después #21–#24 para renderizar, revisar y exportar un reel mediante la interfaz. No exigir una nueva generación por cada prueba: aprovechar resultados compatibles y corregir solo bloqueos reales. Mantener los controles de autorización de uso de voz; las voces privadas de evaluación no se habilitan automáticamente para contenido comercial.
+
+Tras validar el primer reel, priorizar la creación automática individual mediante una plantilla, un guion y recursos autorizados, historias y carruseles exportables y, luego, lotes pequeños de publicaciones. Posponer refinamientos del editor, animaciones de subtítulos avanzadas, formas de onda y ampliaciones del dashboard salvo bloqueos de producción. El resultado exportado, la calidad audiovisual y el tiempo activo medido son los criterios de avance.
+
 #### Pendientes de la issue #20
 
-- 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio. Incorporar «Volver a generar» en un clic con la configuración anterior y reemplazo seguro del conjunto vinculado. Ver los casos de la unidad 12.8 en docs/diagrams/editor-layout.md.
+- 12.8. Validar la reutilización explícita de voz y subtítulos ya implementada. La regeneración y el reemplazo seguro avanzados quedan registrados en PB-031; no bloquean #20.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
@@ -1282,8 +1292,8 @@ Plan interno inicial:
   - [x] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
   - [x] 12.8.5 — Reutilización por HTTP y pruebas E2E.
   - [x] 12.8.6 — Reutilización desde el editor.
-  - [ ] 12.8.7 — Regeneración y reemplazo seguro del conjunto vinculado.
-  - [ ] 12.8.8 — Validación funcional de la reutilización y regeneración.
+  - 12.8.7 — Contratos A y C.1 implementados y validados; integración de regeneración postergada a PB-031.
+  - [ ] 12.8.8 — Validación funcional de reutilización explícita junto con 12.9; regeneración postergada a PB-031.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
 
@@ -2008,7 +2018,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.7 C. Implementar los contratos de configuración por inserción, su conservación al editar y la recuperación al reabrir. Seguir el diseño de 12.8.7 B en docs/diagrams/editor-layout.md. Luego implementar el reemplazo en memoria y su integración con el editor. Mantener 12.8.7 abierta hasta validar el flujo completo. La validación funcional de reutilización y regeneración corresponde a 12.8.8.
+Continuar con una única validación funcional mínima de #20 (12.8.8 y 12.9): generar o importar narración autorizada, obtener y editar subtítulos, reutilizar un resultado existente, guardar y reabrir. Corregir solo fallos bloqueantes. Completar la documentación y cerrar la issue según sus criterios vigentes. La regeneración avanzada queda postergada a PB-031. Iniciar #21, seguida de #22–#24, para completar y medir el primer reel exportable.
 
 ### Antecedentes técnicos
 

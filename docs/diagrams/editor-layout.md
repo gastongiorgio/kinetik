@@ -154,7 +154,9 @@ Mostrar la etapa real, el tiempo transcurrido y la cancelación en el panel. Al 
 - Si el audio no cabe, conservarlo en el historial. Para un inicio explícito, mostrar cuánto tiempo falta y ofrecer «Buscar espacio libre». Si no hay un intervalo suficiente, conservar el borrador sin truncar la voz ni alargar escenas automáticamente.
 - Si se generó la voz pero falló la transcripción, ofrecer «Reintentar subtítulos» o «Insertar solo voz». El reintento usa el audio existente. Si no se detectó voz, explicar el resultado y permitir elegir otro audio.
 
-### Volver a generar (unidad 12.8, comportamiento previsto)
+### Volver a generar (diseño futuro, PB-031)
+
+Decisión del 27/12/2026: se conserva el diseño y los contratos opcionales de 12.8.7 A y C.1. La integración de este comportamiento queda postergada hasta contar con el primer flujo de producción exportable. No forma parte del cierre inmediato de #20.
 
 - Después de insertar una narración, el botón principal pasa a «Volver a generar». Un clic repite la generación con el mismo guion u origen, voz, idioma, estilo, subtítulos, pausas y opciones aplicables. Recuperar la configuración al reabrir el borrador. Para una voz generada, forzar una toma nueva aunque haya un resultado compatible en caché.
 - Reemplazar en el mismo inicio todos los fragmentos de la generación elegida y sus subtítulos vinculados, incluso si las pausas los dividieron. Identificar el conjunto por su inserción, nunca solo por el archivo de origen. Respetar los demás recursos y narraciones. Si hay varias y el destino no es inequívoco, pedir elegir una. «Agregar otra narración» es una acción separada.
