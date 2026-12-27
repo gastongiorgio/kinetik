@@ -1,6 +1,7 @@
 import type { QuietRange } from './editor-narration-silence';
 import {
   appendNarrationSubtitles,
+  pruneNarrationInsertions,
   narrationResultSchema,
   type AppendNarrationSubtitlesInput,
   mediaAssetSchema,
@@ -542,20 +543,22 @@ export function removeAudioClip(
             : candidate
         );
 
-  const result = temporalCompositionDocumentSchema.safeParse({
-    ...composition,
-    tracks: tracks.map((candidate) => {
-      if (
-        candidate.type !== 'SUBTITLE' ||
-        !candidate.narrationLink ||
-        !sameId(candidate.narrationLink.clipId, clipId)
-      )
-        return candidate;
-      const detached = { ...candidate };
-      delete detached.narrationLink;
-      return detached;
+  const result = temporalCompositionDocumentSchema.safeParse(
+    pruneNarrationInsertions({
+      ...composition,
+      tracks: tracks.map((candidate) => {
+        if (
+          candidate.type !== 'SUBTITLE' ||
+          !candidate.narrationLink ||
+          !sameId(candidate.narrationLink.clipId, clipId)
+        )
+          return candidate;
+        const detached = { ...candidate };
+        delete detached.narrationLink;
+        return detached;
+      })
     })
-  });
+  );
 
   if (!result.success) {
     return {

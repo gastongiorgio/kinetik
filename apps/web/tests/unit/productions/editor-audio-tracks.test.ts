@@ -8,6 +8,7 @@ import {
 } from '@kinetik/contracts';
 import type {
   MediaAsset,
+  NarrationInsertion,
   TemporalCompositionDocument
 } from '@kinetik/contracts';
 
@@ -15,6 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   findNarrationMismatches,
+  removeCompositionTrack,
   updateCompositionTrack
 } from '@/features/productions/editor-track-management';
 import { apiClient } from '@/lib/api/client';
@@ -120,6 +122,79 @@ function unwrap(result: AudioTrackUpdateResult): TemporalCompositionDocument {
 
   return result.composition;
 }
+
+describe('persisted narration insertions', () => {
+  function configured() {
+    const input = createInput({
+      purpose: 'NARRATION',
+      asset: createAudio(1000)
+    });
+    const first = unwrap(insertAudioClip(createComposition(), input));
+    const record: NarrationInsertion = {
+      schemaVersion: 1,
+      narrationInsertionId: input.clipId,
+      origin: {
+        kind: 'IMPORTED_AUDIO',
+        audioAssetId: input.asset.id,
+        assetFileId: input.asset.file.id,
+        checksum: input.asset.file.checksum
+      },
+      subtitles: { enabled: false },
+      placementStartMs: 0,
+      baseline: {
+        fragments: [
+          {
+            clipId: input.clipId,
+            trackId: input.trackId,
+            startMs: 0,
+            sourceStartMs: 0,
+            durationMs: 1000,
+            gain: 1,
+            trackEnabled: true
+          }
+        ],
+        subtitleTracks: []
+      }
+    };
+    const tracks = first.tracks.map((t) =>
+      t.type === 'AUDIO'
+        ? {
+            ...t,
+            items: [
+              { ...t.items[0]!, durationMs: 500 },
+              {
+                ...t.items[0]!,
+                id: id(93),
+                startMs: 500,
+                sourceStartMs: 500,
+                durationMs: 500
+              }
+            ]
+          }
+        : t
+    );
+    return {
+      doc: { ...first, tracks, narrationInsertions: [record] },
+      input,
+      record
+    };
+  }
+  it('retains the configuration when removing the first clip and clears it after the last', () => {
+    const { doc, input, record } = configured();
+    const partial = unwrap(removeAudioClip(doc, input.trackId, input.clipId));
+    expect(partial.narrationInsertions).toEqual([record]);
+    const removed = unwrap(removeAudioClip(partial, input.trackId, id(93)));
+    expect(removed.narrationInsertions).toEqual([]);
+    expect(removed.resources).toEqual(doc.resources);
+    expect(doc.narrationInsertions).toEqual([record]);
+  });
+  it('clears the record after removing its entire unlinked audio track', () => {
+    const { doc, input } = configured();
+    const result = removeCompositionTrack(doc, input.trackId);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.composition.narrationInsertions).toEqual([]);
+  });
+});
 
 describe('Editor audio tracks', () => {
   it('distinguishes two insertions of the same narration asset', () => {

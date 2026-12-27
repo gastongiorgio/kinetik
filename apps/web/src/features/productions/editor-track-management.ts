@@ -1,5 +1,6 @@
 import {
   temporalCompositionDocumentSchema,
+  pruneNarrationInsertions,
   getSafeAreaBounds,
   splitLinkedNarration,
   projectNarrationBlocks,
@@ -145,10 +146,12 @@ function replaceTracks(
   composition: TemporalCompositionDocument,
   tracks: CompositionTrack[]
 ): TrackManagementResult {
-  const result = temporalCompositionDocumentSchema.safeParse({
-    ...composition,
-    tracks
-  });
+  const result = temporalCompositionDocumentSchema.safeParse(
+    pruneNarrationInsertions({
+      ...composition,
+      tracks
+    })
+  );
 
   if (!result.success) {
     return {

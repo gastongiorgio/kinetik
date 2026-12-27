@@ -24,6 +24,8 @@ export * from './narration/speech-synthesis.schema.js';
 export * from './narration/transcription.schema.js';
 export * from './narration/subtitle-segmentation.schema.js';
 export * from './narration/narration-operation.schema.js';
+export * from './narration/narration-insertion.schema.js';
+export * from './narration/prune-narration-insertions.js';
 export * from './narration/append-narration-subtitles.js';
 export {
   projectNarrationBlocks,

@@ -20,6 +20,8 @@ import {
 
 import { type CompositionTemporalElement } from './composition-temporal-elements.schema.js';
 
+import { narrationInsertionsSchema } from '../narration/narration-insertion.schema.js';
+
 import {
   compositionTracksSchema,
   type CompositionAudioClip
@@ -39,7 +41,8 @@ const temporalDocumentStructureSchema =
   temporalCompositionFoundationSchema.extend({
     ...compositionDocumentShape,
     scenes: compositionScenesSchema,
-    tracks: compositionTracksSchema
+    tracks: compositionTracksSchema,
+    narrationInsertions: narrationInsertionsSchema.optional()
   });
 
 type CompositionDocumentStructure =
@@ -231,6 +234,51 @@ function validateDocument(
   const resources = new Map(
     document.resources.map((resource) => [resource.id.toLowerCase(), resource])
   );
+
+  // A baseline describes the original montage and can reference clips since removed.
+  // Live clips must continue to match the persisted source.
+  const insertionResources = new Map<string, string>();
+  for (const track of document.tracks) {
+    if (track.type !== 'AUDIO' || track.purpose !== 'NARRATION') continue;
+    for (const clip of track.items) {
+      if (clip.narrationInsertionId)
+        insertionResources.set(
+          clip.narrationInsertionId.toLowerCase(),
+          clip.resourceId.toLowerCase()
+        );
+    }
+  }
+  for (const [index, record] of (
+    document.narrationInsertions ?? []
+  ).entries()) {
+    const resourceId = insertionResources.get(
+      record.narrationInsertionId.toLowerCase()
+    );
+    const path = ['narrationInsertions', index];
+    if (resourceId === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...path, 'narrationInsertionId'],
+        message:
+          'Narration insertion record must reference a live narration clip.'
+      });
+      continue;
+    }
+    const resource = resources.get(resourceId);
+    if (
+      resource?.mediaType !== 'AUDIO' ||
+      resource.assetFileId?.toLowerCase() !==
+        record.origin.assetFileId.toLowerCase() ||
+      resource.checksum.toLowerCase() !== record.origin.checksum.toLowerCase()
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...path, 'origin'],
+        message:
+          'Narration insertion source must match the live audio resource.'
+      });
+    }
+  }
 
   for (const [trackIndex, track] of document.tracks.entries()) {
     const trackPath = ['tracks', trackIndex];
