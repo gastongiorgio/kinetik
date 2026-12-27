@@ -1424,6 +1424,95 @@ describe('Linked narration insertion', () => {
     expect(onUpdateTrack).toHaveBeenCalledWith(secondId, expect.anything());
     expect(composition).toEqual(before);
   });
+  function renderLinkedDrag() {
+    const input = spoken();
+    const composition = unwrap(
+      insertLinkedNarration(createComposition(), { ...input, pause: 500 })
+    );
+    const audio = composition.tracks[0]!;
+    if (audio.type !== 'AUDIO') throw new Error('Missing audio');
+    const clip = audio.items[1]!;
+    const onRelocateClip = vi.fn();
+    const { container } = render(
+      createElement(EditorTimelineAudio, {
+        composition,
+        durationMs: 10000,
+        pixelsPerSecond: 50,
+        canEdit: true,
+        selectionDisabled: false,
+        selectedClipId: clip.id,
+        onSelectClip: vi.fn(),
+        onRelocateClip,
+        onEditClip: vi.fn(),
+        trackActions: {
+          onUpdateTrack: vi.fn(),
+          onDeleteTrack: vi.fn(),
+          onDeleteAudioClip: vi.fn()
+        }
+      })
+    );
+    container.setAttribute('data-timeline-viewport', '');
+    const blocks = container.querySelectorAll<HTMLButtonElement>(
+      '[data-timeline-subtitle-block-id]'
+    );
+    const button = container.querySelectorAll<HTMLButtonElement>(
+      '[data-timeline-audio-clip-id]'
+    )[1]!;
+    return {
+      button,
+      block: blocks[1]!,
+      first: blocks[0]!,
+      onRelocateClip,
+      clip,
+      audio
+    };
+  }
+  const pointer = {
+    pointerId: 4,
+    isPrimary: true,
+    button: 0,
+    clientX: 100,
+    clientY: 12
+  };
+  it.each(['audio', 'subtitle'])(
+    'previews both rows while moving from %s',
+    (origin) => {
+      const { button, block, first, onRelocateClip, clip, audio } =
+        renderLinkedDrag();
+      const handle = origin === 'audio' ? button : block;
+      fireEvent.pointerDown(handle, pointer);
+      const moved = { ...pointer, clientX: 125 };
+      fireEvent.pointerMove(handle, moved);
+      expect(block.dataset.startMs).toBe('2050');
+      expect(button.style.left).toBe('95px');
+      expect(first.dataset.startMs).toBe('500');
+      expect(onRelocateClip).not.toHaveBeenCalled();
+      fireEvent.pointerUp(handle, moved);
+      expect(onRelocateClip).toHaveBeenCalledWith(
+        audio.id,
+        clip.id,
+        { kind: 'existing', trackId: audio.id },
+        1900
+      );
+      fireEvent.click(handle, { detail: 1 });
+      expect(document.querySelector('[name=subtitle]')).toBeNull();
+    }
+  );
+  it('cancels a linked subtitle drag and keeps click editing available', () => {
+    const { block, onRelocateClip } = renderLinkedDrag();
+    fireEvent.pointerDown(block, pointer);
+    fireEvent.pointerMove(block, { ...pointer, clientX: 120 });
+    fireEvent.keyDown(block, { key: 'Escape' });
+    fireEvent.pointerUp(block, { ...pointer, clientX: 120 });
+    fireEvent.click(block, { detail: 1 });
+    expect(document.querySelector('[name=subtitle]')).toBeNull();
+    expect(block.dataset.startMs).toBe('1550');
+    expect(onRelocateClip).not.toHaveBeenCalled();
+    fireEvent.pointerDown(block, pointer);
+    fireEvent.pointerUp(block, pointer);
+    fireEvent.click(block, { detail: 1 });
+    expect(document.querySelector('[name=subtitle]')).not.toBeNull();
+  });
   function spoken() {
     const input = linkedInput(0);
     input.quiet = gaps;

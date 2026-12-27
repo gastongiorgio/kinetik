@@ -6,18 +6,18 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 25/12/2026 |
+| Última actualización | 27/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 793c7d2 |
+| Último commit local revisado | a4469ef |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.11 - Orden predeterminado y agrupación visual de pistas |
+| Última unidad validada | 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados |
+| Próxima acción | 12.7.13 - Detección y reparación de desajustes de sincronización |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -166,9 +166,15 @@ Los subtítulos vinculados sin solapamiento comparten una fila encima de su pist
 
 TypeScript y ESLint correctos. Pasaron 651 pruebas web en cuatro archivos. En una sesión aislada de Edge con el borrador de Valentina se comprobaron nueve bloques en una fila sobre tres clips. Al mover el segundo clip 300 ms se desplazaron solo sus tres subtítulos. Editar el quinto bloque conservó los tiempos. No se guardaron los cambios de prueba.
 
+### 12.7.12 - Arrastre bidireccional de narración y subtítulos (27/12/2026)
+
+Arrastrar horizontalmente desde la voz o desde uno de sus subtítulos desplaza el clip completo y los bloques vinculados. Ambas filas muestran el cambio durante el gesto. Escape cancela el desplazamiento. Un clic simple mantiene la edición de texto.
+
+TypeScript y ESLint correctos. Pasaron 654 pruebas web en cuatro archivos. En Edge, sobre una copia del reel de Valentina, arrastrar el sexto subtítulo 400 ms desplazó los tres bloques del segundo clip y conservó los otros seis. También se comprobó la cancelación con Escape. Gastón confirmó el funcionamiento en el editor.
+
 #### Pendientes de la issue #20
 
-- 12.7. Completar arrastre bidireccional, detección de desajustes y ajustes de estilo.
+- 12.7. Completar detección de desajustes y ajustes de estilo.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio. Incorporar «Volver a generar» en un clic con la configuración anterior y reemplazo seguro del conjunto vinculado. Ver los casos de la unidad 12.8 en docs/diagrams/editor-layout.md.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1188,7 +1194,8 @@ Plan interno inicial:
   - [x] 12.7.9 - División vinculada desde un bloque de subtítulos.
   - [x] 12.7.10 - Selector único de pausas.
   - [x] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
-  - [ ] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
+  - [x] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
+  - [ ] 12.7.13 - Detección y reparación de desajustes de sincronización.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

@@ -9,13 +9,23 @@ import type {
 } from '@kinetik/contracts';
 
 import { Captions, Pencil, Scissors } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { Popover } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 
 import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
+type DragEvent = PointerEvent<HTMLButtonElement>;
 interface EditorTimelineSubtitlesProps {
+  preview?: { clipId: string; deltaMs: number } | undefined;
+  linkedDrag?:
+    | {
+        start: (event: DragEvent, id: string) => void;
+        move: (event: DragEvent) => void;
+        finish: (event: DragEvent) => boolean;
+        cancel: (pointerId?: number) => void;
+      }
+    | undefined;
   audioTrack?: CompositionAudioTrack;
   trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
@@ -25,11 +35,14 @@ interface EditorTimelineSubtitlesProps {
 
 export function EditorTimelineSubtitles({
   audioTrack,
+  linkedDrag,
+  preview,
   trackActions = null,
   composition,
   durationMs,
   pixelsPerSecond
 }: EditorTimelineSubtitlesProps) {
+  const suppressClick = useRef(false);
   const [editing, setEditing] = useState<{
     trackId: string;
     blockId: string;
@@ -106,7 +119,13 @@ export function EditorTimelineSubtitles({
                 track.items.map((block, index) => ({ track, block, index }))
               )
               .map(({ track, block, index }) => {
-                const endMs = block.startMs + block.durationMs;
+                const clipId = track.narrationLink?.clipId;
+                const drag = track.enabled && clipId ? linkedDrag : undefined;
+                const moving =
+                  preview &&
+                  preview.clipId.toLowerCase() === clipId?.toLowerCase();
+                const startMs = block.startMs + (moving ? preview.deltaMs : 0);
+                const endMs = startMs + block.durationMs;
 
                 return (
                   <Popover.Root
@@ -130,17 +149,53 @@ export function EditorTimelineSubtitles({
                         aria-label={'Editar subtítulo: ' + block.text}
                         data-timeline-subtitle-block-id={block.id}
                         data-timeline-track-id={track.id}
-                        data-start-ms={block.startMs}
+                        data-start-ms={startMs}
+                        onPointerDown={(event) => {
+                          suppressClick.current = false;
+                          if (drag && clipId) drag.start(event, clipId);
+                        }}
+                        onPointerMove={drag?.move}
+                        onPointerUp={(event) => {
+                          if (drag && drag.finish(event))
+                            suppressClick.current = true;
+                        }}
+                        onPointerCancel={(event) =>
+                          drag?.cancel(event.pointerId)
+                        }
+                        onLostPointerCapture={(event) =>
+                          drag?.cancel(event.pointerId)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape' && drag && moving) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            suppressClick.current = true;
+                            drag.cancel();
+                          }
+                        }}
+                        onClick={(event) => {
+                          if (suppressClick.current && event.detail !== 0) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                          }
+                          suppressClick.current = false;
+                        }}
                         data-duration-ms={block.durationMs}
                         title={
                           `${block.text} · ${track.name} · ` +
-                          `${formatSceneDurationSeconds(block.startMs)}–` +
+                          `${formatSceneDurationSeconds(startMs)}–` +
                           `${formatSceneDurationSeconds(endMs)} s` +
                           (track.enabled ? '' : ' · Pista desactivada')
                         }
                         className="group/subtitle text-left enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-primary absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm bg-indigo-100 px-1 text-[0.625rem] leading-none text-indigo-950 ring-1 ring-inset ring-border dark:bg-indigo-900 dark:text-indigo-100"
                         style={{
-                          left: toPixels(block.startMs),
+                          left: toPixels(startMs),
+                          cursor: drag
+                            ? moving
+                              ? 'grabbing'
+                              : 'grab'
+                            : undefined,
+                          touchAction: drag ? 'none' : undefined,
                           width: toPixels(block.durationMs),
                           opacity:
                             !track.enabled && lane.some((t) => t.enabled)

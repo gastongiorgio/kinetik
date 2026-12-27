@@ -82,6 +82,7 @@ interface EditorTimelineAudioProps {
 }
 
 interface AudioDragSession {
+  fromSubtitle: boolean;
   operation: 'move' | AudioClipTrimEdge;
   composition: TemporalCompositionDocument;
   ownerId: string;
@@ -177,7 +178,8 @@ export function EditorTimelineAudio({
   function startDrag(
     event: ReactPointerEvent<HTMLButtonElement>,
     track: CompositionAudioTrack,
-    clip: CompositionAudioClip
+    clip: CompositionAudioClip,
+    fromSubtitle = false
   ) {
     if (
       selectionDisabled ||
@@ -198,7 +200,9 @@ export function EditorTimelineAudio({
     );
 
     const sourceRow = event.currentTarget.closest<HTMLElement>(
-      '[data-timeline-audio-row]'
+      fromSubtitle
+        ? '[data-timeline-subtitle-row]'
+        : '[data-timeline-audio-row]'
     );
 
     if (!viewport || !sourceRow) {
@@ -242,6 +246,7 @@ export function EditorTimelineAudio({
     onSelectClip(clip.id);
 
     setDrag({
+      fromSubtitle,
       operation,
       composition,
       ownerId: track.id,
@@ -306,7 +311,7 @@ export function EditorTimelineAudio({
       return activeDrag;
     }
 
-    if (activeDrag.operation !== 'move') {
+    if (activeDrag.fromSubtitle || activeDrag.operation !== 'move') {
       return {
         ...activeDrag,
         started,
@@ -721,6 +726,37 @@ export function EditorTimelineAudio({
             {track.purpose === 'NARRATION' && (
               <EditorTimelineSubtitles
                 audioTrack={track}
+                preview={
+                  activeDrag?.started &&
+                  activeDrag.operation === 'move' &&
+                  activeDrag.ownerId === track.id
+                    ? {
+                        clipId: activeDrag.clipId,
+                        deltaMs:
+                          activeDrag.previewValueMs -
+                          activeDrag.bounds.currentMs
+                      }
+                    : undefined
+                }
+                linkedDrag={
+                  canEdit && !selectionDisabled && track.enabled
+                    ? {
+                        start: (event, id) => {
+                          const clip = track.items.find(
+                            (item) => item.id.toLowerCase() === id.toLowerCase()
+                          );
+                          if (clip) startDrag(event, track, clip, true);
+                        },
+                        move: moveDrag,
+                        finish: (event) => {
+                          const moved = calculateDrag(event)?.started ?? false;
+                          finishDrag(event);
+                          return moved;
+                        },
+                        cancel: cancelDrag
+                      }
+                    : undefined
+                }
                 composition={composition}
                 durationMs={durationMs}
                 pixelsPerSecond={pixelsPerSecond}

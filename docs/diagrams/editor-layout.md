@@ -161,7 +161,7 @@ Mostrar la etapa real, el tiempo transcurrido y la cancelación en el panel. Al 
 
 Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener disponibles los ajustes de texto, tiempos y estilo, y las acciones de división y resincronización. Conservar correcciones compatibles y avisar ante ambigüedades. Al mover o recortar la voz se actualizan solo sus subtítulos vinculados.
 
-«Pausas» se aplica al insertar la narración con subtítulos. Queda pendiente ajustar cada par arrastrando desde cualquiera de sus pistas.
+«Pausas» se aplica al insertar la narración con subtítulos. Arrastrar horizontalmente desde un subtítulo vinculado o desde la narración mueve el clip de voz y todos sus subtítulos. Se previsualizan juntos y Escape cancela el cambio. Un clic simple abre la edición del texto. Para desplazar solo una frase, aislarla primero mediante divisiones.
 
 Orden predeterminado desde 12.7.11, de abajo hacia arriba: escenas, música de fondo, narración, subtítulos vinculados y recursos visuales. Los fragmentos vinculados sin solapamiento comparten una fila sobre su pista de voz. El menú permite administrar cada fragmento por separado. Al implementar el orden manual entre categorías, conservar la distribución elegida al insertar otros recursos.
 Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
