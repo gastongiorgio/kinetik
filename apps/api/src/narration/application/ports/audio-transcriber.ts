@@ -22,6 +22,10 @@ export class TranscriptionError extends Error {
 }
 
 export interface AudioTranscriber {
+  describe?(
+    input: TranscriptionInput,
+    signal?: AbortSignal
+  ): Promise<TranscriptionResult['engine']>;
   transcribe(
     input: TranscriptionInput,
     audio: TranscriptionAudio,

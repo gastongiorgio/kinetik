@@ -1,3 +1,4 @@
+import { ResolveNarrationQueryUseCase } from './application/use-cases/resolve-narration-query.use-case.js';
 import { VerifyNarrationCandidateUseCase } from './application/use-cases/verify-narration-candidate.use-case.js';
 import { NarrationQueriesController } from './presentation/narration-queries.controller.js';
 import { QueryNarrationResultsUseCase } from './application/use-cases/query-narration-results.use-case.js';
@@ -50,6 +51,23 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
   ],
   controllers: [NarrationOperationsController, NarrationQueriesController],
   providers: [
+    {
+      provide: ResolveNarrationQueryUseCase,
+      inject: [
+        RegisterNarrationResultUseCase,
+        MediaAssetsService,
+        SPEECH_SYNTHESIZER,
+        AUDIO_TRANSCRIBER
+      ],
+      useFactory: (
+        register: RegisterNarrationResultUseCase,
+        resources: MediaAssetsService,
+        speech: SpeechSynthesizer,
+        subtitles: AudioTranscriber
+      ) =>
+        new ResolveNarrationQueryUseCase(register, resources, speech, subtitles)
+    },
+
     {
       provide: VerifyNarrationCandidateUseCase,
       inject: [

@@ -20,6 +20,10 @@ export class SpeechSynthesisError extends Error {
 }
 
 export interface SpeechSynthesizer {
+  describe?(
+    input: SpeechSynthesisInput,
+    signal?: AbortSignal
+  ): Promise<Pick<SpeechSynthesisResult, 'reference' | 'engine'>>;
   synthesize(
     input: SpeechSynthesisInput,
     signal?: AbortSignal

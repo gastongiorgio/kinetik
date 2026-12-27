@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import {
+  transcriptionEngineSchema,
   transcriptionInputSchema,
   transcriptionResultSchema,
   transcriptionSourceSchema,
@@ -39,9 +40,47 @@ const whisperMetadataSchema = z.object({
   })
 });
 
+function describeEngine(
+  options: TranscriptionInput,
+  result: Pick<WhisperRuntimeResult, 'version' | 'modelChecksum' | 'threads'>
+) {
+  return {
+    id: 'whisper.cpp',
+    version: result.version,
+    model: WHISPER_MODEL,
+    modelChecksum: result.modelChecksum.toLowerCase(),
+    parameters: {
+      threads: result.threads,
+      gpu: false,
+      dtw: options.method === 'DTW',
+      language: options.language,
+      translate: false,
+      sampleRate: 16000
+    }
+  };
+}
 export class WhisperAudioTranscriber implements AudioTranscriber {
   constructor(private readonly runtime: WhisperRuntime) {}
 
+  async describe(input: TranscriptionInput, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    const options = transcriptionInputSchema.parse(input);
+    if (!this.runtime.describe)
+      throw new TranscriptionError('ENGINE_UNAVAILABLE');
+    const engine = await this.runtime.describe(signal);
+    signal?.throwIfAborted();
+    if (
+      engine.modelChecksum.toLowerCase() !== WHISPER_MODEL_CHECKSUM ||
+      !Number.isSafeInteger(engine.threads) ||
+      engine.threads < 1
+    )
+      throw new TranscriptionError('RESULT_INCOMPATIBLE');
+    const parsed = transcriptionEngineSchema.safeParse(
+      describeEngine(options, engine)
+    );
+    if (!parsed.success) throw new TranscriptionError('RESULT_INCOMPATIBLE');
+    return parsed.data;
+  }
   async transcribe(
     input: TranscriptionInput,
     audio: TranscriptionAudio,
@@ -132,20 +171,7 @@ export class WhisperAudioTranscriber implements AudioTranscriber {
     const output = transcriptionResultSchema.safeParse({
       input: options,
       source,
-      engine: {
-        id: 'whisper.cpp',
-        version: result.version,
-        model: WHISPER_MODEL,
-        modelChecksum: result.modelChecksum.toLowerCase(),
-        parameters: {
-          threads: result.threads,
-          gpu: false,
-          dtw: result.dtwEnabled,
-          language: options.language,
-          translate: false,
-          sampleRate: 16000
-        }
-      },
+      engine: describeEngine(options, result),
       ...transcription
     });
 

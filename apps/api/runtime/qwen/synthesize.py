@@ -287,6 +287,25 @@ def inspect_audio(path):
     }
 
 
+def describe_engine():
+    return {
+        "id": "qwen3-tts",
+        "version": version("qwen-tts"),
+        "model": MODEL_ID,
+        "modelRevision": MODEL_REVISION,
+        "parameters": {
+            "device": "cpu",
+            "precision": "float32",
+            "attention": "sdpa",
+            "threads": THREADS,
+            "seed": SEED,
+            "language": "Spanish",
+            "normalization": NORMALIZATION,
+            "sampleRate": SAMPLE_RATE,
+        },
+    }
+
+
 def synthesize(raw, directory, generator=generate_audio):
     text, transcript, reference = parse_request(raw)
 
@@ -307,22 +326,7 @@ def synthesize(raw, directory, generator=generate_audio):
 
         audio = inspect_audio(normalized)
 
-        engine = {
-            "id": "qwen3-tts",
-            "version": version("qwen-tts"),
-            "model": MODEL_ID,
-            "modelRevision": MODEL_REVISION,
-            "parameters": {
-                "device": "cpu",
-                "precision": "float32",
-                "attention": "sdpa",
-                "threads": THREADS,
-                "seed": SEED,
-                "language": "Spanish",
-                "normalization": NORMALIZATION,
-                "sampleRate": SAMPLE_RATE,
-            },
-        }
+        engine = describe_engine()
 
         try:
             os.link(normalized, output)
@@ -338,10 +342,12 @@ def main():
     configure_environment()
 
     try:
-        raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
-
-        with redirect_stdout(sys.stderr):
-            result = synthesize(raw, Path.cwd())
+        if sys.argv[1:] == ["--describe"]:
+            result = {"engine": describe_engine()}
+        else:
+            raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
+            with redirect_stdout(sys.stderr):
+                result = synthesize(raw, Path.cwd())
 
         response = {"ok": True, **result}
         exit_code = 0

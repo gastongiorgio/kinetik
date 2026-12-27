@@ -110,6 +110,19 @@ class RequestTests(unittest.TestCase):
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_describe_without_synthesis(self):
+        from io import StringIO
+
+        with patch.object(sys, "argv", [str(SCRIPT), "--describe"]), \
+                patch.object(runtime, "version", return_value="0.1.1"), \
+                patch.object(runtime, "synthesize") as synth, \
+                patch.object(sys, "stdout", new_callable=StringIO) as output:
+            self.assertEqual(runtime.main(), 0)
+            synth.assert_not_called()
+            self.assertEqual(json.loads(output.getvalue()), {
+                "ok": True, "engine": runtime.describe_engine()
+            })
+
     def setUp(self):
         self.workspace = TemporaryDirectory()
         self.directory = Path(self.workspace.name)

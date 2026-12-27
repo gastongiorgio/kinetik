@@ -99,6 +99,43 @@ function setup(voice: VoiceProfile = profile) {
 }
 
 describe('QwenSpeechSynthesizer', () => {
+  it('inspects the authorized reference and installed engine without synthesis', async () => {
+    const { resolve, execute } = setup();
+    const describe = vi
+      .fn()
+      .mockResolvedValue({ ok: true, engine: response().engine });
+    const adapter = new QwenSpeechSynthesizer(
+      { resolve },
+      { describe, execute }
+    );
+    const result = await adapter.describe(input);
+    expect(result.engine).toEqual(response().engine);
+    expect(result.reference).toEqual({
+      id: profile.reference.id,
+      checksum: profile.reference.checksum
+    });
+    expect(execute).not.toHaveBeenCalled();
+    await expect(
+      adapter.describe({ ...input, purpose: 'COMMERCIAL' })
+    ).rejects.toThrow('VOICE_NOT_AUTHORIZED');
+    expect(describe).toHaveBeenCalledOnce();
+  });
+  it('refuses an unexpected model revision', async () => {
+    const { resolve, execute } = setup();
+    const adapter = new QwenSpeechSynthesizer(
+      { resolve },
+      {
+        execute,
+        describe: async () => ({
+          ok: true,
+          engine: { ...response().engine, modelRevision: 'other' }
+        })
+      }
+    );
+    await expect(adapter.describe(input)).rejects.toThrow(
+      'RESULT_INCOMPATIBLE'
+    );
+  });
   it('returns validated speech and provenance', async () => {
     const { synthesizer } = setup();
 

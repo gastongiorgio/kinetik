@@ -23,6 +23,11 @@ export interface WhisperRuntimeResult {
 }
 
 export interface WhisperRuntime {
+  describe?(
+    signal?: AbortSignal
+  ): Promise<
+    Pick<WhisperRuntimeResult, 'version' | 'modelChecksum' | 'threads'>
+  >;
   execute(
     request: WhisperRuntimeRequest,
     signal?: AbortSignal

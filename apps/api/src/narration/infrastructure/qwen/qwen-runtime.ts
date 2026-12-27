@@ -11,6 +11,7 @@ export interface QwenRuntimeResult {
 }
 
 export interface QwenRuntime {
+  describe?(signal?: AbortSignal): Promise<unknown>;
   execute(
     request: QwenRuntimeRequest,
     signal?: AbortSignal

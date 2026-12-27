@@ -13,17 +13,19 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 7cf8917 |
+| Último commit local revisado | d837e69 |
 | Última unidad funcional implementada | 12.7 - Controles de generación y edición |
-| Última unidad validada | 12.8.2 - Integración del verificador con PostgreSQL y almacenamiento local |
+| Última unidad validada | 12.8.3 - Resolución de la clave de compatibilidad en el servidor |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.8.3 - Calcular la clave esperada a partir de la solicitud y la configuración vigente |
+| Próxima acción | 12.8.4 - Integrar la resolución y verificación de candidatos con la coordinación de operaciones |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
 | Última validación de Contracts | 1352/1352, en 25 archivos (27/12/2026) |
-| Inventario acumulado de pruebas de aplicación | 3807 |
-| Inventario total de suites con POC | 3995 |
+| Última validación de API (narración) | 430/430 unitarias y 60/60 E2E (27/12/2026) |
+| Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
+| Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
+| Inventario histórico de suites con POC | 3995 (corte 3d2e77f) |
 | Última validación integral | 20/12/2026, aprobada |
 | Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
@@ -198,7 +200,17 @@ Validación local de la API con TypeScript, ESLint y las suites de narración. P
 
 Se añadieron diez casos E2E para resultados de síntesis y subtítulos con archivos WAV temporales y registros de kinetik_test. Se comprueban la lectura sin duplicados ni nuevas llamadas a motores, el rechazo de archivos ausentes, truncados o alterados sin cambiar de tamaño, el aislamiento entre producciones y las claves incompatibles. La preparación de las muestras es independiente de la publicación de archivos.
 
-Validación local de TypeScript, ESLint y la suite E2E de narración. La reutilización por HTTP sigue pendiente.
+Validación local de TypeScript, ESLint y 60 pruebas E2E de narración en tres archivos. La reutilización por HTTP sigue pendiente.
+
+### 12.8.3 - Resolución de la clave esperada (27/12/2026)
+
+ResolveNarrationQueryUseCase valida la solicitud, comprueba la producción activa y deriva la clave de compatibilidad en el servidor. Para síntesis utiliza la referencia de voz autorizada y los parámetros vigentes de Qwen. Para subtítulos verifica el recurso de audio accesible y utiliza la identidad, checksum y duración del archivo, la configuración vigente de Whisper y la versión del algoritmo de segmentación. Comparte las funciones de cálculo de claves con los casos de uso de generación y respeta la cancelación.
+
+Los adaptadores consultan los metadatos del motor sin sintetizar ni transcribir. El comando --describe de Qwen devuelve la versión instalada, el modelo y sus parámetros. Whisper reutiliza la verificación del ejecutable y del modelo local. Los motores sin capacidad de descripción informan que no están disponibles para esta consulta. El caso de uso queda registrado en NestJS. Todavía no selecciona candidatos ni altera las operaciones HTTP.
+
+Validación local del 27/12/2026. Qwen respondió con la versión 0.1.1, modelo Qwen/Qwen3-TTS-12Hz-0.6B-Base, revisión 5d83992436eae1d760afd27aff78a71d676296fc y parámetros CPU sin generar audio. Pasaron las 18 pruebas de Python, TypeScript, ESLint, 430 pruebas unitarias en 26 archivos y 60 E2E en tres archivos de narración. Las nueve nuevas pruebas TypeScript y la nueva prueba Python cubren la resolución de claves y la consulta de metadatos. La prueba de escritura WAV que falló por permisos en el entorno aislado pasó en la ejecución local. No se realizó una nueva síntesis ni una validación integral del monorepositorio.
+
+La metodología de selección del modelo de asistencia según el riesgo quedó publicada en AGENTS.md mediante d837e69. Para 12.8.4 revisar el diseño con Astra (Medio) antes de implementar la integración: conservar la reserva de operación activa, la cancelación, el alcance por producción y la verificación de integridad del resultado. La regeneración explícita debe evitar reutilizar una toma anterior.
 
 #### Pendientes de la issue #20
 
@@ -1227,6 +1239,8 @@ Plan interno inicial:
 - [ ] 12.8 — Reutilización de resultados compatibles.
   - [x] 12.8.1 — Verificación interna de candidatos de narración.
   - [x] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
+  - [x] 12.8.3 — Resolución de la clave esperada a partir de la solicitud y configuración vigente.
+  - [ ] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
 
@@ -1951,7 +1965,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8.3. Derivar la clave de compatibilidad en el servidor antes de elegir candidatos. Verificar las versiones y parámetros vigentes y la autorización de la voz. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
+Continuar con 12.8.4. Diseñar la integración de ResolveNarrationQueryUseCase y VerifyNarrationCandidateUseCase en la coordinación de operaciones con Astra (Medio). Revisar las reglas de concurrencia, cancelación, autorización, integridad y generación forzada antes de implementar. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
 
 ### Antecedentes técnicos
 

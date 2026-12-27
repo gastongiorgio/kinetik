@@ -28,6 +28,13 @@ const responseSchema = z.strictObject({
   audio: synthesizedAudioSchema
 });
 
+function matchesModel(engine: z.infer<typeof speechSynthesisEngineSchema>) {
+  return (
+    engine.id === 'qwen3-tts' &&
+    engine.model === MODEL &&
+    engine.modelRevision === REVISION
+  );
+}
 type VoiceResolver = Pick<LocalVoiceReferenceResolver, 'resolve'>;
 
 export class QwenSpeechSynthesizer implements SpeechSynthesizer {
@@ -36,6 +43,23 @@ export class QwenSpeechSynthesizer implements SpeechSynthesizer {
     private readonly runtime: QwenRuntime
   ) {}
 
+  async describe(input: SpeechSynthesisInput, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    const { profile } = await this.resolveReference(
+      speechSynthesisInputSchema.parse(input)
+    );
+    signal?.throwIfAborted();
+    if (!this.runtime.describe)
+      throw new SpeechSynthesisError('ENGINE_UNAVAILABLE');
+    const result = responseSchema
+      .pick({ ok: true, engine: true })
+      .safeParse(await this.runtime.describe(signal));
+    signal?.throwIfAborted();
+    if (!result.success || !matchesModel(result.data.engine))
+      throw new SpeechSynthesisError('RESULT_INCOMPATIBLE');
+    const { id, checksum } = profile.reference;
+    return { reference: { id, checksum }, engine: result.data.engine };
+  }
   async synthesize(
     input: SpeechSynthesisInput,
     signal?: AbortSignal
@@ -72,9 +96,7 @@ export class QwenSpeechSynthesizer implements SpeechSynthesizer {
     const { engine, audio } = parsed.data;
 
     if (
-      engine.id !== 'qwen3-tts' ||
-      engine.model !== MODEL ||
-      engine.modelRevision !== REVISION ||
+      !matchesModel(engine) ||
       audio.metadata.sampleRate !== 24000 ||
       audio.metadata.channels !== 1 ||
       audio.metadata.audioCodec !== 'pcm_s16le'

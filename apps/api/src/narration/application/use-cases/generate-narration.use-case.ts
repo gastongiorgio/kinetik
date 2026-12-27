@@ -25,7 +25,7 @@ export function synthesisCompatibilityKey({
   input,
   reference,
   engine
-}: SpeechSynthesisResult): string {
+}: Pick<SpeechSynthesisResult, 'input' | 'reference' | 'engine'>): string {
   const parameters = Object.keys(engine.parameters)
     .sort()
     .map((key) => [key, engine.parameters[key]]);

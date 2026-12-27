@@ -52,6 +52,10 @@ export class LocalQwenRuntime implements QwenRuntime {
     }
   }
 
+  async describe(signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    return this.runProcess(Buffer.alloc(0), this.temporaryRoot, signal, true);
+  }
   async execute(
     request: QwenRuntimeRequest,
     signal?: AbortSignal
@@ -177,16 +181,17 @@ export class LocalQwenRuntime implements QwenRuntime {
   private async runProcess(
     payload: Buffer,
     directory: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    describe = false
   ): Promise<unknown> {
     let stdout: Buffer;
 
     try {
       const result = await runLocalProcess({
         executable: this.executable,
-        args: this.args,
+        args: describe ? [...this.args, '--describe'] : this.args,
         directory,
-        timeoutMs: this.timeoutMs,
+        timeoutMs: describe ? Math.min(10000, this.timeoutMs) : this.timeoutMs,
         maxOutputBytes: MAX_RESPONSE_BYTES,
         input: payload,
         signal

@@ -67,6 +67,20 @@ function setup() {
 }
 
 describe('WhisperAudioTranscriber input', () => {
+  it('uses the same configuration before and after transcription', async () => {
+    const { execute } = setup();
+    const adapter = new WhisperAudioTranscriber({
+      execute,
+      describe: async () => response()
+    });
+    const engine = await adapter.describe(input);
+    expect(execute).not.toHaveBeenCalled();
+    expect((await adapter.transcribe(input, source)).engine).toEqual(engine);
+    expect(
+      (await adapter.describe({ ...input, method: 'CONVENTIONAL' })).parameters
+        .dtw
+    ).toBe(false);
+  });
   it('defaults to Spanish and DTW', async () => {
     const { transcriber, execute } = setup();
 

@@ -31,7 +31,13 @@ export type ReadTranscriptionAudio = (
 export function subtitleCompatibilityKey({
   transcription,
   algorithmVersion
-}: SubtitleSegmentationResult) {
+}: {
+  algorithmVersion: string;
+  transcription: Pick<
+    SubtitleSegmentationResult['transcription'],
+    'input' | 'source' | 'engine'
+  >;
+}) {
   const { input, source, engine } = transcription;
   const parameters = Object.keys(engine.parameters)
     .sort()

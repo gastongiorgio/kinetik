@@ -63,6 +63,21 @@ export class LocalWhisperRuntime implements WhisperRuntime {
     }
   }
 
+  async describe(signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    try {
+      const engine = await verifyWhisperEngine(
+        this.executable,
+        this.modelPath,
+        this.temporaryRoot,
+        signal
+      );
+      return { ...engine, threads: this.threads };
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw this.mapFailure(error, signal);
+    }
+  }
   async execute(
     request: WhisperRuntimeRequest,
     signal?: AbortSignal
