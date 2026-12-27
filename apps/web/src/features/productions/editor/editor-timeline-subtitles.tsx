@@ -1,3 +1,4 @@
+import type { NarrationMismatch } from '../editor-track-management';
 import {
   EditorTimelineTrackRow,
   type TimelineTrackActions
@@ -17,6 +18,7 @@ import { formatSceneDurationSeconds } from '../editor-scene-duration';
 
 type DragEvent = PointerEvent<HTMLButtonElement>;
 interface EditorTimelineSubtitlesProps {
+  issues?: NarrationMismatch[];
   preview?: { clipId: string; deltaMs: number } | undefined;
   linkedDrag?:
     | {
@@ -34,6 +36,7 @@ interface EditorTimelineSubtitlesProps {
 }
 
 export function EditorTimelineSubtitles({
+  issues = [],
   audioTrack,
   linkedDrag,
   preview,
@@ -120,7 +123,10 @@ export function EditorTimelineSubtitles({
               )
               .map(({ track, block, index }) => {
                 const clipId = track.narrationLink?.clipId;
-                const drag = track.enabled && clipId ? linkedDrag : undefined;
+                const mismatch = issues.find((i) => i.trackId === track.id);
+                const marked = mismatch?.blockId === block.id;
+                const drag =
+                  !mismatch && track.enabled && clipId ? linkedDrag : undefined;
                 const moving =
                   preview &&
                   preview.clipId.toLowerCase() === clipId?.toLowerCase();
@@ -145,7 +151,8 @@ export function EditorTimelineSubtitles({
                     <Popover.Trigger asChild>
                       <button
                         type="button"
-                        disabled={!trackActions}
+                        disabled={!trackActions || !!mismatch}
+                        aria-invalid={marked || undefined}
                         aria-label={'Editar subtítulo: ' + block.text}
                         data-timeline-subtitle-block-id={block.id}
                         data-timeline-track-id={track.id}
@@ -187,7 +194,7 @@ export function EditorTimelineSubtitles({
                           `${formatSceneDurationSeconds(endMs)} s` +
                           (track.enabled ? '' : ' · Pista desactivada')
                         }
-                        className="group/subtitle text-left enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-primary absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm bg-indigo-100 px-1 text-[0.625rem] leading-none text-indigo-950 ring-1 ring-inset ring-border dark:bg-indigo-900 dark:text-indigo-100"
+                        className="aria-invalid:outline-2 aria-invalid:outline-destructive group/subtitle text-left enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-primary absolute inset-y-0 flex min-w-0 select-none items-center gap-1 overflow-hidden rounded-sm bg-indigo-100 px-1 text-[0.625rem] leading-none text-indigo-950 ring-1 ring-inset ring-border dark:bg-indigo-900 dark:text-indigo-100"
                         style={{
                           left: toPixels(startMs),
                           cursor: drag

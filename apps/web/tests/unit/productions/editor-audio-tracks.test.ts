@@ -13,7 +13,10 @@ import type {
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { updateCompositionTrack } from '@/features/productions/editor-track-management';
+import {
+  findNarrationMismatches,
+  updateCompositionTrack
+} from '@/features/productions/editor-track-management';
 import { apiClient } from '@/lib/api/client';
 import {
   createProductionDraft,
@@ -1512,6 +1515,62 @@ describe('Linked narration insertion', () => {
     fireEvent.pointerUp(block, pointer);
     fireEvent.click(block, { detail: 1 });
     expect(document.querySelector('[name=subtitle]')).not.toBeNull();
+  });
+  function linkedForSync() {
+    const doc = unwrap(
+      insertLinkedNarration(createComposition(), linkedInput(0))
+    );
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Expected subtitles');
+    return { doc, track, item: track.items[0]! };
+  }
+  it('repairs a shifted subtitle without overwriting text, visibility or audio', () => {
+    const { doc, track, item } = linkedForSync();
+    track.enabled = false;
+    item.text = 'Uno dos!';
+    item.words[1]!.text = 'dos!';
+    expect(findNarrationMismatches(doc)).toEqual([]);
+    const good = structuredClone(doc);
+    item.startMs += 150;
+    expect(findNarrationMismatches(doc)).toMatchObject([
+      { trackId: track.id, blockId: item.id, atMs: 250 }
+    ]);
+    const result = updateCompositionTrack(doc, track.id, {
+      kind: 'repair-narration'
+    });
+    expect(result).toEqual({ ok: true, composition: good });
+    expect(item.startMs).toBe(400);
+  });
+  it('locates a shifted word in timeline time and restores its original duration', () => {
+    const { doc, track, item } = linkedForSync();
+    const good = structuredClone(doc);
+    item.words[1]!.startMs += 50;
+    item.words[1]!.durationMs -= 50;
+    expect(findNarrationMismatches(doc)[0]?.atMs).toBe(1100);
+    expect(
+      updateCompositionTrack(doc, track.id, { kind: 'repair-narration' })
+    ).toEqual({ ok: true, composition: good });
+  });
+  it('rejects ambiguous reconstruction and ignores free subtitles', () => {
+    const { doc, track, item } = linkedForSync();
+    item.id = id(901);
+    expect(findNarrationMismatches(doc)[0]?.repair).toBeNull();
+    expect(
+      updateCompositionTrack(doc, track.id, { kind: 'repair-narration' }).ok
+    ).toBe(false);
+    track.items = [];
+    expect(findNarrationMismatches(doc)[0]).toMatchObject({
+      blockId: null,
+      repair: null
+    });
+    delete track.narrationLink;
+    expect(findNarrationMismatches(doc)).toEqual([]);
+  });
+  it('does not reinterpret incompatible text during a repair', () => {
+    const { doc, item } = linkedForSync();
+    item.startMs += 200;
+    item.text = 'Uno y dos';
+    expect(findNarrationMismatches(doc)[0]?.repair).toBeNull();
   });
   function spoken() {
     const input = linkedInput(0);

@@ -1,3 +1,4 @@
+import type { NarrationMismatch } from '../editor-track-management';
 import { contextualMenuAudioClasses } from '@/components/ui/contextual-menu-trigger';
 
 import { Popover } from 'radix-ui';
@@ -64,6 +65,7 @@ export type AudioClipEditHandler = (
 ) => string | null;
 
 interface EditorTimelineAudioProps {
+  issues?: NarrationMismatch[];
   onEditClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
@@ -132,6 +134,7 @@ export function EditorTimelineAudio({
   selectionDisabled,
   selectedClipId,
   onSelectClip,
+  issues = [],
   onRelocateClip
 }: EditorTimelineAudioProps) {
   const [drag, setDrag] = useState<AudioDragSession | null>(null);
@@ -184,6 +187,7 @@ export function EditorTimelineAudio({
     if (
       selectionDisabled ||
       !track.enabled ||
+      issues.some((i) => i.clipId === clip.id) ||
       activeDrag ||
       event.button !== 0 ||
       !event.isPrimary
@@ -509,7 +513,9 @@ export function EditorTimelineAudio({
 
               const endMs = startMs + displayDurationMs;
 
-              const editable = canEdit && !selectionDisabled && track.enabled;
+              const mismatch = issues.some((i) => i.clipId === clip.id);
+              const editable =
+                !mismatch && canEdit && !selectionDisabled && track.enabled;
 
               const trimEdges: AudioClipTrimEdge[] = [];
 
@@ -544,6 +550,7 @@ export function EditorTimelineAudio({
                   <button
                     type="button"
                     data-timeline-audio-clip-id={clip.id}
+                    aria-invalid={mismatch || undefined}
                     data-timeline-track-id={track.id}
                     data-start-ms={startMs}
                     data-duration-ms={displayDurationMs}
@@ -605,7 +612,11 @@ export function EditorTimelineAudio({
                     className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       audioColors[track.purpose]
                     } ${
-                      selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
+                      mismatch
+                        ? 'ring-2 ring-destructive'
+                        : selected
+                          ? 'ring-2 ring-primary'
+                          : 'ring-1 ring-border'
                     } ${
                       dragging && activeDrag.started
                         ? activeDrag.valid
@@ -726,6 +737,7 @@ export function EditorTimelineAudio({
             {track.purpose === 'NARRATION' && (
               <EditorTimelineSubtitles
                 audioTrack={track}
+                issues={issues}
                 preview={
                   activeDrag?.started &&
                   activeDrag.operation === 'move' &&

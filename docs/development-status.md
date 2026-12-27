@@ -13,15 +13,15 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | a4469ef |
+| Último commit local revisado | ffd8862 |
 | Última unidad funcional implementada | 12.6 - Integración con recursos y composiciones (cd054d2) |
-| Última unidad validada | 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados |
+| Última unidad validada | 12.7.13 - Detección y reparación de desajustes de sincronización |
 | Unidad actual | 12.7 - Controles de generación y edición |
-| Próxima acción | 12.7.13 - Detección y reparación de desajustes de sincronización |
+| Próxima acción | 12.7.14 - Controles de estilo de subtítulos |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
-| Última validación de Contracts | 1352/1352, en 25 archivos (23/12/2026) |
+| Última validación de Contracts | 1352/1352, en 25 archivos (27/12/2026) |
 | Inventario acumulado de pruebas de aplicación | 3807 |
 | Inventario total de suites con POC | 3995 |
 | Última validación integral | 20/12/2026, aprobada |
@@ -172,9 +172,15 @@ Arrastrar horizontalmente desde la voz o desde uno de sus subtítulos desplaza e
 
 TypeScript y ESLint correctos. Pasaron 654 pruebas web en cuatro archivos. En Edge, sobre una copia del reel de Valentina, arrastrar el sexto subtítulo 400 ms desplazó los tres bloques del segundo clip y conservó los otros seis. También se comprobó la cancelación con Escape. Gastón confirmó el funcionamiento en el editor.
 
+### 12.7.13 - Detección y reparación de desajustes (27/12/2026)
+
+El editor compara los tiempos visibles de bloques y palabras con la proyección de las marcas guardadas sobre el clip de voz. Identifica el primer desajuste por pista vinculada y permite revisar cada pista afectada. La reparación conserva el texto, el estilo y la visibilidad cuando la correspondencia es inequívoca. No evalúa la precisión acústica de la transcripción original.
+
+Validación de Contracts completa (1352 pruebas en 25 archivos) y de cuatro archivos web (658 pruebas). En una copia aislada del reel de Valentina en Edge, el editor detectó un adelanto simulado de 200 ms. Tras la reparación, el primer bloque volvió de 0,500 a 0,700 s y desapareció la alerta. No se guardó la simulación.
+
 #### Pendientes de la issue #20
 
-- 12.7. Completar detección de desajustes y ajustes de estilo.
+- 12.7. Completar los ajustes de estilo de subtítulos.
 - 12.8. Validar y reutilizar resultados compatibles. La consulta de candidatos ya existe en el repositorio. Incorporar «Volver a generar» en un clic con la configuración anterior y reemplazo seguro del conjunto vinculado. Ver los casos de la unidad 12.8 en docs/diagrams/editor-layout.md.
 - 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
 
@@ -1195,7 +1201,8 @@ Plan interno inicial:
   - [x] 12.7.10 - Selector único de pausas.
   - [x] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
   - [x] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
-  - [ ] 12.7.13 - Detección y reparación de desajustes de sincronización.
+  - [x] 12.7.13 - Detección y reparación de desajustes de sincronización.
+  - [ ] 12.7.14 - Controles de estilo de subtítulos.
 - [ ] 12.8 — Reutilización de resultados compatibles.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.

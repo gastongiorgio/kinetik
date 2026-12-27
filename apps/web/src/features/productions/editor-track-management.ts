@@ -1,13 +1,103 @@
 import {
   temporalCompositionDocumentSchema,
   splitLinkedNarration,
+  projectNarrationBlocks,
+  type CompositionAudioClip,
+  type CompositionSubtitleTrack,
   type CompositionAudioPurpose,
   type CompositionDocument,
   type CompositionTrack,
   type TemporalCompositionDocument
 } from '@kinetik/contracts';
 
+export interface NarrationMismatch {
+  trackId: string;
+  clipId: string;
+  blockId: string | null;
+  atMs: number;
+  repair: CompositionSubtitleTrack | null;
+}
+
+// The link uses source times; visible words use times relative to their block.
+export function findNarrationMismatches(
+  doc: CompositionDocument
+): NarrationMismatch[] {
+  if (doc.mode !== 'TEMPORAL') return [];
+  const clips = new Map<string, CompositionAudioClip>();
+  for (const track of doc.tracks)
+    if (track.type === 'AUDIO')
+      for (const clip of track.items) clips.set(clip.id.toLowerCase(), clip);
+  const issues: NarrationMismatch[] = [];
+  for (const track of doc.tracks) {
+    if (track.type !== 'SUBTITLE' || !track.narrationLink) continue;
+    const link = track.narrationLink;
+    const clip = clips.get(link.clipId.toLowerCase());
+    if (!clip) continue; // Rejected during document validation.
+    const expected = projectNarrationBlocks(link, clip);
+    let safe = track.items.length === expected.length;
+    let first: NarrationMismatch | undefined;
+    for (let i = 0; i < Math.max(track.items.length, expected.length); i++) {
+      const item = track.items[i],
+        ref = expected[i];
+      const ambiguous =
+        !item ||
+        !ref ||
+        item.id !== ref.id ||
+        item.words.length !== ref.words.length;
+      if (ambiguous) safe = false;
+      let atMs = ref?.startMs ?? item?.startMs ?? clip.startMs;
+      if (item && ref && !ambiguous) {
+        const tokens = item.text.split(' ');
+        if (
+          tokens.length !== item.words.length ||
+          item.words.some(
+            (w, j) => w.text !== tokens[j] && w.text !== ref.words[j]!.text
+          )
+        )
+          safe = false;
+        const j = item.words.findIndex(
+          (w, k) =>
+            w.startMs !== ref.words[k]!.startMs ||
+            w.durationMs !== ref.words[k]!.durationMs
+        );
+        if (
+          item.startMs === ref.startMs &&
+          item.durationMs === ref.durationMs
+        ) {
+          if (j < 0) continue;
+          atMs += ref.words[j]!.startMs;
+        }
+      }
+      first ??= {
+        trackId: track.id,
+        clipId: clip.id,
+        blockId: item?.id ?? null,
+        atMs,
+        repair: null
+      };
+    }
+    if (!first) continue;
+    if (safe)
+      first.repair = {
+        ...track,
+        items: track.items.map((item, i) => ({
+          ...item,
+          startMs: expected[i]!.startMs,
+          durationMs: expected[i]!.durationMs,
+          words: item.words.map((w, j) => ({
+            ...w,
+            startMs: expected[i]!.words[j]!.startMs,
+            durationMs: expected[i]!.words[j]!.durationMs
+          }))
+        }))
+      };
+    issues.push(first);
+  }
+  return issues.sort((a, b) => a.atMs - b.atMs);
+}
+
 export type TrackManagementChange =
+  | { kind: 'repair-narration' }
   | { kind: 'split-before-subtitle'; blockId: string; text: string }
   | { kind: 'edit-subtitle'; blockId: string; text: string }
   | {
@@ -90,6 +180,18 @@ export function updateCompositionTrack(
   let updated: CompositionTrack;
 
   switch (change.kind) {
+    case 'repair-narration': {
+      const issue = findNarrationMismatches(context.composition).find(
+        (i) => i.trackId === track.id
+      );
+      if (!issue?.repair)
+        return {
+          ok: false,
+          message: 'No se pudo sincronizar sin riesgo de perder cambios.'
+        };
+      updated = issue.repair;
+      break;
+    }
     case 'split-before-subtitle': {
       if (track.type !== 'SUBTITLE' || !track.narrationLink)
         return {

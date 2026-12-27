@@ -164,7 +164,7 @@ Seleccionar un clip o bloque abre sus propiedades en el panel derecho. Mantener 
 «Pausas» se aplica al insertar la narración con subtítulos. Arrastrar horizontalmente desde un subtítulo vinculado o desde la narración mueve el clip de voz y todos sus subtítulos. Se previsualizan juntos y Escape cancela el cambio. Un clic simple abre la edición del texto. Para desplazar solo una frase, aislarla primero mediante divisiones.
 
 Orden predeterminado desde 12.7.11, de abajo hacia arriba: escenas, música de fondo, narración, subtítulos vinculados y recursos visuales. Los fragmentos vinculados sin solapamiento comparten una fila sobre su pista de voz. El menú permite administrar cada fragmento por separado. Al implementar el orden manual entre categorías, conservar la distribución elegida al insertar otros recursos.
-Ante un desajuste, marcar el instante y ofrecer navegación y reparación segura. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
+Ante un desajuste, la línea de tiempo marca el clip y, cuando existe, el bloque afectado. «Ir al problema» sitúa el cabezal en el instante esperado. El arrastre queda bloqueado para el fragmento afectado. «Sincronizar automáticamente» restaura los tiempos de la pista seleccionada si se pueden conservar las correcciones. Si faltan bloques o la correspondencia es ambigua, se indica que hace falta una revisión manual. PB-030 propone dibujar la forma de onda del recurso en cada clip de audio para facilitar la edición.
 
 ### Edición vinculada de voz y subtítulos
 
