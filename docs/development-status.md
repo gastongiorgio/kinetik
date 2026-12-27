@@ -13,11 +13,11 @@
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | a7c8a2a |
+| Último commit local revisado | 708f0f5 |
 | Última unidad funcional implementada | 12.7 - Controles de generación y edición |
-| Última unidad validada | 12.7.14 - Estilo global de subtítulos |
+| Última unidad validada | 12.8.1 - Verificación interna de candidatos de narración |
 | Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | Verificar la compatibilidad y disponibilidad del audio antes de reutilizar resultados |
+| Próxima acción | 12.8.2 - Probar el verificador con PostgreSQL y archivos locales de prueba |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Pruebas de EditorWorkspace | 517/517 |
@@ -185,6 +185,14 @@ El panel Narración permite elegir tipografía, tamaño, color, negrita, cursiva
 Al desmarcar «Incluir subtítulos» se ocultan «Estilo de subtítulos», «Pausas» e «Inicio» y el botón cambia a «Generar voz». Al marcarlo nuevamente se recuperan las preferencias. La casilla controla la generación y conserva los bloques ya insertados.
 
 Validación local de la web con TypeScript, ESLint y 663 pruebas aprobadas en cuatro archivos. El usuario probó y aprobó el estilo en un reel. En Edge se comprobó el cambio de botón y la visibilidad de las tres secciones sin alterar los nueve bloques existentes. La galería animada y el karaoke siguen como propuesta PB-029.
+
+### 12.8.1 - Verificación interna de candidatos de narración (27/12/2026)
+
+VerifyNarrationCandidateUseCase se registra en NarrationResourcesModule. Verifica que la producción esté activa y que el resultado coincida con el identificador, la producción, el tipo de operación y la clave esperada. Recalcula la clave a partir del resultado guardado, valida el recurso y compara el tamaño y el SHA-256 del archivo leído con los datos registrados. Respeta la cancelación.
+
+La clave esperada debe proceder de la configuración vigente del servidor. El verificador no autoriza voces ni activa la reutilización por HTTP. Siguen pendientes el cálculo de la clave para una solicitud nueva y la integración con las operaciones.
+
+Validación local de la API con TypeScript, ESLint y las suites de narración. Pasaron 421 pruebas unitarias en 25 archivos y 50 E2E en tres archivos. Las 15 pruebas nuevas del verificador son unitarias. La cobertura E2E directa del verificador queda para 12.8.2.
 
 #### Pendientes de la issue #20
 
@@ -1211,6 +1219,8 @@ Plan interno inicial:
   - [x] 12.7.13 - Detección y reparación de desajustes de sincronización.
   - [x] 12.7.14 - Controles de estilo de subtítulos.
 - [ ] 12.8 — Reutilización de resultados compatibles.
+  - [x] 12.8.1 — Verificación interna de candidatos de narración.
+  - [ ] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
 - [ ] 12.9 — Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
 
@@ -1935,7 +1945,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con 12.8. Comprobar la integridad del audio y la compatibilidad por producción y operación. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
+Continuar con 12.8.2. Comprobar con PostgreSQL y almacenamiento local que el verificador acepta un candidato válido y rechaza archivos ausentes o alterados incluso si mantienen el tamaño original. Usar recursos de prueba aislados. Para «Volver a generar», conservar el conjunto anterior hasta que el reemplazo completo esté listo. Consultar docs/diagrams/editor-layout.md.
 
 ### Antecedentes técnicos
 

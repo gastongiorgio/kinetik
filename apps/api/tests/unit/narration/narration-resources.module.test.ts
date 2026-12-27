@@ -1,3 +1,4 @@
+import { VerifyNarrationCandidateUseCase } from '../../../src/narration/application/use-cases/verify-narration-candidate.use-case.js';
 import { GenerateSubtitlesUseCase } from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
 import { MediaRuntime } from '../../../src/resources/infrastructure/storage/media-runtime.module.js';
 import { LocalMediaFileStorage } from '../../../src/resources/infrastructure/storage/local-media-file-storage.js';
@@ -71,6 +72,9 @@ describe('NarrationResourcesModule', () => {
         subtitles: GenerateSubtitlesUseCase;
         register: RegisterNarrationResultUseCase;
       }>(consumer);
+      expect(context.get(VerifyNarrationCandidateUseCase)).toBeInstanceOf(
+        VerifyNarrationCandidateUseCase
+      );
       expect(subtitles).toBeInstanceOf(GenerateSubtitlesUseCase);
       expect(generate).toBeInstanceOf(GenerateNarrationUseCase);
       expect(register).toBeInstanceOf(RegisterNarrationResultUseCase);

@@ -1,3 +1,4 @@
+import { VerifyNarrationCandidateUseCase } from './application/use-cases/verify-narration-candidate.use-case.js';
 import { NarrationQueriesController } from './presentation/narration-queries.controller.js';
 import { QueryNarrationResultsUseCase } from './application/use-cases/query-narration-results.use-case.js';
 import { NarrationOperationsController } from './presentation/narration-operations.controller.js';
@@ -49,6 +50,27 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
   ],
   controllers: [NarrationOperationsController, NarrationQueriesController],
   providers: [
+    {
+      provide: VerifyNarrationCandidateUseCase,
+      inject: [
+        RegisterNarrationResultUseCase,
+        NARRATION_RESULT_REPOSITORY,
+        MediaAssetsService,
+        LocalMediaFileStorage
+      ],
+      useFactory: (
+        register: RegisterNarrationResultUseCase,
+        results: NarrationResultRepository,
+        resources: MediaAssetsService,
+        storage: LocalMediaFileStorage
+      ) =>
+        new VerifyNarrationCandidateUseCase(
+          register,
+          results,
+          resources,
+          createTranscriptionAudioReader(storage)
+        )
+    },
     {
       provide: QueryNarrationResultsUseCase,
       inject: [GetProductionUseCase, NARRATION_RESULT_REPOSITORY],
