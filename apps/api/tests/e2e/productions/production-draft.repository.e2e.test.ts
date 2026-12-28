@@ -1,3 +1,10 @@
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import {
+  RENDER_ENGINE,
+  type RenderEngine,
+  RenderJobs
+} from '../../../src/productions/application/render-jobs.js';
 import { randomUUID } from 'node:crypto';
 
 import type { INestApplication } from '@nestjs/common';
@@ -11,7 +18,15 @@ import type {
 
 import { DataSource } from 'typeorm';
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
 
 import { AppModule } from '../../../src/app.module.js';
 import { RenderJobStore } from '../../../src/productions/infrastructure/persistence/render-job.store.js';
@@ -38,7 +53,21 @@ import { ProjectEntity } from '../../../src/projects/infrastructure/persistence/
 import { TypeOrmProjectRepository } from '../../../src/projects/infrastructure/persistence/typeorm-project.repository.js';
 
 describe('TypeOrmProductionDraftRepository (e2e)', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
+  const engine: RenderEngine = {
+    available: true,
+    async stopped() {
+      return true;
+    },
+    async run({ signal, progress }) {
+      await progress(42);
+      if (!signal.aborted)
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        );
+      return 'failed';
+    }
+  };
   let dataSource: DataSource;
 
   let repository: TypeOrmProductionDraftRepository;
@@ -212,7 +241,10 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule]
-    }).compile();
+    })
+      .overrideProvider(RENDER_ENGINE)
+      .useValue(engine)
+      .compile();
 
     app = moduleFixture.createNestApplication();
 
@@ -298,6 +330,60 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     await app?.close();
   });
 
+  it('exposes durable job status, revision checks and cancellation over HTTP', async () => {
+    const http = request(app.getHttpServer());
+    const draft = await createDraft();
+    await repository.insert(draft);
+    const path = '/productions/' + draft.productionId + '/generate';
+    await http
+      .post(path)
+      .send({ expectedRevision: 1, composition: reel })
+      .expect(400);
+    await http.post(path).send({ expectedRevision: 2 }).expect(409);
+    await http.get('/jobs/' + randomUUID()).expect(404);
+    await http.get('/jobs/invalid').expect(400);
+    const response = await http
+      .post(path)
+      .send({ expectedRevision: 1 })
+      .expect(202);
+    expect(response.body).toMatchObject({
+      status: 'PENDING',
+      productionId: draft.productionId
+    });
+    const jobPath = '/jobs/' + response.body.id;
+    await vi.waitFor(async () =>
+      expect((await http.get(jobPath).expect(200)).body).toMatchObject({
+        status: 'RUNNING',
+        progress: 42
+      })
+    );
+    await http.post(path).send({ expectedRevision: 1 }).expect(409);
+    await http.post(jobPath + '/cancel').expect(202);
+    await vi.waitFor(async () =>
+      expect((await http.get(jobPath).expect(200)).body.status).toBe(
+        'CANCELLED'
+      )
+    );
+    expect((await http.post(jobPath + '/cancel').expect(202)).body.status).toBe(
+      'CANCELLED'
+    );
+  });
+  it('interrupts an unstarted attempt after restart and frees its slot', async () => {
+    const draft = await createDraft();
+    await repository.insert(draft);
+    const job = await app.get(RenderJobStore).reserve(draft.productionId, 1);
+    const slot = new HeavyOperationSlot();
+    const store = new RenderJobStore(dataSource, slot);
+    await store.onModuleInit();
+    await new RenderJobs(store, engine, vi.fn()).onApplicationBootstrap();
+    expect(await store.find(job.id)).toMatchObject({
+      status: 'INTERRUPTED',
+      errorCode: 'API_RESTARTED'
+    });
+    expect(slot.acquire('narration')).toBe(true);
+    // The previous instance is simulated in the same test application.
+    app.get(HeavyOperationSlot).release(job.id);
+  });
   it('reserves one job, checks revisions, preserves versions and prevents terminal rewrites', async () => {
     const store = app.get(RenderJobStore);
     const draft = await createDraft();
@@ -341,7 +427,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       )
     ).rejects.toThrow(/immutable/);
     const recovered = new HeavyOperationSlot();
-    await new RenderJobStore(dataSource, recovered).onApplicationBootstrap();
+    await new RenderJobStore(dataSource, recovered).onModuleInit();
     expect(recovered.acquire('narration')).toBe(false);
     const cancel = {
       ...job,

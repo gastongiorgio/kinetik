@@ -13,11 +13,11 @@
 | Issue activa | #21 - Versiones y trabajos de renderizado |
 | Rama base integrada | main |
 | Rama activa | feature/composition-versions-render-jobs |
-| Último commit local revisado | 9166402 (contratos de renderizado) |
-| Última unidad funcional implementada | Persistencia de versiones y trabajos con protección de recursos |
-| Última unidad validada | API de #21, 911 pruebas unitarias y 360 E2E aprobadas |
-| Unidad actual | Coordinación de trabajos y API HTTP |
-| Próxima acción | Conectar generación, consulta, cancelación y recuperación al reiniciar la API |
+| Último commit local revisado | 756a88b (persistencia de versiones y trabajos) |
+| Última unidad funcional implementada | Coordinación HTTP, cancelación y recuperación de trabajos |
+| Última unidad validada | API de #21, 919/919 unitarias y 362/362 E2E |
+| Unidad actual | Cierre de #21 y revisión del PR |
+| Próxima acción | Publicar el cierre de #21, verificar CI e integrar; iniciar #22 |
 | Siguiente issue funcional | #22 - Generación multimedia con HyperFrames y FFmpeg |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
@@ -1603,7 +1603,7 @@ sin anticipar toda esa infraestructura en la issue #20.
 
 La API guarda la versión del borrador, el trabajo y las reservas de archivos en una transacción. PostgreSQL limita los renders activos a uno. En la instancia local de la API, la narración y el render comparten el mismo turno. Al iniciar, un trabajo activo mantiene ocupado ese turno hasta que se resuelva su estado.
 
-Migración CreateRenderJobs1798468800000 validada en kinetik_test. Ejecutar `pnpm run db:migrate` antes de iniciar la API de desarrollo. Quedan pendientes la coordinación HTTP, la cancelación y la recuperación. El motor multimedia corresponde a #22.
+Migración CreateRenderJobs1798468800000 aplicada correctamente en las bases locales de pruebas y de desarrollo. El coordinador y las rutas de generación, consulta y cancelación quedaron implementados y validados con motores simulados. Pasaron 919 pruebas unitarias en 44 archivos y 362 E2E en 13 archivos, además de Prettier, ESLint y TypeScript. La API rechaza la generación con 503 mientras el motor no esté disponible. La #22 conectará el motor real, verificará las salidas y la detención de procesos, y conservará los resultados por intento. El reintento de una revisión guardada sin cambios reutiliza su versión y crea otro trabajo. La selección explícita de versiones históricas tras modificar el borrador no está expuesta por HTTP.
 
 - Versiones independientes del borrador editable.
 - Trabajos asociados a revisiones concretas.

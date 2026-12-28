@@ -113,12 +113,14 @@ export class RenderJobStore {
     private readonly slot: HeavyOperationSlot
   ) {}
 
-  async onApplicationBootstrap() {
+  restoredId: string | null = null;
+  async onModuleInit() {
     const [active]: { id: string }[] = await this.db.query(
       "SELECT id FROM production_jobs WHERE status IN ('PENDING','RUNNING')"
     );
     if (active && !this.slot.acquire(active.id))
       throw new RenderReservationError('BUSY');
+    this.restoredId = active?.id ?? null;
   }
 
   async reserve(productionId: string, expectedRevision: number) {
