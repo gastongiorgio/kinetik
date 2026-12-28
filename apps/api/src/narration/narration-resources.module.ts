@@ -8,6 +8,7 @@ import { Module } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { ProductionsModule } from '../productions/productions.module.js';
+import { HeavyOperationSlot } from '../productions/application/heavy-operation-slot.js';
 import { GetProductionUseCase } from '../productions/application/use-cases/get-production.use-case.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { GetProjectUseCase } from '../projects/application/use-cases/get-project.use-case.js';
@@ -103,19 +104,22 @@ export const NARRATION_RESULT_REPOSITORY = Symbol(
         GenerateNarrationUseCase,
         GenerateSubtitlesUseCase,
         ResolveNarrationQueryUseCase,
-        VerifyNarrationCandidateUseCase
+        VerifyNarrationCandidateUseCase,
+        HeavyOperationSlot
       ],
       useFactory: (
         speech: GenerateNarrationUseCase,
         subtitles: GenerateSubtitlesUseCase,
         resolveQuery: ResolveNarrationQueryUseCase,
-        verifyCandidate: VerifyNarrationCandidateUseCase
+        verifyCandidate: VerifyNarrationCandidateUseCase,
+        slot: HeavyOperationSlot
       ) =>
         new NarrationOperations(
           speech,
           subtitles,
           resolveQuery,
-          verifyCandidate
+          verifyCandidate,
+          slot
         )
     },
     {

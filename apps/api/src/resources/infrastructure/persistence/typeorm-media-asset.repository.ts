@@ -185,6 +185,18 @@ export class TypeOrmMediaAssetRepository implements MediaAssetRepository {
     }
 
     return this.dataSource.transaction(async (manager) => {
+      if (expectedAvailability === 'AVAILABLE') {
+        // Use the same row lock as render admission, then read committed reservations.
+        await manager.query(
+          'SELECT id FROM asset_files WHERE id = $1 FOR UPDATE',
+          [snapshot.file.id]
+        );
+        const reservations: unknown[] = await manager.query(
+          'SELECT 1 FROM render_file_reservations WHERE file_id = $1 LIMIT 1',
+          [snapshot.file.id]
+        );
+        if (reservations.length) return false;
+      }
       const fileResult = await manager.getRepository(AssetFileEntity).update(
         {
           id: snapshot.file.id,

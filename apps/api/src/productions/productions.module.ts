@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { HeavyOperationSlot } from './application/heavy-operation-slot.js';
+import { RenderJobStore } from './infrastructure/persistence/render-job.store.js';
 
 import { GetProjectUseCase } from '../projects/application/use-cases/get-project.use-case.js';
 import { ProjectsModule } from '../projects/projects.module.js';
@@ -26,6 +28,13 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
   imports: [ProjectsModule],
   controllers: [ProductionsController, ProductionDraftsController],
   providers: [
+    HeavyOperationSlot,
+    {
+      provide: RenderJobStore,
+      inject: [DataSource, HeavyOperationSlot],
+      useFactory: (source: DataSource, slot: HeavyOperationSlot) =>
+        new RenderJobStore(source, slot)
+    },
     {
       provide: TypeOrmProductionRepository,
       inject: [DataSource],
@@ -113,6 +122,6 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
         )
     }
   ],
-  exports: [GetProductionUseCase]
+  exports: [GetProductionUseCase, HeavyOperationSlot, RenderJobStore]
 })
 export class ProductionsModule {}

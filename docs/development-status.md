@@ -13,11 +13,11 @@
 | Issue activa | #21 - Versiones y trabajos de renderizado |
 | Rama base integrada | main |
 | Rama activa | feature/composition-versions-render-jobs |
-| Último commit local revisado | 9713cc8 (integración del PR #35) |
-| Última unidad funcional implementada | Contratos de versiones y trabajos de renderizado |
-| Última unidad validada | Contratos de #21, 1371 pruebas aprobadas |
-| Unidad actual | Persistencia y protección de recursos |
-| Próxima acción | Reservar una operación pesada compartida con narración y guardar la versión y el trabajo en una transacción |
+| Último commit local revisado | 9166402 (contratos de renderizado) |
+| Última unidad funcional implementada | Persistencia de versiones y trabajos con protección de recursos |
+| Última unidad validada | API de #21, 911 pruebas unitarias y 360 E2E aprobadas |
+| Unidad actual | Coordinación de trabajos y API HTTP |
+| Próxima acción | Conectar generación, consulta, cancelación y recuperación al reiniciar la API |
 | Siguiente issue funcional | #22 - Generación multimedia con HyperFrames y FFmpeg |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
@@ -1600,6 +1600,10 @@ lotes se realizará según la issue #21 y el roadmap posterior,
 sin anticipar toda esa infraestructura en la issue #20.
 
 ### Issue #21 — Versiones y trabajos de renderizado
+
+La API guarda la versión del borrador, el trabajo y las reservas de archivos en una transacción. PostgreSQL limita los renders activos a uno. En la instancia local de la API, la narración y el render comparten el mismo turno. Al iniciar, un trabajo activo mantiene ocupado ese turno hasta que se resuelva su estado.
+
+Migración CreateRenderJobs1798468800000 validada en kinetik_test. Ejecutar `pnpm run db:migrate` antes de iniciar la API de desarrollo. Quedan pendientes la coordinación HTTP, la cancelación y la recuperación. El motor multimedia corresponde a #22.
 
 - Versiones independientes del borrador editable.
 - Trabajos asociados a revisiones concretas.

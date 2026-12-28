@@ -15,7 +15,8 @@ import type { GenerateNarrationUseCase } from '../../../src/narration/applicatio
 import type { GenerateSubtitlesUseCase } from '../../../src/narration/application/use-cases/generate-subtitles.use-case.js';
 import { createNarrationResultsFixture } from '../../fixtures/narration/narration-results.fixture.js';
 
-function setup() {
+import { HeavyOperationSlot } from '../../../src/productions/application/heavy-operation-slot.js';
+function setup(slot = new HeavyOperationSlot()) {
   const { productionId, speech, subtitles } = createNarrationResultsFixture();
   const voice = { productionId, kind: speech.kind, input: speech.output.input };
   const captions = {
@@ -48,7 +49,8 @@ function setup() {
     { execute: synthesize },
     { execute: transcribe },
     { execute: resolveQuery },
-    { execute: verifyCandidate }
+    { execute: verifyCandidate },
+    slot
   );
   const get = (id: string) =>
     narrationOperationSchema.parse(ops.get(productionId, id));
@@ -71,6 +73,18 @@ function setup() {
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 describe('NarrationOperations', () => {
+  it('shares the local engine reservation and only releases its own operation', () => {
+    const slot = new HeavyOperationSlot();
+    const f = setup(slot);
+    expect(slot.acquire('render')).toBe(true);
+    slot.release('other');
+    expect(() => f.ops.start(f.voice)).toThrow(NarrationBusyError);
+    slot.release('render');
+    const state = f.ops.start(f.voice);
+    expect(slot.acquire('render')).toBe(false);
+    f.cancel(state.id);
+    expect(slot.acquire('render')).toBe(true);
+  });
   it.each(['voice', 'captions'] as const)(
     'reserves a slot immediately and returns a detached %s status',
     async (key) => {

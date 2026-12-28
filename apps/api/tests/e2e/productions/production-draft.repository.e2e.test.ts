@@ -14,6 +14,10 @@ import { DataSource } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../../../src/app.module.js';
+import { RenderJobStore } from '../../../src/productions/infrastructure/persistence/render-job.store.js';
+import { HeavyOperationSlot } from '../../../src/productions/application/heavy-operation-slot.js';
+import { MediaAsset } from '../../../src/resources/domain/media-asset.js';
+import { TypeOrmMediaAssetRepository } from '../../../src/resources/infrastructure/persistence/typeorm-media-asset.repository.js';
 
 import { ProductionDraft } from '../../../src/productions/domain/production-draft.js';
 
@@ -45,6 +49,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
 
   const createdProductionIds = new Set<string>();
   const createdProjectIds = new Set<string>();
+  const createdAssets = new Set<string>();
 
   const initialDate = new Date('2026-12-08T10:00:00.000Z');
   const updateDate = new Date('2026-12-08T10:15:00.000Z');
@@ -247,6 +252,23 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     }
 
     if (createdProductionIds.size > 0) {
+      const params = [[...createdProductionIds]];
+      const jobs: { id: string }[] = await dataSource.query(
+        'SELECT j.id FROM production_jobs j JOIN production_versions v ON v.id=j.version_id WHERE v.production_id=ANY($1::uuid[])',
+        params
+      );
+      for (const { id } of jobs) {
+        await dataSource.query(
+          'DELETE FROM render_file_reservations WHERE job_id=$1',
+          [id]
+        );
+        await dataSource.query('DELETE FROM production_jobs WHERE id=$1', [id]);
+        app.get(HeavyOperationSlot).release(id);
+      }
+      await dataSource.query(
+        'DELETE FROM production_versions WHERE production_id=ANY($1::uuid[])',
+        params
+      );
       await dataSource
         .getRepository(ProductionDraftEntity)
         .delete([...createdProductionIds]);
@@ -257,6 +279,11 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
 
       createdProductionIds.clear();
     }
+    for (const id of createdAssets) {
+      await dataSource.query('DELETE FROM asset_files WHERE asset_id=$1', [id]);
+      await dataSource.query('DELETE FROM media_assets WHERE id=$1', [id]);
+    }
+    createdAssets.clear();
 
     if (createdProjectIds.size > 0) {
       await dataSource
@@ -269,6 +296,191 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  it('reserves one job, checks revisions, preserves versions and prevents terminal rewrites', async () => {
+    const store = app.get(RenderJobStore);
+    const draft = await createDraft();
+    const id = draft.productionId;
+    await repository.insert(draft);
+    await expect(store.reserve(id, 2)).rejects.toMatchObject({
+      code: 'STALE_REVISION'
+    });
+    const [first, other] = await Promise.allSettled([
+      store.reserve(id, 1),
+      store.reserve(id, 1)
+    ]);
+    expect(other).toMatchObject({
+      status: 'rejected',
+      reason: { code: 'BUSY' }
+    });
+    if (first.status !== 'fulfilled') throw first.reason;
+    const job = first.value;
+    const secondDraft = await createDraft();
+    await repository.insert(secondDraft);
+    const otherStore = new RenderJobStore(dataSource, new HeavyOperationSlot());
+    await expect(
+      otherStore.reserve(secondDraft.productionId, 1)
+    ).rejects.toMatchObject({ code: 'BUSY' });
+    expect(
+      await dataSource.query(
+        'SELECT id FROM production_versions WHERE production_id=$1',
+        [secondDraft.productionId]
+      )
+    ).toEqual([]);
+    expect(await store.find(job.id)).toEqual(job);
+    expect(await store.version(job.versionId)).toMatchObject({
+      composition: reel,
+      versionNumber: 1,
+      draftRevision: 1
+    });
+    await expect(
+      dataSource.query(
+        'UPDATE production_versions SET draft_revision=2 WHERE id=$1',
+        [job.versionId]
+      )
+    ).rejects.toThrow(/immutable/);
+    const recovered = new HeavyOperationSlot();
+    await new RenderJobStore(dataSource, recovered).onApplicationBootstrap();
+    expect(recovered.acquire('narration')).toBe(false);
+    const cancel = {
+      ...job,
+      status: 'CANCELLED' as const,
+      cancellationRequestedAt: job.createdAt,
+      finishedAt: job.createdAt,
+      errorCode: null
+    };
+    const stopped = await store.save(job, cancel);
+    await expect(store.save(stopped, stopped)).rejects.toMatchObject({
+      code: 'JOB_CONFLICT'
+    });
+    const retry = await store.reserve(id, 1);
+    expect(retry.id).not.toBe(job.id);
+    expect(retry.versionId).toBe(job.versionId);
+    await store.save(retry, {
+      ...cancel,
+      id: retry.id,
+      createdAt: retry.createdAt,
+      finishedAt: retry.createdAt,
+      cancellationRequestedAt: retry.createdAt
+    });
+    await repository.updateIfRevision(
+      draft.update(
+        {
+          composition: {
+            ...reel,
+            canvas: { ...reel.canvas, backgroundColor: '#123456' }
+          },
+          expectedRevision: 1
+        },
+        updateDate
+      ),
+      1
+    );
+    const changed = await store.reserve(id, 2);
+    expect(await store.version(changed.versionId)).toMatchObject({
+      versionNumber: 2,
+      draftRevision: 2
+    });
+    expect((await store.version(job.versionId))?.composition).toEqual(reel);
+  });
+
+  it('protects active files against deletion and rejects pending deletion on the next attempt', async () => {
+    const store = app.get(RenderJobStore);
+    const media = new TypeOrmMediaAssetRepository(dataSource);
+    const assetId = randomUUID(),
+      fileId = randomUUID(),
+      resourceId = randomUUID();
+    createdAssets.add(assetId);
+    const checksum = 'ef'.repeat(32);
+    const asset = MediaAsset.create(
+      {
+        name: 'Audio',
+        scope: { type: 'GLOBAL' },
+        description: null,
+        licenseInfo: null
+      },
+      { assetId, fileId },
+      {
+        originalFileName: 'audio.mp3',
+        sizeBytes: 512000,
+        checksum,
+        metadata: {
+          mediaType: 'AUDIO',
+          format: 'MP3',
+          durationMs: 30000,
+          audioCodec: 'mp3',
+          sampleRate: 44100,
+          channels: 2
+        }
+      },
+      initialDate
+    );
+    await media.insert(asset);
+    const draft = await createDraft({
+      ...reel,
+      resources: [
+        {
+          id: resourceId,
+          assetFileId: fileId,
+          mediaType: 'AUDIO',
+          durationMs: 30000,
+          name: 'Audio',
+          checksum
+        }
+      ],
+      tracks: [
+        {
+          id: randomUUID(),
+          name: 'Voz',
+          enabled: true,
+          type: 'AUDIO',
+          purpose: 'NARRATION',
+          items: [
+            {
+              id: randomUUID(),
+              resourceId,
+              startMs: 0,
+              sourceStartMs: 0,
+              durationMs: 1000,
+              gain: 1
+            }
+          ]
+        }
+      ]
+    });
+    await repository.insert(draft);
+    const job = await store.reserve(draft.productionId, 1);
+    const pending = asset.markDeletionPending(updateDate);
+    expect(await media.updateAvailability(pending, 'AVAILABLE')).toBe(false);
+    const running = await store.save(job, {
+      ...job,
+      status: 'RUNNING',
+      startedAt: job.createdAt,
+      finishedAt: null,
+      progress: 30
+    });
+    const stopping = await store.save(running, {
+      ...running,
+      status: 'RUNNING',
+      startedAt: job.createdAt,
+      finishedAt: null,
+      cancellationRequestedAt: job.createdAt,
+      errorCode: 'STOP_UNCONFIRMED'
+    });
+    expect(await media.updateAvailability(pending, 'AVAILABLE')).toBe(false);
+    await store.save(stopping, {
+      ...stopping,
+      status: 'CANCELLED',
+      cancellationRequestedAt: job.createdAt,
+      finishedAt: job.createdAt,
+      errorCode: null
+    });
+    expect(await media.updateAvailability(pending, 'AVAILABLE')).toBe(true);
+    await expect(store.reserve(draft.productionId, 1)).rejects.toMatchObject({
+      code: 'INVALID_RESOURCE'
+    });
+    expect(await store.find(job.id)).toMatchObject({ status: 'CANCELLED' });
   });
 
   it.each([reel, carousel, staticStory, animatedStory])(

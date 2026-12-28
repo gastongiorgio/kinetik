@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { HeavyOperationSlot } from '../../productions/application/heavy-operation-slot.js';
 import {
   narrationOperationRequestSchema,
   narrationOperationSchema,
@@ -91,13 +92,15 @@ export class NarrationOperations {
     private readonly verifyCandidate: Pick<
       VerifyNarrationCandidateUseCase,
       'execute'
-    >
+    >,
+    private readonly slot: HeavyOperationSlot
   ) {}
 
   start(input: NarrationOperationRequestInput): NarrationOperation {
     const request = narrationOperationRequestSchema.parse(input);
     if (this.active) throw new NarrationBusyError();
     const id = randomUUID();
+    if (!this.slot.acquire(id)) throw new NarrationBusyError();
     const state = {
       id,
       productionId: request.productionId,
@@ -135,6 +138,7 @@ export class NarrationOperations {
         finishedAt: this.timestamp(state.createdAt)
       });
       this.active = undefined;
+      this.slot.release(active.id);
     } else if (state.status === 'RUNNING' && state.stage !== 'FINALIZING') {
       const { id, productionId, kind, createdAt, startedAt } = state;
       this.states.set(id, {
@@ -240,6 +244,7 @@ export class NarrationOperations {
       );
     } finally {
       this.active = undefined;
+      this.slot.release(active.id);
     }
   }
 }
