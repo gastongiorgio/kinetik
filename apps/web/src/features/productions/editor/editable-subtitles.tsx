@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent
+} from 'react';
 import {
   getRotatedTransformBounds,
   getSafeAreaBounds,
@@ -25,6 +31,52 @@ import { snapElementPosition, type SnapLines } from './editor-element-snapping';
 import { defaultSubtitleStyle } from '../editor-track-management';
 
 type Style = EvaluatedCompositionSubtitle['style'];
+type CompactSelection = {
+  blockId: string;
+  transform: Style['transform'];
+};
+
+function measureSelection(
+  layer: HTMLDivElement,
+  item: EvaluatedCompositionSubtitle,
+  style: Style,
+  canvas: CompositionCanvas
+): CompactSelection | null {
+  if (style.transform.rotation % 360 !== 0) return null;
+  const preview = Array.from(
+    layer.parentElement?.querySelectorAll<HTMLElement>(
+      '[data-composition-subtitle-block-id]'
+    ) ?? []
+  ).find((node) => node.dataset.compositionSubtitleBlockId === item.block.id);
+  const text = preview?.querySelector('span');
+  const bounds = layer.getBoundingClientRect();
+  if (!preview || !text || !bounds.width || !bounds.height) return null;
+
+  // A range measures the actual wrapped glyph runs rather than the full-width span.
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const content = range.getBoundingClientRect?.();
+  if (!content?.width || !content.height) return null;
+  const clip = preview.getBoundingClientRect();
+  const padding = 2;
+  const left = Math.max(clip.left, content.left - padding);
+  const top = Math.max(clip.top, content.top - padding);
+  const right = Math.min(clip.right, content.right + padding);
+  const bottom = Math.min(clip.bottom, content.bottom + padding);
+  if (right <= left || bottom <= top) return null;
+
+  return {
+    blockId: item.block.id,
+    transform: {
+      ...style.transform,
+      x: ((left - bounds.left) * canvas.width) / bounds.width,
+      y: ((top - bounds.top) * canvas.height) / bounds.height,
+      width: ((right - left) * canvas.width) / bounds.width,
+      height: ((bottom - top) * canvas.height) / bounds.height
+    }
+  };
+}
+
 type Props = {
   subtitles: readonly EvaluatedCompositionSubtitle[];
   canvas: CompositionCanvas;
@@ -60,6 +112,7 @@ export function EditableSubtitles({
   const [preview, show] = useState<Style | null>(null);
   const [lines, setLines] = useState<SnapLines | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [compact, setCompact] = useState<CompactSelection | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   function cancel() {
@@ -209,6 +262,32 @@ export function EditableSubtitles({
     ? subtitles.find((s) => s.trackId === selected)
     : undefined;
   const style = active ? (preview ?? active.style) : null;
+  useLayoutEffect(() => {
+    const node = layer.current;
+    if (!node || !active || !style) return;
+    function update() {
+      if (!node || !active || !style) return;
+      const measured = measureSelection(node, active, style, canvas);
+      setCompact((previous) =>
+        JSON.stringify(previous) === JSON.stringify(measured)
+          ? previous
+          : measured
+      );
+    }
+    update();
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(node);
+    document.fonts?.addEventListener('loadingdone', update);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener('loadingdone', update);
+    };
+  }, [active, style, canvas]);
+  const selectionTransform =
+    active && compact?.blockId === active.block.id
+      ? compact.transform
+      : style?.transform;
   const safe = getSafeAreaBounds(safeArea.margins, canvas);
   const box = style && getRotatedTransformBounds(style.transform);
   const outside =
@@ -246,7 +325,13 @@ export function EditableSubtitles({
               aria-label="Mover subtítulos"
               aria-pressed={selected === item.trackId}
               className="pointer-events-auto absolute touch-none cursor-move focus-visible:outline-2 focus-visible:outline-primary"
-              style={position(style ?? item.style)}
+              style={
+                active?.block.id === item.block.id &&
+                selectionTransform &&
+                style
+                  ? position({ ...style, transform: selectionTransform })
+                  : position(style ?? item.style)
+              }
               onPointerDown={(e) => begin(e, item)}
               onClick={() => {
                 select(item.trackId);
@@ -284,15 +369,15 @@ export function EditableSubtitles({
               }}
             />
           ))}
-          {active && style && (
+          {active && style && selectionTransform && (
             <>
               <EditorSelectionOutline
-                transform={style.transform}
+                transform={selectionTransform}
                 canvas={canvas}
                 isText
               />
               <EditorResizeHandles
-                transform={style.transform}
+                transform={selectionTransform}
                 canvas={canvas}
                 isText
                 labelPrefix="Redimensionar subtítulos"

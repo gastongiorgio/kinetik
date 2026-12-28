@@ -44,10 +44,9 @@ function drag(target: HTMLElement, dx: number, dy: number, abort = false) {
   const layer = screen.getByRole('button', {
     name: 'Mover subtítulos'
   }).parentElement!;
-  vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue({
-    width: 540,
-    height: 960
-  } as DOMRect);
+  vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 540, 960)
+  );
   for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
     if (abort && type === 'pointerup')
       fireEvent.keyDown(document, { key: 'Escape' });
@@ -186,4 +185,79 @@ it('leaves playback and read-only previews without handles', () => {
   setup(false);
   expect(screen.getByText('Prueba')).toBeVisible();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('fits the outline and handles to the rendered phrase without changing its layout', () => {
+  const commit = vi.fn().mockReturnValue(null);
+  const props = {
+    canvas,
+    safeArea,
+    enabled: true,
+    onCommit: commit,
+    onSelect: vi.fn(),
+    elements: [],
+    snap: false
+  };
+  const view = render(<EditableSubtitles {...props} subtitles={[item]} />);
+  const button = screen.getByRole('button', { name: /Mover subt/ });
+  const layer = button.parentElement!;
+  const preview = screen
+    .getByText(item.block.text)
+    .closest<HTMLElement>('[data-composition-subtitle-block-id]')!;
+  vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(10, 20, 540, 960)
+  );
+  vi.spyOn(preview, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(50, 500, 400, 150)
+  );
+  const createRange = document.createRange.bind(document);
+  let visibleText = new DOMRect(100, 550, 150, 32);
+  const range = vi.spyOn(document, 'createRange').mockImplementation(() =>
+    Object.assign(createRange(), {
+      getBoundingClientRect: () => visibleText
+    })
+  );
+  try {
+    const layout = preview.getAttribute('style');
+    fireEvent.click(button);
+    const frame = screen.getByTestId('element-selection-solid');
+    const handles = screen.getByRole('group', {
+      name: /Controles de redimensionamiento/
+    }).firstElementChild;
+    expect(parseFloat(frame.style.width)).toBeCloseTo((154 / 540) * 100);
+    expect(parseFloat(frame.style.height)).toBeCloseTo((36 / 960) * 100);
+    expect(parseFloat(frame.style.left)).toBeCloseTo((88 / 540) * 100);
+    expect(handles).toHaveStyle({
+      width: frame.style.width,
+      height: frame.style.height
+    });
+    expect(button).toHaveStyle({
+      width: frame.style.width,
+      height: frame.style.height
+    });
+    expect(preview.getAttribute('style')).toBe(layout);
+
+    visibleText = new DOMRect(140, 555, 70, 16);
+    view.rerender(
+      <EditableSubtitles
+        {...props}
+        subtitles={[{ ...item, block: { ...item.block, text: 'Otra frase' } }]}
+      />
+    );
+    expect(parseFloat(frame.style.width)).toBeCloseTo((74 / 540) * 100);
+    expect(parseFloat(frame.style.height)).toBeCloseTo((20 / 960) * 100);
+    expect(preview.getAttribute('style')).toBe(layout);
+    expect(commit).not.toHaveBeenCalled();
+    drag(button, 10, -10);
+    expect(commit).toHaveBeenCalledWith(item.trackId, {
+      ...item.style,
+      transform: {
+        ...item.style.transform,
+        x: item.style.transform.x + 20,
+        y: item.style.transform.y - 20
+      }
+    });
+  } finally {
+    range.mockRestore();
+  }
 });
