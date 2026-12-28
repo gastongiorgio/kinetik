@@ -1,5 +1,14 @@
-import { Module } from '@nestjs/common';
+import {
+  RenderJobs,
+  RENDER_ENGINE,
+  unavailableEngine,
+  type RenderEngine
+} from './application/render-jobs.js';
+import { RenderJobsController } from './presentation/render-jobs.controller.js';
+import { Logger, Module } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { HeavyOperationSlot } from './application/heavy-operation-slot.js';
+import { RenderJobStore } from './infrastructure/persistence/render-job.store.js';
 
 import { GetProjectUseCase } from '../projects/application/use-cases/get-project.use-case.js';
 import { ProjectsModule } from '../projects/projects.module.js';
@@ -24,8 +33,31 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
 
 @Module({
   imports: [ProjectsModule],
-  controllers: [ProductionsController, ProductionDraftsController],
+  controllers: [
+    RenderJobsController,
+    ProductionsController,
+    ProductionDraftsController
+  ],
   providers: [
+    { provide: RENDER_ENGINE, useValue: unavailableEngine },
+    {
+      provide: RenderJobs,
+      inject: [RenderJobStore, RENDER_ENGINE],
+      useFactory: (store: RenderJobStore, engine: RenderEngine) =>
+        new RenderJobs(store, engine, (id) =>
+          Logger.error(
+            'Render state could not be saved for ' + id,
+            'RenderJobs'
+          )
+        )
+    },
+    HeavyOperationSlot,
+    {
+      provide: RenderJobStore,
+      inject: [DataSource, HeavyOperationSlot],
+      useFactory: (source: DataSource, slot: HeavyOperationSlot) =>
+        new RenderJobStore(source, slot)
+    },
     {
       provide: TypeOrmProductionRepository,
       inject: [DataSource],
@@ -113,6 +145,6 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
         )
     }
   ],
-  exports: [GetProductionUseCase]
+  exports: [GetProductionUseCase, HeavyOperationSlot, RenderJobStore]
 })
 export class ProductionsModule {}

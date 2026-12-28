@@ -50,7 +50,7 @@ sequenceDiagram
 
 ## Criterios de interpretación
 
-- El orden exacto de coordinación de persistencia y arranque se precisará para evitar trabajos perdidos. La respuesta 202 no implica finalización.
+- La API registra el trabajo pendiente antes de programar la ejecución y responder 202. Si el motor no está disponible devuelve 503 antes de reservar. Tras un reinicio, se reconcilia el trabajo activo sin reanudarlo automáticamente. La respuesta 202 no implica finalización.
 - La cancelación compite con la finalización; no declarar CANCELLED sin confirmar detención. Si el proceso sigue activo, mantener protección y comunicar la limitación.
 - El error terminal FAILED y la liberación de recursos requieren reconciliación segura; la interrupción por reinicio se trata conforme a RN-18.
 - Cerrar el navegador no equivale a cancelar. En cloud futuro la ejecución deberá ser durable e independiente de sesión.

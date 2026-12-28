@@ -56,7 +56,12 @@ describe('Narration operations HTTP', () => {
       .overrideProvider(RegisterNarrationResultUseCase)
       .useValue({ requireActiveProduction })
       .useMocker((token) =>
-        token === DataSource ? { getRepository: () => ({}) } : undefined
+        token === DataSource
+          ? {
+              getRepository: () => ({}),
+              query: vi.fn().mockResolvedValueOnce([])
+            }
+          : undefined
       )
       .compile();
     app = context.createNestApplication();

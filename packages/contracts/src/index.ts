@@ -17,6 +17,7 @@ export * from './compositions/composition-safe-area-profiles.js';
 export * from './compositions/composition-document.schema.js';
 export * from './compositions/composition-global-layers.js';
 export * from './productions/production-draft.schema.js';
+export * from './productions/production-render.schema.js';
 export * from './resources/media-asset.schema.js';
 export * from './resources/media-asset-http.schema.js';
 export * from './resources/production-resource.schema.js';

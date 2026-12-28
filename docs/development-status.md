@@ -10,19 +10,19 @@
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #20 — Narración y subtítulos |
+| Issue activa | #21 - Versiones y trabajos de renderizado |
 | Rama base integrada | main |
-| Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 6f6d916 (base del cambio de subtítulos dinámicos validado) |
-| Última unidad funcional implementada | Presentaciones básicas de subtítulos dentro de #20 |
-| Última unidad validada | 12.9 - Validación funcional de narración y subtítulos, con los tres modos básicos aprobados |
-| Unidad actual | 12.10 - Documentación, integración y cierre de #20 |
-| Próxima acción | Integrar y cerrar #20; continuar #21. PB-029, PB-031 y PB-032 no bloquean el primer reel exportable. |
-| Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
+| Rama activa | feature/composition-versions-render-jobs |
+| Último commit local revisado | 756a88b (persistencia de versiones y trabajos) |
+| Última unidad funcional implementada | Coordinación HTTP, cancelación y recuperación de trabajos |
+| Última unidad validada | API de #21, 919/919 unitarias y 362/362 E2E |
+| Unidad actual | Cierre de #21 y revisión del PR |
+| Próxima acción | Publicar el cierre de #21, verificar CI e integrar; iniciar #22 |
+| Siguiente issue funcional | #22 - Generación multimedia con HyperFrames y FFmpeg |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
-| Última validación de Contracts | 1363/1363, en 25 archivos (27/12/2026) |
+| Última validación de Contracts | 1371/1371 en 25 archivos (28/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
@@ -265,7 +265,7 @@ Tras validar el primer reel, priorizar la creación automática individual media
 
 El usuario confirmó en pruebas reales la generación, colocación en zona segura, reubicación, edición del recuadro compacto, reutilización explícita de voz y subtítulos y generación desde audio importado. Se acordó incorporar únicamente tres presentaciones básicas: clásico, karaoke y palabra por palabra. El tipo y el color de resaltado opcional forman parte del estilo compartido; los borradores anteriores conservan la presentación clásica. Se reutilizan los tiempos por palabra, sin sintetizar ni transcribir de nuevo, y las frases sin correspondencia fiable se muestran completas. El render definitivo se verificará desde #21; las galerías y animaciones avanzadas permanecen en PB-029.
 
-#### Pendientes de la issue #20
+#### Cierre de la issue #20
 
 - 12.8. Reutilización explícita validada en uso real; la regeneración avanzada permanece en PB-031.
 - 12.9. Validación completada: el usuario aprobó los tres tipos de subtítulos en uso real. Contracts 1366/1366, API 82/82, web 179/179 y 12/12 pruebas focalizadas de EditorWorkspace (508 omitidas por filtro intencional), total 1639. Formato, TypeScript y ESLint correctos.
@@ -277,15 +277,15 @@ Validación local del módulo de narración sobre la rama feature/narration-subt
 RegisterNarrationResultUseCase comprueba que la producción exista y pertenezca a un proyecto activo. Consulta el recurso y ejecuta validateNarrationResult antes de insertar el resultado. Los subtítulos admiten audio importado o generado. La síntesis requiere audio generado. Se agregaron diez pruebas unitarias y se verificó la inyección del caso de uso en NestJS.
 
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/19
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/20
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/20
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/21
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/21
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/22
 
-La issue #19 está integrada y cerrada mediante PR #34.
+La issue #20 se integró en main mediante el PR #35 (9713cc8).
 
-La integración continua del Pull Request y de main fue aprobada.
+La integración continua del PR #35 fue aprobada.
 La rama anterior fue eliminada local y remotamente.
 
 Los recuentos de Web y POC corresponden a la validación
@@ -1299,7 +1299,7 @@ Plan interno inicial:
   - 12.8.7 — Contratos A y C.1 implementados y validados; integración de regeneración postergada a PB-031.
   - [x] 12.8.8 - Validación funcional de reutilización explícita; regeneración postergada a PB-031.
 - [x] 12.9 - Validación automatizada y pruebas reales.
-- [ ] 12.10 — Documentación, integración y cierre.
+- [x] 12.10 — Documentación, integración y cierre.
 
 #### Punto de partida técnico
 
@@ -1600,6 +1600,10 @@ lotes se realizará según la issue #21 y el roadmap posterior,
 sin anticipar toda esa infraestructura en la issue #20.
 
 ### Issue #21 — Versiones y trabajos de renderizado
+
+La API guarda la versión del borrador, el trabajo y las reservas de archivos en una transacción. PostgreSQL limita los renders activos a uno. En la instancia local de la API, la narración y el render comparten el mismo turno. Al iniciar, un trabajo activo mantiene ocupado ese turno hasta que se resuelva su estado.
+
+Migración CreateRenderJobs1798468800000 aplicada correctamente en las bases locales de pruebas y de desarrollo. El coordinador y las rutas de generación, consulta y cancelación quedaron implementados y validados con motores simulados. Pasaron 919 pruebas unitarias en 44 archivos y 362 E2E en 13 archivos, además de Prettier, ESLint y TypeScript. La API rechaza la generación con 503 mientras el motor no esté disponible. La #22 conectará el motor real, verificará las salidas y la detención de procesos, y conservará los resultados por intento. El reintento de una revisión guardada sin cambios reutiliza su versión y crea otro trabajo. La selección explícita de versiones históricas tras modificar el borrador no está expuesta por HTTP.
 
 - Versiones independientes del borrador editable.
 - Trabajos asociados a revisiones concretas.
@@ -2015,14 +2019,14 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-La issue #19 está integrada en main mediante PR #34.
+La issue #20 se integró en main mediante el PR #35 (9713cc8).
 
-La rama feature/narration-subtitles ha sido creada desde
-el commit de merge `2d0fff4`.
+La rama feature/composition-versions-render-jobs parte de main.
+Los contratos de versión, solicitud de generación y trabajo pasaron 1371 pruebas, formato, lint, TypeScript y compilación.
 
-Las unidades 12.1 a 12.7 están completadas.
+El próximo bloque incorpora persistencia transaccional y exclusión compartida con narración. Después se implementarán ejecución, cancelación y recuperación.
 
-La validación funcional y automatizada de #20 (12.9) se completó. Integrar y cerrar #20; después iniciar #21, seguida de #22-#24, para completar y medir el primer reel exportable. Los efectos adicionales, la regeneración avanzada y la edición fina de velocidad y cortes se mantienen en PB-029, PB-031 y PB-032. Verificar la equivalencia de subtítulos en el render definitivo.
+La generación de MP4 y la validación de la fidelidad de los subtítulos corresponden a #22 y siguientes. PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 
 ### Antecedentes técnicos
 
