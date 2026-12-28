@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createProductionDraftSchema,
+  generateProductionSchema,
+  productionVersionSchema,
+  renderJobStatusSchema,
+  renderJobSchema,
+  canTransitionRenderJob,
   productionDraftRevisionSchema,
   productionDraftSchema,
   updateProductionDraftSchema,
@@ -47,6 +52,125 @@ const reel: TemporalCompositionDocument = {
     format: 'MP4'
   }
 };
+
+describe('production render contracts', () => {
+  const createdAt = '2026-12-28T12:00:00.000Z';
+  const startedAt = '2026-12-28T12:00:01.000Z';
+  const finishedAt = '2026-12-28T12:00:02.000Z';
+  const version = {
+    id: elementId,
+    productionId,
+    versionNumber: 1,
+    draftRevision: 8,
+    composition: reel,
+    hash: 'a'.repeat(64),
+    createdAt
+  };
+  const pending = {
+    id: '550e8400-e29b-41d4-a716-446655440003',
+    versionId: version.id,
+    productionId,
+    status: 'PENDING',
+    createdAt,
+    startedAt: null,
+    finishedAt: null,
+    progress: 0,
+    cancellationRequestedAt: null,
+    errorCode: null
+  };
+  const running = { ...pending, status: 'RUNNING', startedAt, progress: 42 };
+  it('accepts only the requested saved revision', () => {
+    expect(generateProductionSchema.parse({ expectedRevision: 8 })).toEqual({
+      expectedRevision: 8
+    });
+    for (const input of [
+      {},
+      { expectedRevision: 0 },
+      { expectedRevision: 8, composition: reel }
+    ]) {
+      expect(generateProductionSchema.safeParse(input).success).toBe(false);
+    }
+  });
+  it('validates the full document separately from its version number', () => {
+    const parsed = productionVersionSchema.parse(version);
+    expect(parsed).toEqual(version);
+    expect(parsed.composition.canvas).not.toBe(reel.canvas);
+    for (const patch of [
+      { versionNumber: 0 },
+      { draftRevision: -1 },
+      { hash: 'bad' },
+      { composition: {} }
+    ]) {
+      expect(
+        productionVersionSchema.safeParse({ ...version, ...patch }).success
+      ).toBe(false);
+    }
+  });
+  it('matches the documented transition graph and never reopens a terminal job', () => {
+    for (const from of renderJobStatusSchema.options) {
+      for (const to of renderJobStatusSchema.options) {
+        const allowed =
+          from === 'PENDING'
+            ? ['RUNNING', 'CANCELLED', 'INTERRUPTED']
+            : from === 'RUNNING'
+              ? ['FAILED', 'COMPLETED', 'CANCELLED', 'INTERRUPTED']
+              : [];
+        expect(canTransitionRenderJob(from, to)).toBe(allowed.includes(to));
+      }
+    }
+  });
+  it('distinguishes pending cancellation, unconfirmed shutdown and terminal outcomes', () => {
+    for (const job of [
+      pending,
+      running,
+      { ...running, progress: null },
+      {
+        ...pending,
+        status: 'CANCELLED',
+        cancellationRequestedAt: createdAt,
+        finishedAt
+      },
+      {
+        ...running,
+        cancellationRequestedAt: startedAt,
+        errorCode: 'STOP_UNCONFIRMED'
+      },
+      {
+        ...running,
+        status: 'CANCELLED',
+        cancellationRequestedAt: startedAt,
+        finishedAt
+      },
+      { ...running, status: 'COMPLETED', progress: 100, finishedAt },
+      { ...running, status: 'FAILED', errorCode: 'ENGINE_FAILURE', finishedAt },
+      { ...pending, status: 'INTERRUPTED', errorCode: 'RESTART', finishedAt },
+      { ...running, status: 'INTERRUPTED', errorCode: 'RESTART', finishedAt }
+    ])
+      expect(renderJobSchema.parse(job)).toEqual(job);
+  });
+  it('rejects impossible progress, outcomes, dates and private error details', () => {
+    for (const job of [
+      { ...pending, progress: 1 },
+      { ...running, progress: -1 },
+      { ...running, progress: 100 },
+      { ...running, finishedAt },
+      { ...running, startedAt, cancellationRequestedAt: createdAt },
+      { ...running, status: 'CANCELLED', finishedAt },
+      { ...running, status: 'COMPLETED', finishedAt },
+      { ...running, status: 'FAILED', finishedAt },
+      { ...running, status: 'FAILED', finishedAt, errorCode: '/private/file' },
+      {
+        ...running,
+        status: 'INTERRUPTED',
+        finishedAt: createdAt,
+        errorCode: 'RESTART'
+      },
+      { ...running, status: 'CANCELLING' },
+      { ...running, internalPath: 'private' }
+    ])
+      expect(renderJobSchema.safeParse(job).success).toBe(false);
+  });
+});
 
 const carousel: StaticCompositionDocument = {
   schemaVersion: 1,
