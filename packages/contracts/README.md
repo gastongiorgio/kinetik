@@ -4,7 +4,7 @@ Contratos TypeScript y esquemas Zod compartidos por las aplicaciones de Kinetik.
 
 ## Responsabilidades
 
-- Definir contratos compartidos de Projects, Productions, ProductionDraft y Composition.
+- Definir contratos compartidos de Projects, Productions, ProductionDraft, Composition, Resources y narración.
 - Validar estructuras, tipos y restricciones semánticas independientes de infraestructura.
 - Exportar tipos TypeScript inferidos de los esquemas Zod.
 - Mantener documentos serializables e independientes de los motores multimedia.
@@ -46,6 +46,12 @@ src/
 ├── resources/
 │   ├── media-asset.schema.ts
 │   └── media-asset-http.schema.ts
+├── narration/
+│   ├── voice-profile.schema.ts
+│   ├── speech-synthesis.schema.ts
+│   ├── transcription.schema.ts
+│   ├── subtitle-segmentation.schema.ts
+│   └── narration-operation.schema.ts
 └── index.ts
 
 tests/
@@ -53,6 +59,31 @@ tests/
 ```
 
 Las exportaciones públicas se centralizan en `src/index.ts`.
+
+## Contratos de narración y subtítulos
+
+| Archivo | Responsabilidad |
+| --- | --- |
+| `voice-profile.schema.ts` | Identidad vocal versionada, referencia, procedencia y permisos. |
+| `speech-synthesis.schema.ts` | Entrada de síntesis, motor efectivo, integridad y metadatos del WAV. |
+| `transcription.schema.ts` | Entrada, origen de audio, motor, palabras con tiempos y advertencias. |
+| `subtitle-segmentation.schema.ts` | Bloques semánticos que conservan todas las palabras, su orden y sus intervalos. |
+| `narration-operation.schema.ts` | Solicitudes, estados, etapas, errores y resultados independientes de la operación. |
+
+Los tiempos de transcripción y segmentación se expresan en milisegundos
+respecto del audio original. Su transformación a los tiempos globales de
+composición y relativos a cada bloque corresponde a la integración posterior.
+
+La síntesis admite inicialmente textos de hasta 10.000 caracteres.
+La transcripción utiliza español y DTW por defecto y admite la selección
+explícita del método convencional. Los bloques generados no contienen
+propiedades visuales.
+
+Las solicitudes no incluyen rutas físicas ni autorizaciones aportadas
+por el cliente. La existencia, integridad y permisos de referencias y
+recursos, la compatibilidad real de un resultado y el ciclo de ejecución
+se comprueban en el backend. La clave de compatibilidad se representa
+como SHA-256; su cálculo y la persistencia todavía deben implementarse.
 
 ## Contratos de borradores
 
@@ -457,6 +488,15 @@ El procedimiento integral del 18/12/2026, sobre `4f98b06`, aprobó nuevamente fo
 No se modificaron los contratos entre la última validación específica y el cierre funcional de la rama.
 
 La cantidad de pruebas no representa un porcentaje de cobertura.
+
+### Validación de la unidad 12.2 (issue #20)
+
+Validación específica del 21/12/2026 sobre `cd5f3a3`:
+1296 pruebas aprobadas en 24 archivos, 169 nuevas respecto
+del inventario de Contracts de la issue #19.
+
+Formato, análisis estático, tipado y compilación aprobados.
+No se repitieron las suites de API, Web y POC en esta unidad.
 
 ## Referencias
 

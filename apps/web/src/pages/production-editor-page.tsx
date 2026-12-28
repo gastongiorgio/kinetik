@@ -16,7 +16,7 @@ import { NotificationToast } from '@/components/ui/notification-toast';
 import type { EditorQueryFailure } from '@/features/productions/editor/editor-query-notifications';
 
 import {
-  createInitialComposition,
+  createEditorComposition,
   type InitialCompositionProfile
 } from '@/features/productions/create-initial-composition';
 
@@ -78,7 +78,7 @@ function initializeEditor(source: EditorSource) {
 
   return createEditorState(
     source.productionId,
-    createInitialComposition(source.profile)
+    createEditorComposition(source.profile)
   );
 }
 

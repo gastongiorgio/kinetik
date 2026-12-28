@@ -179,6 +179,228 @@ describe('TypeOrmMediaAssetRepository (e2e)', () => {
     return asset;
   }
 
+  describe('generated media migration', () => {
+    it('preserves imports and safely handles migration rollback', async () => {
+      const migration = dataSource.migrations.find(
+        (item) => item.name === 'AllowGeneratedMediaAssets1797940800000'
+      );
+
+      if (!migration) {
+        throw new Error('Generated media migration not found');
+      }
+
+      const runner = dataSource.createQueryRunner();
+
+      try {
+        await runner.connect();
+        await runner.startTransaction();
+
+        await runner.query('SET LOCAL search_path TO pg_temp');
+
+        await runner.query(`
+          CREATE TEMP TABLE media_assets (
+            origin_type varchar(8) NOT NULL,
+            CONSTRAINT "CHK_media_assets_origin_type"
+              CHECK (origin_type = 'IMPORTED')
+          ) ON COMMIT DROP
+        `);
+
+        await runner.query(`
+          INSERT INTO media_assets (origin_type)
+          VALUES ('IMPORTED')
+        `);
+
+        await migration.up(runner);
+
+        expect(
+          await runner.query('SELECT origin_type FROM media_assets')
+        ).toEqual([{ origin_type: 'IMPORTED' }]);
+
+        await runner.query(`
+          INSERT INTO media_assets (origin_type)
+          VALUES ('GENERATED')
+        `);
+
+        await expect(migration.down(runner)).rejects.toThrow(
+          'Cannot revert migration while generated media assets exist.'
+        );
+
+        expect(
+          await runner.query(
+            'SELECT origin_type FROM media_assets ORDER BY origin_type'
+          )
+        ).toEqual([{ origin_type: 'GENERATED' }, { origin_type: 'IMPORTED' }]);
+
+        await runner.query('SAVEPOINT invalid_origin');
+
+        await expect(
+          runner.query(`
+          INSERT INTO media_assets (origin_type)
+          VALUES ('UNKNOWN')
+        `)
+        ).rejects.toMatchObject({
+          driverError: { code: '23514' }
+        });
+
+        await runner.query('ROLLBACK TO SAVEPOINT invalid_origin');
+
+        await runner.query(`
+          DELETE FROM media_assets WHERE origin_type = 'GENERATED'
+        `);
+
+        await migration.down(runner);
+
+        expect(
+          await runner.query('SELECT origin_type FROM media_assets')
+        ).toEqual([{ origin_type: 'IMPORTED' }]);
+
+        expect(
+          await runner.query(`
+          SELECT character_maximum_length AS length
+          FROM information_schema.columns
+          WHERE table_schema = (
+            SELECT nspname FROM pg_namespace
+            WHERE oid = pg_my_temp_schema()
+          )
+          AND table_name = 'media_assets'
+          AND column_name = 'origin_type'
+        `)
+        ).toEqual([{ length: 8 }]);
+
+        await runner.query('SAVEPOINT restored_constraint');
+
+        await expect(
+          runner.query(`
+          INSERT INTO media_assets (origin_type)
+          VALUES ('OTHER')
+        `)
+        ).rejects.toMatchObject({
+          driverError: { code: '23514' }
+        });
+
+        await runner.query('ROLLBACK TO SAVEPOINT restored_constraint');
+
+        await migration.up(runner);
+
+        await runner.query(`
+          INSERT INTO media_assets (origin_type)
+          VALUES ('GENERATED')
+        `);
+      } finally {
+        try {
+          if (runner.isTransactionActive) {
+            await runner.rollbackTransaction();
+          }
+        } finally {
+          await runner.release();
+        }
+      }
+    });
+  });
+
+  describe('generated audio persistence', () => {
+    async function insertGeneratedAudio(): Promise<MediaAsset> {
+      const assetId = randomUUID();
+
+      createdAssetIds.add(assetId);
+
+      const asset = MediaAsset.createGenerated(
+        {
+          name: `${suitePrefix} Narration`,
+          scope: globalScope,
+          licenseInfo: 'Private evaluation only'
+        },
+        {
+          assetId,
+          fileId: randomUUID()
+        },
+        {
+          ...audio,
+          originalFileName: 'narration.wav',
+          metadata: {
+            mediaType: 'AUDIO',
+            format: 'WAV',
+            audioCodec: 'pcm_s16le',
+            sampleRate: 24000,
+            channels: 1,
+            durationMs: 7280
+          }
+        },
+        initialDate
+      );
+
+      await repository.insert(asset);
+
+      return asset;
+    }
+
+    it('persists and restores generated audio', async () => {
+      const asset = await insertGeneratedAudio();
+      const restored = await repository.findById(asset.id);
+
+      expect(restored?.toSnapshot()).toEqual(asset.toSnapshot());
+      expect(restored?.toSnapshot().originType).toBe('GENERATED');
+    });
+
+    it('finds generated audio by file identity', async () => {
+      const asset = await insertGeneratedAudio();
+      const restored = await repository.findByFileId(asset.fileId);
+
+      expect(restored?.toSnapshot()).toEqual(asset.toSnapshot());
+    });
+
+    it('includes generated audio in the resource library', async () => {
+      const asset = await insertGeneratedAudio();
+
+      const results = await repository.findAvailable({
+        mediaType: 'AUDIO',
+        search: suitePrefix
+      });
+
+      expect(results.some((item) => item.id === asset.id)).toBe(true);
+    });
+
+    it('preserves generated audio license information', async () => {
+      const asset = await insertGeneratedAudio();
+      const restored = await repository.findById(asset.id);
+
+      expect(restored?.toSnapshot().licenseInfo).toBe(
+        'Private evaluation only'
+      );
+    });
+
+    it('preserves generated origin during deletion', async () => {
+      const asset = await insertGeneratedAudio();
+      const pending = asset.markDeletionPending(pendingDate);
+
+      expect(await repository.updateAvailability(pending, 'AVAILABLE')).toBe(
+        true
+      );
+
+      const deleted = pending.markDeleted(deletedDate);
+
+      expect(
+        await repository.updateAvailability(deleted, 'DELETION_PENDING')
+      ).toBe(true);
+
+      const restored = await repository.findById(asset.id);
+
+      expect(restored?.availability).toBe('DELETED');
+      expect(restored?.toSnapshot().originType).toBe('GENERATED');
+    });
+
+    it('preserves imported and generated origins independently', async () => {
+      const imported = await insertAsset(globalScope, audio);
+      const generated = await insertGeneratedAudio();
+
+      const first = await repository.findById(imported.id);
+      const second = await repository.findById(generated.id);
+
+      expect(first?.toSnapshot().originType).toBe('IMPORTED');
+      expect(second?.toSnapshot().originType).toBe('GENERATED');
+    });
+  });
+
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule]

@@ -1,4 +1,4 @@
-import type { MediaAssetScope } from '@kinetik/contracts';
+import type { MediaAssetOrigin, MediaAssetScope } from '@kinetik/contracts';
 import { EntitySchema } from 'typeorm';
 
 export interface MediaAssetRecord {
@@ -8,7 +8,7 @@ export interface MediaAssetRecord {
   productionId: string | null;
   name: string;
   description: string | null;
-  originType: 'IMPORTED';
+  originType: MediaAssetOrigin;
   licenseInfo: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -50,7 +50,7 @@ export const MediaAssetEntity = new EntitySchema<MediaAssetRecord>({
     originType: {
       name: 'origin_type',
       type: 'varchar',
-      length: 8
+      length: 9
     },
     licenseInfo: {
       name: 'license_info',
@@ -104,7 +104,7 @@ export const MediaAssetEntity = new EntitySchema<MediaAssetRecord>({
     },
     {
       name: 'CHK_media_assets_origin_type',
-      expression: "origin_type = 'IMPORTED'"
+      expression: "origin_type IN ('IMPORTED', 'GENERATED')"
     },
     {
       name: 'CHK_media_assets_dates',

@@ -5,9 +5,11 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   assetOriginalFileNameSchema,
   importMediaAssetSchema,
+  synthesizedAudioSchema,
   mediaAssetQuerySchema,
   mediaAssetSchema,
   type ImportMediaAssetInput,
+  type SynthesizedAudio,
   type MediaAssetQuery,
   type MediaAssetScope
 } from '@kinetik/contracts';
@@ -58,6 +60,26 @@ export class MediaAssetsService {
     originalFileName: string,
     source: Readable
   ): Promise<MediaAsset> {
+    return this.storeAsset(input, originalFileName, source);
+  }
+
+  async storeGeneratedAudio(
+    input: ImportMediaAssetInput,
+    originalFileName: string,
+    source: Readable,
+    expectedAudio: SynthesizedAudio
+  ): Promise<MediaAsset> {
+    const expected = synthesizedAudioSchema.parse(expectedAudio);
+
+    return this.storeAsset(input, originalFileName, source, expected);
+  }
+
+  private async storeAsset(
+    input: ImportMediaAssetInput,
+    originalFileName: string,
+    source: Readable,
+    expectedAudio?: SynthesizedAudio
+  ): Promise<MediaAsset> {
     const data = importMediaAssetSchema.parse(input);
 
     const fileName = assetOriginalFileNameSchema.parse(originalFileName);
@@ -88,7 +110,21 @@ export class MediaAssetsService {
         );
       }
 
-      asset = MediaAsset.create(
+      if (
+        expectedAudio &&
+        (inspected.sizeBytes !== expectedAudio.sizeBytes ||
+          inspected.checksum.toLowerCase() !==
+            expectedAudio.checksum.toLowerCase() ||
+          !isDeepStrictEqual(inspected.metadata, expectedAudio.metadata))
+      ) {
+        throw new Error('Generated audio does not match the synthesis result');
+      }
+
+      const createAsset = expectedAudio
+        ? MediaAsset.createGenerated
+        : MediaAsset.create;
+
+      asset = createAsset(
         data,
         {
           assetId: randomUUID(),

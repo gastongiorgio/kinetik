@@ -8,6 +8,7 @@ import {
   imageFileMetadataSchema,
   importMediaAssetSchema,
   mediaAssetListSchema,
+  mediaAssetOriginSchema,
   mediaAssetQuerySchema,
   mediaAssetSchema,
   mediaAssetScopeSchema,
@@ -528,5 +529,123 @@ describe('mediaAssetQuerySchema', () => {
     { unknown: true }
   ])('rejects invalid query %#', (query) => {
     expect(mediaAssetQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('mediaAssetOriginSchema', () => {
+  it.each(['IMPORTED', 'GENERATED'])('accepts origin %s', (origin) => {
+    expect(mediaAssetOriginSchema.parse(origin)).toBe(origin);
+  });
+
+  it.each(['UNKNOWN', 'generated', 'EXTERNAL', '', null, undefined])(
+    'rejects invalid origin %#',
+    (origin) => {
+      expect(mediaAssetOriginSchema.safeParse(origin).success).toBe(false);
+    }
+  );
+});
+
+describe('generated media assets', () => {
+  const generatedAudio: MediaAsset = {
+    ...validAsset,
+    name: 'Narración generada',
+    originType: 'GENERATED',
+    file: {
+      ...validFile,
+      originalFileName: 'narration.wav',
+      metadata: {
+        ...audioMetadata,
+        format: 'WAV',
+        audioCodec: 'pcm_s16le',
+        sampleRate: 24000,
+        channels: 1
+      }
+    }
+  };
+
+  it.each([globalScope, projectScope, productionScope])(
+    'accepts generated audio in $type scope',
+    (scope) => {
+      const asset = { ...generatedAudio, scope };
+
+      expect(mediaAssetSchema.parse(asset)).toEqual(asset);
+    }
+  );
+
+  it('preserves imported audio compatibility', () => {
+    const asset = {
+      ...generatedAudio,
+      originType: 'IMPORTED'
+    };
+
+    expect(mediaAssetSchema.parse(asset)).toEqual(asset);
+  });
+
+  it('rejects generated images', () => {
+    expect(
+      mediaAssetSchema.safeParse({
+        ...validAsset,
+        originType: 'GENERATED'
+      }).success
+    ).toBe(false);
+  });
+
+  it('rejects generated videos', () => {
+    expect(
+      mediaAssetSchema.safeParse({
+        ...generatedAudio,
+        file: {
+          ...generatedAudio.file,
+          metadata: videoMetadata
+        }
+      }).success
+    ).toBe(false);
+  });
+
+  it('rejects unknown origins for audio assets', () => {
+    expect(
+      mediaAssetSchema.safeParse({
+        ...generatedAudio,
+        originType: 'UNKNOWN'
+      }).success
+    ).toBe(false);
+  });
+
+  it('prevents imports from declaring generated origin', () => {
+    expect(
+      importMediaAssetSchema.safeParse({
+        name: 'Narración',
+        scope: globalScope,
+        originType: 'GENERATED'
+      }).success
+    ).toBe(false);
+  });
+
+  it('accepts mixed imported and generated media lists', () => {
+    const assets = [
+      validAsset,
+      {
+        ...generatedAudio,
+        id: '550e8400-e29b-41d4-a716-446655440004',
+        file: {
+          ...generatedAudio.file,
+          id: '550e8400-e29b-41d4-a716-446655440005'
+        }
+      }
+    ];
+
+    expect(mediaAssetListSchema.parse(assets)).toEqual(assets);
+  });
+
+  it('preserves generated origin after file deletion', () => {
+    const asset = {
+      ...generatedAudio,
+      file: {
+        ...generatedAudio.file,
+        availability: 'DELETED'
+      }
+    };
+
+    expect(mediaAssetSchema.parse(asset)).toEqual(asset);
   });
 });

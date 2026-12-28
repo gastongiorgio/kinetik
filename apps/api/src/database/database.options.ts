@@ -1,3 +1,4 @@
+import { NarrationResultEntity } from '../narration/infrastructure/persistence/narration-result.entity.js';
 import { fileURLToPath } from 'node:url';
 import type { DataSourceOptions } from 'typeorm';
 import type { EnvironmentVariables } from '../config/env.schema.js';
@@ -37,7 +38,8 @@ export function createDatabaseOptions(config: DatabaseEnvironment) {
       ProductionDraftEntity,
       MediaAssetEntity,
       AssetFileEntity,
-      ProductionResourceEntity
+      ProductionResourceEntity,
+      NarrationResultEntity
     ],
     migrations: [`${migrationsPath}*.js`],
     migrationsTableName: 'migrations',

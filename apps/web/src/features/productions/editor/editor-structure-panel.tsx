@@ -1,3 +1,4 @@
+import { findNarrationMismatches } from '../editor-track-management';
 import {
   contextualMenuOverlayClassName,
   contextualMenuSceneClassName
@@ -6,6 +7,7 @@ import {
 import type { TimelineTrackActions } from './editor-timeline-track-row';
 
 import {
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -246,6 +248,13 @@ export function EditorStructurePanel({
 }: EditorStructurePanelProps) {
   const { composition } = state;
 
+  const issues = useMemo(
+    () => findNarrationMismatches(composition),
+    [composition]
+  );
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const issue = issues.find((i) => i.trackId === chosen) ?? issues[0];
   const isStatic = composition.mode === 'STATIC';
 
   const containers = isStatic ? composition.pages : composition.scenes;
@@ -609,6 +618,84 @@ export function EditorStructurePanel({
           />
         )}
 
+        {issue && !timelineCollapsed && !fullscreenActive && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-center gap-2 text-xs"
+          >
+            <span className="font-medium text-destructive">
+              Subtítulos fuera de sincronía ·{' '}
+              {(issue.atMs / 1000).toLocaleString('es-AR', {
+                minimumFractionDigits: 3
+              })}{' '}
+              s
+            </span>
+            {issues.length > 1 && (
+              <select
+                aria-label="Desajuste"
+                className="bg-background"
+                value={issue.trackId}
+                onChange={(e) => {
+                  setChosen(e.target.value);
+                  setSyncError(null);
+                }}
+              >
+                {issues.map((i, k) => (
+                  <option key={i.trackId} value={i.trackId}>
+                    {k + 1} de {issues.length} ·{' '}
+                    {(i.atMs / 1000).toLocaleString('es-AR')} s
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button
+              size="xs"
+              type="button"
+              variant="outline"
+              disabled={activeResize !== null}
+              onClick={() => {
+                onSeekTimeline(issue.atMs);
+                const selector = issue.blockId
+                  ? '[data-timeline-subtitle-block-id="' + issue.blockId + '"]'
+                  : '[data-timeline-audio-clip-id="' + issue.clipId + '"]';
+                containerListRef.current
+                  ?.querySelector(selector)
+                  ?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+              }}
+            >
+              Ir al problema
+            </Button>
+            {issue.repair ? (
+              <Button
+                size="xs"
+                type="button"
+                disabled={
+                  !trackActions ||
+                  !canChangeLayerTiming ||
+                  activeResize !== null
+                }
+                onClick={() => {
+                  if (trackActions) {
+                    setSyncError(
+                      trackActions.onUpdateTrack(issue.trackId, {
+                        kind: 'repair-narration'
+                      })
+                    );
+                    setChosen(null);
+                  }
+                }}
+              >
+                Sincronizar automáticamente
+              </Button>
+            ) : (
+              <span>
+                Revisá el fragmento. No se pueden recuperar los tiempos con
+                seguridad.
+              </span>
+            )}
+            {syncError && <span>{syncError}</span>}
+          </div>
+        )}
         <div
           ref={containerListRef}
           id={isStatic ? undefined : 'editor-timeline-tracks'}
@@ -664,19 +751,6 @@ export function EditorStructurePanel({
             )}
 
             {composition.mode === 'TEMPORAL' && (
-              <EditorTimelineSubtitles
-                trackActions={
-                  canChangeLayerTiming && activeResize === null
-                    ? trackActions
-                    : null
-                }
-                composition={composition}
-                durationMs={previewTotalDurationMs}
-                pixelsPerSecond={pixelsPerSecond}
-              />
-            )}
-
-            {composition.mode === 'TEMPORAL' && (
               <EditorTimelineLayers
                 trackActions={
                   canChangeLayerTiming && activeResize === null
@@ -693,6 +767,38 @@ export function EditorStructurePanel({
                 sceneDurationPreview={activeResize}
                 selectionDisabled={activeResize !== null}
                 onSelectLayer={onSelectLayer}
+              />
+            )}
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineSubtitles
+                issues={issues}
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                composition={composition}
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
+              />
+            )}
+            {composition.mode === 'TEMPORAL' && (
+              <EditorTimelineAudio
+                issues={issues}
+                trackActions={
+                  canChangeLayerTiming && activeResize === null
+                    ? trackActions
+                    : null
+                }
+                canEdit={canChangeLayerTiming}
+                selectionDisabled={activeResize !== null}
+                selectedClipId={selectedAudioClipId}
+                onSelectClip={onSelectAudioClip}
+                onRelocateClip={onRelocateAudioClip}
+                onEditClip={onEditAudioClip}
+                composition={composition}
+                durationMs={previewTotalDurationMs}
+                pixelsPerSecond={pixelsPerSecond}
               />
             )}
             <div
@@ -1184,25 +1290,6 @@ export function EditorStructurePanel({
                 <Plus aria-hidden="true" className="size-4" />
               </Button>
             </div>
-
-            {composition.mode === 'TEMPORAL' && (
-              <EditorTimelineAudio
-                trackActions={
-                  canChangeLayerTiming && activeResize === null
-                    ? trackActions
-                    : null
-                }
-                canEdit={canChangeLayerTiming}
-                selectionDisabled={activeResize !== null}
-                selectedClipId={selectedAudioClipId}
-                onSelectClip={onSelectAudioClip}
-                onRelocateClip={onRelocateAudioClip}
-                onEditClip={onEditAudioClip}
-                composition={composition}
-                durationMs={previewTotalDurationMs}
-                pixelsPerSecond={pixelsPerSecond}
-              />
-            )}
           </EditorTimelineContent>
         </div>
 

@@ -37,8 +37,25 @@ TypeORM registra las migraciones ejecutadas en la tabla `migrations`.
 | `1796772900000-CreateProductionDrafts.js` | Creación de la tabla de borradores de composición. |
 | `1796820000000-CreateMediaAssets.js` | Creación de las tablas de recursos y archivos multimedia, ámbitos y restricciones relacionales. |
 | `1797252000000-CreateProductionResources.js` | Selección persistente de recursos del espacio de trabajo por producción. |
+| `1797940800000-AllowGeneratedMediaAssets.js` | Incorporación del origen GENERATED para recursos multimedia. |
 
-Las cinco migraciones se encuentran aplicadas en desarrollo y pruebas según la verificación de la issue #16.
+Las seis migraciones se encuentran aplicadas en desarrollo y pruebas
+según la verificación del 22/12/2026, issue #20.
+
+### Origen de los recursos multimedia
+
+La sexta migración amplía media_assets.origin_type a VARCHAR(9)
+y admite los valores IMPORTED y GENERATED.
+
+Los contratos y el dominio restringen inicialmente los recursos
+generados a archivos de audio.
+
+La reversión se bloquea si existen recursos de origen GENERATED,
+incluidos aquellos cuyos archivos hayan sido eliminados.
+
+Se verificaron la conservación de recursos importados, el rechazo
+de orígenes desconocidos, la reversión segura y la reaplicación
+mediante una prueba transaccional aislada en PostgreSQL.
 
 ### Tabla productions
 

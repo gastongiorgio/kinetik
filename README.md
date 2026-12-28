@@ -314,7 +314,7 @@ de los paquetes correspondientes.
 - Duración total registrada: 00:03:12.
 - Integridad de la POC respecto de v0.1.0: aprobada.
 - Comprobaciones Git: aprobadas.
-- Cambios pendientes: exclusivamente documentación.
+- Al finalizar la validación local quedaba pendiente exclusivamente documentación.
 
 La compilación web registró 1001,96 kB de JavaScript minificado
 y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
@@ -323,8 +323,14 @@ y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
 La advertencia de tamaño del bundle continúa como deuda
 técnica no bloqueante.
 
-La publicación de la rama, integración continua y merge
-de la issue #19 permanecen pendientes.
+La issue #19 está integrada y cerrada mediante PR #34.
+
+- Commit documental: `d113f2c`.
+- Commit de merge: `2d0fff4`.
+- CI del Pull Request: ejecución 50697999048, aprobada.
+- CI de main: ejecución 50698416590, aprobada.
+- Rama funcional eliminada local y remotamente.
+- POC original conservada sin modificaciones.
 
 ### Validación técnica histórica
 
@@ -533,7 +539,7 @@ La distribución de escritorio prioriza el área de edición, los controles comp
 
 La referencia visual clara todavía no está versionada. La fidelidad definitiva a las referencias se refinará conforme evolucionen las funcionalidades.
 
-La [referencia visual del editor](docs/assets/kinetik-editor-reference.webp) representa el objetivo visual y funcional de Kinetik, no el estado actual de implementación. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
+Los [bocetos del editor](docs/assets/kinetik-interface.html) muestran el diseño aprobado. Abrir el archivo local en un navegador para recorrer las vistas. El [esquema del editor](docs/diagrams/editor-layout.md) complementa esta referencia y describe la organización objetivo: recursos, lienzo y vista previa, propiedades y timeline. La interfaz se desarrollará incrementalmente con controles reales, accesibilidad y adaptación progresiva a pantallas pequeñas.
 
 ## Verificación
 
@@ -603,6 +609,8 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
 
 ## Roadmap
 
+**Prioridad operativa acordada el 27/12/2026:** cerrar la narración y los subtítulos con las capacidades actuales, congelar las mejoras avanzadas del editor y completar las issues #21 a #24 (versiones y trabajos de renderizado, generación multimedia, revisión/exportación y prueba real de un reel sin terminal). Después, priorizar una creación automática individual basada en una plantilla y recursos del usuario, seguir con historias y carruseles exportables y validar lotes pequeños antes de escalar. El dashboard ampliado y las mejoras de edición quedan supeditados al flujo utilizable. Las versiones indicadas abajo mantienen la visión de largo plazo; el orden operativo de las entregas se revisará según el ahorro real de tiempo.
+
 - [x] v0.1.0 — Validación técnica de la prueba de concepto.
 - [ ] v0.1.x — Aprovechamiento opcional de la CLI y plantillas iniciales.
 - [ ] v0.2.0 — Primera aplicación web utilizable para producción multimedia, con un flujo completo de reels y capacidades estáticas anticipadas según viabilidad.
@@ -648,7 +656,7 @@ La v0.2.0 constituye el primer hito de uso mediante interfaz web. Desde esta ver
 - [Product Backlog y control de alcance](docs/product-backlog.md)
 - [Bitácora de desarrollo y aprendizajes](docs/development-journal.md)
 - [Diagramas de ingeniería](docs/diagrams/README.md)
-- [Referencia visual del editor](docs/assets/kinetik-editor-reference.webp)
+- [Referencia visual del editor](docs/assets/kinetik-interface.html)
 - [Organización del editor](docs/diagrams/editor-layout.md)
 
 ### Validación e integraciones multimedia

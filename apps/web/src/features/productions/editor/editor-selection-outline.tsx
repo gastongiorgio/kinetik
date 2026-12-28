@@ -100,6 +100,7 @@ export function EditorSelectionOutline({
 
 interface EditorResizeHandlesProps {
   isText: boolean;
+  labelPrefix?: string;
   transform: CompositionTransform;
   canvas: Pick<CompositionCanvas, 'width' | 'height'>;
   onStart: (
@@ -113,6 +114,7 @@ interface EditorResizeHandlesProps {
 
 export function EditorResizeHandles({
   isText,
+  labelPrefix = 'Redimensionar',
   transform,
   canvas,
   onStart,
@@ -144,7 +146,7 @@ export function EditorResizeHandles({
               ? 'h-1.5 w-3.5 rounded-full'
               : 'h-3.5 w-1.5 rounded-full';
 
-          const label = `Redimensionar: ${handle.label.toLowerCase()}`;
+          const label = `${labelPrefix}: ${handle.label.toLowerCase()}`;
 
           return (
             <button

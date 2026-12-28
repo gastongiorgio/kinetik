@@ -2,9 +2,9 @@
 
 | Concepto | Valor |
 | --- | --- |
-| Versión del documento | 1.12 |
+| Versión del documento | 1.24 |
 | Fecha de creación | 14/12/2026 |
-| Última actualización | 19/12/2026 |
+| Última actualización | 27/12/2026 |
 | Estado | Documento vivo |
 | Hito funcional activo | v0.2.0 |
 
@@ -217,12 +217,23 @@ automáticamente el roadmap oficial.
 | PB-013 | Gestión multimedia integrada en el editor | Editor y recursos | Alta | Media | v0.2.0 | Implementada |
 | PB-014 | Miniaturas reales de escenas, páginas y videos | Editor y recursos | Media | Media | v0.2.0 (sugerida) | Postergada |
 | PB-015 | Distribución personalizable del editor | Editor | Baja | Alta | Por definir | Postergada |
-| PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | Por definir | Postergada |
+| PB-016 | Rediseño de la paleta del tema claro | UX/UI | Media | Media | v0.3.0 sugerida | Aceptada |
 | PB-017 | Mostrar y ocultar la línea temporal | Editor | Media | Baja | v0.2.0 | Implementada |
 | PB-018 | Evaluación incremental de motores multimedia alternativos | Producción multimedia | Alta | Por evaluar | v0.2.0 | Aceptada |
 | PB-019 | Reproducción integrada y pantalla completa | Editor | Media | Por evaluar | v0.2.0 | Implementada |
 | PB-020 | Agilidad y precisión de la edición manual | Editor y UX/UI | Alta | Por evaluar | Por definir | Postergada |
 | PB-021 | Proxies multimedia y calidad de previsualización | Producción multimedia | Alta | Por evaluar | Por definir | Postergada |
+| PB-022 | Indicadores de progreso y seguimiento de operaciones | Producción multimedia | Alta | Por evaluar | v0.2.0 (alcance inicial) | Planificada |
+| PB-023 | Alineación de subtítulos con el guion original | Narración y subtítulos | Por evaluar | Por evaluar | Por definir | Propuesta |
+| PB-024 | Perfiles narrativos y pausas automáticas | Producción multimedia | Alta | Por evaluar | v0.4.0 (orientativa) | Aceptada |
+| PB-025 | Biblioteca de voces y selección automática de perfiles vocales | Producción multimedia | Alta | Por evaluar | Después de #20, antes de lotes | Aceptada |
+| PB-026 | Navegación del editor y temas | UX/UI | Alta | Por evaluar | v0.3.0 sugerida | Aceptada |
+| PB-027 | Creación automática y guía opcional | Producción | Alta | Por evaluar | v0.3.0 a v0.4.0 sugeridas | Aceptada |
+| PB-028 | Seguimiento por marca y aprendizaje de campañas | Inicio | Alta | Por evaluar | Progresiva según roadmap | Aceptada |
+| PB-029 | Subtítulos dinámicos y galería de animaciones | Editor | Por evaluar | Por evaluar | Por definir | Propuesta |
+| PB-030 | Formas de onda en clips de audio | Editor | Alta | Por evaluar | v0.2.0 sugerida | Propuesta |
+| PB-031 | Regeneración segura y selectiva de narración | Producción | Por evaluar | Por evaluar | Después del primer reel exportable | Postergada |
+| PB-032 | Edición temporal fina de narración y subtítulos | Editor | Por evaluar | Por evaluar | Después del primer reel exportable | Propuesta |
 
 ## 10. Detalle de propuestas
 
@@ -385,6 +396,8 @@ especificación de ingeniería.
 Decisión: reconsiderar cuando exista evidencia suficiente
 de utilización, calidad y productividad.
 
+Actualización del 24/12/2026. Mantener Kinetik como herramienta personal. Reconsiderar su comercialización como última etapa, después del despliegue en la nube y la integración de los modelos de IA previstos, si el producto demuestra utilidad. La autorización de uso comercial de una voz para contenido promocional es independiente de la venta de la aplicación. Revisarla antes de utilizar la voz en campañas.
+
 ### PB-013 — Gestión multimedia integrada en el editor
 
 Separar tres conceptos independientes:
@@ -468,7 +481,7 @@ su coordinación con la issue #19, previsualización y fidelidad.
 La versión sugerida no constituye un compromiso definitivo.
 
 Las formas de onda de audio son una capacidad diferenciada
-que deberá evaluarse junto con los controles temporales.
+que se detalla en PB-030.
 
 ### PB-015 — Distribución personalizable del editor
 
@@ -583,6 +596,12 @@ dependencia del primer flujo audiovisual ni modifica
 el alcance de la issue #17.
 
 
+Actualización del 24/12/2026. Se acepta coordinar el tema claro con PB-026 para v0.3.0 como objetivo orientativo. Se mantiene fuera del primer flujo audiovisual.
+
+Durante la modernización de la interfaz, revisar de forma integral la paleta clara de toda la aplicación. La distribución aprobada no fija los colores claros del prototipo. Comparar alternativas en Inicio, biblioteca, editor, diálogos y configuración antes de elegir la nueva paleta.
+
+Revisar fondos, superficies, bordes, sombras, textos, iconos, acentos, pistas y estados de foco, selección, interacción, desactivación, aviso y error. Comprobar la legibilidad en sesiones de edición y que los estados se distingan también sin depender del color. Conservar la identidad oscura, los colores de marca y el resultado exportado. Registrar los valores elegidos y actualizar los bocetos tras la validación visual.
+
 ### PB-017 — Mostrar y ocultar la línea temporal
 
 Fecha de registro: 18/12/2026.
@@ -645,6 +664,40 @@ Realizar pruebas acotadas en el contexto de la funcionalidad que se esté integr
 Conservar los contratos de composición, la independencia de motores y las decisiones históricas. Actualizar los ADR correspondientes si cambia una selección técnica.
 
 Decisión: aceptada como criterio de evaluación. Todavía no se han seleccionado motores alternativos adicionales. Consultar las propuestas disponibles al iniciar cada integración.
+
+#### Refinamiento — Motores de narración y rendimiento
+
+Fecha: 21/12/2026.
+
+Conservar Pocket TTS como alternativa para futuras
+evaluaciones de generación rápida de narraciones en CPU.
+
+Evaluar posteriormente:
+
+- Naturalidad y precisión fonética en español latinoamericano.
+- Fidelidad de diferentes identidades vocales.
+- Número de pasos de generación y relación calidad-rendimiento.
+- Ecualización, de-essing y procesamiento de audio cuando
+  resuelvan necesidades comprobadas.
+- Reutilización de modelos y referencias vocales en memoria.
+- Posibles modalidades de generación rápida y de alta calidad.
+- Procedencia, licencias y permisos de las referencias.
+
+La ecualización no se considera una solución comprobada
+para errores de pronunciación o entonación.
+
+No se ha demostrado que la velocidad de Pocket sea la
+causa de las irregularidades sonoras observadas.
+
+La incorporación de un segundo motor requerirá una ventaja
+comprobable que justifique su integración y mantenimiento.
+
+Mantener Qwen3-TTS como motor principal.
+Pocket TTS permanece como alternativa postergada.
+
+VoxCPM2 se conserva como candidato para diseño de voces.
+No incorporar nuevos motores ni ampliar la biblioteca
+vocal dentro de la issue #20.
 
 ### PB-019 — Reproducción integrada y pantalla completa
 
@@ -958,7 +1011,249 @@ de generación y gestión de proxies.
 La fluidez, compatibilidad y consumo de recursos
 deberán medirse antes de seleccionar una solución definitiva.
 
+### PB-022 — Indicadores de progreso y seguimiento de operaciones
+
+Fecha de registro: 21/12/2026.
+
+Estado: planificada para narración y subtítulos.
+Prioridad: alta.
+Complejidad: por evaluar según el alcance.
+
+#### Propuesta
+
+Mostrar información de progreso durante la creación de recursos
+individuales y, progresivamente, producciones completas y lotes.
+
+- Indicadores compactos asociados a la operación correspondiente.
+- Etapa actual, estado, tiempo transcurrido y errores comprensibles.
+- Porcentaje solo si el motor o la etapa proporciona una medida fiable;
+  indicador indeterminado en los demás casos.
+- Cancelación y reintento cuando sean compatibles con la operación.
+- Notificación discreta del resultado y continuidad de la edición.
+- Diferenciación entre cancelación solicitada y confirmada.
+- Seguimiento por etapas en las producciones completas y por lote.
+
+Evaluar una vista general de actividad que reúna las operaciones
+sin imponer complejidad en los controles cotidianos del editor.
+
+#### Evaluación de alcance
+
+La necesidad refina RF-09, RF-24 y RF-39. No constituye un
+sistema adicional de trabajos paralelo al roadmap existente.
+
+Implementar primero la visualización de las operaciones de
+narración y subtítulos en 12.7 de la issue #20. Consolidar
+los trabajos de renderizado en la issue #21 y ampliar el
+seguimiento a otras capacidades conforme se integren.
+Los lotes conservan su planificación posterior.
+
+No implementar en la issue #20 un gestor general persistente,
+una cola de lotes ni concurrencia pesada adicional.
+Las barras de progreso no deben inventar porcentajes ni
+declarar disponibles resultados sin validar.
+
+### PB-023 — Alineación de subtítulos con el guion original
+
+Fecha de registro: 22/12/2026.
+
+Estado: propuesta pendiente de evaluación.
+
+#### Problema observado
+
+Una transcripción puede introducir errores ortográficos,
+variaciones de puntuación y representaciones numéricas diferentes
+incluso cuando la pronunciación del audio es correcta.
+
+En narraciones generadas por Kinetik existe un guion original
+que puede servir como referencia textual.
+
+#### Propuesta
+
+Evaluar la alineación entre el guion original y las palabras
+reconocidas mediante Whisper.cpp.
+
+- Conservar ortografía, nombres propios y terminología del guion.
+- Aprovechar los tiempos detectados en el audio.
+- Considerar equivalencias entre números y expresiones habladas.
+- Detectar omisiones, repeticiones y diferencias de pronunciación.
+- Conservar la transcripción original para revisión.
+- Identificar correspondencias inciertas y permitir corrección manual.
+- Evitar sustituciones automáticas cuando el audio difiera del guion.
+
+Mantener la transcripción independiente para audios importados
+que carezcan de texto de referencia.
+
+#### Evaluación de alcance
+
+Evaluar precisión, complejidad, rendimiento y compatibilidad
+con los contratos de transcripción y subtítulos.
+
+Priorizar soluciones locales y reutilización de resultados.
+No incorporar automáticamente esta propuesta a la issue #20.
+
+### PB-024 — Perfiles narrativos y pausas automáticas
+
+Fecha de registro: 23/12/2026. Estado: aceptada, sin fecha comprometida.
+
+#### Necesidad
+
+El flujo manual previo en Canva requería entre 60 y 120 minutos por publicación según la experiencia de uso reportada. Ajustar cada recurso por separado consumía tiempo destinado a la estrategia comercial y dificultaba probar otras ideas. Es una referencia inicial pendiente de medición comparable.
+
+El flujo esperado es generar, revisar y seleccionar las piezas aptas para exportar desde la vista previa. Abrir el editor solo para resolver excepciones. La publicación y el render final siguen bajo control del usuario.
+
+#### Comportamiento esperado
+
+#### Selector de estilo de narración
+
+Propuesta del 24/12/2026. Ubicar «Estilo de narración» entre «Guion» y «Voz», en el lugar que ocupaba «Finalidad». La voz identifica quién habla. El estilo orienta el ritmo del montaje. Usar «Automático» como opción inicial cuando se pueda resolver con el contexto de la pieza. Respetar las preferencias de la marca, permitir una elección por lote y excepciones por publicación. Ante contexto insuficiente, conservar la cadencia natural.
+
+| Opción propuesta | Criterio de montaje |
+| --- | --- |
+| Natural | Conservar la fluidez original y corregir solo desajustes con lo visual. |
+| Educativo | Dar tiempo para leer cifras y distinguir los pasos de una explicación. |
+| Ventas | Separar el problema, el beneficio y la llamada a la acción cuando lo necesiten. |
+| Motivacional | Dar espacio a una frase clave antes del cierre. |
+| Dinámico | Mantener la continuidad entre ideas breves y cortes rápidos. |
+| Reflexivo | Dejar un momento para pensar tras una pregunta que lo justifique. |
+
+Reservar la personalización de perfiles para opciones avanzadas. «Ventas» describe la intención narrativa y no cambia los permisos de la voz. La generación de voz con subtítulos sigue siendo una sola acción.
+
+Para validar, comparar el mismo guion, voz y montaje con dos estilos. Por ejemplo, al mostrar una cifra, comprobar que Educativo deja leerla y que Ventas coordina el cierre con la aparición de la llamada a la acción. Si el audio ya incluye la pausa necesaria, conservarla. Verificar el vínculo de los subtítulos y que aplicar el mismo perfil dos veces no prolongue el resultado.
+
+El adaptador de síntesis actual no envía instrucciones de estilo. Empezar con decisiones de montaje verificables sobre fragmentos seguros. No ofrecer cambios de emoción o entonación hasta comprobar que el motor puede aplicarlos. Mostrar el selector cuando tenga efecto real.
+
+**Ritmo entre escenas (24/12/2026).** Al planificar cada cambio de escena, considerar el final de la idea anterior, las pausas ya presentes, la duración real de la transición y cuándo se entiende el elemento visual al que alude la frase siguiente. Si una cifra se revela tras la transición, dejar que se vea antes de nombrarla cuando el relato lo requiera. Si ambos efectos se solapan, contar el tiempo compartido una sola vez. Añadir solo el silencio que falte en un límite seguro del habla y desplazar el fragmento de voz y sus subtítulos juntos. No recortar palabras, mover los elementos visuales ni silenciar la música. Respetar ajustes manuales.
+
+Probar una revelación con entrada diferida, una pausa natural ya suficiente y una frase que continúa sobre un cambio de plano. La primera puede necesitar una pausa breve. Las otras dos deben conservar su continuidad. Comparar el resultado con la voz original y comprobar que no se acumule desfase ni se exceda la duración disponible. Si falta espacio, informar y ofrecer alternativas antes de alterar la composición.
+
+Conservar la cadencia natural de la voz. Dividir un fragmento mantiene la continuidad del audio. Decidir si hace falta una pausa adicional según el sentido de la frase, la relación con lo que sigue y la entonación. Preferir ajustes breves y evitar duraciones fijas por signo de puntuación, cambio de escena o perfil. Reservar los silencios prolongados para una intención expresiva explícita. Distinguir un silencio de narración de un silencio de toda la banda sonora. La música puede continuar mientras se lee un gráfico. Mantener siempre el vínculo temporal entre la voz y sus subtítulos asociados. Corregir el texto no modifica el audio.
+
+#### Un único control de pausas (25/12/2026)
+
+Ofrecer «Pausas» para toda la narración. Incluir automático, sin pausa adicional, valores breves predefinidos y segundos personalizados con decimales. Aplicar la separación al inicio, entre frases y al final. Descontar el silencio que ya existe y evitar acumular pausas al repetir un ajuste. La posición de inserción es independiente de esta separación. No imponer un silencio por bloque visual ni cortar una palabra.
+
+Permitir ajustar una pausa individual por valor o arrastre desde cualquiera de las dos pistas. Desplazar cada fragmento de voz con sus subtítulos. Conservar los intervalos posteriores al desplazar los siguientes pares y respetar los ajustes manuales. No desplazar música ni elementos visuales. Avisar si falta espacio.
+
+Validar los tiempos contra las marcas vinculadas. Un silencio inicial o final legítimo no es un fallo. Ante un conflicto real, señalar el fragmento con un icono, color y texto, mostrar el instante y ofrecer «Ir al problema». Bloquear la edición temporal afectada hasta resolverlo. Ofrecer «Sincronizar automáticamente» si el vínculo permite una corrección inequívoca sin perder cambios. Conservar las demás pistas.
+
+#### Escenarios de aceptación
+
+1. Una imagen aparece en el segundo cero y la voz empieza 800 ms después. Los subtítulos acompañan a la voz. Ampliar la imagen deja ambos tiempos intactos.
+2. Si una pregunta y su respuesta forman una idea continua, respetar la transición de la voz. Si la respuesta introduce una revelación, evaluar si la cadencia existente ya aporta el énfasis buscado. Solo añadir la pausa breve que falte. Reaplicar el perfil no debe acumular silencios.
+3. Dividir una narración entre dos frases, insertar una pausa y mover el segundo fragmento junto con sus subtítulos. Recuperar el montaje anterior al deshacer, incluso si los fragmentos cruzan escenas.
+4. Si una pausa no cabe en una duración fija, conservar la narración completa, señalar la pieza afectada y permitir revisar alternativas sin bloquear las demás.
+5. En un lote de veinte piezas, si dos necesitan ajustes, permitir revisar y seleccionar las otras dieciocho sin abrirlas en el editor. Este escenario prueba el flujo y no establece una tasa de acierto esperada.
+
+#### Entrega progresiva
+
+- Issue #20, unidad 12.6. Mantener como base el vínculo voz-subtítulos, los recortes reversibles y la conservación de cambios manuales compatibles. Verificar la persistencia del vínculo.
+- Evaluar a continuación la división vinculada, el ajuste manual de pausas y la resincronización. Diseñar operaciones reutilizables por el generador y el editor.
+- Proponer los perfiles reutilizables y las reglas automáticas para la etapa de flujos y lotes de v0.4.0. Evaluar después la planificación semántica asistida por IA. La coordinación inicial con recursos visuales complementa PB-010 y la alineación con el guion se trata en PB-023.
+
+Medir el tiempo activo y las piezas aceptadas sin edición según RF-41. Validar ritmo y claridad con material real antes de fijar valores predeterminados.
+
+### PB-025 — Biblioteca de voces y selección automática de perfiles vocales
+
+Fecha de registro y aceptación 23/12/2026. Prioridad alta. Complejidad por evaluar.
+
+#### Objetivo
+
+Ofrecer inicialmente seis identidades vocales diferenciadas en español latinoamericano neutro. Permitir que una marca mantenga una voz reconocible o varíe las voces entre publicaciones sin elegir una manualmente para cada pieza. Configurar la identidad vocal por separado del ritmo y las pausas de PB-024.
+
+#### Selección y permisos
+
+- Voz fija para toda la producción o el lote.
+- Rotación entre las voces elegidas, sin repetición inmediata cuando exista otra opción compatible.
+- Selección contextual según la intención del guion, el tono y las preferencias de la marca. Permitir cambiar la elección por pieza.
+- Filtrar por finalidad antes de seleccionar. Si no hay voces autorizadas, informar el motivo y omitir la síntesis. Nunca cambiar automáticamente a evaluación privada.
+- Conservar el identificador y la versión del perfil utilizado en cada resultado.
+
+#### Criterios de aceptación
+
+1. Comparar los seis perfiles con los mismos guiones de prueba, incluidos preguntas, importes, porcentajes y llamados a la acción. Evaluar naturalidad, pronunciación, neutralidad del acento y diferenciación entre voces.
+2. Verificar la procedencia, integridad y permisos de cada referencia. Alejandro y Valentina son referencias iniciales de evaluación privada. Solo podrán utilizarse comercialmente si se acredita la autorización. Evaluar sustituciones cuando corresponda.
+3. Comprobar con un lote de prueba que los tres modos respetan las voces habilitadas, la finalidad y las preferencias por pieza. Cambiar la voz de una pieza debe conservar las demás.
+
+#### Entrega prevista
+
+Ampliar y validar el catálogo después de la issue #20, antes de consolidar los lotes. Evaluar las referencias con el motor existente según PB-018. Integrar la selección automática con los flujos de producción. La versión queda por definir.
+
+### PB-026 — Navegación del editor y temas
+
+24/12/2026 · Aceptada · UX/UI · Prioridad alta · v0.3.0 sugerida
+
+Concentrar las herramientas en una barra vertical y conservar el lienzo, las propiedades contextuales y la reproducción al plegar paneles. Coordinar con PB-016 sin exigir la personalización completa de PB-015.
+
+Reutilizar controles de #20. Probar ocho herramientas, dos temas y ambos modos de composición antes de sustituir la distribución actual.
+
+Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
+
+### PB-027 — Creación automática y guía opcional
+
+24/12/2026 · Aceptada · Producción · Prioridad alta · v0.3.0 a v0.4.0 sugeridas
+
+Reducir el tiempo activo y la dificultad de empezar sin experiencia en edición. Ampliar RNF-03 con una ruta visual reanudable, lenguaje sencillo y acceso a controles avanzados sobre el mismo borrador.
+
+Probar primero una pieza y después lotes compatibles. Poder crear una variante y corregir excepciones sin rehacer el resto. Depende de borradores, plantillas, trabajos y reutilización según la etapa.
+
+Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
+
+### PB-028 — Seguimiento por marca y aprendizaje de campañas
+
+24/12/2026 · Aceptada · Inicio · Prioridad alta · Progresiva según roadmap
+
+Refinar RF-47 a RF-53 con conteos por pieza y distribución, próximos pasos por cuenta y comparación de variantes con un objetivo explícito. Conectar resultados con la creación de una nueva prueba.
+
+Usar datos locales primero. Validar una pieza en dos redes, períodos sin datos y calendario manual. Las métricas externas dependen de importación o acceso autorizado.
+
+Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la dirección de producto sin ampliar #20. Ver [Experiencia de creación](creation-experience.md).
+
+### PB-029 — Subtítulos dinámicos y galería de animaciones
+
+24/12/2026 · Propuesta · EP-08/05 · Relacionada con PB-002 y PB-024.
+
+La unidad 12.7.14 permite ajustar el estilo estático del reel. Se propone incorporar «Animación» dentro de «Estilo de subtítulos», antes de la tipografía. El objetivo es comparar los efectos sin tener que recordar sus nombres.
+
+- Mostrar tarjetas con nombre, la misma frase de ejemplo y tiempos comparables. Reproducir la muestra al pasar el puntero, enfocar con teclado o tocar el control de vista previa. Explorar las tarjetas no modifica el borrador. Ofrecer reproducción manual con movimiento reducido.
+- Al seleccionar, reflejar el efecto en el lienzo para todos los subtítulos del reel. Mostrar el color de resaltado solo cuando se utilice.
+- Evaluar primero clásico por frases, karaoke que resalta la palabra pronunciada y palabra por palabra. Considerar después resaltado progresivo, aparición acumulativa, recuadro activo, aumento breve de tamaño y desvanecido.
+- Permitir una selección automática según la marca y el estilo narrativo (PB-024), con ajuste manual. Mantener independientes la presentación y el ritmo de la voz.
+
+Permitir cambiar la presentación después sin volver a sintetizar ni transcribir, preservando tiempos, vínculo y correcciones. Ofrecer karaoke solo con tiempos fiables por palabra. Si faltan, explicar la limitación y ofrecer frases. Verificar contraste sobre fondos claros y oscuros, legibilidad móvil, pausas, recortes y coincidencia entre vista previa y exportación. Validar primero una pieza y después la reutilización por marca y lote.
+
+Decisión del 28/12/2026: los tres modos básicos (clásico, karaoke y palabra por palabra) y el color de resaltado se incorporan a #20 mediante un selector Tipo de subtítulo dentro de Estilo de subtítulos. La galería, efectos adicionales y selección automática se mantienen en PB-029 fuera del alcance inmediato. La equivalencia de exportación se validará en #21.
+
+### PB-030 — Formas de onda en clips de audio
+
+25/12/2026 · Propuesta · Relacionada con PB-014, PB-020 y PB-024.
+
+Mostrar la amplitud del audio real a lo largo del tiempo dentro de cada clip de voz, música y otros audios. Permitir ubicar silencios, ataques y finales de frase al ajustar pausas y cortes. Conservar el color, nombre, controles y estado de selección. La forma de onda sirve de guía y no determina por sí sola los límites de palabras ni los errores de sincronización.
+
+Evaluar una primera versión en v0.2.0, en una tarea de edición temporal independiente de #20, junto con la división y el ajuste de pausas. No bloquear el primer render. Refinar contraste y densidad en ambos temas con PB-026.
+
+Calcular picos por intervalos a partir del recurso y reutilizarlos por identidad del archivo. Dibujar solo la porción visible según el inicio en el archivo, la duración y el zoom. Evitar decodificar otra vez durante el arrastre. Si los datos aún no están disponibles, conservar el clip editable sin inventar una señal.
+
+Validar con voz que incluya una pausa conocida, música y clips recortados o divididos de una misma fuente. Comprobar alineación con el cabezal al mover, ampliar, reducir, guardar y reabrir. Medir fluidez y memoria con varios audios largos antes de fijar la estrategia de caché.
+
 ## 11. Plantilla para nuevas propuestas
+
+### PB-031 - Regeneración segura y selectiva de narración
+
+27/12/2026 — Postergada por decisión de producto — Producción — Después del primer flujo de renderizado y exportación.
+
+Conservar la identidad de inserciones y el contrato opcional de configuración implementados en 12.8.7 A y C.1. El diseño de 12.8.7 B permanece en docs/diagrams/editor-layout.md. Quedan pendientes la captura/recuperación de configuración real, la regeneración de una toma con reemplazo seguro, la regeneración selectiva de subtítulos y el recálculo de pausas. Retomar cuando una prueba de uso real justifique su beneficio; no condicionar el cierre de #20 ni el primer reel exportable a esta mejora. Evitar cambios destructivos y conservar la configuración existente si se decide continuar.
+
+### PB-032 - Edición temporal fina de narración y subtítulos
+
+28/12/2026 - Propuesta del usuario - Editor y producción - Después del primer reel exportable.
+
+Ampliar la edición de voz y subtítulos ya generados, sin modificar los archivos de origen. Ya existen división antes de un bloque vinculado, recortes de audio, eliminación de clips de audio y eliminación de pistas completas. Evaluar los huecos específicos que aún requieran intervención manual.
+
+- Permitir cambiar la velocidad de reproducción de un fragmento de narración de forma no destructiva. Remapear las marcas y los bloques asociados para conservar sincronía, incluidas las palabras activas del karaoke. Preservar el tono de voz cuando el motor lo admita; ofrecer control independiente de subtítulos solo si están desvinculados.
+- Completar cortes y eliminación de fragmentos individuales de voz y subtítulos, incluida una opción explícita para eliminar ambos cuando estén vinculados. Diferenciar eliminación del clip en una producción de la eliminación del recurso original.
+- Validar guardado, reapertura, edición, previsualización y exportación coherentes; no regenerar automáticamente el audio ni la transcripción.
+
+Priorizar según pruebas del flujo de producción. No bloquear el cierre de #20 ni el comienzo de #21; no implementar todavía.
 
 ### PB-NNN — Título
 
@@ -1002,3 +1297,17 @@ deberán medirse antes de seleccionar una solución definitiva.
 | 19/12/2026 | 1.10 | PB-017 y PB-019 implementadas y validadas; sincronización audiovisual pendiente. |
 | 19/12/2026 | 1.11 | PB-020 registrada y postergada a partir de pruebas reales; priorización del historial de edición, alineación temporal y recorte inteligente. |
 | 19/12/2026 | 1.12 | PB-020 refinada con corrección del posicionamiento de menús; PB-021 registrada para optimización multimedia mediante proxies. |
+| 21/12/2026 | 1.13 | PB-018 refinada tras la evaluación de Pocket TTS; se conserva Qwen3-TTS y se postergan las alternativas y optimizaciones adicionales. |
+| 21/12/2026 | 1.14 | PB-022 registrada: indicadores de progreso de generación y seguimiento incremental de operaciones. |
+| 22/12/2026 | 1.15 | PB-023 registrada para evaluar la alineación de subtítulos con el guion original. |
+| 23/12/2026 | 1.16 | PB-024 aceptada. Perfiles narrativos, pausas y revisión por excepción. |
+| 23/12/2026 | 1.17 | PB-025 aceptada. Seis perfiles vocales y selección por finalidad, marca y pieza. |
+| 24/12/2026 | 1.18 | PB-026 a PB-028 aceptadas. Se coordina PB-016 con el rediseño. |
+| 24/12/2026 | 1.19 | PB-024 refinada tras la primera escucha desde el editor. Coordinar pausas con transiciones y entradas visuales. |
+| 24/12/2026 | 1.20 | PB-012 aclarada. La comercialización de la aplicación se evaluará en último término. |
+| 24/12/2026 | 1.21 | PB-024 precisa el selector de estilo narrativo y agrega Ventas y Motivacional como opciones propuestas. |
+| 24/12/2026 | 1.22 | PB-029 propuesta. Se corrige la posición del estilo narrativo en PB-024. |
+| 25/12/2026 | 1.23 | PB-024 establece pausas unificadas y vinculación temporal permanente. PB-030 propone formas de onda reales. |
+| 27/12/2026 | 1.24 | PB-029 distingue el estilo estático de la galería de animaciones con vista previa. |
+| 27/12/2026 | 1.25 | PB-031 registra regeneración avanzada postergada; prioridad al primer reel exportable y la creación automática individual. |
+| 28/12/2026 | 1.26 | PB-032 registra velocidad, cortes y eliminación fina de narración y subtítulos, sin ampliar #20. |

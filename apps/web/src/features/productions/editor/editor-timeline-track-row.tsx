@@ -28,6 +28,7 @@ export interface TimelineTrackActions {
 
 interface EditorTimelineTrackRowProps extends ComponentPropsWithoutRef<'div'> {
   track: CompositionTrack | undefined;
+  fragments?: Extract<CompositionTrack, { type: 'SUBTITLE' }>[];
   actions: TimelineTrackActions | null;
   selectedClipId?: string | null;
 }
@@ -35,12 +36,15 @@ interface EditorTimelineTrackRowProps extends ComponentPropsWithoutRef<'div'> {
 type Confirmation = 'track' | 'clip';
 
 export function EditorTimelineTrackRow({
-  track,
+  track: primary,
+  fragments,
   actions,
   selectedClipId = null,
   children,
   ...rowProps
 }: EditorTimelineTrackRowProps) {
+  const [fragmentId, setFragmentId] = useState<string | null>(null);
+  const track = fragments?.find((t) => t.id === fragmentId) ?? primary;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(track?.name ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +61,13 @@ export function EditorTimelineTrackRow({
     setOpen(false);
   }
 
-  function openMenu(fromContextMenu: boolean, clipId: string | null) {
+  function openMenu(
+    fromContextMenu: boolean,
+    clipId: string | null,
+    subtitleId?: string | null
+  ) {
+    const track = fragments?.find((t) => t.id === subtitleId) ?? primary;
+    setFragmentId(track?.id ?? null);
     if (!track || !actions) {
       return;
     }
@@ -156,7 +166,13 @@ export function EditorTimelineTrackRow({
             .closest('[data-timeline-audio-clip-id]')
             ?.getAttribute('data-timeline-audio-clip-id') ?? selectedClipId;
 
-        openMenu(true, clipId);
+        openMenu(
+          true,
+          clipId,
+          event.target
+            .closest('[data-timeline-subtitle-block-id]')
+            ?.getAttribute('data-timeline-track-id')
+        );
       }}
     >
       {children}
@@ -244,6 +260,34 @@ export function EditorTimelineTrackRow({
                 </>
               ) : (
                 <>
+                  {fragments && fragments.length > 1 && (
+                    <label className="block text-xs">
+                      Fragmento de subtítulos
+                      <select
+                        className="mt-1 h-8 w-full rounded border bg-background"
+                        value={track.id}
+                        onChange={(event) => {
+                          const selected = fragments.find(
+                            (t) => t.id === event.target.value
+                          );
+                          if (selected) {
+                            setFragmentId(selected.id);
+                            setName(selected.name);
+                            setError(null);
+                          }
+                        }}
+                      >
+                        {fragments.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {(t.items[0]!.startMs / 1000).toLocaleString(
+                              'es-AR'
+                            )}{' '}
+                            s · {t.items[0]!.text.slice(0, 28)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <form
                     className="space-y-1"
                     onSubmit={(event) => {

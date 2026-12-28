@@ -6,47 +6,297 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 20/12/2026 |
+| Última actualización | 28/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #19 — Previsualización y fidelidad |
+| Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
-| Rama activa | feature/composition-preview |
-| Último commit funcional verificado | eb432bd |
-| Última unidad funcional implementada | 11.10 — Robustez y rendimiento audiovisual |
-| Última unidad validada | 11.12 — Validación integral |
-| Unidad actual | 11.13 — Documentación, integración y cierre |
-| Próxima acción | Validar documentación, confirmar cambios, publicar la rama y preparar Pull Request |
-| Siguiente issue funcional | #20 — Narración y subtítulos |
+| Rama activa | feature/narration-subtitles |
+| Último commit local revisado | 6f6d916 (base del cambio de subtítulos dinámicos validado) |
+| Última unidad funcional implementada | Presentaciones básicas de subtítulos dentro de #20 |
+| Última unidad validada | 12.9 - Validación funcional de narración y subtítulos, con los tres modos básicos aprobados |
+| Unidad actual | 12.10 - Documentación, integración y cierre de #20 |
+| Próxima acción | Integrar y cerrar #20; continuar #21. PB-029, PB-031 y PB-032 no bloquean el primer reel exportable. |
+| Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
-| Pruebas de EditorWorkspace | 517/517 |
-| Inventario acumulado de pruebas de aplicación | 3323 |
-| Inventario total de suites con POC | 3511 |
+| Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
+| Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
+| Última validación de Contracts | 1363/1363, en 25 archivos (27/12/2026) |
+| Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
+| Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
+| Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
+| Inventario histórico de suites con POC | 3995 (corte 3d2e77f) |
 | Última validación integral | 20/12/2026, aprobada |
-| Último commit funcional validado | eb432bd |
+| Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
-| Integración continua de la issue #18 | Aprobada en PR #33 y main |
-| Commit base de main | ff64f322d6a2e36b721d7c1e7a693b3cf0febce0 |
-| Última issue integrada | #18, PR #33 |
-| Estado del MVP | Previsualización audiovisual, subtítulos existentes y fidelidad representativa validadas; generación de narración, render definitivo y exportación pendientes |
+| Integración continua de la issue #19 | Aprobada en PR #34 y main |
+| Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
+| Última issue integrada | #19, PR #34 |
+| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia e inserción vinculada verificadas. Reutilización explícita desde el editor; regeneración y validación integral pendientes. |
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/18
+### Decisión de producto del 23/12/2026
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/19
+PB-024 y la especificación 1.19 registran el objetivo de generar piezas listas para revisar con un estilo narrativo reutilizable. La edición manual se reserva para excepciones. Solo se vinculan la narración y sus subtítulos. Las pausas pueden atravesar escenas y son independientes del montaje visual.
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/20
+La unidad 12.6 incluye la sincronización de subtítulos con su clip de narración. Los perfiles, la planificación de pausas y su aplicación por lotes quedan registrados para etapas posteriores. No se amplía el alcance de la issue #20.
 
-La issue #18 permanece integrada mediante PR #33.
+### Integración de la unidad 12.6 (23/12/2026)
 
-La issue #19 está implementada y validada localmente.
-Su integración y cierre permanecen pendientes.
+Las pistas generadas por appendNarrationSubtitles incorporan narrationLink con la identidad del clip, el resultado y las marcas originales de las palabras. Las pistas anteriores sin vínculo mantienen su comportamiento. El editor aplica syncNarrationSubtitles al mover, trasladar o recortar el clip. Al ampliar el intervalo recupera palabras ocultas. Si una corrección manual impide reconstruir los tiempos con seguridad, el recorte se rechaza. Al eliminar el clip desde removeAudioClip, los subtítulos visibles quedan independientes.
 
-Los recuentos de Web y POC están confirmados directamente
-por el extracto final de terminal. Los demás recuentos son
-inventarios reconstruidos de las validaciones registradas.
+Validación local del 23/12/2026. Contracts superó Prettier, TypeScript, ESLint, build y 1338 pruebas en 25 archivos. Web superó TypeScript, ESLint y 588 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. El aviso de Babel sobre el tamaño del archivo de pruebas no impidió completar el lint. Se verificó la serialización del vínculo en el contrato del borrador.
 
-No se ha generado todavía el commit documental de cierre.
+La API superó TypeScript, ESLint y 50 pruebas E2E de production-drafts.e2e.test.ts en kinetik_test. Los dos casos nuevos verifican que el vínculo y las palabras ocultas sobreviven al guardado y la lectura, que ampliar de nuevo el clip restaura la composición original y que la API conserva el borrador ante una revisión obsoleta (409) o un vínculo sin clip (400). Los tres mensajes Internal persistence failure corresponden a errores simulados en las pruebas de creación, consulta y actualización.
+
+splitLinkedNarration divide un clip y sus subtítulos vinculados sin añadir silencio ni mover recursos visuales. Ambos fragmentos conservan el archivo de origen y pueden desplazarse por separado. La función rechaza cortes dentro de una palabra según las marcas de transcripción y protege las correcciones manuales ambiguas. PB-024 prioriza la cadencia de la voz y el sentido del discurso. Una pregunta no determina por sí sola la duración de una pausa.
+
+El 23/12/2026 pasaron Prettier, TypeScript, ESLint, build y las 1352 pruebas de Contracts en 25 archivos, incluidas 14 nuevas. La división se validó en el modelo de composición.
+
+Validación de borradores del 23/12/2026. Pasaron TypeScript y ESLint de la API y las 51 pruebas E2E de production-drafts.e2e.test.ts en kinetik_test. Tras reabrir el borrador, la prueba nueva desplaza el segundo fragmento 150 ms y vuelve a guardar. Comprueba los tiempos de voz y subtítulos en los fotogramas, la continuidad previa al desplazamiento y la conservación del primer fragmento, las escenas y los recursos. Los 150 ms simulan una edición manual. Queda pendiente la escucha en el editor.
+
+#### 12.6 (parcial) — Generación de narración en la API
+
+GenerateNarrationUseCase comprueba la producción y el proyecto antes de sintetizar, valida que el resultado corresponda a la solicitud y guarda el audio en la producción. El registro vuelve a comprobar el acceso y conserva una clave de compatibilidad versionada.
+
+Una vez guardado el audio, una cancelación tardía permite completar el registro. Si el registro falla, NarrationRegistrationError conserva el resultado y la causa en memoria. La recuperación automática queda pendiente.
+
+El 23/12/2026 pasaron TypeScript, ESLint, 384 pruebas unitarias y 26 E2E de narración. Las 10 pruebas nuevas usan dobles de prueba.
+
+En la segunda validación del 23/12/2026 pasaron TypeScript, ESLint y las 28 pruebas E2E de narración. El sintetizador de prueba entrega un WAV silencioso. FFprobe inspecciona el archivo y el almacenamiento local lo publica. La prueba recupera el resultado desde PostgreSQL, comprueba su vínculo con la producción y compara los bytes del archivo guardado con el original. Otra prueba altera un byte y verifica que se rechace el audio sin insertar registros de recurso, archivo ni resultado. Estas pruebas no ejecutan Qwen.
+
+#### 12.6 (parcial) — Generación de subtítulos en la API
+
+GenerateSubtitlesUseCase comprueba el acceso al audio antes de leer el archivo, solicita la transcripción por palabra y verifica que la respuesta corresponda al archivo y a las opciones solicitadas. Después aplica la segmentación semántica y registra el resultado con una clave de compatibilidad versionada.
+
+El 23/12/2026 pasaron TypeScript, ESLint, 397 pruebas unitarias y 28 E2E de narración. Las 13 pruebas unitarias nuevas cubren, entre otros casos, audio generado e importado, silencio inicial, ausencia de voz y cancelación. Las pruebas del caso de uso simulan el transcriptor.
+
+En la validación posterior del 23/12/2026 pasaron TypeScript, ESLint y las 32 pruebas E2E de narración con el almacenamiento local original y PostgreSQL. Las pruebas simulan los motores de voz y transcripción. El adaptador de Whisper procesa las marcas temporales simuladas y la segmentación usa los tiempos resultantes.
+
+Dos casos verifican que el audio generado y el importado conservan al recuperar el resultado los tiempos de cada palabra y el inicio del primer subtítulo a los 150 ms. Ese valor pertenece al ejemplo de prueba. Otros dos casos verifican que se conserva la narración si no se reconoce voz y que un archivo importado alterado se rechaza antes de invocar el motor.
+
+#### 12.6 (parcial) — Inserción vinculada en el editor
+
+insertLinkedNarration devuelve una nueva composición con el audio completo y los subtítulos vinculados. En modo AUTO busca el primer intervalo continuo libre entre las narraciones habilitadas. La música y los límites de escena no condicionan la ubicación. Si se indica un inicio exacto y falta espacio al final, comunica los milisegundos faltantes. Un error deja intacto el borrador original.
+
+El 23/12/2026 pasaron TypeScript, ESLint y las 599 pruebas de editor-audio-tracks.test.ts y editor-workspace.test.tsx. Los 11 casos nuevos cubren la lógica de inserción. La interfaz todavía no invoca esta operación. La selección automática de un intervalo no planifica pausas narrativas.
+
+#### Cierre de la unidad 12.6 (23/12/2026)
+
+Pasaron TypeScript y ESLint de Web, 112 pruebas de pistas de audio y del cliente de borradores y 51 pruebas E2E de la API de borradores. Los dos casos nuevos de Web simulan el transporte HTTP. Verifican la inserción manual y automática, la reapertura, el desplazamiento de la voz y la actualización de la revisión sin alterar la música ni las escenas.
+
+En una comprobación temporal independiente se enviaron a la API las dos revisiones de cada composición generada por el editor. Se compararon los documentos recuperados con PostgreSQL en kinetik_test y se comprobó cuándo aparece el primer subtítulo. Ambos escenarios pasaron. Esta comprobación adicional no forma parte de la suite permanente.
+
+### 12.7.1 — Coordinación de operaciones (23/12/2026)
+
+NarrationOperations admite una sola operación de síntesis o subtitulado a la vez por instancia de la API. Rechaza solicitudes simultáneas y comunica la etapa que informa cada caso de uso. La cancelación de una operación en curso mantiene la reserva hasta que termina el procesamiento. Durante FINALIZING se permite completar el guardado.
+
+La API mantiene en memoria los últimos 100 estados, incluida la operación activa. Al reiniciar se pierde ese historial. Los resultados registrados se conservan en PostgreSQL. La exposición por HTTP y los controles del editor siguen pendientes.
+
+Pasaron TypeScript y ESLint de la API, 406 pruebas unitarias y 32 E2E de narración. Las nueve pruebas unitarias nuevas cubren la coordinación, incluida la cancelación y la separación entre producciones.
+
+### 12.7.2 — Operaciones de narración por HTTP (23/12/2026)
+
+La ruta base es `/productions/:productionId/narration/operations`. POST acepta la solicitud con HTTP 202 y devuelve el estado inicial con su identificador. El cuerpo incluye kind e input. La producción se indica solo en la ruta. GET /:operationId consulta el estado y POST /:operationId/cancel devuelve el estado tras solicitar la cancelación. El editor debe seguir consultando mientras el estado sea CANCELLING.
+
+La API responde con 409 si el motor está ocupado o el proyecto está archivado. Consultar o cancelar una operación ajena a la producción devuelve 404. La reutilización explícita de resultados queda pendiente para 12.8.
+
+Pasaron TypeScript, ESLint, 406 pruebas unitarias y 42 E2E de narración. Las 10 pruebas HTTP nuevas ejercitan el controlador y el coordinador reales con los casos de uso de generación y la comprobación de producción simulados.
+
+### 12.7.3 — Catálogo de voces y resultados por producción (23/12/2026)
+
+GET /narration/voices exige una finalidad de uso mediante purpose. Alejandro y Valentina están disponibles para PRIVATE_EVALUATION. La consulta COMMERCIAL devuelve una lista vacía con los perfiles actuales. La ampliación a seis voces quedó registrada en PB-025, fuera del alcance de la issue #20.
+
+GET /productions/:productionId/narration/results devuelve resúmenes ordenados del más reciente al más antiguo, con los identificadores del audio y del archivo. Admite el filtro kind. GET /productions/:productionId/narration/results/:resultId recupera el detalle sin ejecutar los motores. Un resultado inexistente o de otra producción devuelve 404.
+
+Pasaron TypeScript, ESLint, 406 pruebas unitarias y 50 E2E de narración en la API. Los ocho casos HTTP nuevos cubren permisos del catálogo, filtros, consultas de resultados y aislamiento por producción con PostgreSQL de prueba.
+
+### 12.7.4 — Cliente web de narración (24/12/2026)
+
+El cliente web usa Axios y valida con Zod las respuestas de los seis endpoints. Consulta el catálogo de voces, inicia y cancela operaciones, obtiene su estado y recupera el historial y el detalle de los resultados de cada producción. Interrumpir una consulta de estado no cancela la generación en el servidor.
+
+Pasaron TypeScript, ESLint y las 50 pruebas de narration-api.test.ts y production-drafts-api.test.ts. Las 22 pruebas nuevas de narración simulan las respuestas HTTP. La integración con React y los controles visuales quedan pendientes.
+
+### Decisión de interfaz y continuidad (24/12/2026)
+
+Leer [Experiencia de creación](creation-experience.md) y los [bocetos](assets/kinetik-interface.html) antes de retomar la interfaz. PB-026 a PB-028 precisan la dirección de producto. En #20 usar Recursos y Narración en el panel existente como transición. Mantener la generación conjunta y separar el componente para reutilizarlo en la futura barra vertical. La guía, el rediseño global y la analítica ampliada no forman parte de #20. El diseño aprobado no acredita implementación.
+
+### 12.7.5 — Seguimiento de operaciones con TanStack Query (24/12/2026)
+
+Los hooks de React separan las voces por finalidad y los resultados por producción. Mientras la consulta está activa, el cliente pide el estado cada segundo. El seguimiento periódico se detiene ante un estado final o un error de consulta. Dejar de consultar el estado no cancela el trabajo del servidor. El inicio y la cancelación requieren acciones explícitas y no se reintentan automáticamente.
+
+Una operación exitosa invalida el historial de la producción. Si la síntesis generó audio nuevo, también se invalidan los listados de recursos. Una respuesta tardía de cancelación no reemplaza un estado final en caché.
+
+Pasaron TypeScript, ESLint y 56 pruebas web en tres archivos, incluidas 15 pruebas nuevas con HTTP simulado. Queda pendiente conectar estos hooks con los controles del editor y comprobar el flujo en pantalla.
+
+### 12.7.6 — Panel de narración y primera prueba real (24/12/2026)
+
+El panel temporal conserva el guion al alternar con Recursos. Permite elegir voz y finalidad, generar voz con subtítulos por defecto o transcribir audio existente, consultar la etapa y solicitar cancelación. La inserción busca espacio libre o respeta el cabezal. Si la narración no cabe, se puede reintentar dentro de la sesión.
+
+TypeScript y ESLint correctos. Pasaron 623 pruebas web en cuatro archivos del panel, pistas, hooks y espacio de trabajo. Prueba privada con Alejandro y Whisper en desarrollo. La voz de 18,24 s y nueve segmentos se insertaron tras ampliar la escena de 5 a 30 s. Valoración de escucha de 9/10. Ver la entrada 24 de la bitácora y PB-024.
+
+Queda por comprobar el guardado y la reapertura de esta pieza, la precisión de la transcripción y la sincronización durante toda la reproducción. Evaluar mostrar duración y faltante y ofrecer ampliar e insertar en una acción cuando sea compatible. No modificar escenas sin elección explícita en el editor manual. La planificación de pausas entre escenas sigue fuera de esta unidad.
+
+### 12.7.7 — Seguimiento y ampliación de la última escena (24/12/2026)
+
+El panel muestra el tiempo transcurrido durante la generación y mantiene la evaluación privada sin un aviso fijo junto a la voz. Ante falta de espacio, ofrece ampliar solo la última escena por el tiempo faltante e insertar con los resultados existentes. Si cambia el borrador, vuelve a comprobar la propuesta. Ampliar no resuelve el solapamiento con otra voz en el inicio elegido.
+
+TypeScript y ESLint correctos. Pasaron 690 pruebas web en seis archivos tras simplificar el panel. La captura confirma el panel sin selector de finalidad. Quedan pendientes de confirmar el guardado y la reapertura. El selector de estilo está previsto en PB-024 y no forma parte de esta entrega.
+
+Prueba privada de Valentina V2 del 24/12/2026. Guion de 354 caracteres, procesamiento de aproximadamente 2 min 30 s según el usuario y contador visible en 00:45. La escena pasó de 5 a 19,84 s y se observan nueve bloques de subtítulos y la narración insertada. El usuario valoró la voz y la reproducción tan favorablemente como las de Alejandro. La última captura muestra cambios sin guardar. Ver PB-024 y PB-029 para los futuros controles del panel.
+
+### 12.7.8 — Corrección de subtítulos en la línea temporal (25/12/2026)
+
+El bloque abre un formulario de edición. Aplicar o Enter confirma y Escape cancela. Con marcas por palabra se conserva la cantidad de palabras para mantener sus tiempos. Los bloques independientes sin marcas admiten texto libre. Las pruebas incluyen corrección, recorte reversible y desplazamiento.
+
+TypeScript y ESLint correctos. Pasaron 639 pruebas web en cuatro archivos. Se verificó en PostgreSQL el borrador de Valentina de 19,84 s con nueve bloques vinculados. En Edge se corrigió una copia aislada del quinto bloque sin alterar inicio ni duración. En la aplicación completa se recuperó la corrección al recargar desde una copia temporal en PostgreSQL. Se interceptó el guardado para proteger el original, por lo que esta prueba no cubre el PUT real. PB-024 y PB-030 describen mejoras futuras.
+
+### 12.7.9 - División de narración desde los subtítulos (25/12/2026)
+
+«Dividir antes de este bloque» permite separar la voz a partir del segundo bloque vinculado. La edición del texto y la división se aplican juntas. Se conservan los tiempos y el audio original sin agregar pausas. Cada fragmento se puede mover desde el audio con sus subtítulos.
+
+TypeScript y ESLint correctos. Pasaron 643 pruebas web en cuatro archivos. En Edge, el componente aislado con una copia del borrador de Valentina produjo dos clips y dos pistas de subtítulos de cuatro y cinco bloques al dividir antes del quinto. Se conservaron los textos y tiempos. En el editor completo, Gastón amplió la escena a 25 s, dividió antes del quinto bloque, desplazó el segundo clip desde la pista de narración y guardó el borrador. Los cinco subtítulos acompañaron el movimiento y los cuatro anteriores conservaron su posición. Queda pendiente escuchar el corte. La prueba reveló dos aspectos de uso a revisar: los fragmentos de una misma narración ocupan filas de subtítulos separadas y el arrastre solo se inicia desde el audio.
+
+### 12.7.10 - Pausas en narración vinculada (25/12/2026)
+
+Al insertar voz con subtítulos, el selector admite pausas automáticas según la puntuación, sin pausa adicional, valores predeterminados y segundos personalizados. Para separar frases se buscan intervalos de baja amplitud cerca de las marcas de palabra. Se añade solo el tiempo faltante y se ajustan los subtítulos. Si no hay un intervalo seguro, se omite el corte y se avisa. Los borradores anteriores no se recalculan.
+
+En la primera escucha, los cortes basados solo en la transcripción interrumpían la primera palabra de la frase siguiente. Tras analizar la señal, Gastón confirmó con Valentina y pausas de 0,5 s que la voz se escucha bien y los subtítulos aparecen a tiempo. TypeScript y ESLint correctos. Pasaron 650 pruebas web en cuatro archivos.
+
+### 12.7.11 - Orden y agrupación visual de pistas (27/12/2026)
+
+Los subtítulos vinculados sin solapamiento comparten una fila encima de su pista de narración. Cada fragmento conserva su identidad y sus acciones. El menú permite seleccionar el fragmento. La presentación mantiene la música debajo de las voces y las escenas en la base. No cambia el documento guardado. Queda pendiente la reorganización manual entre categorías.
+
+TypeScript y ESLint correctos. Pasaron 651 pruebas web en cuatro archivos. En una sesión aislada de Edge con el borrador de Valentina se comprobaron nueve bloques en una fila sobre tres clips. Al mover el segundo clip 300 ms se desplazaron solo sus tres subtítulos. Editar el quinto bloque conservó los tiempos. No se guardaron los cambios de prueba.
+
+### 12.7.12 - Arrastre bidireccional de narración y subtítulos (27/12/2026)
+
+Arrastrar horizontalmente desde la voz o desde uno de sus subtítulos desplaza el clip completo y los bloques vinculados. Ambas filas muestran el cambio durante el gesto. Escape cancela el desplazamiento. Un clic simple mantiene la edición de texto.
+
+TypeScript y ESLint correctos. Pasaron 654 pruebas web en cuatro archivos. En Edge, sobre una copia del reel de Valentina, arrastrar el sexto subtítulo 400 ms desplazó los tres bloques del segundo clip y conservó los otros seis. También se comprobó la cancelación con Escape. Gastón confirmó el funcionamiento en el editor.
+
+### 12.7.13 - Detección y reparación de desajustes (27/12/2026)
+
+El editor compara los tiempos visibles de bloques y palabras con la proyección de las marcas guardadas sobre el clip de voz. Identifica el primer desajuste por pista vinculada y permite revisar cada pista afectada. La reparación conserva el texto, el estilo y la visibilidad cuando la correspondencia es inequívoca. No evalúa la precisión acústica de la transcripción original.
+
+Validación de Contracts completa (1352 pruebas en 25 archivos) y de cuatro archivos web (658 pruebas). En una copia aislada del reel de Valentina en Edge, el editor detectó un adelanto simulado de 200 ms. Tras la reparación, el primer bloque volvió de 0,500 a 0,700 s y desapareció la alerta. No se guardó la simulación.
+
+### 12.7.14 - Estilo global de subtítulos (27/12/2026)
+
+Actualización durante 12.8.6, posterior a 8ccdab3. La edición de geometría pasa al lienzo con el estilo compartido existente. El panel conserva tipografía, tamaño y color. La apertura de borradores no altera su posición. Los perfiles orgánicos se inicializan al crear reels e historias desde el editor. Se confirmó visualmente el funcionamiento y el estilo del recuadro en el editor. El recuadro y los ocho tiradores reutilizan los componentes de selección de texto; la advertencia de zona segura se conserva por separado. La comprobación específica en ambos temas y tras guardar y reabrir queda para la validación integral. El comportamiento descrito a continuación corresponde a la versión inicial de 12.7.14.
+
+El panel Narración permite elegir tipografía, tamaño, color, negrita, cursiva, alineación y posición antes o después de generar. Los cambios se aplican al conjunto de subtítulos, incluidas las pistas ocultas, sin modificar el audio, los tiempos ni el texto. Las nuevas inserciones heredan el estilo de las pistas existentes. Las correcciones de texto y la división siguen en la línea de tiempo.
+
+Al desmarcar «Incluir subtítulos» se ocultan «Estilo de subtítulos», «Pausas» e «Inicio» y el botón cambia a «Generar voz». Al marcarlo nuevamente se recuperan las preferencias. La casilla controla la generación y conserva los bloques ya insertados.
+
+Validación local de la web con TypeScript, ESLint y 663 pruebas aprobadas en cuatro archivos. El usuario probó y aprobó el estilo en un reel. En Edge se comprobó el cambio de botón y la visibilidad de las tres secciones sin alterar los nueve bloques existentes. La galería animada y el karaoke siguen como propuesta PB-029.
+
+### 12.8.1 - Verificación interna de candidatos de narración (27/12/2026)
+
+VerifyNarrationCandidateUseCase se registra en NarrationResourcesModule. Verifica que la producción esté activa y que el resultado coincida con el identificador, la producción, el tipo de operación y la clave esperada. Recalcula la clave a partir del resultado guardado, valida el recurso y compara el tamaño y el SHA-256 del archivo leído con los datos registrados. Respeta la cancelación.
+
+La clave esperada debe proceder de la configuración vigente del servidor. El verificador no autoriza voces ni activa la reutilización por HTTP. Siguen pendientes el cálculo de la clave para una solicitud nueva y la integración con las operaciones.
+
+Validación local de la API con TypeScript, ESLint y las suites de narración. Pasaron 421 pruebas unitarias en 25 archivos y 50 E2E en tres archivos. Las 15 pruebas nuevas del verificador son unitarias.
+
+### 12.8.2 - Verificación con PostgreSQL y almacenamiento local (27/12/2026)
+
+Se añadieron diez casos E2E para resultados de síntesis y subtítulos con archivos WAV temporales y registros de kinetik_test. Se comprueban la lectura sin duplicados ni nuevas llamadas a motores, el rechazo de archivos ausentes, truncados o alterados sin cambiar de tamaño, el aislamiento entre producciones y las claves incompatibles. La preparación de las muestras es independiente de la publicación de archivos.
+
+Validación local de TypeScript, ESLint y 60 pruebas E2E de narración en tres archivos. La reutilización por HTTP sigue pendiente.
+
+### 12.8.3 - Resolución de la clave esperada (27/12/2026)
+
+ResolveNarrationQueryUseCase valida la solicitud, comprueba la producción activa y deriva la clave de compatibilidad en el servidor. Para síntesis utiliza la referencia de voz autorizada y los parámetros vigentes de Qwen. Para subtítulos verifica el recurso de audio accesible y utiliza la identidad, checksum y duración del archivo, la configuración vigente de Whisper y la versión del algoritmo de segmentación. Comparte las funciones de cálculo de claves con los casos de uso de generación y respeta la cancelación.
+
+Los adaptadores consultan los metadatos del motor sin sintetizar ni transcribir. El comando --describe de Qwen devuelve la versión instalada, el modelo y sus parámetros. Whisper reutiliza la verificación del ejecutable y del modelo local. Los motores sin capacidad de descripción informan que no están disponibles para esta consulta. El caso de uso queda registrado en NestJS. Todavía no selecciona candidatos ni altera las operaciones HTTP.
+
+Validación local del 27/12/2026. Qwen respondió con la versión 0.1.1, modelo Qwen/Qwen3-TTS-12Hz-0.6B-Base, revisión 5d83992436eae1d760afd27aff78a71d676296fc y parámetros CPU sin generar audio. Pasaron las 18 pruebas de Python, TypeScript, ESLint, 430 pruebas unitarias en 26 archivos y 60 E2E en tres archivos de narración. Las nueve nuevas pruebas TypeScript y la nueva prueba Python cubren la resolución de claves y la consulta de metadatos. La prueba de escritura WAV que falló por permisos en el entorno aislado pasó en la ejecución local. No se realizó una nueva síntesis ni una validación integral del monorepositorio.
+
+La metodología de selección del modelo de asistencia según el riesgo quedó publicada en AGENTS.md mediante d837e69. Para 12.8.4 revisar el diseño con Astra (Medio) antes de implementar la integración: conservar la reserva de operación activa, la cancelación, el alcance por producción y la verificación de integridad del resultado. La regeneración explícita debe evitar reutilizar una toma anterior.
+
+### 12.8.4 - Reutilización explícita en el coordinador (27/12/2026)
+
+NarrationOperations admite internamente las solicitudes con reuseResultId. Reserva la operación antes de consultar la clave vigente mediante ResolveNarrationQueryUseCase y comprobar el candidato con VerifyNarrationCandidateUseCase. Si el resultado es compatible e íntegro, devuelve SUCCEEDED con el identificador existente y reused=true sin ejecutar los casos de uso de generación. Las solicitudes sin reuseResultId generan un resultado nuevo y devuelven reused=false. Durante la consulta y verificación se mantiene PREPARING y se permite cancelar. La reserva se libera cuando termina la operación, incluso si el trabajo de verificación estaba pendiente al solicitar la cancelación. Una respuesta tardía no convierte la cancelación en éxito.
+
+Un candidato ausente, incompatible o con inconsistencias de integridad devuelve RESULT_INCOMPATIBLE, mientras que una fuente de audio no disponible devuelve SOURCE_UNAVAILABLE. Se conservan los errores específicos de los motores y se ocultan los detalles internos. Una reutilización fallida nunca inicia una generación nueva automáticamente. El controlador HTTP todavía rechaza reuseResultId. La activación pública y sus pruebas E2E corresponden a 12.8.5. No se cambiaron contratos HTTP ni persistencia.
+
+Diseño revisado con Astra (Medio) e implementación con Sol (Alto), conforme a AGENTS.md. Validación local del 27/12/2026: TypeScript, ESLint, 449 pruebas unitarias en 26 archivos y 60 E2E de narración en tres archivos. Las 19 pruebas unitarias nuevas verifican la reutilización de voz y subtítulos, la generación normal posterior, el rechazo de resultados incompatibles, la reserva de operación y la cancelación durante la resolución o la verificación. Se amplió también la prueba de inyección de dependencias de NestJS. Las E2E existentes confirman la regresión del flujo HTTP actual. Aún no hay una prueba HTTP de reutilización exitosa.
+
+#### Unidad 12.8.5 - Reutilización por HTTP y pruebas E2E
+
+Se habilitó reuseResultId en el controlador de operaciones sin cambiar los contratos ni la persistencia. La reutilización explícita pasa por el mismo coordinador, resolutor de compatibilidad y verificador de integridad que la unidad anterior.
+
+Las pruebas HTTP comprueban la respuesta 202, el estado final con reused=true y el identificador original. Se verificó con PostgreSQL y almacenamiento local de prueba que la reutilización repetida no duplica resultados, recursos ni archivos, conserva los bytes originales y no ejecuta la generación de voz o subtítulos. Sin reuseResultId, la generación sigue creando un resultado nuevo.
+
+Se cubrieron candidatos inexistentes, ajenos o incompatibles por configuración, autorización de voz e integridad del audio; también la cancelación durante la resolución de compatibilidad, la reserva hasta finalizar la operación y la reutilización posterior. Los motores de generación se sustituyeron por dobles de prueba; esta unidad no implica una nueva ejecución real de Qwen o Whisper.
+
+Validación local: TypeScript y ESLint correctos; 449/449 pruebas unitarias y 77/77 E2E de narración. La integración del editor y el reemplazo seguro de pistas permanecen pendientes.
+
+#### Unidad 12.8.6 - Reutilización desde el editor
+
+El cliente HTTP y los hooks admiten la selección explícita de un resultado guardado (8ccdab3). El panel Narración consulta resultados de la producción bajo demanda y ofrece reutilizar voz, subtítulos o ambos. También permite reutilizar voz y generar subtítulos nuevos mediante una acción expresa. Los candidatos de subtítulos se filtran por audio y archivo. La API determina la compatibilidad e integridad; un rechazo no inicia una generación nueva. La inserción utiliza el flujo existente y conserva el borrador ante fallos.
+
+Se simplificó el panel de estilo y se incorporó la edición en el lienzo: selección, arrastre, ajuste con guías, redimensionamiento mediante los controles compartidos de texto, advertencia de zona segura y acción Reubicar. Los reels e historias nuevos reciben su perfil orgánico y las nuevas inserciones respetan la zona segura. Las pistas existentes conservan su geometría hasta que se editen. El ajuste geométrico comparte el estilo de subtítulos sin alterar tiempos, texto ni audio.
+
+Validación local del 27/12/2026: TypeScript, ESLint, Prettier y 1479/1479 pruebas de producciones en 32 archivos antes del ajuste visual final. Después del ajuste se repitieron TypeScript, ESLint, Prettier, las 6 pruebas de subtítulos editables y 10 pruebas seleccionadas del editor, todas aprobadas (510 omitidas por filtro). Confirmación visual del usuario del comportamiento y recuadro de selección. La verificación funcional real de reutilización y regeneración corresponde a 12.8.8.
+
+#### Unidad 12.8.7 A - Identidad de las inserciones de narración
+
+Cada inserción nueva de voz asigna narrationInsertionId en el clip de audio. Los fragmentos conservan esa identidad al dividirse por pausas o cortes, y al reabrir el borrador. Los vínculos de subtítulos continúan apuntando a su clip concreto. Dos inserciones del mismo recurso conservan identidades independientes. El contrato permite el identificador únicamente en pistas de narración y exige que los fragmentos de una misma inserción referencien un único recurso. El campo es opcional para mantener la compatibilidad con borradores anteriores; no se deduce una identidad para clips antiguos.
+
+Validación local del 27/12/2026: formato, lint y TypeScript de Contracts; 1356/1356 pruebas en 25 archivos. TypeScript de Web, formato y lint de los archivos modificados, 632/632 pruebas en dos archivos (112 de pistas de audio y 520 de EditorWorkspace). Sin cambios visuales. Pendiente persistir la configuración reproducible, resolver el destino, proteger ediciones concurrentes y realizar el reemplazo completo; todavía no se habilitó la regeneración desde el editor.
+
+#### Unidad 12.8.7 B - Diseño de la regeneración (27/12/2026)
+
+La identidad de inserción quedó publicada en 0e595e1. El diseño en docs/diagrams/editor-layout.md define la recuperación de configuración, el inicio anterior al silencio añadido, la protección de correcciones y la validación del reemplazo contra el borrador vigente. Esta etapa es documental. La regeneración continúa pendiente.
+
+#### Unidad 12.8.7 C.1 - Contrato opcional de configuración
+
+Se incorporó la configuración opcional por inserción de narración, validada con los clips vigentes y el recurso de origen, compatible con borradores anteriores. Se conserva al eliminar parte de una inserción y se elimina al desaparecer el último clip. Incluye referencias de origen, configuración de subtítulos y referencia inicial del montaje. Todavía no se genera desde el panel ni existe reemplazo automático. Validación local del 27/12/2026: Contracts 1363/1363 en 25 archivos, API 82/82 en dos archivos de borradores, Web 634/634 en dos archivos (114 de audio y 520 de workspace); TypeScript de los tres paquetes, formato y lint de Contracts y de los archivos web modificados. Total 2079 pruebas aprobadas.
+
+#### Repriorización del MVP (27/12/2026)
+
+Decisión explícita del usuario: evitar el scope creep, congelar las mejoras avanzadas del editor y medir el objetivo de reducir el tiempo activo respecto de Canva (referencia histórica: 1–2 horas por pieza). Conservar los avances probados y postergar la integración de regeneración avanzada a PB-031. La secuencia operativa es cerrar #20 con una prueba real acotada de generación, importación, subtítulos, edición, reutilización y guardado/reapertura; después #21–#24 para renderizar, revisar y exportar un reel mediante la interfaz. No exigir una nueva generación por cada prueba: aprovechar resultados compatibles y corregir solo bloqueos reales. Mantener los controles de autorización de uso de voz; las voces privadas de evaluación no se habilitan automáticamente para contenido comercial.
+
+Tras validar el primer reel, priorizar la creación automática individual mediante una plantilla, un guion y recursos autorizados, historias y carruseles exportables y, luego, lotes pequeños de publicaciones. Posponer refinamientos del editor, animaciones de subtítulos avanzadas, formas de onda y ampliaciones del dashboard salvo bloqueos de producción. El resultado exportado, la calidad audiovisual y el tiempo activo medido son los criterios de avance.
+
+#### Validación funcional y alcance final (28/12/2026)
+
+El usuario confirmó en pruebas reales la generación, colocación en zona segura, reubicación, edición del recuadro compacto, reutilización explícita de voz y subtítulos y generación desde audio importado. Se acordó incorporar únicamente tres presentaciones básicas: clásico, karaoke y palabra por palabra. El tipo y el color de resaltado opcional forman parte del estilo compartido; los borradores anteriores conservan la presentación clásica. Se reutilizan los tiempos por palabra, sin sintetizar ni transcribir de nuevo, y las frases sin correspondencia fiable se muestran completas. El render definitivo se verificará desde #21; las galerías y animaciones avanzadas permanecen en PB-029.
+
+#### Pendientes de la issue #20
+
+- 12.8. Reutilización explícita validada en uso real; la regeneración avanzada permanece en PB-031.
+- 12.9. Validación completada: el usuario aprobó los tres tipos de subtítulos en uso real. Contracts 1366/1366, API 82/82, web 179/179 y 12/12 pruebas focalizadas de EditorWorkspace (508 omitidas por filtro intencional), total 1639. Formato, TypeScript y ESLint correctos.
+
+Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
+
+Validación local del módulo de narración sobre la rama feature/narration-subtitles. Pasaron TypeScript y ESLint de la API y las 26 pruebas E2E de narración en dos archivos en kinetik_test. La ejecución anterior validó 374 pruebas unitarias en 21 archivos. Las tres pruebas de terminación de procesos de Qwen que fallaron en el entorno aislado pasaron en la ejecución local. La causa de la diferencia sigue sin confirmarse.
+
+RegisterNarrationResultUseCase comprueba que la producción exista y pertenezca a un proyecto activo. Consulta el recurso y ejecuta validateNarrationResult antes de insertar el resultado. Los subtítulos admiten audio importado o generado. La síntesis requiere audio generado. Se agregaron diez pruebas unitarias y se verificó la inyección del caso de uso en NestJS.
+
+
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/19
+
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/20
+
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/21
+
+La issue #19 está integrada y cerrada mediante PR #34.
+
+La integración continua del Pull Request y de main fue aprobada.
+La rama anterior fue eliminada local y remotamente.
+
+Los recuentos de Web y POC corresponden a la validación
+integral anterior. Contracts tiene una nueva validación específica.
+Los recuentos de API son inventarios de validaciones anteriores.
+Los totales actuales combinan estas evidencias; no representan
+una nueva ejecución integral del monorepositorio.
+
+La rama feature/narration-subtitles contiene los contratos
+compartidos de narración, transcripción, segmentación,
+ejecución y resultados. Qwen y Whisper ya cuentan con adaptadores locales.
 
 ## 2. Visión del producto
 
@@ -397,7 +647,7 @@ Los siguientes commits permiten recuperar decisiones y estados anteriores. No co
 | `packages/contracts/` | Contratos y validaciones compartidas |
 | `docs/product-backlog.md` | Registro de propuestas, aplazamientos y control de alcance |
 | `docs/development-journal.md` | Evidencia de desafíos técnicos, decisiones y aprendizajes |
-| `docs/assets/kinetik-editor-reference.webp` | Referencia visual del editor |
+| `docs/assets/kinetik-interface.html` | Referencia visual del editor |
 | `packages/contracts/src/compositions/composition-safe-area-geometry.ts` | Geometría de zonas seguras |
 | `packages/contracts/src/compositions/composition-safe-area-policy.ts` | Evaluación y corrección de políticas |
 | `packages/contracts/src/compositions/composition-safe-area-profiles.ts` | Perfiles predefinidos |
@@ -647,7 +897,7 @@ Plan interno aprobado:
   - [x] 11.11.3 — Comparación audiovisual y temporal.
   - [x] 11.11.4 — Tolerancias y limitaciones.
 - [x] 11.12 — Validación integral.
-- [ ] 11.13 — Documentación, integración y cierre.
+- [x] 11.13 — Documentación, integración y cierre.
 
 La representación utilizada para la edición y la evaluación temporal precisa de la composición tienen responsabilidades diferentes. Ambas deben conservar el mismo documento de composición y reutilizar la interpretación de sus propiedades.
 
@@ -991,12 +1241,363 @@ durante esta issue.
 
 ### Issue #20 — Narración y subtítulos
 
-- Importación o generación de narraciones.
-- Transcripción con marcas temporales por palabra.
-- Segmentación semántica validada.
-- Edición de textos, tiempos y estilos.
-- Reutilización de resultados compatibles.
-- Importación externa sin dependencia obligatoria de IA.
+Rama funcional: `feature/narration-subtitles`.
+
+Criterios de aceptación:
+
+- [ ] Importar o generar narraciones.
+- [ ] Integrar transcripción con marcas temporales por palabra.
+- [ ] Reutilizar la segmentación semántica validada en la POC.
+- [ ] Permitir editar texto, tiempos y estilos.
+- [ ] Reutilizar resultados compatibles y admitir contenido importado sin IA.
+
+Plan interno inicial:
+
+- [x] 12.1 — Arquitectura, evaluación y planificación técnica.
+  - [x] 12.1.1 — Continuidad y preparación.
+  - [x] 12.1.2 — Evaluación incremental de motores conforme a PB-018.
+  - [x] 12.1.3 — Definición de estrategia de integración.
+- [x] 12.2 — Contratos de narración y transcripción.
+  - [x] 12.2.1 — Contratos de perfiles vocales y síntesis.
+  - [x] 12.2.2 — Contratos de transcripción y segmentación.
+  - [x] 12.2.3 — Contratos de ejecución y resultados.
+- [x] 12.3 — Integración del motor de generación de voz.
+  - [x] 12.3.1 — Catálogo vocal y resolución de referencias.
+  - [x] 12.3.2 — Runtime local y script de síntesis.
+  - [x] 12.3.3 — Adaptador, ejecución controlada y pruebas unitarias.
+  - [x] 12.3.4 — Validación acotada con el motor real.
+- [x] 12.4 — Integración del motor de transcripción.
+  - [x] 12.4.1 — Verificación local del motor y comparación de métodos.
+  - [x] 12.4.2 — Normalización temporal e interpretación de resultados.
+  - [x] 12.4.3 — Adaptador, ejecución controlada y pruebas.
+  - [x] 12.4.4 — Configuración e integración con NestJS.
+  - [x] 12.4.5 — Transcripción real y regresión de la API.
+- [x] 12.5 — Segmentación semántica de subtítulos.
+- [x] 12.6 — Integración con recursos y composiciones.
+- [x] 12.7 — Controles de generación y edición.
+  - [x] 12.7.1 — Coordinación de operaciones de narración y subtítulos.
+  - [x] 12.7.2 — Inicio, consulta y cancelación por HTTP.
+  - [x] 12.7.3 — Catálogo de voces y consulta de resultados por producción.
+  - [x] 12.7.4 — Cliente web de la API de narración.
+  - [x] 12.7.5 — Seguimiento de operaciones con TanStack Query.
+  - [x] 12.7.6 — Panel de narración, generación encadenada e inserción con reintento.
+  - [x] 12.7.7 — Contador, ampliación con confirmación y simplificación del panel.
+  - [x] 12.7.8 — Corrección individual del texto con conservación de tiempos.
+  - [x] 12.7.9 - División vinculada desde un bloque de subtítulos.
+  - [x] 12.7.10 - Selector único de pausas.
+  - [x] 12.7.11 - Orden predeterminado y agrupación visual de pistas.
+  - [x] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
+  - [x] 12.7.13 - Detección y reparación de desajustes de sincronización.
+  - [x] 12.7.14 - Controles de estilo de subtítulos.
+- [x] 12.8 - Reutilización de resultados compatibles.
+  - [x] 12.8.1 — Verificación interna de candidatos de narración.
+  - [x] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
+  - [x] 12.8.3 — Resolución de la clave esperada a partir de la solicitud y configuración vigente.
+  - [x] 12.8.4 — Integración de la resolución y verificación con las operaciones de narración.
+  - [x] 12.8.5 — Reutilización por HTTP y pruebas E2E.
+  - [x] 12.8.6 — Reutilización desde el editor.
+  - 12.8.7 — Contratos A y C.1 implementados y validados; integración de regeneración postergada a PB-031.
+  - [x] 12.8.8 - Validación funcional de reutilización explícita; regeneración postergada a PB-031.
+- [x] 12.9 - Validación automatizada y pruebas reales.
+- [ ] 12.10 — Documentación, integración y cierre.
+
+#### Punto de partida técnico
+
+El modelo común ya dispone de:
+
+- Pistas de audio con propósito NARRATION.
+- Clips con referencias a recursos, recortes y ganancia.
+- Pistas de subtítulos con propiedades visuales.
+- Bloques y palabras con marcas temporales.
+- Evaluación temporal y reproducción audiovisual sincronizadas.
+
+Reutilizar estos contratos y capacidades siempre que sea posible.
+
+La POC proporciona implementaciones experimentales de síntesis,
+transcripción, normalización temporal y segmentación semántica.
+
+Selecciones técnicas vigentes:
+
+- ADR-002: Qwen3-TTS-12Hz-0.6B-Base.
+- ADR-003: Whisper.cpp, modelo Small multilingüe.
+
+Evaluar alternativas concretas antes de consolidar sus adaptadores.
+No repetir la POC general ni sustituir motores sin autorización.
+
+Las referencias vocales utilizadas durante la POC permanecen
+limitadas a evaluación privada mientras no se verifiquen
+sus permisos de reutilización comercial.
+
+Conservar la política de autonomía de motores aprobada
+durante la issue #19.
+
+El plan es inicial y podrá ajustarse conforme a las necesidades
+técnicas comprobadas, sin modificar el alcance oficial.
+
+#### Resultado de la evaluación incremental de motores
+
+Fecha: 21/12/2026.
+
+Se conserva Qwen3-TTS-12Hz-0.6B-Base como motor principal
+de síntesis de voz conforme a ADR-002.
+
+Pocket TTS fue evaluado mediante su ejecutable nativo
+para Windows, versión efectiva 3.3.0, distribuido en
+la publicación etiquetada como v4.0.1.
+
+Se comprobó su funcionamiento con la voz predeterminada
+Lola y las referencias sintéticas Valentina V2 y Alejandro V1.
+
+En una comparación corta con la misma referencia masculina
+y el mismo texto se registraron los siguientes resultados:
+
+| Métrica | Pocket TTS | Qwen3-TTS |
+| --- | ---: | ---: |
+| Duración del archivo WAV | 5,64 s | 4,96 s |
+| Tiempo interno de generación | 1,70 s | 43,84 s |
+| Tiempo externo registrado | 3,31 s | 58,22 s |
+
+El tiempo externo de Qwen incluye la normalización de audio.
+El de Pocket no la incluye. Los tiempos internos también
+responden a distintas definiciones de cada motor.
+
+La evaluación auditiva confirmó la superioridad de Qwen
+en naturalidad, pronunciación y fidelidad vocal.
+
+Pocket presenta un rendimiento prometedor, pero mostró
+irregularidades perceptibles en la referencia femenina
+y algunas imprecisiones fonéticas en la masculina.
+
+No se incorpora un segundo motor de narración dentro
+de la issue #20.
+
+Se conserva Whisper.cpp Small multilingüe conforme a
+ADR-003, con DTW como método predeterminado y el método
+convencional como alternativa.
+
+Faster Whisper y WhisperX fueron revisados documentalmente.
+No se ejecutaron nuevos benchmarks de transcripción.
+Se mantiene la selección existente por su evidencia previa
+y para evitar repetir la POC general.
+
+VoxCPM2 continúa como candidato para el diseño de voces.
+Los permisos de reutilización comercial de las referencias
+experimentales permanecen pendientes de verificación.
+
+Consultar ADR-002, ADR-003, PB-018 y la bitácora.
+
+#### Estrategia de integración de narración y subtítulos
+
+Fecha: 21/12/2026.
+
+La implementación se realizará conforme a ADR-002,
+ADR-003 y ADR-006, manteniendo el monolito modular.
+
+##### Responsabilidades
+
+- Definir contratos compartidos mediante Zod.
+- Concentrar la coordinación de narración y transcripción
+  en un módulo funcional acotado de la API.
+- Separar casos de uso, puertos y adaptadores de motores.
+- Reutilizar Projects, Productions y Resources.
+- Mantener los motores independientes de React y del
+  modelo común de composición.
+- Conservar la POC original sin modificaciones.
+
+##### Síntesis de voz
+
+Utilizar Qwen3-TTS-12Hz-0.6B-Base mediante un adaptador
+local ejecutado desde NestJS.
+
+Partir de los parámetros validados en ADR-002.
+
+Preparar una implementación propia para la aplicación,
+revisando el código experimental antes de reutilizarlo.
+
+Generar archivos WAV e inspeccionar sus metadatos reales.
+Aplicar la normalización sonora validada en la POC.
+
+Mantener referencias y perfiles vocales versionados,
+con procedencia, integridad y permisos de uso.
+
+Las referencias experimentales con permisos pendientes
+solo podrán utilizarse para evaluación privada.
+
+Inicialmente ejecutar el motor por operación.
+Evaluar posteriormente la conservación del modelo
+en memoria cuando exista una ventaja comprobada.
+
+##### Transcripción y segmentación
+
+Utilizar Whisper.cpp Small multilingüe con DTW como
+método predeterminado y convencional como alternativa.
+
+Admitir narraciones generadas y recursos de audio
+importados compatibles.
+
+Reutilizar y validar la normalización de tiempos
+y la segmentación semántica de la POC.
+
+Conservar palabras y marcas temporales independientes
+del estilo visual.
+
+Mantener una segmentación común de longitud variable
+para composición y exportación SRT.
+
+No utilizar agrupaciones fijas como política automática.
+
+##### Recursos y composición
+
+Reutilizar MediaAssetsService, los adaptadores de
+almacenamiento y la inspección multimedia existentes.
+
+El contrato y la persistencia actuales únicamente
+admiten el origen IMPORTED.
+
+Incorporar GENERATED en la unidad 12.6 mediante
+una ampliación compatible del contrato, dominio y
+persistencia, incluyendo una nueva migración.
+
+Distinguir archivos generados de importaciones externas
+y registrar su procedencia.
+
+No representar un resultado generado como importado
+para evitar modificar el contrato existente.
+
+Utilizar pistas AUDIO con propósito NARRATION y
+pistas SUBTITLE para la incorporación al documento.
+
+Transformar las marcas temporales del audio original
+a tiempos globales de composición y tiempos relativos
+al bloque de subtítulos conforme al contrato existente.
+
+Respetar los recortes del audio y los límites temporales.
+No extender ni recortar automáticamente la composición
+sin una decisión explícita.
+
+Aplicar los resultados mediante los mecanismos existentes
+de guardado y control de revisión del borrador.
+
+Conservar las modificaciones manuales y evitar
+sobrescrituras silenciosas ante una regeneración.
+
+##### Ejecución y disponibilidad
+
+Ejecutar operaciones pesadas de forma asíncrona.
+Aceptar los trabajos mediante HTTP 202 y permitir
+consultar su estado sin bloquear el editor.
+
+Mantener inicialmente una sola operación pesada activa
+de narración o transcripción.
+
+Utilizar un coordinador local acotado, sin introducir
+todavía el sistema general de trabajos persistentes
+correspondiente a la issue #21.
+
+Gestionar estados, errores, aislamiento temporal,
+límites y limpieza de resultados incompletos.
+
+Verificar la terminación de los procesos antes de
+liberar sus recursos ante una cancelación.
+
+Las operaciones activas no se recuperarán
+automáticamente después de reiniciar la aplicación.
+
+Permitir la descarga, instalación y actualización
+gratuita de componentes de los motores autorizados,
+fuera de operaciones activas.
+
+No exigir el funcionamiento sin conexión como
+restricción general del producto.
+
+No sustituir motores, generar cargos ni transmitir
+datos del usuario o proyecto a terceros sin autorización.
+
+##### Reutilización
+
+Conservar los resultados válidos independientemente
+del estado transitorio de una operación.
+
+Registrar entradas, parámetros efectivos, versiones,
+identidad de referencia, integridad y procedencia.
+
+Reutilizar resultados compatibles según RN-19 a RN-21.
+
+Los cambios visuales de subtítulos no invalidarán
+la narración ni la transcripción compatible.
+
+Permitir regenerar narración y subtítulos por separado.
+
+No implementar una caché global ni deduplicación
+automática entre proyectos.
+
+##### Validación
+
+Incorporar pruebas de contratos, casos de uso y
+adaptadores simulados antes de ejecutar pruebas reales.
+
+Comprobar audio generado, palabras, tiempos, bloques,
+recortes, recursos, conflictos de revisión, reutilización
+y reproducción sincronizada en el editor existente.
+
+Validar errores, faltantes de motores y referencias
+sin depender de servicios de pago.
+
+Realizar una prueba integral con recursos reales
+durante la unidad 12.9.
+
+#### Contratos de narración y subtítulos implementados
+
+Fecha: 21/12/2026.
+
+| Unidad | Commit | Pruebas nuevas | Total de Contracts |
+| --- | --- | ---: | ---: |
+| 12.2.1 | 77614ff | 44 | 1171 |
+| 12.2.2 | 71185a7 | 57 | 1228 |
+| 12.2.3 | cd5f3a3 | 68 | 1296 |
+
+Los esquemas se encuentran en `packages/contracts/src/narration/`
+y se exportan desde `@kinetik/contracts`.
+
+- Identidades vocales versionadas, referencias con checksum,
+  procedencia y permisos de uso.
+- Síntesis de voz, parámetros efectivos e inspección del audio.
+- Transcripción con intervalos por palabra, advertencias,
+  identidad de origen y del modelo, español y DTW predeterminados.
+- Segmentación con cobertura completa del texto, orden y tiempos.
+- Solicitudes independientes de síntesis y generación de subtítulos,
+  con selección explícita de un resultado para reutilizar.
+- Estados PENDING, RUNNING, CANCELLING, SUCCEEDED, FAILED y CANCELLED.
+- Etapas de procesamiento sin porcentajes inventados.
+- Resultados separados del estado de una operación, preparados
+  para su persistencia posterior y una clave de compatibilidad SHA-256.
+
+La síntesis admite inicialmente hasta 10.000 caracteres por
+solicitud y salida WAV. Los audios sin palabras reconocidas
+requieren tratamiento explícito durante la integración.
+
+Las referencias de voz experimental continúan limitadas a
+evaluación privada mientras no se acrediten sus permisos.
+
+Los contratos no ejecutan motores, no verifican archivos ni
+licencias por sí mismos y no implementan persistencia,
+cancelación efectiva ni cálculo de compatibilidad.
+
+#### Indicadores de generación y renderizado
+
+La unidad 12.7 incorpora los indicadores acotados a narración y
+subtítulos (PB-022), con etapas reales, tiempo transcurrido,
+estado final y cancelación cuando esté disponible.
+
+Mantener la edición disponible durante el procesamiento,
+respetando el límite de una operación pesada simultánea.
+
+Mostrar porcentajes únicamente cuando exista progreso medible.
+En caso contrario, utilizar un indicador indeterminado.
+
+La evolución a seguimiento general de trabajos, renderizado y
+lotes se realizará según la issue #21 y el roadmap posterior,
+sin anticipar toda esa infraestructura en la issue #20.
 
 ### Issue #21 — Versiones y trabajos de renderizado
 
@@ -1035,6 +1636,146 @@ El roadmap del README y la especificación prevalecen sobre este resumen.
 
 ## 10. Validaciones y limitaciones actuales
 
+### Validación específica de la unidad 12.4
+
+Fecha de cierre 22/12/2026.
+
+| Commit | Implementación |
+| --- | --- |
+| `65b41c8` | Normalización temporal |
+| `1adfae9` | Interpretación de JSON y reconstrucción DTW |
+| `95798a1` | Ejecutor compartido de procesos locales |
+| `62deb1a` | Protección ante terminación no confirmada |
+| `f1f2b06` | Adaptador de transcripción e integridad del audio |
+| `d1b5cc7` | Runtime local de Whisper.cpp |
+| `1954fd7` | Integración con NestJS |
+
+#### Regresión automatizada
+
+| Suite | Resultado |
+| --- | ---: |
+| API unitarias | 695/695 |
+| API E2E | 271/271 |
+| Python Qwen | 17/17 |
+| Total ejecutado | 983/983 |
+
+Se incorporaron 215 pruebas unitarias TypeScript.
+
+Prettier, ESLint, TypeScript y compilación NestJS aprobados.
+POC intacta respecto de v0.1.0.
+
+Contracts, Web y POC conservan sus últimas validaciones.
+
+#### Transcripción real
+
+Audio generado previamente con Qwen3-TTS y Valentina V2.
+Duración de 7280 ms. Entrada PCM16 mono a 24000 Hz.
+Conversión temporal mediante FFmpeg a PCM16 mono y 16000 Hz.
+
+Whisper.cpp 1.9.6, modelo Small multilingüe, CPU y ocho hilos.
+
+| Métrica | DTW | Convencional |
+| --- | ---: | ---: |
+| Procesamiento | 4,97 s | 4,16 s |
+| Palabras | 17 | 17 |
+| Inicio | 280 ms | 0 ms |
+| Final | 7280 ms | 7280 ms |
+| Advertencias | 1 | 2 |
+
+Transcripción adicional mediante NestJS en 4,80 s.
+
+- DTW como método predeterminado.
+- Método convencional disponible explícitamente.
+- Coincidencia textual entre ambos métodos.
+- Integridad SHA-256 del audio y modelo verificada.
+- Contratos y limpieza de temporales aprobados.
+- Registro simultáneo de Qwen y Whisper verificado.
+
+#### Limitaciones pendientes
+
+- Posibles errores ortográficos del reconocimiento.
+- Diferencias entre el guion original y el texto reconocido.
+- Validación auditiva y visual de sincronización en el editor.
+- Evaluación con narraciones extensas.
+- Segmentación semántica implementada en dcc0f52.
+- Persistencia, endpoints y controles web pendientes.
+
+### Validación específica de la unidad 12.3
+
+Fecha: 21/12/2026.
+
+| Unidad | Commit | Resultado |
+| --- | --- | --- |
+| 12.3.1 | `3653a44` | Catálogo vocal |
+| 12.3.2 | `0a0b861` | Runtime Python |
+| 12.3.3-A | `3d99559` | Adaptador Qwen |
+| 12.3.3-B | `4c99652` | Ejecución controlada |
+| 12.3.3-B | `e73e4b7` | Integración NestJS |
+| 12.3.4 | Validación local | Generación real aprobada |
+
+#### Pruebas automatizadas
+
+| Suite | Inventario acumulado |
+| --- | ---: |
+| Contracts | 1296 |
+| API unitarias | 480 |
+| API E2E | 271 |
+| Web | 1528 |
+| Runtime Python | 17 |
+| Total aplicación | 3592 |
+| POC | 188 |
+| Total acumulado | 3780 |
+
+Regresión ejecutada en esta unidad: 768/768.
+Se incorporaron 83 pruebas TypeScript y 17 Python.
+Prettier, ESLint, TypeScript y compilación aprobados.
+POC intacta respecto de v0.1.0.
+
+Contracts, Web y POC conservan sus últimas validaciones.
+
+#### Generación real con Valentina V2
+
+| Métrica | Resultado |
+| --- | ---: |
+| Caracteres | 116 |
+| Procesamiento | 68,18 s |
+| Duración | 7,28 s |
+| RTF | 9,37 |
+| Tamaño | 341,3 KiB |
+| Sonoridad integrada | -15,8 LUFS |
+| Pico real | -1,5 dBTP |
+| Rango de sonoridad | 3,9 LU |
+
+WAV PCM 16 bits, mono, 24000 Hz.
+Contrato, SHA-256 y FFprobe aprobados.
+Evaluación auditiva manual satisfactoria en entonación,
+fluidez y claridad de pronunciación.
+
+#### Limitaciones pendientes
+
+- Referencias restringidas a evaluación privada.
+- Validar narraciones largas y timeout de 600 segundos.
+- Evaluar reutilización del modelo en memoria según PB-018.
+- Verificar cancelación durante síntesis real y en CI.
+- Sin límite estricto de memoria RAM.
+- Pruebas Python independientes de pnpm.
+- Persistencia, endpoints y controles web pendientes.
+- Indicadores de progreso previstos en 12.7 según PB-022.
+
+### Validación específica de la unidad 12.2
+
+Fecha: 21/12/2026. Commit verificado: `cd5f3a3`.
+
+- Contracts: 1296/1296 pruebas aprobadas en 24 archivos.
+- 169 pruebas nuevas respecto de la issue #19.
+- Prettier, ESLint, TypeScript y compilación: aprobados.
+- Comprobaciones Git: aprobadas.
+- Integridad del directorio poc/ respecto de v0.1.0: aprobada.
+
+No se repitieron las suites de API, Web y POC en esta unidad.
+El inventario acumulado actual es de 3492 pruebas de aplicación
+y 3680 incluyendo las 188 de la POC anteriormente validadas.
+
 ### Validación integral de la issue #19
 
 Validación integral local del 20/12/2026 sobre `eb432bd`.
@@ -1065,7 +1806,7 @@ de los paquetes correspondientes.
 - Duración total registrada: 00:03:12.
 - Integridad de la POC respecto de v0.1.0: aprobada.
 - Comprobaciones Git: aprobadas.
-- Cambios pendientes: exclusivamente documentación.
+- Al finalizar la validación local quedaba pendiente exclusivamente documentación.
 
 La compilación web registró 1001,96 kB de JavaScript minificado
 y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
@@ -1074,8 +1815,14 @@ y 299,11 kB comprimidos mediante gzip. El CSS alcanzó
 La advertencia de tamaño del bundle continúa como deuda
 técnica no bloqueante.
 
-La publicación de la rama, integración continua y merge
-de la issue #19 permanecen pendientes.
+La issue #19 está integrada y cerrada mediante PR #34.
+
+- Commit documental: `d113f2c`.
+- Commit de merge: `2d0fff4`.
+- CI del Pull Request: ejecución 50697999048, aprobada.
+- CI de main: ejecución 50698416590, aprobada.
+- Rama funcional eliminada local y remotamente.
+- POC original conservada sin modificaciones.
 
 ### Validación web histórica de la issue #18
 
@@ -1268,32 +2015,53 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-El código de la issue #19 está implementado y validado
-localmente sobre `eb432bd`.
+La issue #19 está integrada en main mediante PR #34.
 
-Completar la unidad 11.13:
+La rama feature/narration-subtitles ha sido creada desde
+el commit de merge `2d0fff4`.
 
-1. Validar la documentación de cierre.
-2. Confirmar los cambios mediante un commit documental.
-3. Publicar feature/composition-preview.
-4. Crear el Pull Request hacia main.
-5. Verificar la integración continua.
-6. Integrar y comprobar main.
-7. Cerrar la issue #19.
-8. Registrar el cierre y preparar la issue #20.
+Las unidades 12.1 a 12.7 están completadas.
 
-No asumir que la rama ya está integrada ni que la CI fue
-aprobada antes de disponer de evidencia.
+La validación funcional y automatizada de #20 (12.9) se completó. Integrar y cerrar #20; después iniciar #21, seguida de #22-#24, para completar y medir el primer reel exportable. Los efectos adicionales, la regeneración avanzada y la edición fina de velocidad y cortes se mantienen en PB-029, PB-031 y PB-032. Verificar la equivalencia de subtítulos en el render definitivo.
 
-La siguiente unidad funcional corresponde a la generación
-de narración y subtítulos automáticos.
+### Antecedentes técnicos
+
+El adaptador de f649ac1 se registra en NarrationResourcesModule mediante NARRATION_RESULT_REPOSITORY. Así, NarrationModule se puede inicializar sin PostgreSQL para probar los motores por separado. La prueba de inyección utiliza un DataSource simulado. Las seis pruebas de register-narration-result.e2e.test.ts verifican la persistencia y recuperación con audio generado, la aceptación de subtítulos sobre audio importado y el rechazo de síntesis sobre ese audio, checksum incorrecto, audio de otra producción, proyecto archivado e inserción duplicada. Cada prueba usa un punto de restauración dentro de una transacción con esquema aislado.
+
+appendNarrationSubtitles en packages/contracts crea una pista SUBTITLE a partir de un clip AUDIO de propósito NARRATION ya presente. Valida la producción y el archivo de origen, conserva las pistas previas y respeta la duración de la composición. Los bloques usan tiempos globales y las palabras usan tiempos relativos al bloque. Las palabras parcialmente audibles conservan el texto completo y solo se muestran durante su intersección con el clip.
+
+Pasaron Prettier, TypeScript, ESLint, build y 1329 pruebas de Contracts en 25 archivos, incluidas 15 nuevas. La validación posterior de la sincronización se detalla al inicio del documento.
+
+Qwen3-TTS y Whisper.cpp están integrados en NarrationModule.
+Ambos motores admiten configuración independiente y opcional.
+
+La síntesis y transcripción reales fueron verificadas mediante
+NestJS con configuración temporal y sin modificar el archivo .env.
+
+Mantener Whisper.cpp Small multilingüe y DTW como opción
+predeterminada, conservando el método convencional.
+
+Preservar los resultados locales existentes para pruebas posteriores.
+No repetir la generación de narraciones cuando exista audio compatible.
+
+Reutilizar componentes y modelos disponibles, sin modificar
+la POC ni duplicar pesos descargados innecesariamente.
+
+No incorporar Pocket TTS ni el diseño automático de voces
+dentro del alcance funcional de la issue #20.
+
+Mantener la POC original sin modificaciones.
+
+Conservar las tres restricciones de autonomía de motores:
+autorización expresa para generar cargos, sustituir motores
+o transmitir datos del usuario o proyecto a terceros.
 
 Mantener PB-015, PB-020 y PB-021 postergadas.
 Priorizar el historial de deshacer y rehacer antes de
 introducir operaciones automáticas de edición.
 
-Conservar como objetivo el primer flujo completo de
-producción multimedia, sin repetir la POC general.
+No adelantar la infraestructura general de trabajos
+persistentes correspondiente a la issue #21.
 
 ### Historial de cierre de la issue #15
 

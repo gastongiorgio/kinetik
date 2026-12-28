@@ -4,6 +4,8 @@ import { compositionResourceChecksumSchema } from '../compositions/composition-r
 
 export const mediaTypeSchema = z.enum(['IMAGE', 'VIDEO', 'AUDIO']);
 
+export const mediaAssetOriginSchema = z.enum(['IMPORTED', 'GENERATED']);
+
 const mediaAssetNameSchema = z.string().trim().min(1).max(120);
 
 const mediaAssetDescriptionSchema = z
@@ -118,17 +120,27 @@ export const importMediaAssetSchema = z.strictObject({
   licenseInfo: mediaAssetLicenseInfoSchema.optional()
 });
 
-export const mediaAssetSchema = z.strictObject({
-  id: z.uuid(),
-  name: mediaAssetNameSchema,
-  description: mediaAssetDescriptionSchema,
-  scope: mediaAssetScopeSchema,
-  originType: z.literal('IMPORTED'),
-  licenseInfo: mediaAssetLicenseInfoSchema,
-  file: assetFileSchema,
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime()
-});
+export const mediaAssetSchema = z
+  .strictObject({
+    id: z.uuid(),
+    name: mediaAssetNameSchema,
+    description: mediaAssetDescriptionSchema,
+    scope: mediaAssetScopeSchema,
+    originType: mediaAssetOriginSchema,
+    licenseInfo: mediaAssetLicenseInfoSchema,
+    file: assetFileSchema,
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime()
+  })
+  .refine(
+    (asset) =>
+      asset.originType !== 'GENERATED' ||
+      asset.file.metadata.mediaType === 'AUDIO',
+    {
+      path: ['originType'],
+      message: 'Generated media assets must contain audio.'
+    }
+  );
 
 export const mediaAssetListSchema = z.array(mediaAssetSchema);
 
@@ -150,6 +162,8 @@ export const mediaAssetQuerySchema = z
   });
 
 export type MediaType = z.infer<typeof mediaTypeSchema>;
+
+export type MediaAssetOrigin = z.infer<typeof mediaAssetOriginSchema>;
 
 export type MediaAssetScope = z.infer<typeof mediaAssetScopeSchema>;
 

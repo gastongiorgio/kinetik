@@ -1,5 +1,6 @@
 import {
   compositionDocumentSchema,
+  listSafeAreaProfiles,
   type CompositionDocument,
   type StaticCompositionDocument,
   type TemporalCompositionDocument
@@ -89,4 +90,18 @@ export function createInitialComposition(
       format: 'MP4'
     }
   });
+}
+
+export function createEditorComposition(profile: InitialCompositionProfile) {
+  const doc = createInitialComposition(profile);
+  if (doc.contentType === 'REEL' || doc.contentType === 'STORY') {
+    const preset = listSafeAreaProfiles(doc.contentType, doc.canvas).find(
+      (p) =>
+        p.id ===
+        (doc.contentType === 'REEL' ? 'REELS_ORGANIC' : 'STORIES_ORGANIC')
+    );
+    if (preset)
+      doc.safeArea = { enabled: true, margins: { ...preset.margins } };
+  }
+  return doc;
 }

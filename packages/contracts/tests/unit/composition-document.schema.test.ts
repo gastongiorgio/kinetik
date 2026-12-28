@@ -4,6 +4,12 @@ import {
   compositionDocumentSchema,
   staticCompositionDocumentSchema,
   temporalCompositionDocumentSchema,
+  narrationInsertionSchema,
+  pruneNarrationInsertions,
+  createProductionDraftSchema,
+  updateProductionDraftSchema,
+  productionDraftSchema,
+  type NarrationInsertion,
   type CompositionAudioClip,
   type CompositionAudioResource,
   type CompositionAudioTrack,
@@ -1205,6 +1211,220 @@ describe('staticCompositionDocumentSchema', () => {
 
   it('rejects temporal documents', () => {
     expect(staticCompositionDocumentSchema.safeParse(reel).success).toBe(false);
+  });
+});
+
+describe('narration insertion records', () => {
+  const insertionId = createId(801);
+  function configured(): TemporalCompositionDocument {
+    const record: NarrationInsertion = {
+      schemaVersion: 1,
+      narrationInsertionId: insertionId,
+      origin: {
+        kind: 'SPEECH_SYNTHESIS',
+        audioAssetId: createId(802),
+        assetFileId: audioResource.assetFileId!,
+        checksum: audioResource.checksum,
+        speechResultId: createId(803)
+      },
+      subtitles: { enabled: false },
+      placementStartMs: 0,
+      baseline: {
+        fragments: [
+          {
+            clipId: audioClip.id,
+            trackId: audioTrack.id,
+            startMs: audioClip.startMs,
+            sourceStartMs: audioClip.sourceStartMs,
+            durationMs: audioClip.durationMs,
+            gain: audioClip.gain,
+            trackEnabled: true
+          }
+        ],
+        subtitleTracks: []
+      }
+    };
+    return {
+      ...withTracks([
+        {
+          ...audioTrack,
+          items: [{ ...audioClip, narrationInsertionId: insertionId }]
+        }
+      ]),
+      narrationInsertions: [record]
+    };
+  }
+  it('preserves old drafts and restores configured drafts through JSON', () => {
+    expect(temporalCompositionDocumentSchema.parse(reel)).not.toHaveProperty(
+      'narrationInsertions'
+    );
+    const doc = configured();
+    expect(
+      temporalCompositionDocumentSchema.parse(JSON.parse(JSON.stringify(doc)))
+    ).toEqual(doc);
+    expect(
+      compositionDocumentSchema.safeParse({
+        ...carousel,
+        narrationInsertions: doc.narrationInsertions
+      }).success
+    ).toBe(false);
+  });
+  it('preserves records through draft creation, update and retrieval', () => {
+    const doc = configured();
+    const create = createProductionDraftSchema.parse(
+      JSON.parse(JSON.stringify({ composition: doc }))
+    );
+    const update = updateProductionDraftSchema.parse({
+      composition: create.composition,
+      expectedRevision: 1
+    });
+    const loaded = productionDraftSchema.parse({
+      productionId: createId(810),
+      composition: update.composition,
+      revision: 2,
+      createdAt: '2026-12-27T12:00:00.000Z',
+      updatedAt: '2026-12-27T12:01:00.000Z'
+    });
+    expect(loaded.composition).toEqual(doc);
+  });
+  it('accepts imported audio and explicit subtitle options including zero pause', () => {
+    const record = configured().narrationInsertions![0]!;
+    const { audioAssetId, assetFileId, checksum } = record.origin;
+    const input = {
+      ...record,
+      origin: { kind: 'IMPORTED_AUDIO', audioAssetId, assetFileId, checksum },
+      subtitles: {
+        enabled: true,
+        resultId: createId(804),
+        language: 'es',
+        method: 'DTW',
+        pause: 0
+      },
+      baseline: {
+        ...record.baseline,
+        subtitleTracks: [
+          {
+            trackId: createId(805),
+            clipId: audioClip.id,
+            contentChecksum: 'ab'.repeat(32)
+          }
+        ]
+      }
+    };
+    expect(narrationInsertionSchema.parse(input)).toEqual(input);
+    expect(
+      narrationInsertionSchema.safeParse({
+        ...input,
+        subtitles: { ...input.subtitles, pause: -1 }
+      }).success
+    ).toBe(false);
+    expect(
+      narrationInsertionSchema.safeParse({
+        ...input,
+        subtitles: { ...input.subtitles, language: 'ES' }
+      }).success
+    ).toBe(false);
+  });
+  it('rejects missing result identity, invalid baseline references and duplicate fragment IDs', () => {
+    const record = configured().narrationInsertions![0]!;
+    expect(
+      narrationInsertionSchema.safeParse({
+        ...record,
+        origin: { ...record.origin, speechResultId: undefined }
+      }).success
+    ).toBe(false);
+    const baseline = record.baseline;
+    expect(
+      narrationInsertionSchema.safeParse({
+        ...record,
+        baseline: {
+          ...baseline,
+          fragments: [baseline.fragments[0], baseline.fragments[0]]
+        }
+      }).success
+    ).toBe(false);
+    expect(
+      narrationInsertionSchema.safeParse({
+        ...record,
+        subtitles: {
+          enabled: true,
+          resultId: createId(804),
+          language: 'es',
+          method: 'DTW',
+          pause: 'AUTO'
+        },
+        baseline: {
+          ...baseline,
+          subtitleTracks: [
+            {
+              trackId: createId(805),
+              clipId: createId(999),
+              contentChecksum: 'ab'.repeat(32)
+            }
+          ]
+        }
+      }).success
+    ).toBe(false);
+  });
+  it('rejects duplicate records, missing live clips and changed origin', () => {
+    const doc = configured();
+    const record = doc.narrationInsertions![0]!;
+    expectInvalid({
+      ...doc,
+      narrationInsertions: [
+        record,
+        {
+          ...record,
+          narrationInsertionId: record.narrationInsertionId.toUpperCase()
+        }
+      ]
+    });
+    expectInvalid({ ...doc, tracks: [] });
+    expectInvalid({
+      ...doc,
+      narrationInsertions: [
+        { ...record, origin: { ...record.origin, checksum: '00'.repeat(32) } }
+      ]
+    });
+    expectInvalid({
+      ...doc,
+      narrationInsertions: [
+        { ...record, origin: { ...record.origin, assetFileId: createId(809) } }
+      ]
+    });
+  });
+  it('accepts a surviving fragment even after the original clip was removed', () => {
+    const doc = configured();
+    const moved = {
+      ...doc,
+      tracks: [
+        {
+          ...audioTrack,
+          items: [
+            {
+              ...audioClip,
+              id: createId(806),
+              startMs: 500,
+              durationMs: 2000,
+              narrationInsertionId: insertionId
+            }
+          ]
+        }
+      ]
+    };
+    const parsed = temporalCompositionDocumentSchema.parse(moved);
+    expect(parsed.narrationInsertions).toEqual(doc.narrationInsertions);
+    expect(pruneNarrationInsertions(parsed)).toBe(parsed);
+  });
+  it('removes only orphaned records without changing the old draft or its resources', () => {
+    const doc = configured();
+    const empty = { ...doc, tracks: [] };
+    const next = pruneNarrationInsertions(empty);
+    expect(next.narrationInsertions).toEqual([]);
+    expect(doc.narrationInsertions).toHaveLength(1);
+    expect(next.resources).toBe(doc.resources);
+    expect(temporalCompositionDocumentSchema.parse(next)).toEqual(next);
+    expect(pruneNarrationInsertions(reel)).toBe(reel);
   });
 });
 

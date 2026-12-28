@@ -2,6 +2,7 @@ import type { AudioClipEditHandler } from './editor-timeline-audio';
 
 import {
   removeCompositionTrack,
+  defaultSubtitleStyle,
   updateCompositionTrack,
   type TrackManagementChange
 } from '../editor-track-management';
@@ -116,6 +117,9 @@ import { updateSceneDuration } from '../editor-scene-duration';
 
 import {
   canInsertAudioAsset,
+  prepareNarrationPlacement,
+  planNarrationPauses,
+  insertLinkedNarration,
   insertAudioClip,
   relocateAudioClip,
   trimAudioClip,
@@ -2107,6 +2111,80 @@ export function EditorWorkspace({
       >
         <div className="min-w-0 md:order-3 md:col-span-2 desktop:order-0 desktop:col-span-1 desktop:col-start-1 desktop:row-start-1 desktop:row-span-2 desktop:min-h-0">
           <EditorResourcePanel
+            key={state.productionId}
+            narration={
+              composition.mode === 'TEMPORAL'
+                ? {
+                    productionId: state.productionId,
+                    canEdit,
+                    playheadMs: playback.frameTimeMs ?? selectedSceneStartMs,
+                    composition,
+                    onStyle: (id, style) =>
+                      changeTrack(id, { kind: 'set-subtitle-style', style }),
+                    onInsert: ({
+                      asset,
+                      subtitles,
+                      at,
+                      extension,
+                      quiet,
+                      subtitleStyle,
+                      pause = 0
+                    }) => {
+                      if (!canModifyComposition || activeGeometryPreview)
+                        return 'Pausá la reproducción o finalizá la edición antes de insertar.';
+                      const meta = asset.file.metadata;
+                      if (meta.mediaType !== 'AUDIO' || !meta.durationMs)
+                        return 'La duración del audio no está disponible.';
+                      const plan = prepareNarrationPlacement(
+                        composition,
+                        subtitles
+                          ? planNarrationPauses(subtitles, pause, quiet)
+                              .durationMs
+                          : meta.durationMs,
+                        at,
+                        extension
+                      );
+                      if (typeof plan === 'string' || !('composition' in plan))
+                        return plan;
+                      const { startMs, composition: target } = plan;
+                      const input = {
+                        asset,
+                        productionId: state.productionId,
+                        projectId,
+                        startMs,
+                        resourceId: crypto.randomUUID(),
+                        trackId: crypto.randomUUID(),
+                        clipId: crypto.randomUUID()
+                      };
+                      const next = subtitles
+                        ? insertLinkedNarration(target, {
+                            ...input,
+                            result: subtitles,
+                            quiet,
+                            pause,
+                            createId: () => crypto.randomUUID(),
+                            name: 'Subtítulos',
+                            style:
+                              subtitleStyle ??
+                              defaultSubtitleStyle(
+                                composition.canvas,
+                                composition.safeArea
+                              )
+                          })
+                        : insertAudioClip(target, {
+                            ...input,
+                            purpose: 'NARRATION'
+                          });
+                      if (!next.ok) return next.message;
+                      dispatch({
+                        type: 'replace-composition',
+                        composition: next.composition
+                      });
+                      return null;
+                    }
+                  }
+                : undefined
+            }
             assets={selectedAssets}
             resourceActions={
               <>
@@ -2179,6 +2257,9 @@ export function EditorWorkspace({
                 composition={previewComposition}
                 elements={canvasElements}
                 subtitles={canvasSubtitles}
+                onSubtitleStyle={(id, style) =>
+                  changeTrack(id, { kind: 'set-subtitle-style', style })
+                }
                 videoPlaybackTargets={videoPlaybackTargets}
                 selectedElementId={
                   playback.isPlaying ? null : state.selectedElementId

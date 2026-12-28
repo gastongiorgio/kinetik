@@ -50,12 +50,14 @@ Incorporar las dependencias adicionales aprobadas en la especificación únicame
 - Evitar colores hardcodeados cuando exista una variable semántica apropiada.
 - Reutilizar los componentes de interfaz existentes.
 - Mantener la interfaz en español.
+- Usar etiquetas breves y claras en los menús. Evitar textos explicativos permanentes bajo los controles. Reservar la ayuda para funciones complejas y conservar los avisos de estado, errores y riesgos relevantes cuando correspondan.
+- Usar la misma presentación e interacción para secciones desplegables del mismo nivel.
 - Utilizar etiquetas accesibles y controles adecuados para cada interacción.
 - Representar explícitamente los estados de carga, error, ausencia de datos y disponibilidad.
 - No presentar datos ficticios como información real.
 - No incorporar controles sin una funcionalidad implementada, salvo que su estado pendiente esté indicado explícitamente.
 
-La referencia visual principal del editor se encuentra en `../../docs/assets/kinetik-editor-reference.webp`. Mantenerla como objetivo visual y funcional a largo plazo. El esquema de `../../docs/diagrams/editor-layout.md` complementa la imagen y no la sustituye.
+La referencia visual principal del editor se encuentra en `../../docs/assets/kinetik-interface.html`. Mantenerla como objetivo visual y funcional a largo plazo. El esquema de `../../docs/diagrams/editor-layout.md` describe las responsabilidades de cada panel. Abrir el HTML en un navegador local para consultar la distribución aprobada.
 
 Construir la interfaz incrementalmente, incorporando controles vinculados con funcionalidades reales.
 

@@ -20,7 +20,12 @@ import {
 
 import { type CompositionTemporalElement } from './composition-temporal-elements.schema.js';
 
-import { compositionTracksSchema } from './composition-tracks.schema.js';
+import { narrationInsertionsSchema } from '../narration/narration-insertion.schema.js';
+
+import {
+  compositionTracksSchema,
+  type CompositionAudioClip
+} from './composition-tracks.schema.js';
 
 const compositionDocumentShape = {
   resources: compositionResourcesSchema,
@@ -36,7 +41,8 @@ const temporalDocumentStructureSchema =
   temporalCompositionFoundationSchema.extend({
     ...compositionDocumentShape,
     scenes: compositionScenesSchema,
-    tracks: compositionTracksSchema
+    tracks: compositionTracksSchema,
+    narrationInsertions: narrationInsertionsSchema.optional()
   });
 
 type CompositionDocumentStructure =
@@ -218,8 +224,85 @@ function validateDocument(
     }
   }
 
+  const audioClips = new Map<string, CompositionAudioClip>();
+  for (const track of document.tracks) {
+    if (track.type === 'AUDIO') {
+      for (const clip of track.items)
+        audioClips.set(clip.id.toLowerCase(), clip);
+    }
+  }
+  const resources = new Map(
+    document.resources.map((resource) => [resource.id.toLowerCase(), resource])
+  );
+
+  // A baseline describes the original montage and can reference clips since removed.
+  // Live clips must continue to match the persisted source.
+  const insertionResources = new Map<string, string>();
+  for (const track of document.tracks) {
+    if (track.type !== 'AUDIO' || track.purpose !== 'NARRATION') continue;
+    for (const clip of track.items) {
+      if (clip.narrationInsertionId)
+        insertionResources.set(
+          clip.narrationInsertionId.toLowerCase(),
+          clip.resourceId.toLowerCase()
+        );
+    }
+  }
+  for (const [index, record] of (
+    document.narrationInsertions ?? []
+  ).entries()) {
+    const resourceId = insertionResources.get(
+      record.narrationInsertionId.toLowerCase()
+    );
+    const path = ['narrationInsertions', index];
+    if (resourceId === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...path, 'narrationInsertionId'],
+        message:
+          'Narration insertion record must reference a live narration clip.'
+      });
+      continue;
+    }
+    const resource = resources.get(resourceId);
+    if (
+      resource?.mediaType !== 'AUDIO' ||
+      resource.assetFileId?.toLowerCase() !==
+        record.origin.assetFileId.toLowerCase() ||
+      resource.checksum.toLowerCase() !== record.origin.checksum.toLowerCase()
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...path, 'origin'],
+        message:
+          'Narration insertion source must match the live audio resource.'
+      });
+    }
+  }
+
   for (const [trackIndex, track] of document.tracks.entries()) {
     const trackPath = ['tracks', trackIndex];
+
+    if (track.type === 'SUBTITLE' && track.narrationLink) {
+      const link = track.narrationLink;
+      const clip = audioClips.get(link.clipId.toLowerCase());
+      const source = clip && resources.get(clip.resourceId.toLowerCase());
+      if (
+        !clip ||
+        source?.mediaType !== 'AUDIO' ||
+        source.assetFileId?.toLowerCase() !== link.assetFileId.toLowerCase() ||
+        source.checksum.toLowerCase() !== link.checksum.toLowerCase() ||
+        (source.durationMs !== null && source.durationMs !== link.durationMs) ||
+        clip.durationMs > link.durationMs - clip.sourceStartMs
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [...trackPath, 'narrationLink'],
+          message:
+            'Subtitle link must reference the original audio clip and file.'
+        });
+      }
+    }
 
     validateTrackId(track.id, [...trackPath, 'id']);
 

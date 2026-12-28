@@ -1279,6 +1279,41 @@ describe('EditorWorkspace', () => {
       }
     });
 
+    it('keeps the new subtitle position when seeking to another phrase without editing its text', () => {
+      const doc = createSubtitleWorkspaceComposition();
+      renderWorkspace(doc);
+      fireEvent.click(getPlaybackButton('Escena 2'));
+      const clip = screen.getByTestId('composition-content-clip');
+      const btn = within(clip).getByRole('button', {
+        name: 'Mover subtítulos'
+      });
+      vi.spyOn(btn.parentElement!, 'getBoundingClientRect').mockReturnValue({
+        width: doc.canvas.width,
+        height: doc.canvas.height
+      } as DOMRect);
+      elementPointer(btn, 'pointerdown', 150, 200);
+      elementPointer(btn, 'pointermove', 165, 100);
+      elementPointer(btn, 'pointerup', 165, 100);
+      expect(screen.getByText('Cambios sin guardar')).toBeVisible();
+      const slider = screen.getByRole('slider', {
+        name: 'Posición de reproducción'
+      });
+      vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+        left: 100
+      } as DOMRect);
+      elementPointer(slider, 'pointerdown', 140, 10);
+      elementPointer(slider, 'pointerup', 140, 10);
+      const block = within(clip)
+        .getByText('Hola a todos')
+        .closest<HTMLElement>('[data-composition-subtitle-block-id]')!;
+      expect(parseFloat(block.style.top)).toBeCloseTo(
+        (1400 / doc.canvas.height) * 100
+      );
+      expect(parseFloat(block.style.left)).toBeCloseTo(
+        (105 / doc.canvas.width) * 100
+      );
+      expect(getPlaybackPosition()).toHaveTextContent('00:01.0');
+    });
     it('renders subtitles at the selected scene start and during temporal seeking', () => {
       renderWorkspace(createSubtitleWorkspaceComposition());
 
@@ -18520,6 +18555,59 @@ describe('EditorWorkspace', () => {
     return composition;
   }
 
+  it('corrects a subtitle from the timeline and preserves the other block', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(createSubtitleWorkspaceComposition());
+    await user.click(
+      screen.getByRole('button', { name: 'Editar subtítulo: Hola a todos' })
+    );
+    const field = await screen.findByRole('textbox', {
+      name: 'Editar subtítulo'
+    });
+    fireEvent.change(field, { target: { value: 'Hola' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(
+      await screen.findByText(/Para conservar la sincronización/)
+    ).toBeVisible();
+    fireEvent.change(field, { target: { value: '¡Hola   a todos!' } });
+    await user.keyboard('{Enter}');
+    expect(
+      await screen.findByRole('button', {
+        name: 'Editar subtítulo: ¡Hola a todos!'
+      })
+    ).toHaveAttribute('data-duration-ms', '2000');
+    expect(screen.getByText('Bienvenidos a Kinetik')).toBeInTheDocument();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+  it('cancels subtitle changes and allows free text without word timings', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(createSubtitleWorkspaceComposition());
+    const open = () =>
+      user.click(
+        screen.getByRole('button', {
+          name: 'Editar subtítulo: Bienvenidos a Kinetik'
+        })
+      );
+    await open();
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Editar subtítulo' }),
+      { target: { value: 'Cambio' } }
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('Todo guardado')).toBeInTheDocument();
+    await open();
+    const field = await screen.findByRole('textbox', {
+      name: 'Editar subtítulo'
+    });
+    expect(field).toHaveValue('Bienvenidos a Kinetik');
+    fireEvent.change(field, { target: { value: 'Bienvenidos' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(
+      await screen.findByRole('button', {
+        name: 'Editar subtítulo: Bienvenidos'
+      })
+    ).toHaveAttribute('data-start-ms', '4000');
+  });
   it('represents subtitle blocks using their absolute temporal intervals', () => {
     renderWorkspace(createSubtitleWorkspaceComposition());
 
@@ -18554,7 +18642,7 @@ describe('EditorWorkspace', () => {
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
 
-  it('places subtitle tracks above visual tracks and audio tracks below scenes', async () => {
+  it('places visuals above subtitles and audio above the scene row', async () => {
     const user = userEvent.setup();
 
     renderWorkspace(createSubtitleWorkspaceComposition());
@@ -18586,16 +18674,17 @@ describe('EditorWorkspace', () => {
     }
 
     expect(
-      subtitles.compareDocumentPosition(visual) &
+      visual.compareDocumentPosition(subtitles) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
     expect(
-      visual.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
+      subtitles.compareDocumentPosition(audio) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
     expect(
-      main.compareDocumentPosition(audio) & Node.DOCUMENT_POSITION_FOLLOWING
+      audio.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 

@@ -753,6 +753,24 @@ Evidencia funcional: `d8786ca`, `b8452bf`, `be824cf` y `eb432bd`.
 Consultar `docs/integrations/hyperframes.md` y los ADR
 de integración de proveedores y estrategia de despliegue.
 
+### Cierre de la issue #19
+
+Registro de continuidad: 21/12/2026.
+
+La funcionalidad fue integrada mediante PR #34,
+con commit de merge `2d0fff4`.
+
+La integración continua del Pull Request y de main
+fue aprobada. La rama funcional fue eliminada después
+de verificar su integración.
+
+La reproducción de la composición representativa
+y su fidelidad constituyen la base para incorporar
+narraciones y subtítulos generados automáticamente.
+
+Se inicia la issue #20 desde la rama
+`feature/narration-subtitles`.
+
 ## 20. Seguimiento del aprendizaje
 
 El proyecto proporciona experiencias concretas para estudiar y explicar:
@@ -774,3 +792,217 @@ No presentar los conocimientos practicados como dominio profesional acreditado.
 No convertir el número de pruebas en porcentaje de cobertura ni los tiempos de renderizado en ahorro de tiempo humano.
 
 La productividad del producto deberá comprobarse mediante publicaciones reales y comparaciones equivalentes.
+
+## 21. Evaluación incremental de motores de narración
+
+Fecha: 21/12/2026.
+
+Durante la issue #20 se evaluó Pocket TTS como alternativa
+ligera al motor de síntesis seleccionado en la POC.
+
+La voz predeterminada Lola produjo una narración larga
+en 11,40 segundos, con naturalidad satisfactoria, pero
+con acento de España en lugar de español latinoamericano neutro.
+
+El acceso a los pesos con clonación vocal requirió la
+autorización manual de las condiciones de Hugging Face.
+
+La descarga autenticada se completó correctamente.
+Sin embargo, el ejecutable nativo no consiguió cargar
+esos pesos mediante su resolución habitual de archivos.
+
+Se resolvió la prueba creando una configuración local
+basada en la configuración original del ejecutable e
+indicando la ruta directa del modelo descargado.
+
+Se verificó su integridad mediante SHA256.
+
+La generación con referencias personalizadas funcionó,
+aunque la evaluación auditiva detectó irregularidades
+en la voz femenina y algunas imprecisiones fonéticas
+en la masculina.
+
+En la comparación corta masculina, Pocket registró
+3,31 segundos y Qwen 58,22 segundos de tiempo externo.
+La medición no es estrictamente equivalente debido
+al procesamiento de normalización.
+
+Se conserva Qwen por su mayor calidad percibida.
+
+Pocket se registra como alternativa prometedora.
+No se atribuyen los problemas de pronunciación a su
+velocidad ni se garantiza su corrección mediante
+ecualización o ajustes de generación.
+
+No se modificó la POC original ni se incorporaron
+nuevas dependencias a la aplicación.
+
+Consultar ADR-002 y PB-018.
+
+## 22. Integración de síntesis de voz con NestJS
+
+Fecha: 21/12/2026. Issue #20, unidad 12.3.
+
+### Arquitectura
+
+Se separaron catálogo, autorización, ejecución y validación
+mediante un puerto de síntesis y un adaptador Qwen.
+
+NestJS registra el proveedor mediante un token de inyección.
+La API puede iniciarse sin configurar el motor.
+
+### Reutilización del entorno experimental
+
+Se reutilizaron los pesos originales y el entorno Python
+sin duplicar descargas ni modificar la POC.
+
+Las advertencias de FlashAttention y SoX no impidieron
+la generación mediante CPU.
+
+### Integridad y permisos
+
+Las referencias se identifican mediante perfil, versión
+y checksum SHA-256. Se verifica su autorización antes
+de ejecutar Python.
+
+La aprobación de calidad permanece separada de los
+permisos comerciales.
+
+### Comunicación entre Node.js y Python
+
+Se implementó comunicación JSON por entrada estándar,
+referencias Base64 y directorios temporales independientes.
+
+La normalización se realiza mediante FFmpeg.
+El resultado se verifica mediante contratos y SHA-256.
+
+### Cancelación de procesos
+
+La ejecución de Python puede iniciar procesos secundarios.
+Se implementó terminación mediante taskkill en Windows
+y grupos de procesos en sistemas POSIX.
+
+Las pruebas locales comprobaron cancelación, timeout
+y terminación de un proceso descendiente real.
+
+### Preservación de errores durante la limpieza
+
+ESLint detectó el riesgo de lanzar excepciones desde finally
+mediante la regla no-unsafe-finally.
+
+Se separó la limpieza y se incorporó AggregateError
+para conservar los errores simultáneos de ejecución
+y eliminación de archivos temporales.
+
+Se añadieron pruebas específicas para ambos escenarios.
+
+### Resultados
+
+Valentina V2 produjo 7,28 segundos de narración
+en 68,18 segundos de procesamiento, con RTF 9,37.
+
+La evaluación auditiva aprobó entonación, fluidez
+y pronunciación. Se midieron -15,8 LUFS y -1,5 dBTP.
+
+Queda pendiente evaluar textos largos y la reutilización
+del modelo en memoria.
+
+### Evidencia
+
+- `3653a44` — Catálogo vocal.
+- `0a0b861` — Runtime Python.
+- `3d99559` — Adaptador Qwen.
+- `4c99652` — Ejecución controlada.
+- `e73e4b7` — Integración NestJS.
+- 100 pruebas nuevas de narración.
+- Regresión de 768 pruebas aprobadas.
+- POC original preservada.
+
+## 23. Transcripción local y ejecución compartida de procesos
+
+Fecha de cierre 22/12/2026. Issue #20, unidad 12.4.
+
+### Arquitectura de transcripción
+
+Se incorporó el puerto AudioTranscriber y su implementación
+WhisperAudioTranscriber mediante inyección de dependencias.
+
+El dominio normaliza los intervalos temporales.
+La infraestructura interpreta el formato específico de Whisper.cpp,
+prepara el audio y administra la ejecución del motor.
+
+La configuración independiente permite utilizar síntesis y
+transcripción por separado o simultáneamente.
+
+### Separación de responsabilidades
+
+Durante la integración se identificaron responsabilidades comunes
+entre los procesos externos de Qwen y Whisper.
+
+Se extrajo runLocalProcess como infraestructura compartida para
+centralizar la ejecución, los límites de salida, los tiempos máximos,
+la cancelación y la terminación de procesos.
+
+Los adaptadores conservan las decisiones específicas de cada motor.
+
+Este cambio redujo la complejidad del runtime de Qwen y evitó
+duplicar la gestión de procesos externos.
+
+### Cancelación y protección de temporales
+
+Solicitar la cancelación de un proceso no garantiza su terminación.
+
+Se incorporó ProcessTerminationError para distinguir los casos
+en los que el sistema operativo no permite confirmar el cierre.
+
+Los archivos temporales se conservan cuando existe incertidumbre
+sobre su utilización por procesos todavía activos.
+
+### Reconstrucción temporal
+
+Whisper.cpp proporciona tokens que pueden representar fragmentos
+de palabras, signos de puntuación y espacios.
+
+La reconstrucción DTW agrupa esos tokens y comprueba la integridad
+del texto antes de normalizar los intervalos temporales.
+
+Se conservan advertencias sobre segmentos vacíos, duraciones
+reducidas y ajustes temporales.
+
+### Resultados observados
+
+La narración de Valentina V2 de 7,28 segundos produjo 17 palabras
+con ambos métodos de transcripción.
+
+- DTW mediante runtime local en 4,97 segundos.
+- Convencional mediante runtime local en 4,16 segundos.
+- DTW mediante NestJS en 4,80 segundos.
+- Regresión automatizada de 983 pruebas aprobadas.
+
+Los métodos coincidieron textualmente, aunque ambos reprodujeron
+un error ortográfico de reconocimiento.
+
+Se propone evaluar la alineación con el guion original cuando
+este se encuentre disponible. La propuesta queda pendiente
+de evaluación en PB-023.
+
+### Aprendizajes técnicos
+
+- Separación entre puertos, adaptadores y ejecución externa.
+- Reutilización de infraestructura mediante refactorización.
+- Inyección de proveedores opcionales en NestJS.
+- Validación de integridad mediante SHA-256.
+- Gestión de procesos y cancelación con AbortSignal.
+- Aislamiento de archivos temporales.
+- Pruebas unitarias independientes de motores instalados.
+- Validación complementaria con motores y recursos reales.
+
+## 24. Primera generación de voz y subtítulos desde el editor (24/12/2026)
+
+### Resultado
+
+Evaluación privada de Alejandro V1 con un guion de 354 caracteres. Una acción inició la síntesis y la transcripción. El resultado de 18,24 segundos no cabía en la única escena de 5 segundos. Al ampliarla a 30 segundos y reintentar la inserción aparecieron la narración y nueve bloques de subtítulos. PostgreSQL registró una síntesis y una generación de subtítulos para el mismo recurso.
+
+### Evaluación y aprendizaje
+
+Valoración del usuario de 9/10. Destacó pronunciación, entonación y fluidez. Las pausas lingüísticas resultaron naturales, aunque las ideas se percibieron demasiado seguidas. La prueba utilizó una sola escena y no permite evaluar transiciones reales. Conservar esta voz como referencia de escucha privada. Probar el ritmo audiovisual con varias escenas según PB-024 antes de cambiar la velocidad general de la voz.

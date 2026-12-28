@@ -27,6 +27,21 @@ No inventar resultados de pruebas, commits, funcionalidades, estructuras de arch
 
 Si la documentación y el código no coinciden, identificar la discrepancia y verificar el estado real antes de modificar archivos.
 
+## Selección de modelo y esfuerzo de razonamiento
+
+Utilizar Sol (Alto) como modelo habitual para desarrollar Kinetik y reservar Astra para decisiones de mayor riesgo. El objetivo es aprovechar la cuota disponible y reducir interrupciones, manteniendo los mismos estándares de arquitectura, calidad y validación.
+
+Antes de cada tarea de desarrollo, evaluar su complejidad, alcance y riesgo. Comenzar la respuesta con un diagnóstico breve:
+
+- 🟢 MODELO ÓPTIMO: Sol (Alto) — Tarea estándar, seguro continuar aquí. Aplicable a implementaciones que siguen patrones ya establecidos, componentes de interfaz, hooks, endpoints, casos de uso, contratos, pruebas, correcciones, refactorizaciones acotadas y documentación. Continuar directamente.
+- 🔴 ALERTA DE ARQUITECTURA: Se recomienda cambiar a Astra (Medio/Alto). Usar cuando existan decisiones nuevas o riesgos relevantes para contratos fundamentales, sincronización audiovisual, concurrencia, cancelación, procesos multimedia, integridad de datos, colas, generación por lotes, seguridad o integración entre módulos. Explicar el riesgo concreto en una o dos líneas y recomendar el esfuerzo adecuado.
+
+Priorizar Astra (Medio) para el diseño y la revisión de cambios críticos. Reservar Astra (Alto) para decisiones especialmente complejas o cuando el esfuerzo medio resulte insuficiente. Si hace falta cambiar de modelo, detenerse antes de generar el código definitivo hasta que el usuario confirme el cambio o indique expresamente que se continúe con el modelo actual. Si ya se dispone del modelo adecuado, continuar sin una confirmación redundante. No afirmar conocer el modelo activo o la cuota restante cuando no estén disponibles.
+
+Cuando sea viable, separar el diseño y la revisión arquitectónica de la implementación rutinaria. Astra puede definir una solución y sus criterios de aceptación, y Sol puede implementarla, probarla y documentarla. Reevaluar el riesgo si aparecen decisiones técnicas nuevas o problemas imprevistos durante el trabajo.
+
+Mantener las unidades pequeñas, dejar documentadas las decisiones y los pasos pendientes en los archivos correspondientes, y aprovechar los resultados de validaciones anteriores cuando sigan siendo vigentes. No omitir pruebas necesarias, revisiones de integridad ni requisitos del proyecto por motivos de cuota. Evitar repetir análisis y comprobaciones sin cambios que los justifiquen.
+
 ## Fuentes de información
 
 - `AGENTS.md`: metodología y reglas generales.
@@ -57,6 +72,8 @@ Incorporar capacidades compartidas de historias y carruseles cuando resulte viab
 No confundir una consulta sobre funcionalidades futuras con una solicitud para implementarlas inmediatamente.
 
 No modificar las prioridades del roadmap sin una decisión explícita y documentada.
+
+Desde la decisión del 27/12/2026, priorizar el primer flujo de producción completo, la calidad verificable del archivo final y la reducción del tiempo activo frente al proceso manual con Canva. Antes de ampliar una funcionalidad, identificar qué bloqueo resuelve para crear, revisar, exportar o automatizar una pieza. Si la mejora puede esperar, registrarla en el backlog sin subdividir indefinidamente la unidad actual. Advertir al usuario cuando aparezca scope creep, explicar el impacto y continuar con el siguiente objetivo acordado. Congelar las mejoras avanzadas del editor hasta contar con producción exportable; corregir errores que impidan el flujo o comprometan la calidad e integridad. Después del primer reel utilizable, adelantar la creación automática individual con plantillas y recursos autorizados; validar historias, carruseles y lotes progresivamente. No ampliar un hito por refinamientos opcionales.
 
 ## Alcance y restricciones
 
@@ -122,6 +139,8 @@ Cuando la implementación se realice mediante instrucciones manuales:
 - Controlar los códigos de salida de los comandos de validación.
 - Evitar instrucciones de edición manual dispersas y ambiguas.
 
+Para ejecutar scripts desde el portapapeles, usar la función temporal `function kscript { & ([scriptblock]::Create((Get-Clipboard -Raw))) }`. Definirla una sola vez en cada terminal de Kinetik; no modificar el perfil global de PowerShell. Copiar el bloque de ejecución y escribir `kscript` para obtener solo las salidas, sin repetir el script en la terminal. Cuando el asistente pueda preparar archivos en el espacio de trabajo local autorizado, entregar un comando corto que lea y ejecute el archivo con codificación UTF-8 explícita. Si ese acceso no está disponible, entregar un bloque reproducible completo para el portapapeles. Separar implementación, validación y confirmación de cambios; conservar los controles de rama, coincidencias y códigos de salida. No descargar scripts de terceros para este flujo.
+
 Cuando sea necesario solicitar archivos locales, proporcionar comandos con `Get-Content -Raw` y `Set-Clipboard`.
 
 Para varios archivos, incluir encabezados que identifiquen claramente cada ruta.
@@ -170,6 +189,8 @@ Registrar advertencias conocidas sin confundirlas con errores bloqueantes.
 
 ## Principios de interfaz y experiencia de usuario
 
+Antes de entregar scripts o código que modifiquen aspectos visuales de la interfaz, presentar una vista previa de la propuesta (preferentemente interactiva cuando ayude a evaluar los controles) y esperar la aprobación del usuario. Ajustar la propuesta antes de implementar. Los cambios internos sin impacto visual no requieren esta revisión.
+
 - Mantener la identidad Graphite Blue y Hybrid Studio.
 - Priorizar una interfaz compacta, moderna y consistente.
 - Aprovechar el espacio de trabajo disponible.
@@ -200,7 +221,7 @@ La producción rápida, la producción por lotes y la edición manual deben comp
 
 Mostrar herramientas avanzadas cuando el usuario las necesite, sin imponer complejidad en el flujo habitual.
 
-La referencia visual del editor es `docs/assets/kinetik-editor-reference.webp`.
+La referencia visual del editor es `docs/assets/kinetik-interface.html`.
 
 No replicar indiscriminadamente otras aplicaciones de edición. Incorporar las capacidades necesarias para el flujo creativo de Kinetik conforme al roadmap.
 

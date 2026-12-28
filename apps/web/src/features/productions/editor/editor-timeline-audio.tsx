@@ -1,3 +1,4 @@
+import type { NarrationMismatch } from '../editor-track-management';
 import { contextualMenuAudioClasses } from '@/components/ui/contextual-menu-trigger';
 
 import { Popover } from 'radix-ui';
@@ -9,7 +10,12 @@ import {
   type TimelineTrackActions
 } from './editor-timeline-track-row';
 
-import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { EditorTimelineSubtitles } from './editor-timeline-subtitles';
+import {
+  Fragment,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react';
 
 import type {
   CompositionAudioClip,
@@ -59,6 +65,7 @@ export type AudioClipEditHandler = (
 ) => string | null;
 
 interface EditorTimelineAudioProps {
+  issues?: NarrationMismatch[];
   onEditClip: AudioClipEditHandler;
   trackActions?: TimelineTrackActions | null;
   composition: TemporalCompositionDocument;
@@ -77,6 +84,7 @@ interface EditorTimelineAudioProps {
 }
 
 interface AudioDragSession {
+  fromSubtitle: boolean;
   operation: 'move' | AudioClipTrimEdge;
   composition: TemporalCompositionDocument;
   ownerId: string;
@@ -126,6 +134,7 @@ export function EditorTimelineAudio({
   selectionDisabled,
   selectedClipId,
   onSelectClip,
+  issues = [],
   onRelocateClip
 }: EditorTimelineAudioProps) {
   const [drag, setDrag] = useState<AudioDragSession | null>(null);
@@ -153,9 +162,13 @@ export function EditorTimelineAudio({
     setDrag(null);
   }
 
-  const tracks = composition.tracks.filter(
-    (track) => track.type === 'AUDIO' && track.items.length > 0
-  );
+  const tracks = composition.tracks
+    .filter((track) => track.type === 'AUDIO' && track.items.length > 0)
+    .sort(
+      (a, b) =>
+        Number(a.type === 'AUDIO' && a.purpose === 'MUSIC') -
+        Number(b.type === 'AUDIO' && b.purpose === 'MUSIC')
+    );
 
   if (tracks.length === 0) {
     return null;
@@ -168,11 +181,13 @@ export function EditorTimelineAudio({
   function startDrag(
     event: ReactPointerEvent<HTMLButtonElement>,
     track: CompositionAudioTrack,
-    clip: CompositionAudioClip
+    clip: CompositionAudioClip,
+    fromSubtitle = false
   ) {
     if (
       selectionDisabled ||
       !track.enabled ||
+      issues.some((i) => i.clipId === clip.id) ||
       activeDrag ||
       event.button !== 0 ||
       !event.isPrimary
@@ -189,7 +204,9 @@ export function EditorTimelineAudio({
     );
 
     const sourceRow = event.currentTarget.closest<HTMLElement>(
-      '[data-timeline-audio-row]'
+      fromSubtitle
+        ? '[data-timeline-subtitle-row]'
+        : '[data-timeline-audio-row]'
     );
 
     if (!viewport || !sourceRow) {
@@ -233,6 +250,7 @@ export function EditorTimelineAudio({
     onSelectClip(clip.id);
 
     setDrag({
+      fromSubtitle,
       operation,
       composition,
       ownerId: track.id,
@@ -297,7 +315,7 @@ export function EditorTimelineAudio({
       return activeDrag;
     }
 
-    if (activeDrag.operation !== 'move') {
+    if (activeDrag.fromSubtitle || activeDrag.operation !== 'move') {
       return {
         ...activeDrag,
         started,
@@ -417,9 +435,8 @@ export function EditorTimelineAudio({
 
         const Icon = audioIcons[track.purpose];
 
-        return (
+        const audioRow = (
           <EditorTimelineTrackRow
-            key={track.id}
             track={track}
             actions={canEdit && !selectionDisabled ? trackActions : null}
             selectedClipId={selectedClipId}
@@ -496,7 +513,9 @@ export function EditorTimelineAudio({
 
               const endMs = startMs + displayDurationMs;
 
-              const editable = canEdit && !selectionDisabled && track.enabled;
+              const mismatch = issues.some((i) => i.clipId === clip.id);
+              const editable =
+                !mismatch && canEdit && !selectionDisabled && track.enabled;
 
               const trimEdges: AudioClipTrimEdge[] = [];
 
@@ -531,6 +550,7 @@ export function EditorTimelineAudio({
                   <button
                     type="button"
                     data-timeline-audio-clip-id={clip.id}
+                    aria-invalid={mismatch || undefined}
                     data-timeline-track-id={track.id}
                     data-start-ms={startMs}
                     data-duration-ms={displayDurationMs}
@@ -592,7 +612,11 @@ export function EditorTimelineAudio({
                     className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       audioColors[track.purpose]
                     } ${
-                      selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
+                      mismatch
+                        ? 'ring-2 ring-destructive'
+                        : selected
+                          ? 'ring-2 ring-primary'
+                          : 'ring-1 ring-border'
                     } ${
                       dragging && activeDrag.started
                         ? activeDrag.valid
@@ -707,6 +731,54 @@ export function EditorTimelineAudio({
               );
             })}
           </EditorTimelineTrackRow>
+        );
+        return (
+          <Fragment key={track.id}>
+            {track.purpose === 'NARRATION' && (
+              <EditorTimelineSubtitles
+                audioTrack={track}
+                issues={issues}
+                preview={
+                  activeDrag?.started &&
+                  activeDrag.operation === 'move' &&
+                  activeDrag.ownerId === track.id
+                    ? {
+                        clipId: activeDrag.clipId,
+                        deltaMs:
+                          activeDrag.previewValueMs -
+                          activeDrag.bounds.currentMs
+                      }
+                    : undefined
+                }
+                linkedDrag={
+                  canEdit && !selectionDisabled && track.enabled
+                    ? {
+                        start: (event, id) => {
+                          const clip = track.items.find(
+                            (item) => item.id.toLowerCase() === id.toLowerCase()
+                          );
+                          if (clip) startDrag(event, track, clip, true);
+                        },
+                        move: moveDrag,
+                        finish: (event) => {
+                          const moved = calculateDrag(event)?.started ?? false;
+                          finishDrag(event);
+                          return moved;
+                        },
+                        cancel: cancelDrag
+                      }
+                    : undefined
+                }
+                composition={composition}
+                durationMs={durationMs}
+                pixelsPerSecond={pixelsPerSecond}
+                trackActions={
+                  canEdit && !selectionDisabled ? trackActions : null
+                }
+              />
+            )}
+            {audioRow}
+          </Fragment>
         );
       })}
     </div>

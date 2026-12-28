@@ -65,7 +65,7 @@ import type {
 import { evaluateSafeArea, resolveSafeAreaPolicy } from '@kinetik/contracts';
 
 import { CompositionElementContent } from './composition-element-content';
-import { CompositionSubtitlePreview } from './composition-subtitle-preview';
+import { EditableSubtitles } from './editable-subtitles';
 
 import type { VideoPlaybackTarget } from './composition-video-playback';
 
@@ -124,6 +124,10 @@ interface EditorCanvasProps {
   composition: CompositionDocument;
   elements: readonly CompositionTemporalElement[];
   subtitles: readonly EvaluatedCompositionSubtitle[];
+  onSubtitleStyle?: (
+    id: string,
+    style: EvaluatedCompositionSubtitle['style']
+  ) => string | null;
   videoPlaybackTargets: ReadonlyMap<string, VideoPlaybackTarget>;
   selectedElementId: string | null;
   propertiesOpen: boolean;
@@ -151,6 +155,7 @@ export function EditorCanvas({
   composition,
   elements,
   subtitles,
+  onSubtitleStyle,
   videoPlaybackTargets,
   selectedElementId,
   propertiesOpen,
@@ -1113,9 +1118,28 @@ export function EditorCanvas({
                     );
                   })}
 
-                <CompositionSubtitlePreview
+                <EditableSubtitles
+                  key={JSON.stringify([
+                    zoom,
+                    composition.canvas.width,
+                    composition.canvas.height,
+                    canEdit,
+                    subtitles.map((s) => [s.trackId, s.block.id])
+                  ])}
                   subtitles={subtitles}
                   canvas={composition.canvas}
+                  safeArea={composition.safeArea}
+                  enabled={
+                    canEdit &&
+                    !textEdit &&
+                    !elementDrag &&
+                    !elementTransform &&
+                    !!onSubtitleStyle
+                  }
+                  onCommit={onSubtitleStyle}
+                  onSelect={() => onSelectElement(null)}
+                  elements={elements}
+                  snap={snappingEnabled}
                 />
 
                 {canEdit && draggedAssetId && (

@@ -461,3 +461,87 @@ Referencias:
 - https://github.com/openai/whisper
 - https://github.com/openai/whisper/blob/main/LICENSE
 - https://huggingface.co/ggerganov/whisper.cpp
+
+## 19. Integración en la API de Kinetik
+
+Implementación correspondiente a la unidad 12.4 de la issue #20.
+
+### Componentes
+
+| Componente | Responsabilidad |
+| --- | --- |
+| AudioTranscriber | Puerto de aplicación |
+| WhisperAudioTranscriber | Validación de entrada y resultado |
+| LocalWhisperRuntime | Coordinación de la ejecución local |
+| verifyWhisperEngine | Versión e integridad del modelo |
+| prepareWhisperAudio | Conversión mediante FFmpeg |
+| buildWhisperArguments | Argumentos de ejecución |
+| readWhisperResult | Lectura controlada del JSON |
+| parseWhisperOutput | Interpretación de resultados |
+| extractDtwWords | Reconstrucción de palabras |
+| normalizeWordTimings | Normalización temporal |
+| runLocalProcess | Ejecución compartida de procesos |
+
+### Configuración
+
+| Variable | Recurso |
+| --- | --- |
+| WHISPER_CLI_PATH | Ejecutable whisper-cli |
+| WHISPER_MODEL_PATH | Modelo ggml-small.bin |
+| FFMPEG_PATH | Ejecutable FFmpeg |
+
+Las tres rutas deben ser absolutas.
+
+La ausencia de configuración completa mantiene disponible la API.
+El proveedor devuelve ENGINE_UNAVAILABLE al solicitar transcripción.
+
+### Entorno validado
+
+- Whisper.cpp 1.9.6, compilación b5907.
+- Modelo Small multilingüe.
+- SHA-256 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`.
+- Ejecución CPU con ocho hilos por defecto.
+- Español y DTW como valores predeterminados.
+- Método convencional disponible explícitamente.
+
+### Límites de ejecución
+
+| Operación | Límite |
+| --- | ---: |
+| Verificación de versión | 10 segundos |
+| Conversión FFmpeg | 120 segundos |
+| Transcripción predeterminada | 600 segundos |
+| Audio de entrada | 512 MiB |
+| Audio preparado | Inferior a 512 MiB |
+| Resultado JSON | 32 MiB |
+| Salida del proceso de transcripción | 4 MiB |
+
+Los límites temporales corresponden a etapas individuales.
+
+### Seguridad y cancelación
+
+La conversión utiliza PCM16 mono a 16000 Hz.
+FFmpeg restringe los protocolos y formatos de entrada.
+
+Cada operación utiliza un directorio temporal independiente.
+El runtime verifica la versión y el checksum del modelo.
+
+Si no puede confirmarse la terminación del proceso, se conservan
+los temporales para evitar eliminaciones mientras siguen en uso.
+
+### Validación real del 22/12/2026
+
+Se reutilizó una narración de Valentina V2 generada con Qwen3-TTS.
+
+| Método | Audio | Procesamiento | Palabras |
+| --- | ---: | ---: | ---: |
+| DTW | 7,28 s | 4,97 s | 17 |
+| Convencional | 7,28 s | 4,16 s | 17 |
+| DTW desde NestJS | 7,28 s | 4,80 s | 17 |
+
+Se verificaron contratos, integridad del audio original,
+coincidencia textual y limpieza de temporales.
+
+Estas mediciones corresponden a una muestra breve en el equipo
+local. La calidad audiovisual de la sincronización y el rendimiento
+con narraciones extensas requieren validaciones adicionales.
