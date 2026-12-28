@@ -126,6 +126,34 @@ de resultados permanecen pendientes.
 
 Consultar [Integración de Whisper.cpp](../../docs/integrations/whisper-cpp.md).
 
+### Configuración opcional de renderizado MP4
+
+Configurar cuatro rutas absolutas en apps/api/.env (no versionado):
+
+| Variable | Uso |
+| --- | --- |
+| `FFMPEG_PATH` | Ejecutable local de FFmpeg, compartido con la transcripción |
+| `FFPROBE_PATH` | Ejecutable local de FFprobe |
+| `RENDER_HYPERFRAMES_CLI` | Archivo bin/hyperframes.mjs de la instalación autorizada |
+| `RENDER_FONT_ROOT` | Directorio @fontsource de la aplicación web |
+
+FFmpeg y FFprobe deben estar disponibles en PATH para HyperFrames.
+Se puede utilizar la instalación local verificada de la POC y
+apps/web/node_modules/@fontsource. Reiniciar la API tras configurar las
+variables. Si falta alguna ruta, la solicitud de generación responde 503.
+
+POST /productions/:id/generate acepta expectedRevision y devuelve 202.
+GET /jobs/:id consulta el estado; POST /jobs/:id/cancel solicita cancelación.
+Cada intento completado conserva result.mp4 y manifest.json en el directorio
+productions/<productionId>/renders/<jobId> de MEDIA_STORAGE_ROOT.
+El manifiesto vincula versión, hash de composición, tamaño, SHA-256,
+fotogramas y perfil. La revisión y exportación desde la interfaz se
+implementan en #23 y solo ofrecen resultados de trabajos COMPLETED.
+
+La prueba E2E real es opcional en CI sin motores instalados. Para ejecutarla,
+configurar las cuatro variables de entorno y KINETIK_REAL_RENDER_TEST=1,
+utilizando exclusivamente la base de datos de pruebas.
+
 ## Base de datos
 
 Kinetik utiliza PostgreSQL y TypeORM.

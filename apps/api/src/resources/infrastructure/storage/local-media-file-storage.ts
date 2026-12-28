@@ -20,7 +20,7 @@ const UUID_PATTERN =
 const stagedIdPattern = new RegExp(`^${UUID_PATTERN}$`);
 
 const storageKeyPattern = new RegExp(
-  `^(?:library/${UUID_PATTERN}|productions/${UUID_PATTERN}/resources/${UUID_PATTERN})$`
+  `^(?:library/${UUID_PATTERN}|productions/${UUID_PATTERN}/(?:resources/${UUID_PATTERN}|renders/${UUID_PATTERN}/(?:result\\.mp4|manifest\\.json)))$`
 );
 
 function hasErrorCode(error: unknown, code: string): boolean {

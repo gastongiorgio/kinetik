@@ -1,10 +1,12 @@
 import { MediaRuntimeModule } from '../resources/infrastructure/storage/media-runtime.module.js';
 import { LocalMediaFileStorage } from '../resources/infrastructure/storage/local-media-file-storage.js';
 import { LocalRenderInputs } from './infrastructure/local-render-inputs.js';
+import { configuredRenderEngine } from './infrastructure/local-render-engine.js';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import type { EnvironmentVariables } from '../config/env.schema.js';
 import {
   RenderJobs,
   RENDER_ENGINE,
-  unavailableEngine,
   type RenderEngine
 } from './application/render-jobs.js';
 import { RenderJobsController } from './presentation/render-jobs.controller.js';
@@ -35,7 +37,7 @@ import { ProductionsController } from './presentation/productions.controller.js'
 import { ProductionDraftsController } from './presentation/production-drafts.controller.js';
 
 @Module({
-  imports: [ProjectsModule, MediaRuntimeModule],
+  imports: [ConfigModule, ProjectsModule, MediaRuntimeModule],
   controllers: [
     RenderJobsController,
     ProductionsController,
@@ -48,7 +50,28 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
       useFactory: (db: DataSource, storage: LocalMediaFileStorage) =>
         new LocalRenderInputs(db, storage)
     },
-    { provide: RENDER_ENGINE, useValue: unavailableEngine },
+    {
+      provide: RENDER_ENGINE,
+      inject: [ConfigService, LocalRenderInputs, LocalMediaFileStorage],
+      useFactory: (
+        config: ConfigService<EnvironmentVariables, true>,
+        inputs: LocalRenderInputs,
+        storage: LocalMediaFileStorage
+      ) =>
+        configuredRenderEngine(
+          {
+            FFMPEG_PATH: config.get('FFMPEG_PATH', { infer: true }),
+            FFPROBE_PATH: config.get('FFPROBE_PATH', { infer: true }),
+            RENDER_HYPERFRAMES_CLI: config.get('RENDER_HYPERFRAMES_CLI', {
+              infer: true
+            }),
+            RENDER_FONT_ROOT: config.get('RENDER_FONT_ROOT', { infer: true })
+          },
+          inputs,
+          storage,
+          (message) => Logger.warn(message, 'LocalRenderEngine')
+        )
+    },
     {
       provide: RenderJobs,
       inject: [RenderJobStore, RENDER_ENGINE],

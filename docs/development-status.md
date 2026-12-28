@@ -13,11 +13,11 @@
 | Issue activa | #22 - Generación multimedia con HyperFrames y FFmpeg |
 | Rama base integrada | main |
 | Rama activa | feature/multimedia-generation |
-| Último commit local revisado | 59c0f1d (recursos locales de renderizado) |
-| Última unidad funcional implementada | Adaptadores locales de HyperFrames y FFmpeg |
-| Última unidad validada | 168 pruebas unitarias de API y MP4 de prueba verificado |
-| Unidad actual | Integrar el motor con los trabajos de la API |
-| Próxima acción | Validar un trabajo real en Full HD, su cancelación y la conservación del resultado |
+| Último commit local revisado | 87ed6cd (adaptadores audiovisuales) |
+| Última unidad funcional implementada | Generación MP4 desde trabajos persistentes de API |
+| Última unidad validada | 938/938 pruebas unitarias y 363/363 E2E de API, incluido MP4 Full HD real |
+| Unidad actual | #22 validada técnicamente, pendiente de integración por PR |
+| Próxima acción | Integrar #22 y comenzar #23, revisión y exportación de resultados |
 | Siguiente issue funcional | #23 - Revisión y exportación de producciones |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
@@ -2026,9 +2026,13 @@ La API comprueba la versión y las reservas del trabajo, calcula la duración y 
 
 Los adaptadores pasaron Prettier, ESLint, TypeScript y 168 pruebas unitarias seleccionadas. La prueba local independiente generó un MP4 H.264/AAC de 360 × 640 a 30 fps (60 fotogramas, 2 s). Se comprobó el cambio de escena, el resaltado de palabras y el tono entre 250 y 1750 ms.
 
-La generación desde la API sigue deshabilitada. Falta conectar el motor, probar una composición con narración en Full HD y verificar la cancelación y la conservación de resultados.
+La API integra el motor local con los trabajos persistentes. El 28/12/2026 pasaron Prettier, ESLint, TypeScript, 938 pruebas unitarias (47 archivos) y 363 E2E (13 archivos). Una prueba E2E explícita con recursos sintéticos generó por HTTP un MP4 H.264/AAC de 1080 × 1920, 30 fps, 60 fotogramas, 2 s y 814123 bytes. Se verificaron el cambio de imagen a video, texto, karaoke y audio de prueba, además de la integridad por SHA-256, la cancelación de un segundo intento y la conservación del primero. La evidencia no sustituye la prueba de un reel con voz real prevista en #24.
 
-La generación de MP4 y la validación de la fidelidad de los subtítulos corresponden a #22 y siguientes. PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
+Cada intento conserva su MP4 y manifiesto de integridad en el almacenamiento gestionado, fuera de la biblioteca. Solo el estado COMPLETED habilita su uso como resultado válido. Ante una terminación no confirmada se preservan las reservas y recursos temporales. El motor se habilita configurando las cuatro rutas absolutas documentadas en apps/api/README.md. La reproducción, confirmación, rechazo y exportación desde la interfaz corresponden a #23.
+
+Los criterios técnicos de #22 están verificados. Después del PR, seguir el orden acordado #23, #27 (dashboard) y #24 (primer flujo completo).
+
+PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 
 ### Antecedentes técnicos
 

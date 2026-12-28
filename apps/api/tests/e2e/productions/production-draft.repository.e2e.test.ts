@@ -1,3 +1,13 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { example } from '../../fixtures/productions/render-example.js';
+import {
+  configuredRenderEngine,
+  renderResultKeys
+} from '../../../src/productions/infrastructure/local-render-engine.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -59,12 +69,16 @@ import { TypeOrmProjectRepository } from '../../../src/projects/infrastructure/p
 
 describe('TypeOrmProductionDraftRepository (e2e)', () => {
   let app: INestApplication<App>;
+  let realEngine: RenderEngine | undefined;
   const engine: RenderEngine = {
     available: true,
-    async stopped() {
+    async stopped(id) {
+      if (realEngine) return realEngine.stopped(id);
       return true;
     },
-    async run({ signal, progress }) {
+    async run(attempt) {
+      if (realEngine) return realEngine.run(attempt);
+      const { signal, progress } = attempt;
       await progress(42);
       if (!signal.aborted)
         await new Promise<void>((resolve) =>
@@ -335,6 +349,207 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     await app?.close();
   });
 
+  it.runIf(process.env.KINETIK_REAL_RENDER_TEST === '1')(
+    'renders a Full HD job through HTTP, verifies stored bytes and cancels a second attempt',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'kinetik-render-e2e-'));
+      const storage = app.get(LocalMediaFileStorage);
+      const input = example(directory);
+      const config = {
+        FFMPEG_PATH: process.env.FFMPEG_PATH,
+        FFPROBE_PATH: process.env.FFPROBE_PATH,
+        RENDER_HYPERFRAMES_CLI: process.env.RENDER_HYPERFRAMES_CLI,
+        RENDER_FONT_ROOT: process.env.RENDER_FONT_ROOT
+      };
+      realEngine = configuredRenderEngine(
+        config,
+        app.get(LocalRenderInputs),
+        storage,
+        (message) => console.warn(message)
+      );
+      try {
+        expect(realEngine.available).toBe(true);
+        const ffmpeg = config.FFMPEG_PATH!;
+        const make = (args: string[], filename: string) =>
+          promisify(execFile)(
+            ffmpeg,
+            ['-nostdin', '-v', 'error', '-n', ...args, filename],
+            { cwd: directory, windowsHide: true }
+          );
+        const media = new TypeOrmMediaAssetRepository(dataSource);
+        for (const resource of input.composition.resources) {
+          const asset = input.assets.get(resource.id)!;
+          const metadata = asset.metadata;
+          if (metadata.mediaType === 'IMAGE')
+            await make(
+              [
+                '-f',
+                'lavfi',
+                '-i',
+                'color=c=0x143c65:s=360x640',
+                '-frames:v',
+                '1'
+              ],
+              asset.filename
+            );
+          if (metadata.mediaType === 'VIDEO')
+            await make(
+              [
+                '-f',
+                'lavfi',
+                '-i',
+                'testsrc2=s=360x640:r=30:d=3',
+                '-f',
+                'lavfi',
+                '-i',
+                'anullsrc=r=48000:cl=stereo:d=3',
+                '-c:v',
+                'libx264',
+                '-c:a',
+                'aac'
+              ],
+              asset.filename
+            );
+          if (metadata.mediaType === 'AUDIO')
+            await make(
+              [
+                '-f',
+                'lavfi',
+                '-i',
+                'sine=frequency=440:duration=3:sample_rate=48000',
+                '-af',
+                'volume=0.15'
+              ],
+              asset.filename
+            );
+          const bytes = await readFile(join(directory, asset.filename));
+          const staged = await storage.stage(
+            Readable.from([bytes]),
+            bytes.length
+          );
+          const assetId = randomUUID(),
+            fileId = resource.assetFileId!;
+          createdAssets.add(assetId);
+          await storage.publish(staged.id, 'library/' + fileId);
+          await storage.discard(staged.id);
+          resource.checksum = staged.checksum;
+          await media.insert(
+            MediaAsset.create(
+              {
+                name: 'Render fixture',
+                scope: { type: 'GLOBAL' },
+                description: null,
+                licenseInfo: null
+              },
+              { assetId, fileId },
+              {
+                originalFileName: asset.filename,
+                sizeBytes: bytes.length,
+                checksum: staged.checksum,
+                metadata
+              },
+              initialDate
+            )
+          );
+        }
+        const { composition } = input;
+        composition.canvas.width = 1080;
+        composition.canvas.height = 1920;
+        function scale(transform: {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        }) {
+          transform.x *= 3;
+          transform.y *= 3;
+          transform.width *= 3;
+          transform.height *= 3;
+        }
+        for (const scene of composition.scenes) {
+          for (const { element } of scene.layers) {
+            scale(element.transform);
+            if (element.type === 'TEXT') element.properties.fontSize *= 3;
+          }
+        }
+        for (const track of composition.tracks) {
+          if (track.type === 'SUBTITLE') {
+            scale(track.style.transform);
+            track.style.textStyle.fontSize *= 3;
+          }
+        }
+        const draft = await createDraft(composition);
+        await repository.insert(draft);
+        const http = request(app.getHttpServer());
+        const url = '/productions/' + draft.productionId + '/generate';
+        const start = async () =>
+          (await http.post(url).send({ expectedRevision: 1 }).expect(202)).body
+            .id as string;
+        const id = await start();
+        async function waitForJob(
+          jobId: string,
+          status: string,
+          timeout: number,
+          progress?: number
+        ) {
+          const deadline = Date.now() + timeout;
+          while (Date.now() < deadline) {
+            const response = await http.get('/jobs/' + jobId).expect(200);
+            const job = response.body;
+            if (
+              job.status === status &&
+              (progress === undefined || job.progress === progress)
+            )
+              return;
+            if (job.finishedAt)
+              throw new Error('Unexpected job state: ' + JSON.stringify(job));
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          throw new Error('Job timeout: ' + jobId + ' waiting for ' + status);
+        }
+        await waitForJob(id, 'COMPLETED', 240000);
+        const keys = renderResultKeys(draft.productionId, id);
+        const file = await storage.getManagedPath(keys.video);
+        const bytes = await readFile(file);
+        const manifest = JSON.parse(
+          await readFile(await storage.getManagedPath(keys.manifest), 'utf8')
+        );
+        expect(manifest).toMatchObject({
+          jobId: id,
+          sizeBytes: bytes.length,
+          checksum: createHash('sha256').update(bytes).digest('hex'),
+          canvas: { width: 1080, height: 1920 },
+          fps: 30,
+          frameCount: 60
+        });
+        // Guardar únicamente la salida sintética en un destino de prueba explícito.
+        const copy = process.env.KINETIK_REAL_RENDER_OUTPUT;
+        if (copy) await writeFile(copy, bytes, { flag: 'wx' });
+        console.log(
+          'MP4 Full HD verificado por HTTP: ' +
+            id +
+            ' (' +
+            bytes.length +
+            ' bytes)'
+        );
+        const next = await start();
+        await waitForJob(next, 'RUNNING', 20000, 10);
+        await http.post('/jobs/' + next + '/cancel').expect(202);
+        await waitForJob(next, 'CANCELLED', 30000);
+        await expect(
+          storage.getManagedPath(
+            renderResultKeys(draft.productionId, next).video
+          )
+        ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+        expect(await readFile(file)).toEqual(bytes);
+        console.log('Cancelación confirmada y resultado anterior conservado.');
+      } finally {
+        realEngine = undefined;
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    300000
+  );
   it('exposes durable job status, revision checks and cancellation over HTTP', async () => {
     const http = request(app.getHttpServer());
     const draft = await createDraft();
