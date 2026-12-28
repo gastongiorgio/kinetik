@@ -58,6 +58,9 @@ export const envSchema = z.object({
   WHISPER_CLI_PATH: narrationPathSchema.optional(),
   WHISPER_MODEL_PATH: narrationPathSchema.optional(),
   FFMPEG_PATH: narrationPathSchema.optional(),
+  FFPROBE_PATH: narrationPathSchema.optional(),
+  RENDER_HYPERFRAMES_CLI: narrationPathSchema.optional(),
+  RENDER_FONT_ROOT: narrationPathSchema.optional(),
   MEDIA_MAX_IMPORT_BYTES: mediaImportLimitSchema.default(MAX_MEDIA_IMPORT_BYTES)
 });
 

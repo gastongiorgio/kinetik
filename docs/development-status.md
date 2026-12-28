@@ -10,15 +10,15 @@
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #21 - Versiones y trabajos de renderizado |
+| Issue activa | #22 - Generación multimedia con HyperFrames y FFmpeg |
 | Rama base integrada | main |
-| Rama activa | feature/composition-versions-render-jobs |
-| Último commit local revisado | 756a88b (persistencia de versiones y trabajos) |
-| Última unidad funcional implementada | Coordinación HTTP, cancelación y recuperación de trabajos |
-| Última unidad validada | API de #21, 919/919 unitarias y 362/362 E2E |
-| Unidad actual | Cierre de #21 y revisión del PR |
-| Próxima acción | Publicar el cierre de #21, verificar CI e integrar; iniciar #22 |
-| Siguiente issue funcional | #22 - Generación multimedia con HyperFrames y FFmpeg |
+| Rama activa | feature/multimedia-generation |
+| Último commit local revisado | 87ed6cd (adaptadores audiovisuales) |
+| Última unidad funcional implementada | Generación MP4 desde trabajos persistentes de API |
+| Última unidad validada | 938/938 pruebas unitarias y 363/363 E2E de API, incluido MP4 Full HD real |
+| Unidad actual | #22 validada técnicamente, pendiente de integración por PR |
+| Próxima acción | Integrar #22 y comenzar #23, revisión y exportación de resultados |
+| Siguiente issue funcional | #23 - Revisión y exportación de producciones |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
@@ -277,15 +277,15 @@ Validación local del módulo de narración sobre la rama feature/narration-subt
 RegisterNarrationResultUseCase comprueba que la producción exista y pertenezca a un proyecto activo. Consulta el recurso y ejecuta validateNarrationResult antes de insertar el resultado. Los subtítulos admiten audio importado o generado. La síntesis requiere audio generado. Se agregaron diez pruebas unitarias y se verificó la inyección del caso de uso en NestJS.
 
 
-Issue anterior: https://github.com/gastongiorgio/kinetik/issues/20
+Issue anterior: https://github.com/gastongiorgio/kinetik/issues/21
 
-Issue activa: https://github.com/gastongiorgio/kinetik/issues/21
+Issue activa: https://github.com/gastongiorgio/kinetik/issues/22
 
-Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/22
+Siguiente issue: https://github.com/gastongiorgio/kinetik/issues/23
 
-La issue #20 se integró en main mediante el PR #35 (9713cc8).
+La issue #21 se integró en main mediante el PR #36 (e275b3b).
 
-La integración continua del PR #35 fue aprobada.
+La integración continua del PR #36 fue aprobada.
 La rama anterior fue eliminada local y remotamente.
 
 Los recuentos de Web y POC corresponden a la validación
@@ -2019,14 +2019,20 @@ Las operaciones de commit, push y pull se realizan manualmente.
 
 ## 12. Próximo paso exacto
 
-La issue #20 se integró en main mediante el PR #35 (9713cc8).
+La issue #21 se integró en main mediante el PR #36 (e275b3b).
 
-La rama feature/composition-versions-render-jobs parte de main.
-Los contratos de versión, solicitud de generación y trabajo pasaron 1371 pruebas, formato, lint, TypeScript y compilación.
+La rama feature/multimedia-generation parte de ese commit.
+La API comprueba la versión y las reservas del trabajo, calcula la duración y los fotogramas y copia los recursos activos a un directorio temporal por intento. Verifica tamaño y SHA-256 durante la copia. Pasaron Prettier, ESLint, TypeScript y las pruebas seleccionadas de API (193 unitarias y 41 E2E).
 
-El próximo bloque incorpora persistencia transaccional y exclusión compartida con narración. Después se implementarán ejecución, cancelación y recuperación.
+Los adaptadores pasaron Prettier, ESLint, TypeScript y 168 pruebas unitarias seleccionadas. La prueba local independiente generó un MP4 H.264/AAC de 360 × 640 a 30 fps (60 fotogramas, 2 s). Se comprobó el cambio de escena, el resaltado de palabras y el tono entre 250 y 1750 ms.
 
-La generación de MP4 y la validación de la fidelidad de los subtítulos corresponden a #22 y siguientes. PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
+La API integra el motor local con los trabajos persistentes. El 28/12/2026 pasaron Prettier, ESLint, TypeScript, 938 pruebas unitarias (47 archivos) y 363 E2E (13 archivos). Una prueba E2E explícita con recursos sintéticos generó por HTTP un MP4 H.264/AAC de 1080 × 1920, 30 fps, 60 fotogramas, 2 s y 814123 bytes. Se verificaron el cambio de imagen a video, texto, karaoke y audio de prueba, además de la integridad por SHA-256, la cancelación de un segundo intento y la conservación del primero. La evidencia no sustituye la prueba de un reel con voz real prevista en #24.
+
+Cada intento conserva su MP4 y manifiesto de integridad en el almacenamiento gestionado, fuera de la biblioteca. Solo el estado COMPLETED habilita su uso como resultado válido. Ante una terminación no confirmada se preservan las reservas y recursos temporales. El motor se habilita configurando las cuatro rutas absolutas documentadas en apps/api/README.md. La reproducción, confirmación, rechazo y exportación desde la interfaz corresponden a #23.
+
+Los criterios técnicos de #22 están verificados. Después del PR, seguir el orden acordado #23, #27 (dashboard) y #24 (primer flujo completo).
+
+PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 
 ### Antecedentes técnicos
 
