@@ -189,6 +189,8 @@ Registrar advertencias conocidas sin confundirlas con errores bloqueantes.
 
 ## Principios de interfaz y experiencia de usuario
 
+Antes de entregar scripts o código que modifiquen aspectos visuales de la interfaz, presentar una vista previa de la propuesta (preferentemente interactiva cuando ayude a evaluar los controles) y esperar la aprobación del usuario. Ajustar la propuesta antes de implementar. Los cambios internos sin impacto visual no requieren esta revisión.
+
 - Mantener la identidad Graphite Blue y Hybrid Studio.
 - Priorizar una interfaz compacta, moderna y consistente.
 - Aprovechar el espacio de trabajo disponible.
