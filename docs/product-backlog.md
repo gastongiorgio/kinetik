@@ -232,6 +232,8 @@ automáticamente el roadmap oficial.
 | PB-028 | Seguimiento por marca y aprendizaje de campañas | Inicio | Alta | Por evaluar | Progresiva según roadmap | Aceptada |
 | PB-029 | Subtítulos dinámicos y galería de animaciones | Editor | Por evaluar | Por evaluar | Por definir | Propuesta |
 | PB-030 | Formas de onda en clips de audio | Editor | Alta | Por evaluar | v0.2.0 sugerida | Propuesta |
+| PB-031 | Regeneración segura y selectiva de narración | Producción | Por evaluar | Por evaluar | Después del primer reel exportable | Postergada |
+| PB-032 | Edición temporal fina de narración y subtítulos | Editor | Por evaluar | Por evaluar | Después del primer reel exportable | Propuesta |
 
 ## 10. Detalle de propuestas
 
@@ -1219,7 +1221,7 @@ La unidad 12.7.14 permite ajustar el estilo estático del reel. Se propone incor
 
 Permitir cambiar la presentación después sin volver a sintetizar ni transcribir, preservando tiempos, vínculo y correcciones. Ofrecer karaoke solo con tiempos fiables por palabra. Si faltan, explicar la limitación y ofrecer frases. Verificar contraste sobre fondos claros y oscuros, legibilidad móvil, pausas, recortes y coincidencia entre vista previa y exportación. Validar primero una pieza y después la reutilización por marca y lote.
 
-El alcance y la versión se definirán tras validar los datos temporales y el renderizado. Esta propuesta no amplía la issue #20.
+Decisión del 28/12/2026: los tres modos básicos (clásico, karaoke y palabra por palabra) y el color de resaltado se incorporan a #20 mediante un selector Tipo de subtítulo dentro de Estilo de subtítulos. La galería, efectos adicionales y selección automática se mantienen en PB-029 fuera del alcance inmediato. La equivalencia de exportación se validará en #21.
 
 ### PB-030 — Formas de onda en clips de audio
 
@@ -1240,6 +1242,18 @@ Validar con voz que incluya una pausa conocida, música y clips recortados o div
 27/12/2026 — Postergada por decisión de producto — Producción — Después del primer flujo de renderizado y exportación.
 
 Conservar la identidad de inserciones y el contrato opcional de configuración implementados en 12.8.7 A y C.1. El diseño de 12.8.7 B permanece en docs/diagrams/editor-layout.md. Quedan pendientes la captura/recuperación de configuración real, la regeneración de una toma con reemplazo seguro, la regeneración selectiva de subtítulos y el recálculo de pausas. Retomar cuando una prueba de uso real justifique su beneficio; no condicionar el cierre de #20 ni el primer reel exportable a esta mejora. Evitar cambios destructivos y conservar la configuración existente si se decide continuar.
+
+### PB-032 - Edición temporal fina de narración y subtítulos
+
+28/12/2026 - Propuesta del usuario - Editor y producción - Después del primer reel exportable.
+
+Ampliar la edición de voz y subtítulos ya generados, sin modificar los archivos de origen. Ya existen división antes de un bloque vinculado, recortes de audio, eliminación de clips de audio y eliminación de pistas completas. Evaluar los huecos específicos que aún requieran intervención manual.
+
+- Permitir cambiar la velocidad de reproducción de un fragmento de narración de forma no destructiva. Remapear las marcas y los bloques asociados para conservar sincronía, incluidas las palabras activas del karaoke. Preservar el tono de voz cuando el motor lo admita; ofrecer control independiente de subtítulos solo si están desvinculados.
+- Completar cortes y eliminación de fragmentos individuales de voz y subtítulos, incluida una opción explícita para eliminar ambos cuando estén vinculados. Diferenciar eliminación del clip en una producción de la eliminación del recurso original.
+- Validar guardado, reapertura, edición, previsualización y exportación coherentes; no regenerar automáticamente el audio ni la transcripción.
+
+Priorizar según pruebas del flujo de producción. No bloquear el cierre de #20 ni el comienzo de #21; no implementar todavía.
 
 ### PB-NNN — Título
 
@@ -1296,3 +1310,4 @@ Conservar la identidad de inserciones y el contrato opcional de configuración i
 | 25/12/2026 | 1.23 | PB-024 establece pausas unificadas y vinculación temporal permanente. PB-030 propone formas de onda reales. |
 | 27/12/2026 | 1.24 | PB-029 distingue el estilo estático de la galería de animaciones con vista previa. |
 | 27/12/2026 | 1.25 | PB-031 registra regeneración avanzada postergada; prioridad al primer reel exportable y la creación automática individual. |
+| 28/12/2026 | 1.26 | PB-032 registra velocidad, cortes y eliminación fina de narración y subtítulos, sin ampliar #20. |

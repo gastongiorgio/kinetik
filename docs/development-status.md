@@ -6,18 +6,18 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 27/12/2026 |
+| Última actualización | 28/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
 | Issue activa | #20 — Narración y subtítulos |
 | Rama base integrada | main |
 | Rama activa | feature/narration-subtitles |
-| Último commit local revisado | 972c3c0 |
-| Última unidad funcional implementada | 12.8.6 - Reutilización desde el editor |
-| Última unidad validada | 12.8.6 - Reutilización desde el editor (automatizada y confirmación visual; validación funcional integral pendiente) |
-| Unidad actual | 12.8 - Reutilización de resultados compatibles |
-| Próxima acción | 12.9 - Validación funcional mínima y cierre de #20; continuar #21. Regeneración avanzada postergada a PB-031 |
+| Último commit local revisado | 6f6d916 (base del cambio de subtítulos dinámicos validado) |
+| Última unidad funcional implementada | Presentaciones básicas de subtítulos dentro de #20 |
+| Última unidad validada | 12.9 - Validación funcional de narración y subtítulos, con los tres modos básicos aprobados |
+| Unidad actual | 12.10 - Documentación, integración y cierre de #20 |
+| Próxima acción | Integrar y cerrar #20; continuar #21. PB-029, PB-031 y PB-032 no bloquean el primer reel exportable. |
 | Siguiente issue funcional | #21 — Versiones y trabajos de renderizado |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
@@ -261,10 +261,14 @@ Decisión explícita del usuario: evitar el scope creep, congelar las mejoras av
 
 Tras validar el primer reel, priorizar la creación automática individual mediante una plantilla, un guion y recursos autorizados, historias y carruseles exportables y, luego, lotes pequeños de publicaciones. Posponer refinamientos del editor, animaciones de subtítulos avanzadas, formas de onda y ampliaciones del dashboard salvo bloqueos de producción. El resultado exportado, la calidad audiovisual y el tiempo activo medido son los criterios de avance.
 
+#### Validación funcional y alcance final (28/12/2026)
+
+El usuario confirmó en pruebas reales la generación, colocación en zona segura, reubicación, edición del recuadro compacto, reutilización explícita de voz y subtítulos y generación desde audio importado. Se acordó incorporar únicamente tres presentaciones básicas: clásico, karaoke y palabra por palabra. El tipo y el color de resaltado opcional forman parte del estilo compartido; los borradores anteriores conservan la presentación clásica. Se reutilizan los tiempos por palabra, sin sintetizar ni transcribir de nuevo, y las frases sin correspondencia fiable se muestran completas. El render definitivo se verificará desde #21; las galerías y animaciones avanzadas permanecen en PB-029.
+
 #### Pendientes de la issue #20
 
-- 12.8. Validar la reutilización explícita de voz y subtítulos ya implementada. La regeneración y el reemplazo seguro avanzados quedan registrados en PB-031; no bloquean #20.
-- 12.9. Comprobar el flujo de trabajo completo, incluido el uso de recursos importados sin IA. La planificación contextual de pausas sigue en PB-024.
+- 12.8. Reutilización explícita validada en uso real; la regeneración avanzada permanece en PB-031.
+- 12.9. Validación completada: el usuario aprobó los tres tipos de subtítulos en uso real. Contracts 1366/1366, API 82/82, web 179/179 y 12/12 pruebas focalizadas de EditorWorkspace (508 omitidas por filtro intencional), total 1639. Formato, TypeScript y ESLint correctos.
 
 Los commits 77afff9, 98b13a1, 7e5157d y a386ef3 incorporan recursos generados, almacenamiento de audio, validación de integridad y el esquema de resultados. El adaptador TypeORM persiste los resultados de síntesis y subtítulos. Las consultas devuelven candidatos por producción, operación y clave. Antes de reutilizarlos se debe comprobar la integridad y disponibilidad del audio.
 
@@ -1285,7 +1289,7 @@ Plan interno inicial:
   - [x] 12.7.12 - Arrastre bidireccional de narración y subtítulos vinculados.
   - [x] 12.7.13 - Detección y reparación de desajustes de sincronización.
   - [x] 12.7.14 - Controles de estilo de subtítulos.
-- [ ] 12.8 — Reutilización de resultados compatibles.
+- [x] 12.8 - Reutilización de resultados compatibles.
   - [x] 12.8.1 — Verificación interna de candidatos de narración.
   - [x] 12.8.2 — Pruebas de integración del verificador con PostgreSQL y almacenamiento local.
   - [x] 12.8.3 — Resolución de la clave esperada a partir de la solicitud y configuración vigente.
@@ -1293,8 +1297,8 @@ Plan interno inicial:
   - [x] 12.8.5 — Reutilización por HTTP y pruebas E2E.
   - [x] 12.8.6 — Reutilización desde el editor.
   - 12.8.7 — Contratos A y C.1 implementados y validados; integración de regeneración postergada a PB-031.
-  - [ ] 12.8.8 — Validación funcional de reutilización explícita junto con 12.9; regeneración postergada a PB-031.
-- [ ] 12.9 — Validación automatizada y pruebas reales.
+  - [x] 12.8.8 - Validación funcional de reutilización explícita; regeneración postergada a PB-031.
+- [x] 12.9 - Validación automatizada y pruebas reales.
 - [ ] 12.10 — Documentación, integración y cierre.
 
 #### Punto de partida técnico
@@ -2018,7 +2022,7 @@ el commit de merge `2d0fff4`.
 
 Las unidades 12.1 a 12.7 están completadas.
 
-Continuar con una única validación funcional mínima de #20 (12.8.8 y 12.9): generar o importar narración autorizada, obtener y editar subtítulos, reutilizar un resultado existente, guardar y reabrir. Corregir solo fallos bloqueantes. Completar la documentación y cerrar la issue según sus criterios vigentes. La regeneración avanzada queda postergada a PB-031. Iniciar #21, seguida de #22–#24, para completar y medir el primer reel exportable.
+La validación funcional y automatizada de #20 (12.9) se completó. Integrar y cerrar #20; después iniciar #21, seguida de #22-#24, para completar y medir el primer reel exportable. Los efectos adicionales, la regeneración avanzada y la edición fina de velocidad y cortes se mantienen en PB-029, PB-031 y PB-032. Verificar la equivalencia de subtítulos en el render definitivo.
 
 ### Antecedentes técnicos
 
