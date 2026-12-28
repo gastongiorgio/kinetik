@@ -1,3 +1,8 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { LocalMediaFileStorage } from '../../../src/resources/infrastructure/storage/local-media-file-storage.js';
+import { LocalRenderInputs } from '../../../src/productions/infrastructure/local-render-inputs.js';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import {
@@ -478,7 +483,11 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       fileId = randomUUID(),
       resourceId = randomUUID();
     createdAssets.add(assetId);
-    const checksum = 'ef'.repeat(32);
+    const storage = app.get(LocalMediaFileStorage);
+    const bytes = Buffer.from('fixture de integridad');
+    const staged = await storage.stage(Readable.from([bytes]), 1024);
+    const checksum = staged.checksum;
+    await storage.publish(staged.id, 'library/' + fileId);
     const asset = MediaAsset.create(
       {
         name: 'Audio',
@@ -489,7 +498,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       { assetId, fileId },
       {
         originalFileName: 'audio.mp3',
-        sizeBytes: 512000,
+        sizeBytes: bytes.length,
         checksum,
         metadata: {
           mediaType: 'AUDIO',
@@ -546,6 +555,29 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       finishedAt: null,
       progress: 30
     });
+    const inputs = app.get(LocalRenderInputs);
+    const version = await store.version(running.versionId);
+    if (!version) throw new Error('Missing version');
+    const attempt = {
+      version,
+      jobId: running.id,
+      signal: new AbortController().signal
+    };
+    const prepared = await inputs.prepare(attempt);
+    try {
+      expect(prepared.frameCount).toBe(150);
+      expect(prepared.assets.get(resourceId)?.filename).toBe(fileId + '.mp3');
+      const original = await storage.getManagedPath('library/' + fileId);
+      await writeFile(original, Buffer.alloc(bytes.length));
+      expect(await readFile(join(prepared.directory, fileId + '.mp3'))).toEqual(
+        bytes
+      );
+      await expect(inputs.prepare(attempt)).rejects.toMatchObject({
+        code: 'INVALID_FILE'
+      });
+    } finally {
+      await prepared.dispose();
+    }
     const stopping = await store.save(running, {
       ...running,
       status: 'RUNNING',

@@ -1,3 +1,6 @@
+import { MediaRuntimeModule } from '../resources/infrastructure/storage/media-runtime.module.js';
+import { LocalMediaFileStorage } from '../resources/infrastructure/storage/local-media-file-storage.js';
+import { LocalRenderInputs } from './infrastructure/local-render-inputs.js';
 import {
   RenderJobs,
   RENDER_ENGINE,
@@ -32,13 +35,19 @@ import { ProductionsController } from './presentation/productions.controller.js'
 import { ProductionDraftsController } from './presentation/production-drafts.controller.js';
 
 @Module({
-  imports: [ProjectsModule],
+  imports: [ProjectsModule, MediaRuntimeModule],
   controllers: [
     RenderJobsController,
     ProductionsController,
     ProductionDraftsController
   ],
   providers: [
+    {
+      provide: LocalRenderInputs,
+      inject: [DataSource, LocalMediaFileStorage],
+      useFactory: (db: DataSource, storage: LocalMediaFileStorage) =>
+        new LocalRenderInputs(db, storage)
+    },
     { provide: RENDER_ENGINE, useValue: unavailableEngine },
     {
       provide: RenderJobs,

@@ -1,3 +1,4 @@
+import { renderResources } from '../../application/render-resources.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DataSource, EntityManager } from 'typeorm';
 import {
@@ -26,39 +27,13 @@ export class RenderReservationError extends Error {
   }
 }
 
-function usedFiles(doc: CompositionDocument) {
-  const ids = new Set<string>();
-  const groups = doc.mode === 'STATIC' ? doc.pages : doc.scenes;
-  for (const group of groups) {
-    for (const { element } of group.layers) {
-      if (element.visible && 'resourceId' in element.properties)
-        ids.add(element.properties.resourceId.toLowerCase());
-    }
-  }
-  if (doc.mode === 'TEMPORAL') {
-    for (const track of doc.tracks) {
-      if (!track.enabled) continue;
-      for (const item of track.items) {
-        if ('resourceId' in item) ids.add(item.resourceId.toLowerCase());
-        if (
-          'element' in item &&
-          item.element.visible &&
-          'resourceId' in item.element.properties
-        )
-          ids.add(item.element.properties.resourceId.toLowerCase());
-      }
-    }
-  }
-  return doc.resources.filter((resource) => ids.has(resource.id.toLowerCase()));
-}
-
 async function lockFiles(
   manager: EntityManager,
   doc: CompositionDocument,
   projectId: string,
   productionId: string
 ) {
-  const resources = usedFiles(doc);
+  const resources = renderResources(doc);
   const ids = new Set<string>();
   for (const resource of resources) {
     if (!resource.assetFileId)
