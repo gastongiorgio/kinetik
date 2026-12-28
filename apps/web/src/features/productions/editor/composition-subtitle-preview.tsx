@@ -1,6 +1,7 @@
-import type {
-  CompositionCanvas,
-  EvaluatedCompositionSubtitle
+import {
+  getCompositionSubtitleDisplay,
+  type CompositionCanvas,
+  type EvaluatedCompositionSubtitle
 } from '@kinetik/contracts';
 
 import { CompositionTextContent } from './composition-element-content';
@@ -21,30 +22,38 @@ export function CompositionSubtitlePreview({
 }: CompositionSubtitlePreviewProps) {
   return (
     <>
-      {subtitles.map(({ trackId, block, style }) => (
-        <div
-          key={`${trackId}:${block.id}`}
-          data-composition-subtitle-block-id={block.id}
-          data-composition-subtitle-track-id={trackId}
-          className="pointer-events-none absolute overflow-hidden"
-          style={{
-            ...getCompositionElementPosition(
-              style.transform,
-              canvas.width,
-              canvas.height
-            ),
-            opacity: style.opacity
-          }}
-        >
-          <CompositionTextContent
-            properties={{
-              ...style.textStyle,
-              text: block.text
+      {subtitles.map(({ trackId, block, style, activeWordIndex }) => {
+        const display = getCompositionSubtitleDisplay(
+          block,
+          style,
+          activeWordIndex
+        );
+        return (
+          <div
+            key={`${trackId}:${block.id}`}
+            data-composition-subtitle-block-id={block.id}
+            data-composition-subtitle-track-id={trackId}
+            className="pointer-events-none absolute overflow-hidden"
+            style={{
+              ...getCompositionElementPosition(
+                style.transform,
+                canvas.width,
+                canvas.height
+              ),
+              opacity: style.opacity
             }}
-            canvasWidth={canvas.width}
-          />
-        </div>
-      ))}
+          >
+            <CompositionTextContent
+              properties={{
+                ...style.textStyle,
+                text: display.text
+              }}
+              canvasWidth={canvas.width}
+              highlight={display.highlight}
+            />
+          </div>
+        );
+      })}
     </>
   );
 }

@@ -14,6 +14,7 @@ import { compositionTemporalLayerSchema } from './composition-structure.schema.j
 import { compositionSafeAreaPolicySchema } from './composition-safe-area.schema.js';
 
 import {
+  compositionColorSchema,
   compositionTextPropertiesSchema,
   compositionTransformSchema
 } from './composition-visual-elements.schema.js';
@@ -144,10 +145,18 @@ export const compositionSubtitleBlockSchema = z
     }
   });
 
+export const compositionSubtitlePresentationSchema = z.enum([
+  'CLASSIC',
+  'KARAOKE',
+  'WORD_BY_WORD'
+]);
+
 export const compositionSubtitleStyleSchema = z.strictObject({
   transform: compositionTransformSchema,
   opacity: z.number().min(0).max(1),
   safeAreaPolicy: compositionSafeAreaPolicySchema.optional(),
+  presentation: compositionSubtitlePresentationSchema.optional(),
+  highlightColor: compositionColorSchema.optional(),
   textStyle: compositionTextPropertiesSchema.omit({
     text: true
   })
@@ -319,6 +328,10 @@ export type CompositionSubtitleBlock = z.infer<
 
 export type CompositionSubtitleStyle = z.infer<
   typeof compositionSubtitleStyleSchema
+>;
+
+export type CompositionSubtitlePresentation = z.infer<
+  typeof compositionSubtitlePresentationSchema
 >;
 
 export type CompositionSubtitleTrack = z.infer<

@@ -7,6 +7,7 @@ import {
 import { createEditorComposition } from '@/features/productions/create-initial-composition';
 import { defaultSubtitleStyle } from '@/features/productions/editor-track-management';
 import { EditableSubtitles } from '@/features/productions/editor/editable-subtitles';
+import { CompositionSubtitlePreview } from '@/features/productions/editor/composition-subtitle-preview';
 const { canvas, safeArea } = createEditorComposition({
   mode: 'TEMPORAL',
   contentType: 'REEL'
@@ -185,6 +186,66 @@ it('leaves playback and read-only previews without handles', () => {
   setup(false);
   expect(screen.getByText('Prueba')).toBeVisible();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('renders dynamic captions from the evaluated active word, including pauses', () => {
+  const caption: EvaluatedCompositionSubtitle = {
+    ...item,
+    block: {
+      ...item.block,
+      text: 'Uno dos.',
+      words: [
+        { text: 'Uno', startMs: 0, durationMs: 500 },
+        { text: 'dos.', startMs: 750, durationMs: 700 }
+      ]
+    },
+    style: {
+      ...item.style,
+      presentation: 'KARAOKE',
+      highlightColor: '#FFCC00'
+    },
+    activeWordIndex: 0
+  };
+  const draw = (
+    activeWordIndex: number | null,
+    presentation: 'KARAOKE' | 'WORD_BY_WORD'
+  ) => (
+    <CompositionSubtitlePreview
+      canvas={canvas}
+      subtitles={[
+        {
+          ...caption,
+          activeWordIndex,
+          style: { ...caption.style, presentation }
+        }
+      ]}
+    />
+  );
+  const view = render(draw(0, 'KARAOKE'));
+  const block = view.container.querySelector(
+    '[data-composition-subtitle-block-id]'
+  )!;
+  expect(block).toHaveTextContent('Uno dos.');
+  expect(block.querySelector('[data-subtitle-highlight]')).toHaveTextContent(
+    'Uno'
+  );
+  expect(block.querySelector('[data-subtitle-highlight]')).toHaveStyle({
+    color: 'rgb(255, 204, 0)'
+  });
+  const layout = block.getAttribute('style');
+  view.rerender(draw(1, 'KARAOKE'));
+  expect(block.querySelector('[data-subtitle-highlight]')).toHaveTextContent(
+    'dos.'
+  );
+  view.rerender(draw(null, 'KARAOKE'));
+  expect(block).toHaveTextContent('Uno dos.');
+  expect(block.querySelector('[data-subtitle-highlight]')).toBeNull();
+  view.rerender(draw(1, 'WORD_BY_WORD'));
+  expect(block).toHaveTextContent(/^dos\.$/);
+  expect(block.querySelector('[data-subtitle-highlight]')).toBeNull();
+  view.rerender(draw(null, 'WORD_BY_WORD'));
+  expect(block).toHaveTextContent(/^$/);
+  expect(block.getAttribute('style')).toBe(layout);
 });
 
 it('fits the outline and handles to the rendered phrase without changing its layout', () => {

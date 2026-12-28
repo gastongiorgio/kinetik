@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type {
   CompositionDocument,
+  CompositionSubtitleDisplay,
   CompositionTemporalElement,
   CompositionTextProperties,
   MediaAsset
@@ -110,10 +111,12 @@ function MediaPreview({
 
 export function CompositionTextContent({
   properties,
-  canvasWidth
+  canvasWidth,
+  highlight
 }: {
   properties: CompositionTextProperties;
   canvasWidth: number;
+  highlight?: CompositionSubtitleDisplay['highlight'];
 }) {
   const verticalAlignment = {
     TOP: 'flex-start',
@@ -151,7 +154,20 @@ export function CompositionTextContent({
             : undefined
         }
       >
-        {properties.text}
+        {highlight ? (
+          <>
+            {properties.text.slice(0, highlight.start)}
+            <span
+              style={{ color: highlight.color }}
+              data-subtitle-highlight="true"
+            >
+              {properties.text.slice(highlight.start, highlight.end)}
+            </span>
+            {properties.text.slice(highlight.end)}
+          </>
+        ) : (
+          properties.text
+        )}
       </span>
     </div>
   );

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { ColorPicker } from '@/components/ui/color-picker';
-import type {
-  CompositionSubtitleTrack,
-  TemporalCompositionDocument
+import {
+  compositionSubtitlePresentationSchema,
+  DEFAULT_SUBTITLE_HIGHLIGHT_COLOR,
+  getCompositionSubtitleDisplay,
+  hasMatchingSubtitleWords,
+  type CompositionSubtitleTrack,
+  type TemporalCompositionDocument
 } from '@kinetik/contracts';
 import { EditorFontPicker } from './fonts/editor-font-picker';
 import { localEditorFonts } from './fonts/editor-font-catalog';
@@ -31,8 +35,35 @@ export function EditorSubtitleStyle({
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [previewColor, setPreviewColor] = useState<string | null>(null);
+  const [previewHighlight, setPreviewHighlight] = useState<string | null>(null);
   const { textStyle: text, transform } = style;
   const sampleColor = previewColor ?? text.color;
+  const presentation = style.presentation ?? 'CLASSIC';
+  const highlightColor =
+    style.highlightColor ?? DEFAULT_SUBTITLE_HIGHLIGHT_COLOR;
+  const sampleWords = sample
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((word) => ({ text: word }));
+  const sampleDisplay = getCompositionSubtitleDisplay(
+    {
+      text:
+        presentation === 'CLASSIC'
+          ? sample
+          : sampleWords.map((word) => word.text).join(' '),
+      words: sampleWords
+    },
+    { presentation, highlightColor: previewHighlight ?? highlightColor },
+    Math.min(1, sampleWords.length - 1)
+  );
+  const needsFallback =
+    presentation !== 'CLASSIC' &&
+    doc.tracks.some(
+      (track) =>
+        track.type === 'SUBTITLE' &&
+        track.items.some((block) => !hasMatchingSubtitleWords(block))
+    );
   const update = (patch: Partial<typeof text>) =>
     onChange({ ...style, textStyle: { ...text, ...patch } });
   const italic = text.fontStyle === 'ITALIC';
@@ -72,9 +103,33 @@ export function EditorSubtitleStyle({
           >
             <CompositionTextContent
               canvasWidth={transform.width}
-              properties={{ ...text, color: sampleColor, text: sample }}
+              properties={{
+                ...text,
+                color: sampleColor,
+                text: sampleDisplay.text
+              }}
+              highlight={sampleDisplay.highlight}
             />
           </div>
+          <label className="block">
+            Tipo de subtítulo
+            <select
+              className={field + ' block'}
+              disabled={disabled}
+              value={presentation}
+              onChange={(event) => {
+                const next = compositionSubtitlePresentationSchema.safeParse(
+                  event.target.value
+                );
+                if (next.success)
+                  onChange({ ...style, presentation: next.data });
+              }}
+            >
+              <option value="CLASSIC">Clásico</option>
+              <option value="KARAOKE">Karaoke</option>
+              <option value="WORD_BY_WORD">Palabra por palabra</option>
+            </select>
+          </label>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2">
             <div className="col-span-2 [&>button]:w-full">
               <EditorFontPicker
@@ -122,6 +177,28 @@ export function EditorSubtitleStyle({
               </div>
             </div>
           </div>
+          {presentation === 'KARAOKE' && (
+            <div className="flex items-center justify-between gap-2">
+              <span>Color de resaltado</span>
+              <ColorPicker
+                key={disabled ? 'highlight-readonly' : 'highlight-editable'}
+                label="Color de resaltado"
+                compact
+                value={highlightColor}
+                disabled={disabled}
+                onPreview={setPreviewHighlight}
+                onCommit={(color) =>
+                  onChange({ ...style, highlightColor: color })
+                }
+              />
+            </div>
+          )}
+          {needsFallback && (
+            <p className="text-muted-foreground">
+              Los subtítulos sin tiempos por palabra compatibles se muestran
+              como frases.
+            </p>
+          )}
         </div>
       )}
     </details>

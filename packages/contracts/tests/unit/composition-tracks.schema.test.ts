@@ -8,6 +8,8 @@ import {
   compositionSceneSchema,
   compositionStaticLayerSchema,
   compositionSubtitleBlockSchema,
+  compositionSubtitleStyleSchema,
+  getCompositionSubtitleDisplay,
   compositionSubtitleTrackSchema,
   compositionTemporalLayerSchema,
   compositionTrackSchema,
@@ -135,6 +137,88 @@ const subtitleTrack: CompositionSubtitleTrack = {
   },
   items: [subtitleBlock]
 };
+
+describe('subtitle presentation', () => {
+  it('keeps old styles intact and validates optional presentation and color', () => {
+    expect(compositionSubtitleStyleSchema.parse(subtitleTrack.style)).toEqual(
+      subtitleTrack.style
+    );
+    for (const presentation of ['CLASSIC', 'KARAOKE', 'WORD_BY_WORD']) {
+      const style = {
+        ...subtitleTrack.style,
+        presentation,
+        highlightColor: '#FACC15'
+      };
+      expect(compositionSubtitleStyleSchema.parse(style)).toEqual(style);
+    }
+    expect(
+      compositionSubtitleStyleSchema.safeParse({
+        ...subtitleTrack.style,
+        presentation: 'OTHER'
+      }).success
+    ).toBe(false);
+    expect(
+      compositionSubtitleStyleSchema.safeParse({
+        ...subtitleTrack.style,
+        highlightColor: 'yellow'
+      }).success
+    ).toBe(false);
+  });
+  it('highlights the correct occurrence without changing the visible text', () => {
+    const block = {
+      text: 'Sí, sí, sí.',
+      words: [{ text: 'Sí,' }, { text: 'sí,' }, { text: 'sí.' }]
+    };
+    expect(getCompositionSubtitleDisplay(block, {}, 1)).toEqual({
+      text: block.text
+    });
+    expect(
+      getCompositionSubtitleDisplay(
+        block,
+        { presentation: 'KARAOKE', highlightColor: '#FF0000' },
+        1
+      )
+    ).toEqual({
+      text: block.text,
+      highlight: { start: 4, end: 7, color: '#FF0000' }
+    });
+    expect(
+      getCompositionSubtitleDisplay(block, { presentation: 'KARAOKE' }, 0)
+    ).toEqual({
+      text: block.text,
+      highlight: { start: 0, end: 3, color: '#FACC15' }
+    });
+    expect(
+      getCompositionSubtitleDisplay(block, { presentation: 'KARAOKE' }, null)
+    ).toEqual({ text: block.text });
+  });
+  it('displays only the timed word and preserves phrases without reliable word mapping', () => {
+    const block = {
+      text: 'Uno dos.',
+      words: [{ text: 'Uno' }, { text: 'dos.' }]
+    };
+    const style = { presentation: 'WORD_BY_WORD' } as const;
+    expect(getCompositionSubtitleDisplay(block, style, 1)).toEqual({
+      text: 'dos.'
+    });
+    expect(getCompositionSubtitleDisplay(block, style, null)).toEqual({
+      text: ''
+    });
+    for (const presentation of ['KARAOKE', 'WORD_BY_WORD'] as const) {
+      expect(
+        getCompositionSubtitleDisplay(
+          { ...block, words: [] },
+          { presentation },
+          null
+        )
+      ).toEqual({ text: block.text });
+      const corrected = { ...block, text: 'Tres cuatro.' };
+      expect(
+        getCompositionSubtitleDisplay(corrected, { presentation }, 1)
+      ).toEqual({ text: corrected.text });
+    }
+  });
+});
 
 const overlayTrack: CompositionOverlayTrack = {
   id: createId(7),

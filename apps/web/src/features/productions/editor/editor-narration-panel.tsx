@@ -173,17 +173,19 @@ export function EditorNarrationPanel({
         ? {
             ...input,
             pause,
-            ...(!current && pending
-              ? {
-                  subtitleStyle: {
-                    ...defaultSubtitleStyle(
-                      composition.canvas,
-                      composition.safeArea
-                    ),
-                    textStyle: pending.textStyle
+            ...(current
+              ? { subtitleStyle: current.style }
+              : pending
+                ? {
+                    subtitleStyle: {
+                      ...pending,
+                      transform: defaultSubtitleStyle(
+                        composition.canvas,
+                        composition.safeArea
+                      ).transform
+                    }
                   }
-                }
-              : {})
+                : {})
           }
         : input
     );

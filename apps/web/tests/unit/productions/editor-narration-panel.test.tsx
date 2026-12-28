@@ -10,6 +10,7 @@ import {
 import type { NarrationResultSummary } from '@/lib/api/narration';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type {
+  CompositionSubtitleTrack,
   MediaAsset,
   TemporalCompositionDocument
 } from '@kinetik/contracts';
@@ -21,6 +22,7 @@ import {
   insertAudioClip
 } from '@/features/productions/editor-audio-tracks';
 import { createInitialComposition } from '@/features/productions/create-initial-composition';
+import { defaultSubtitleStyle } from '@/features/productions/editor-track-management';
 import { asset, projectId, productionId } from '../resources/fixtures';
 
 const mocks = vi.hoisted(() => ({ result: vi.fn(), media: vi.fn() }));
@@ -109,13 +111,15 @@ const voice = {
 function setup(
   temporal = true,
   assets: MediaAsset[] = [],
-  catalog: (typeof voice)[] = [voice]
+  catalog: (typeof voice)[] = [voice],
+  composition = createComposition()
 ) {
   const get = vi
     .spyOn(apiClient, 'get')
     .mockResolvedValueOnce({ data: catalog });
   const post = vi.spyOn(apiClient, 'post');
   const onInsert = vi.fn().mockReturnValue(null);
+  const onStyle = vi.fn().mockReturnValue(null);
   const client = new QueryClient({
     defaultOptions: {
       queries: { gcTime: Infinity },
@@ -139,8 +143,8 @@ function setup(
           temporal
             ? {
                 productionId,
-                composition: createComposition(),
-                onStyle: vi.fn(),
+                composition,
+                onStyle,
                 canEdit: true,
                 playheadMs: 450,
                 onInsert
@@ -150,7 +154,7 @@ function setup(
       />
     </QueryClientProvider>
   );
-  return { get, post, onInsert };
+  return { get, post, onInsert, onStyle };
 }
 function tab(name: string) {
   fireEvent.mouseDown(screen.getByRole('tab', { name }), {
@@ -325,7 +329,7 @@ describe('Editor narration', () => {
     expect(sample).toHaveStyle({ color: 'rgb(255, 255, 255)' });
     expect(screen.getByText('#FFFFFF')).toBeVisible();
   });
-  it('keeps only typeface, size and color for subtitles', async () => {
+  it('keeps the subtitle presentation and compact typography controls', async () => {
     setup();
     await open();
     fireEvent.click(screen.getByText('Estilo de subtítulos'));
@@ -350,6 +354,80 @@ describe('Editor narration', () => {
       fontWeight: '400',
       fontStyle: 'normal'
     });
+  });
+  it('offers the three approved modes and only shows the highlight color for karaoke', async () => {
+    const { post, onInsert } = setup();
+    await open();
+    fireEvent.change(screen.getByPlaceholderText(/pegá tu guion/), {
+      target: { value: 'Hola mundo' }
+    });
+    fireEvent.click(screen.getByText('Estilo de subtítulos'));
+    const type = await screen.findByLabelText('Tipo de subtítulo');
+    expect(type).toHaveValue('CLASSIC');
+    expect(
+      screen.queryByRole('button', { name: 'Editar color de resaltado' })
+    ).toBeNull();
+    fireEvent.change(type, { target: { value: 'KARAOKE' } });
+    expect(
+      screen.getByText('mundo', { selector: '[data-subtitle-highlight]' })
+    ).toHaveStyle({ color: '#FACC15' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Editar color de resaltado' })
+    );
+    const picker = await screen.findByRole('dialog', {
+      name: 'Editar color de resaltado'
+    });
+    fireEvent.change(
+      within(picker).getByRole('textbox', { name: 'Hexadecimal' }),
+      { target: { value: '#ff0000' } }
+    );
+    fireEvent.click(within(picker).getByRole('button', { name: 'Confirmar' }));
+    expect(
+      screen.getByText('mundo', { selector: '[data-subtitle-highlight]' })
+    ).toHaveStyle({ color: '#FF0000' });
+    fireEvent.change(type, { target: { value: 'WORD_BY_WORD' } });
+    expect(
+      screen.queryByRole('button', { name: 'Editar color de resaltado' })
+    ).toBeNull();
+    expect(screen.getByText('mundo', { selector: 'span' })).toBeVisible();
+    fireEvent.change(type, { target: { value: 'KARAOKE' } });
+    expect(
+      screen.getByText('mundo', { selector: '[data-subtitle-highlight]' })
+    ).toHaveStyle({ color: '#FF0000' });
+    expect(post).not.toHaveBeenCalled();
+    expect(onInsert).not.toHaveBeenCalled();
+  });
+  it('changes an existing subtitle style without regenerating the narration', async () => {
+    const composition = createComposition();
+    const track: CompositionSubtitleTrack = {
+      id: id(73),
+      name: 'Subtítulos',
+      type: 'SUBTITLE',
+      enabled: true,
+      style: defaultSubtitleStyle(composition.canvas, composition.safeArea),
+      items: [
+        {
+          id: id(74),
+          text: 'Frase manual',
+          startMs: 0,
+          durationMs: 1000,
+          words: []
+        }
+      ]
+    };
+    composition.tracks.push(track);
+    const { onStyle, post, onInsert } = setup(true, [], [voice], composition);
+    await open();
+    fireEvent.click(screen.getByText('Estilo de subtítulos'));
+    fireEvent.change(await screen.findByLabelText('Tipo de subtítulo'), {
+      target: { value: 'KARAOKE' }
+    });
+    expect(onStyle).toHaveBeenCalledWith(track.id, {
+      ...track.style,
+      presentation: 'KARAOKE'
+    });
+    expect(post).not.toHaveBeenCalled();
+    expect(onInsert).not.toHaveBeenCalled();
   });
   it('blocks generation without an authorized voice', async () => {
     setup(true, [], []);
@@ -381,6 +459,9 @@ describe('Editor narration', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     fireEvent.click(style);
+    fireEvent.change(await screen.findByLabelText('Tipo de subtítulo'), {
+      target: { value: 'KARAOKE' }
+    });
     fireEvent.change(await screen.findByLabelText('Tamaño (px)'), {
       target: { value: '72' }
     });
@@ -414,6 +495,7 @@ describe('Editor narration', () => {
       asset: audio,
       at: 'AUTO',
       subtitleStyle: expect.objectContaining({
+        presentation: 'KARAOKE',
         textStyle: expect.objectContaining({ fontSize: 72, color: '#FFCC00' })
       }),
       pause: 'AUTO',
@@ -429,6 +511,7 @@ describe('Editor narration', () => {
       expect.objectContaining({
         at: 450,
         subtitleStyle: expect.objectContaining({
+          presentation: 'KARAOKE',
           textStyle: expect.objectContaining({ fontSize: 72 })
         })
       })
@@ -611,7 +694,21 @@ describe('Editor narration', () => {
   });
 
   it('offers only subtitle results for the selected audio and file', async () => {
-    const { get, post, onInsert } = setup(true, [audio]);
+    const composition = createComposition();
+    const sharedStyle = {
+      ...defaultSubtitleStyle(composition.canvas, composition.safeArea),
+      presentation: 'KARAOKE' as const,
+      highlightColor: '#FF0000'
+    };
+    composition.tracks.push({
+      id: id(73),
+      name: 'Subtítulos',
+      type: 'SUBTITLE',
+      enabled: true,
+      style: sharedStyle,
+      items: []
+    });
+    const { get, post, onInsert } = setup(true, [audio], [voice], composition);
     post.mockResolvedValueOnce({ data: { ...subtitles, reused: true } });
     mocks.result.mockResolvedValueOnce({ kind: subtitles.kind });
     await open();
@@ -643,6 +740,9 @@ describe('Editor narration', () => {
       reuseResultId: subtitles.resultId
     });
     expect(mocks.media).not.toHaveBeenCalled();
+    expect(onInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ subtitleStyle: sharedStyle })
+    );
   });
 
   it('keeps the script and never falls back automatically after incompatible speech', async () => {
