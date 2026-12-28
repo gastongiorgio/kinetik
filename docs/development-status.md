@@ -13,11 +13,11 @@
 | Issue activa | #22 - Generación multimedia con HyperFrames y FFmpeg |
 | Rama base integrada | main |
 | Rama activa | feature/multimedia-generation |
-| Último commit local revisado | e275b3b (integración del PR #36) |
-| Última unidad funcional implementada | Preparación local de recursos de renderizado |
-| Última unidad validada | API de #22, selección de 193 pruebas unitarias y 41 E2E aprobadas |
-| Unidad actual | Integración audiovisual |
-| Próxima acción | Conectar los adaptadores de HyperFrames y FFmpeg con los trabajos de renderizado |
+| Último commit local revisado | 59c0f1d (recursos locales de renderizado) |
+| Última unidad funcional implementada | Adaptadores locales de HyperFrames y FFmpeg |
+| Última unidad validada | 168 pruebas unitarias de API y MP4 de prueba verificado |
+| Unidad actual | Integrar el motor con los trabajos de la API |
+| Próxima acción | Validar un trabajo real en Full HD, su cancelación y la conservación del resultado |
 | Siguiente issue funcional | #23 - Revisión y exportación de producciones |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
@@ -2024,7 +2024,9 @@ La issue #21 se integró en main mediante el PR #36 (e275b3b).
 La rama feature/multimedia-generation parte de ese commit.
 La API comprueba la versión y las reservas del trabajo, calcula la duración y los fotogramas y copia los recursos activos a un directorio temporal por intento. Verifica tamaño y SHA-256 durante la copia. Pasaron Prettier, ESLint, TypeScript y las pruebas seleccionadas de API (193 unitarias y 41 E2E).
 
-Conectar la preparación con HyperFrames y FFmpeg, verificar el MP4 con FFprobe y comprobar sincronización, cancelación y conservación de resultados. La generación sigue deshabilitada hasta conectar el motor real.
+Los adaptadores pasaron Prettier, ESLint, TypeScript y 168 pruebas unitarias seleccionadas. La prueba local independiente generó un MP4 H.264/AAC de 360 × 640 a 30 fps (60 fotogramas, 2 s). Se comprobó el cambio de escena, el resaltado de palabras y el tono entre 250 y 1750 ms.
+
+La generación desde la API sigue deshabilitada. Falta conectar el motor, probar una composición con narración en Full HD y verificar la cancelación y la conservación de resultados.
 
 La generación de MP4 y la validación de la fidelidad de los subtítulos corresponden a #22 y siguientes. PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 
