@@ -1,10 +1,12 @@
 import type {
   CompositionAudioClip,
   CompositionSubtitleBlock,
+  CompositionSubtitleTrack,
   CompositionSubtitleWord,
   CompositionTracks,
   NarrationLink
 } from '../compositions/composition-tracks.schema.js';
+import { retimeSubtitleWords } from '../compositions/composition-subtitle-edit.js';
 
 function overlaps(word: CompositionSubtitleWord, clip: CompositionAudioClip) {
   return (
@@ -63,6 +65,18 @@ function mergeCorrections(
       item.words.length !== original.words.length
     )
       return null;
+    if (
+      item.text === original.text &&
+      item.words.every((word, j) => {
+        const before = original.words[j]!;
+        return (
+          word.text === before.text &&
+          word.startMs === before.startMs &&
+          word.durationMs === before.durationMs
+        );
+      })
+    )
+      continue;
     const tokens = item.text.trim().split(/\s+/u);
     if (tokens.length !== item.words.length || tokens.join(' ') !== item.text)
       return null;
@@ -92,6 +106,72 @@ function mergeCorrections(
       };
     })
   };
+}
+
+/**
+ * Update the editable link in source coordinates. The saved transcription
+ * result remains untouched. Source words outside the visible clip survive.
+ */
+export function editLinkedSubtitleText(
+  track: CompositionSubtitleTrack,
+  clip: CompositionAudioClip,
+  blockId: string,
+  tokens: string[]
+): CompositionSubtitleTrack | null {
+  const link = track.narrationLink;
+  if (!link || link.clipId.toLowerCase() !== clip.id.toLowerCase()) return null;
+  const merged = mergeCorrections(link, clip, track.items);
+  if (!merged) return null;
+  const block = projectNarrationBlocks(merged, clip).find(
+    (item) => item.id.toLowerCase() === blockId.toLowerCase()
+  );
+  const group = merged.groups.find(
+    (item) => item.id.toLowerCase() === blockId.toLowerCase()
+  );
+  if (!block || !group) return null;
+  const visible = group.words.filter((word) => overlaps(word, clip));
+  const words = retimeSubtitleWords(block.words, tokens);
+  if (!words?.length || !visible.length) return null;
+
+  // Redistribute only the visible interval. Preserve the source extent of
+  // partially clipped boundary words so restoring the clip does not lose them.
+  const sourceStart = clip.sourceStartMs + (block.startMs - clip.startMs);
+  const first = visible[0]!;
+  const last = visible[visible.length - 1]!;
+  const replacement = words.map((word, i) => {
+    const startMs = i === 0 ? first.startMs : sourceStart + word.startMs;
+    const stop =
+      i === words.length - 1
+        ? last.startMs + last.durationMs
+        : sourceStart + word.startMs + word.durationMs;
+    return { text: word.text, startMs, durationMs: stop - startMs };
+  });
+  const firstIndex = group.words.indexOf(first);
+  const nextLink = {
+    ...merged,
+    groups: merged.groups.map((item) =>
+      item === group
+        ? {
+            ...item,
+            words: [
+              ...item.words.slice(0, firstIndex),
+              ...replacement,
+              ...item.words.slice(firstIndex + visible.length)
+            ]
+          }
+        : item
+    )
+  };
+  const items = projectNarrationBlocks(nextLink, clip);
+  const corrected = items.find((item) => item.id === block.id);
+  if (
+    !corrected ||
+    corrected.text !== tokens.join(' ') ||
+    corrected.startMs !== block.startMs ||
+    corrected.durationMs !== block.durationMs
+  )
+    return null;
+  return { ...track, narrationLink: nextLink, items };
 }
 
 /** Apply a clip edit atomically. A null result means manual edits need review. */

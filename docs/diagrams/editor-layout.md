@@ -206,6 +206,8 @@ Ante un desajuste, la línea de tiempo marca el clip y, cuando existe, el bloque
 
 ### Edición vinculada de voz y subtítulos
 
+PB-033: al corregir el texto de un bloque, se permiten inserciones, eliminaciones, uniones y separaciones de palabras. Las marcas nuevas son estimadas dentro del intervalo existente. Las coincidencias conservan sus tiempos siempre que sea posible. En una pista vinculada se actualiza la copia editable de las marcas en coordenadas del audio de origen y se proyectan los bloques actuales; los recortes y desplazamientos posteriores conservan la corrección sin modificar la transcripción registrada. Si el vínculo es ambiguo o el texto no cabe en los milisegundos disponibles, se rechaza la edición sin cambios parciales.
+
 Al dividir antes de un bloque vinculado posterior al primero, usar el punto medio del intervalo entre bloques o el límite compartido. Conservar las correcciones y los tiempos originales. Si el corte atraviesa una palabra, rechazar el cambio completo. Dividir no agrega silencio.
 
 Criterios para las siguientes entregas de PB-024

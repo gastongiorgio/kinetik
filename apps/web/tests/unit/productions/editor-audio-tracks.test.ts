@@ -1194,7 +1194,6 @@ describe('Linked audio edits', () => {
   });
   it.each([
     [95, 'Uno'],
-    [96, 'Dos más'],
     [97, 'Texto']
   ] as const)(
     'rejects unsafe split before %s without partial edits',
@@ -1249,8 +1248,8 @@ describe('Linked audio edits', () => {
       ]
     });
   });
-  it.each(['', '  ', 'Uno', 'Uno dos tres'])(
-    'protects word timings for invalid correction %j',
+  it.each(['', '  '])(
+    'protects word timings for empty correction %j',
     (text) => {
       const doc = linked();
       const snapshot = structuredClone(doc);
@@ -1264,6 +1263,65 @@ describe('Linked audio edits', () => {
       expect(doc).toEqual(snapshot);
     }
   );
+  it('corrects the word count in a linked subtitle and retains the change on trim', () => {
+    const doc = linked();
+    const before = structuredClone(doc);
+    const edited = unwrap(
+      updateCompositionTrack(doc, id(93), {
+        kind: 'edit-subtitle',
+        blockId: id(95),
+        text: 'Uno y dos'
+      })
+    );
+    expect(edited.tracks[1]).toMatchObject({
+      items: [
+        {
+          text: 'Uno y dos',
+          durationMs: 2000,
+          words: [
+            { text: 'Uno', startMs: 0, durationMs: 800 },
+            { text: 'y', startMs: 800, durationMs: 200 },
+            { text: 'dos', startMs: 1000, durationMs: 1000 }
+          ]
+        }
+      ]
+    });
+    const trimmed = unwrap(
+      trimAudioClip(
+        JSON.parse(JSON.stringify(edited)),
+        id(90),
+        id(91),
+        'trim-start',
+        1800
+      )
+    );
+    expect(trimmed.tracks[1]).toMatchObject({ items: [{ text: 'y dos' }] });
+    const restored = unwrap(
+      trimAudioClip(trimmed, id(90), id(91), 'trim-start', 1000)
+    );
+    expect(restored.tracks[1]).toEqual(edited.tracks[1]);
+    expect(doc).toEqual(before);
+    const removed = unwrap(
+      updateCompositionTrack(edited, id(93), {
+        kind: 'edit-subtitle',
+        blockId: id(95),
+        text: 'Uno dos'
+      })
+    );
+    expect(removed.tracks[1]).toMatchObject({
+      items: [{ text: 'Uno dos', durationMs: 2000 }]
+    });
+  });
+  it('splits before a corrected subtitle containing more words than the original', () => {
+    const next = unwrap(
+      updateCompositionTrack(twoBlocks(), id(93), {
+        kind: 'split-before-subtitle',
+        blockId: id(96),
+        text: 'Dos palabras'
+      })
+    );
+    expect(next.tracks[2]).toMatchObject({ items: [{ text: 'Dos palabras' }] });
+  });
   it('moves the narration and subtitles together without mutating the original', () => {
     const doc = linked();
     const next = unwrap(moveAudioClip(doc, id(90), id(91), 5000));

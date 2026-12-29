@@ -18566,10 +18566,15 @@ describe('EditorWorkspace', () => {
     });
     fireEvent.change(field, { target: { value: 'Hola' } });
     await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    expect(
-      await screen.findByText(/Para conservar la sincronización/)
-    ).toBeVisible();
-    fireEvent.change(field, { target: { value: '¡Hola   a todos!' } });
+    const corrected = await screen.findByRole('button', {
+      name: 'Editar subtítulo: Hola'
+    });
+    expect(corrected).toHaveAttribute('data-duration-ms', '2000');
+    await user.click(corrected);
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Editar subtítulo' }),
+      { target: { value: '¡Hola   a todos!' } }
+    );
     await user.keyboard('{Enter}');
     expect(
       await screen.findByRole('button', {

@@ -4,6 +4,8 @@ import {
   getSafeAreaBounds,
   splitLinkedNarration,
   projectNarrationBlocks,
+  editLinkedSubtitleText,
+  retimeSubtitleWords,
   type CompositionAudioClip,
   type CompositionSubtitleTrack,
   type CompositionAudioPurpose,
@@ -263,21 +265,31 @@ export function updateCompositionTrack(
       if (text === block.text)
         return { ok: true, composition: context.composition };
       const tokens = text.split(' ');
-      if (
-        (block.words.length || track.narrationLink) &&
-        tokens.length !== block.words.length
-      ) {
+      if (track.narrationLink) {
+        const clipId = track.narrationLink.clipId;
+        const clip = context.composition.tracks
+          .flatMap((candidate) =>
+            candidate.type === 'AUDIO' ? candidate.items : []
+          )
+          .find((item) => sameId(item.id, clipId));
+        const edited = clip
+          ? editLinkedSubtitleText(track, clip, block.id, tokens)
+          : null;
+        if (!edited)
+          return {
+            ok: false,
+            message:
+              'No se pudo ajustar la sincronización. Revisá los tiempos del subtítulo.'
+          };
+        updated = edited;
+        break;
+      }
+      const words = retimeSubtitleWords(block.words, tokens);
+      if (!words)
         return {
           ok: false,
-          message:
-            'Para conservar la sincronización, mantené la misma cantidad de palabras.'
+          message: 'El texto no cabe en el intervalo del subtítulo.'
         };
-      }
-      // The source transcript stays intact. Linked trims merge visible corrections by timestamp.
-      const words = block.words.map((word, index) => ({
-        ...word,
-        text: tokens[index]!
-      }));
       updated = {
         ...track,
         items: track.items.map((item) =>
