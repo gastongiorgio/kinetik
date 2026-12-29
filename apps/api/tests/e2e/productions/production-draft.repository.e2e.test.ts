@@ -656,6 +656,37 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
             track.style.textStyle.fontSize *= 3;
           }
         }
+        // Reproduces the exact single-line geometry that was clipped in the editor's first MP4.
+        if (process.platform === 'win32') {
+          const original = composition.scenes[0].layers.find(
+            (layer) => layer.element.type === 'TEXT'
+          );
+          if (!original || original.element.type !== 'TEXT')
+            throw new Error('Missing text fixture');
+          composition.scenes[0].layers.push({
+            ...original,
+            element: {
+              ...original.element,
+              id: randomUUID(),
+              transform: {
+                x: 273.6079717342876,
+                y: 832.4784347102752,
+                width: 429,
+                height: 78,
+                rotation: 0
+              },
+              properties: {
+                ...original.element.properties,
+                widthMode: 'AUTO',
+                fontFamily: 'Arial',
+                fontSize: 64.8,
+                fontWeight: 400,
+                fontStyle: 'NORMAL',
+                text: 'Escribí tu texto'
+              }
+            }
+          });
+        }
         const draft = await createDraft(composition);
         await repository.insert(draft);
         const http = request(app.getHttpServer());
@@ -700,6 +731,46 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
           fps: 30,
           frameCount: 60
         });
+        if (process.platform === 'win32') {
+          // Inspect the actual encoded frame over the flat blue fixture background.
+          // Clipped text spans the top/bottom edges and is much narrower than the full line.
+          const width = 430;
+          const height = 78;
+          await make(
+            [
+              '-ss',
+              '0.5',
+              '-i',
+              file,
+              '-vf',
+              'crop=430:78:274:832,format=gray',
+              '-frames:v',
+              '1',
+              '-f',
+              'rawvideo'
+            ],
+            'tight-text.gray'
+          );
+          const pixels = await readFile(join(directory, 'tight-text.gray'));
+          expect(pixels.length).toBe(width * height);
+          let left = width,
+            right = -1,
+            top = height,
+            bottom = -1;
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              if (pixels[y * width + x] < 220) continue;
+              left = Math.min(left, x);
+              right = Math.max(right, x);
+              top = Math.min(top, y);
+              bottom = Math.max(bottom, y);
+            }
+          }
+          expect(right - left).toBeGreaterThan(390);
+          expect(top).toBeGreaterThan(2);
+          expect(bottom).toBeLessThan(height - 3);
+          console.log('Texto Arial completo en el MP4, sin recorte vertical.');
+        }
         // Guardar únicamente la salida sintética en un destino de prueba explícito.
         const copy = process.env.KINETIK_REAL_RENDER_OUTPUT;
         if (copy) await writeFile(copy, bytes, { flag: 'wx' });

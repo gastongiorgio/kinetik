@@ -2,7 +2,11 @@ import { copyFile, writeFile, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { runLocalProcess } from '../../shared/infrastructure/process/run-local-process.js';
-import { buildRenderProject, type RenderInputs } from './render-project.js';
+import {
+  buildRenderProject,
+  isSystemRenderFont,
+  type RenderInputs
+} from './render-project.js';
 
 export type LocalEngines = {
   hyperframesCli: string;
@@ -61,32 +65,22 @@ export async function renderMp4(
   progress: (percent: number) => Promise<void>
 ) {
   const { directory, composition } = input;
-  const run = (executable: string, args: string[]) =>
+  const run = (executable: string, args: string[], env?: NodeJS.ProcessEnv) =>
     runLocalProcess({
       directory,
       executable,
       args,
       signal,
       timeoutMs: 1800000,
-      maxOutputBytes: 8388608
+      maxOutputBytes: 8388608,
+      env
     });
   signal.throwIfAborted();
   const project = buildRenderProject(input);
   const css: string[] = [];
-  const system = [
-    'Arial',
-    'Calibri',
-    'Georgia',
-    'Tahoma',
-    'Times New Roman',
-    'Trebuchet MS',
-    'Verdana',
-    'Courier New',
-    'Impact'
-  ];
   for (const { family, weight, style } of project.fonts) {
     signal.throwIfAborted();
-    if (system.includes(family)) continue;
+    if (isSystemRenderFont(family)) continue;
     const slug = family.toLowerCase().replaceAll(' ', '-');
     const filename = slug + '-latin-' + weight + '-' + style + '.woff2';
     await copyFile(
@@ -101,22 +95,26 @@ export async function renderMp4(
   await writeFile(join(directory, 'fonts.css'), css.join('\n'), { flag: 'wx' });
   await writeFile(join(directory, 'index.html'), project.html, { flag: 'wx' });
   await progress(10);
-  await run(process.execPath, [
-    engines.hyperframesCli,
-    'render',
-    directory,
-    '--output',
-    join(directory, 'visual.mp4'),
-    '--fps',
-    String(composition.timing.fps),
-    '--workers',
-    '2',
-    '--format',
-    'mp4',
-    '--strict',
-    '--no-best-effort',
-    '--no-browser-gpu'
-  ]);
+  await run(
+    process.execPath,
+    [
+      engines.hyperframesCli,
+      'render',
+      directory,
+      '--output',
+      join(directory, 'visual.mp4'),
+      '--fps',
+      String(composition.timing.fps),
+      '--workers',
+      '2',
+      '--format',
+      'mp4',
+      '--strict',
+      '--no-best-effort',
+      '--no-browser-gpu'
+    ],
+    { HYPERFRAMES_NO_TELEMETRY: '1' }
+  );
   await progress(75);
   await run(engines.ffmpeg, project.args);
   await progress(90);

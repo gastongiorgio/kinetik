@@ -15,6 +15,7 @@ export interface LocalProcessOptions {
   input?: Buffer;
   signal?: AbortSignal;
   captureStderr?: boolean;
+  env?: NodeJS.ProcessEnv;
 }
 
 export interface LocalProcessResult {
@@ -78,6 +79,7 @@ export function runLocalProcess(
     maxOutputBytes,
     signal,
     captureStderr = false,
+    env,
     input: payload = Buffer.alloc(0)
   } = options;
 
@@ -98,6 +100,7 @@ export function runLocalProcess(
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       cwd: directory,
+      env: env ? { ...process.env, ...env } : undefined,
       shell: false,
       windowsHide: true,
       detached: process.platform !== 'win32',

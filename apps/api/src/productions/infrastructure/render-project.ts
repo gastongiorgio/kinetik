@@ -21,6 +21,77 @@ export type RenderFont = {
   weight: number;
   style: 'normal' | 'italic';
 };
+// Explicit local faces prevent HyperFrames from substituting system families
+// (for example Arial -> Inter), which changes line breaks in tight text boxes.
+const systemFontFamilies = new Map<string, readonly string[]>([
+  ['Arial', ['Arial', 'Arial Bold', 'Arial Italic', 'Arial Bold Italic']],
+  [
+    'Calibri',
+    ['Calibri', 'Calibri Bold', 'Calibri Italic', 'Calibri Bold Italic']
+  ],
+  [
+    'Georgia',
+    ['Georgia', 'Georgia Bold', 'Georgia Italic', 'Georgia Bold Italic']
+  ],
+  ['Tahoma', ['Tahoma', 'Tahoma Bold']],
+  [
+    'Times New Roman',
+    [
+      'Times New Roman',
+      'Times New Roman Bold',
+      'Times New Roman Italic',
+      'Times New Roman Bold Italic'
+    ]
+  ],
+  [
+    'Trebuchet MS',
+    [
+      'Trebuchet MS',
+      'Trebuchet MS Bold',
+      'Trebuchet MS Italic',
+      'Trebuchet MS Bold Italic'
+    ]
+  ],
+  [
+    'Verdana',
+    ['Verdana', 'Verdana Bold', 'Verdana Italic', 'Verdana Bold Italic']
+  ],
+  [
+    'Courier New',
+    [
+      'Courier New',
+      'Courier New Bold',
+      'Courier New Italic',
+      'Courier New Bold Italic'
+    ]
+  ],
+  ['Impact', ['Impact']]
+]);
+
+export function isSystemRenderFont(family: string) {
+  return systemFontFamilies.has(family);
+}
+
+function renderFontFamily(family: string) {
+  return isSystemRenderFont(family) ? 'Kinetik Local ' + family : family;
+}
+
+function systemFontCss(fonts: Iterable<RenderFont>) {
+  const used = new Set([...fonts].map((font) => font.family));
+  const rules: string[] = [];
+  for (const family of used) {
+    const faces = systemFontFamilies.get(family);
+    if (!faces) continue;
+    faces.forEach((name, index) => {
+      const weight = index % 2 === 0 ? 400 : 700;
+      const style = index < 2 ? 'normal' : 'italic';
+      rules.push(
+        `@font-face{font-family:'${renderFontFamily(family)}';src:local('${name}');font-weight:${weight};font-style:${style}}`
+      );
+    });
+  }
+  return rules.join('\n');
+}
 const escapeText = (value: string) =>
   value
     .replaceAll('&', '&amp;')
@@ -80,7 +151,7 @@ export function buildRenderProject({
     const align = { TOP: 'flex-start', MIDDLE: 'center', BOTTOM: 'flex-end' }[
       p.verticalAlignment
     ];
-    return `<div class="text" style="justify-content:${align};font-family:'${p.fontFamily}';font-weight:${p.fontWeight};font-style:${style};font-size:${p.fontSize}px;text-align:${p.alignment.toLowerCase()};letter-spacing:${p.letterSpacing}px;color:${p.color};line-height:${p.lineHeight}"><span>${content}${p.text.endsWith('\n') ? '&#8203;' : ''}</span></div>`;
+    return `<div class="text" style="justify-content:${align};font-family:'${renderFontFamily(p.fontFamily)}';font-weight:${p.fontWeight};font-style:${style};font-size:${p.fontSize}px;text-align:${p.alignment.toLowerCase()};letter-spacing:${p.letterSpacing}px;color:${p.color};line-height:${p.lineHeight}"><span>${content}${p.text.endsWith('\n') ? '&#8203;' : ''}</span></div>`;
   }
   function draw(layer: CompositionTemporalLayer, base: number) {
     const { element: e, durationMs: duration } = layer;
@@ -154,7 +225,7 @@ export function buildRenderProject({
       emit(cursor, block.durationMs, null);
     }
   }
-  const html = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>${systemFontCss(fonts.values())}
  *{box-sizing:border-box}html,body,#main{margin:0;width:${canvas.width}px;height:${canvas.height}px;overflow:hidden;background:${canvas.backgroundColor}}
  #main{position:relative}.clip{position:absolute;overflow:hidden}.text{display:flex;flex-direction:column;height:100%;width:100%;font-synthesis:none}.text>span{white-space:pre-wrap;overflow-wrap:break-word;width:100%;flex-shrink:0}
  </style></head><body><div id="main" data-composition-id="main" data-no-timeline data-start="0" data-duration="${frameCount / timing.fps}" data-width="${canvas.width}" data-height="${canvas.height}" data-fps="${timing.fps}">${clips.join('\n')}</div></body></html>`;
