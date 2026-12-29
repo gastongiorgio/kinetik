@@ -7,6 +7,7 @@ export * from './compositions/composition-timeline.js';
 export * from './compositions/composition-visual-frame.js';
 export * from './compositions/composition-frame.js';
 export * from './compositions/composition-subtitle-display.js';
+export * from './compositions/composition-subtitle-edit.js';
 export * from './compositions/composition-temporal-elements.schema.js';
 export * from './compositions/composition-tracks.schema.js';
 export * from './compositions/composition-resources.schema.js';
@@ -31,6 +32,7 @@ export * from './narration/prune-narration-insertions.js';
 export * from './narration/append-narration-subtitles.js';
 export {
   projectNarrationBlocks,
-  syncNarrationSubtitles
+  syncNarrationSubtitles,
+  editLinkedSubtitleText
 } from './narration/sync-narration-subtitles.js';
 export * from './narration/split-linked-narration.js';

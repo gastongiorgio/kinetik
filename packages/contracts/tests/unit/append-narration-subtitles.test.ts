@@ -3,6 +3,8 @@ import {
   splitLinkedNarration,
   appendNarrationSubtitles,
   syncNarrationSubtitles,
+  editLinkedSubtitleText,
+  getCompositionSubtitleDisplay,
   updateProductionDraftSchema,
   temporalCompositionDocumentSchema,
   evaluateCompositionFrame,
@@ -267,6 +269,156 @@ describe('appendNarrationSubtitles', () => {
 });
 
 describe('Linked narration subtitles', () => {
+  it('persists a split word, then moves, trims, restores and splits linked audio', () => {
+    const { input, clip } = setup();
+    const doc = appendNarrationSubtitles(input);
+    const before = structuredClone(doc);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Missing track');
+    const sourceResult = structuredClone(input.result);
+    const block = track.items[0]!;
+    const edited = editLinkedSubtitleText(track, clip, block.id, [
+      'U',
+      'no',
+      'dos.'
+    ])!;
+    expect(edited.items[0]).toMatchObject({
+      id: block.id,
+      text: 'U no dos.',
+      startMs: 1100,
+      durationMs: 800,
+      words: [
+        { text: 'U', startMs: 0, durationMs: 100 },
+        { text: 'no', startMs: 100, durationMs: 200 },
+        block.words[1]
+      ]
+    });
+    expect(edited.items[1]).toEqual(track.items[1]);
+    expect(edited.narrationLink?.resultId).toBe(input.result.id);
+    expect(input.result).toEqual(sourceResult);
+    expect(doc).toEqual(before);
+    const composition = temporalCompositionDocumentSchema.parse({
+      ...doc,
+      tracks: [doc.tracks[0], edited]
+    });
+    const reopened = updateProductionDraftSchema.parse(
+      JSON.parse(JSON.stringify({ composition, expectedRevision: 3 }))
+    ).composition;
+    if (reopened.mode !== 'TEMPORAL') throw new Error('Missing timeline');
+    const frame = evaluateCompositionFrame(reopened, 1250)?.subtitles[0];
+    expect(frame?.activeWordIndex).toBe(1);
+    expect(
+      getCompositionSubtitleDisplay(
+        edited.items[0]!,
+        { presentation: 'WORD_BY_WORD' },
+        1
+      )
+    ).toEqual({ text: 'no' });
+    expect(
+      getCompositionSubtitleDisplay(
+        edited.items[0]!,
+        { presentation: 'KARAOKE' },
+        1
+      )
+    ).toMatchObject({ text: 'U no dos.', highlight: { start: 2, end: 4 } });
+    const trimmed = { ...clip, sourceStartMs: 400, durationMs: 1600 };
+    const trimmedTracks = syncNarrationSubtitles(
+      reopened.tracks,
+      clip,
+      trimmed
+    )!;
+    expect(trimmedTracks[1]).toMatchObject({
+      items: [{ text: 'dos.' }, { text: 'Tres.' }]
+    });
+    const restored = syncNarrationSubtitles(trimmedTracks, trimmed, clip)!;
+    expect(restored[1]).toEqual(edited);
+    const moved = syncNarrationSubtitles(restored, clip, {
+      ...clip,
+      startMs: 0
+    })!;
+    expect(moved[1]).toMatchObject({
+      items: [
+        { text: 'U no dos.', startMs: 100 },
+        { text: 'Tres.', startMs: 1100 }
+      ]
+    });
+    let next = 100;
+    const split = splitLinkedNarration({
+      composition,
+      clipId: clip.id,
+      atMs: 2000,
+      createId: () => id(next++)
+    });
+    expect(split.tracks[1]).toMatchObject({ items: [{ text: 'U no dos.' }] });
+    expect(split.tracks[2]).toMatchObject({ items: [{ text: 'Tres.' }] });
+  });
+
+  it('recovers hidden and partially clipped words without undoing edited text', () => {
+    const { input, clip } = setup();
+    clip.sourceStartMs = 250;
+    clip.durationMs = 500;
+    const doc = appendNarrationSubtitles(input);
+    const track = doc.tracks[1]!;
+    if (track.type !== 'SUBTITLE') throw new Error('Missing track');
+    const edited = editLinkedSubtitleText(track, clip, track.items[0]!.id, [
+      'U',
+      'no',
+      'dos.'
+    ])!;
+    expect(edited.items[0]).toMatchObject({
+      text: 'U no dos.',
+      startMs: 1000,
+      durationMs: 500
+    });
+    expect(edited.items[0]!.words[2]).toEqual(track.items[0]!.words[1]);
+    const restored = syncNarrationSubtitles([doc.tracks[0]!, edited], clip, {
+      ...clip,
+      sourceStartMs: 0,
+      durationMs: 2000
+    })!;
+    expect(restored[1]).toMatchObject({
+      items: [
+        { text: 'U no dos.', startMs: 1100, durationMs: 800 },
+        { text: 'Tres.', startMs: 2100 }
+      ],
+      narrationLink: {
+        groups: [
+          {
+            words: [
+              { text: 'U', startMs: 100 },
+              { text: 'no' },
+              { text: 'dos.', startMs: 600, durationMs: 300 }
+            ]
+          },
+          { words: [{ text: 'Tres.', startMs: 1100, durationMs: 500 }] }
+        ]
+      }
+    });
+  });
+
+  it('keeps prior one-to-one corrections in other blocks and refuses ambiguous legacy data', () => {
+    const { input, clip } = setup();
+    const track = lastTrack(input);
+    track.items[1]!.text = 'Tres!';
+    const edited = editLinkedSubtitleText(track, clip, track.items[0]!.id, [
+      'Uno',
+      'y',
+      'dos.'
+    ])!;
+    expect(edited.items[1]).toMatchObject({
+      text: 'Tres!',
+      words: [{ text: 'Tres!' }]
+    });
+    track.items[1]!.text = 'Otra palabra';
+    expect(
+      editLinkedSubtitleText(track, clip, track.items[0]!.id, [
+        'Uno',
+        'y',
+        'dos.'
+      ])
+    ).toBeNull();
+  });
+
   it('persists source words outside the trimmed interval through draft serialization', () => {
     const { input, clip } = setup();
     clip.sourceStartMs = 500;

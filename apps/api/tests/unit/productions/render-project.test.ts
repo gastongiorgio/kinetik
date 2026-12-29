@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { retimeSubtitleWords } from '@kinetik/contracts';
 import { buildRenderProject } from '../../../src/productions/infrastructure/render-project.js';
 import { checkRenderOutput } from '../../../src/productions/infrastructure/render-mp4.js';
 
@@ -15,6 +16,34 @@ describe('Render project', () => {
     expect(args.join(' ')).toContain('atrim=start=0.1:duration=1.5');
     expect(args.join(' ')).toContain('volume=0.5,adelay=250');
   });
+  it.each(['CLASSIC', 'KARAOKE', 'WORD_BY_WORD'] as const)(
+    'renders the corrected words in %s instead of the original transcript',
+    (presentation) => {
+      const input = example('');
+      const track = input.composition.tracks[1];
+      if (track?.type !== 'SUBTITLE')
+        throw new Error('Missing subtitle fixture');
+      const block = track.items[0]!;
+      block.text = 'Ahorrar no cuesta';
+      block.words = retimeSubtitleWords(
+        [
+          { text: 'Ahorrarnos', startMs: 0, durationMs: 1000 },
+          { text: 'cuesta', startMs: 1000, durationMs: 1000 }
+        ],
+        block.text.split(' ')
+      )!;
+      track.style.presentation = presentation;
+      const { html } = buildRenderProject(input);
+      expect(html).not.toContain('Ahorrarnos');
+      expect(html).toContain('Ahorrar');
+      expect(html).toContain('no');
+      expect(html).toContain('cuesta');
+      if (presentation === 'CLASSIC')
+        expect(html).toContain('Ahorrar no cuesta');
+      if (presentation === 'KARAOKE') expect(html).toContain('>no</span>');
+      if (presentation === 'WORD_BY_WORD') expect(html).toContain('>no<');
+    }
+  );
   it('keeps the exact installed system fonts in tight text boxes instead of allowing substitutions', () => {
     const input = example('');
     const text = input.composition.scenes[0].layers.find(
