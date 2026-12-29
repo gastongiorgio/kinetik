@@ -147,8 +147,17 @@ GET /jobs/:id consulta el estado; POST /jobs/:id/cancel solicita cancelación.
 Cada intento completado conserva result.mp4 y manifest.json en el directorio
 productions/<productionId>/renders/<jobId> de MEDIA_STORAGE_ROOT.
 El manifiesto vincula versión, hash de composición, tamaño, SHA-256,
-fotogramas y perfil. La revisión y exportación desde la interfaz se
-implementan en #23 y solo ofrecen resultados de trabajos COMPLETED.
+fotogramas y perfil. La API de revisión y exportación ofrece:
+
+- GET /productions/:id/render-jobs: historial por producción, versión, resultado y decisión.
+- GET /jobs/:id/result: reproducción MP4 de trabajos COMPLETED con rangos de bytes.
+- PUT /jobs/:id/review: decisión APPROVED o REJECTED y notas opcionales.
+- GET /jobs/:id/export: descarga de un MP4 aprobado, previa verificación SHA-256.
+
+La decisión se vincula al trabajo y su versión exacta. El historial conserva
+los intentos anteriores y permite identificar archivos no disponibles.
+El cliente debe consultar el estado del resultado; un trabajo completado
+con archivos ausentes o alterados no permite aprobar ni exportar ese archivo.
 
 La prueba E2E real es opcional en CI sin motores instalados. Para ejecutarla,
 configurar las cuatro variables de entorno y KINETIK_REAL_RENDER_TEST=1,

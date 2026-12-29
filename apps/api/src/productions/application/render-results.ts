@@ -1,0 +1,155 @@
+import { open, type FileHandle } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import {
+  productionRenderEntrySchema,
+  renderResultManifestSchema,
+  type RenderResultManifest,
+  type RenderReviewInput
+} from '@kinetik/contracts';
+import type { LocalMediaFileStorage } from '../../resources/infrastructure/storage/local-media-file-storage.js';
+import { renderResultKeys } from '../infrastructure/local-render-engine.js';
+import type {
+  RenderJobStore,
+  RenderResultRecord
+} from '../infrastructure/persistence/render-job.store.js';
+
+export class RenderResultError extends Error {
+  constructor(
+    readonly code:
+      'NOT_FOUND' | 'NOT_COMPLETED' | 'UNAVAILABLE' | 'NOT_APPROVED'
+  ) {
+    super(code);
+  }
+}
+
+export class RenderResults {
+  constructor(
+    private readonly store: Pick<
+      RenderJobStore,
+      'listResults' | 'findResult' | 'saveReview'
+    >,
+    private readonly storage: Pick<LocalMediaFileStorage, 'getManagedPath'>
+  ) {}
+
+  private async record(id: string) {
+    const record = await this.store.findResult(id);
+    if (!record) throw new RenderResultError('NOT_FOUND');
+    if (record.job.status !== 'COMPLETED')
+      throw new RenderResultError('NOT_COMPLETED');
+    return record;
+  }
+
+  private async openResult(
+    record: RenderResultRecord
+  ): Promise<{ manifest: RenderResultManifest; handle: FileHandle }> {
+    const keys = renderResultKeys(record.job.productionId, record.job.id);
+    let handle: FileHandle | undefined;
+    try {
+      const manifestHandle = await open(
+        await this.storage.getManagedPath(keys.manifest),
+        'r'
+      );
+      let manifest: RenderResultManifest;
+      try {
+        const stat = await manifestHandle.stat();
+        if (!stat.isFile() || stat.size > 16384)
+          throw new Error('Invalid manifest');
+        manifest = renderResultManifestSchema.parse(
+          JSON.parse(await manifestHandle.readFile('utf8'))
+        );
+      } finally {
+        await manifestHandle.close();
+      }
+      if (
+        manifest.jobId !== record.job.id ||
+        manifest.versionId !== record.job.versionId ||
+        manifest.compositionHash !== record.compositionHash
+      )
+        throw new Error('Invalid result identity');
+      handle = await open(await this.storage.getManagedPath(keys.video), 'r');
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size !== manifest.sizeBytes)
+        throw new Error('Invalid result size');
+      return { manifest, handle };
+    } catch {
+      await handle?.close();
+      throw new RenderResultError('UNAVAILABLE');
+    }
+  }
+
+  private async entry(record: RenderResultRecord) {
+    let result: RenderResultManifest | null = null;
+    if (record.job.status === 'COMPLETED') {
+      try {
+        const opened = await this.openResult(record);
+        await opened.handle.close();
+        result = opened.manifest;
+      } catch (error) {
+        if (!(error instanceof RenderResultError)) throw error;
+      }
+    }
+    return productionRenderEntrySchema.parse({
+      job: record.job,
+      versionNumber: record.versionNumber,
+      draftRevision: record.draftRevision,
+      result,
+      review: record.review
+    });
+  }
+
+  async list(productionId: string) {
+    const records = await this.store.listResults(productionId);
+    if (!records) throw new RenderResultError('NOT_FOUND');
+    const result = [];
+    // Limitar los archivos abiertos simultáneamente.
+    for (const record of records) result.push(await this.entry(record));
+    return result;
+  }
+
+  private async checkChecksum(
+    handle: FileHandle,
+    manifest: RenderResultManifest
+  ) {
+    const hash = createHash('sha256');
+    try {
+      for await (const chunk of handle.createReadStream({
+        start: 0,
+        autoClose: false
+      }))
+        hash.update(chunk as Buffer);
+      if (hash.digest('hex') !== manifest.checksum)
+        throw new Error('File changed');
+    } catch {
+      throw new RenderResultError('UNAVAILABLE');
+    }
+  }
+
+  async review(id: string, input: RenderReviewInput) {
+    const record = await this.record(id);
+    if (input.status === 'APPROVED') {
+      const opened = await this.openResult(record);
+      try {
+        await this.checkChecksum(opened.handle, opened.manifest);
+      } finally {
+        await opened.handle.close();
+      }
+    }
+    if (!(await this.store.saveReview(id, input)))
+      throw new RenderResultError('NOT_COMPLETED');
+    return this.entry(await this.record(id));
+  }
+
+  async content(id: string, download: boolean) {
+    const record = await this.record(id);
+    if (download && record.review?.status !== 'APPROVED')
+      throw new RenderResultError('NOT_APPROVED');
+    const opened = await this.openResult(record);
+    try {
+      if (download) await this.checkChecksum(opened.handle, opened.manifest);
+      return opened;
+    } catch (error) {
+      await opened.handle.close();
+      throw error;
+    }
+  }
+}

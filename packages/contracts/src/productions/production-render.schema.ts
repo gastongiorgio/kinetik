@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { compositionCanvasSchema } from '../compositions/composition-foundation.schema.js';
 import { compositionDocumentSchema } from '../compositions/composition-document.schema.js';
 import { compositionResourceChecksumSchema } from '../compositions/composition-resources.schema.js';
 import { productionDraftRevisionSchema } from './production-draft.schema.js';
@@ -141,3 +142,61 @@ export const renderJobSchema = z
 export type GenerateProductionInput = z.infer<typeof generateProductionSchema>;
 export type ProductionVersion = z.infer<typeof productionVersionSchema>;
 export type RenderJob = z.infer<typeof renderJobSchema>;
+
+export const renderResultManifestSchema = z.strictObject({
+  jobId: z.uuid(),
+  versionId: z.uuid(),
+  compositionHash: compositionResourceChecksumSchema,
+  format: z.literal('MP4'),
+  sizeBytes: z.number().int().positive(),
+  checksum: compositionResourceChecksumSchema,
+  frameCount: z.number().int().positive(),
+  durationMs: z.number().int().positive(),
+  canvas: compositionCanvasSchema,
+  fps: z.number().int().positive()
+});
+
+export const renderReviewInputSchema = z.strictObject({
+  status: z.enum(['APPROVED', 'REJECTED']),
+  notes: z.string().trim().max(1000).optional()
+});
+export const renderReviewSchema = z.strictObject({
+  status: renderReviewInputSchema.shape.status,
+  notes: z.string().max(1000).nullable(),
+  reviewedAt: timestamp
+});
+
+export const productionRenderEntrySchema = z
+  .strictObject({
+    job: renderJobSchema,
+    versionNumber: z.number().int().positive(),
+    draftRevision: productionDraftRevisionSchema,
+    result: renderResultManifestSchema.nullable(),
+    review: renderReviewSchema.nullable()
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.job.status !== 'COMPLETED' && (entry.result || entry.review))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['job', 'status'],
+        message: 'Only completed jobs can have results and reviews.'
+      });
+    if (
+      entry.result &&
+      (entry.result.jobId !== entry.job.id ||
+        entry.result.versionId !== entry.job.versionId)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['result'],
+        message: 'Render result does not belong to the job.'
+      });
+  });
+
+export const productionRenderHistorySchema = z.array(
+  productionRenderEntrySchema
+);
+export type RenderResultManifest = z.infer<typeof renderResultManifestSchema>;
+export type RenderReviewInput = z.infer<typeof renderReviewInputSchema>;
+export type RenderReview = z.infer<typeof renderReviewSchema>;
+export type ProductionRenderEntry = z.infer<typeof productionRenderEntrySchema>;

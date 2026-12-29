@@ -6,19 +6,19 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 28/12/2026 |
+| Última actualización | 29/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #22 - Generación multimedia con HyperFrames y FFmpeg |
+| Issue activa | #23 - Revisión y exportación de producciones |
 | Rama base integrada | main |
-| Rama activa | feature/multimedia-generation |
-| Último commit local revisado | 87ed6cd (adaptadores audiovisuales) |
-| Última unidad funcional implementada | Generación MP4 desde trabajos persistentes de API |
-| Última unidad validada | 938/938 pruebas unitarias y 363/363 E2E de API, incluido MP4 Full HD real |
-| Unidad actual | #22 validada técnicamente, pendiente de integración por PR |
-| Próxima acción | Integrar #22 y comenzar #23, revisión y exportación de resultados |
-| Siguiente issue funcional | #23 - Revisión y exportación de producciones |
+| Rama activa | feature/production-review-export |
+| Último commit local revisado | fc2f0aa (integración del PR #37) |
+| Última unidad funcional implementada | API de revisión, reproducción y exportación de resultados |
+| Última unidad validada | 1375/1375 Contracts, 938/938 API unitarias y 364/364 E2E incluido MP4 real |
+| Unidad actual | Integración web de generación y revisión de resultados |
+| Próxima acción | Incorporar generación, estado, cancelación, historial, reproducción y exportación en el editor |
+| Siguiente issue funcional | #27 - Dashboard operativo, seguida de #24 |
 | Última validación web integral | 1528/1528, en 41 archivos |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
@@ -2030,7 +2030,11 @@ La API integra el motor local con los trabajos persistentes. El 28/12/2026 pasar
 
 Cada intento conserva su MP4 y manifiesto de integridad en el almacenamiento gestionado, fuera de la biblioteca. Solo el estado COMPLETED habilita su uso como resultado válido. Ante una terminación no confirmada se preservan las reservas y recursos temporales. El motor se habilita configurando las cuatro rutas absolutas documentadas en apps/api/README.md. La reproducción, confirmación, rechazo y exportación desde la interfaz corresponden a #23.
 
-Los criterios técnicos de #22 están verificados. Después del PR, seguir el orden acordado #23, #27 (dashboard) y #24 (primer flujo completo).
+La issue #22 se integró mediante el PR #37 (fc2f0aa). En la rama feature/production-review-export se incorporó la API de revisión y exportación. La migración AddRenderReviews1798555200000 añade decisión creativa, notas y fecha por trabajo completado. GET /productions/:id/render-jobs consulta el historial; GET /jobs/:id/result reproduce el MP4 con rangos; PUT /jobs/:id/review confirma o rechaza; GET /jobs/:id/export descarga el resultado exacto aprobado tras verificar SHA-256. Los trabajos incompletos, los archivos ausentes y los resultados no aprobados se tratan explícitamente. La revisión no modifica la versión ni el MP4. La migración no se revierte si contiene revisiones.
+
+El 29/12/2026 pasaron Prettier, ESLint, TypeScript, 1375 pruebas de contratos (26 archivos), 938 unitarias de API (47 archivos), la migración en la base de pruebas y 364 E2E (13 archivos), incluida generación Full HD real, reproducción y exportación mediante rangos, cancelación y conservación del resultado anterior.
+
+Falta integrar los controles web y comprobar el recorrido de generación y revisión desde el editor. Mantener el orden #23, #27 y #24. El futuro asistente de creación guiada reutilizará el flujo de producción; no ampliar #23 para implementarlo.
 
 PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 

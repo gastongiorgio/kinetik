@@ -349,6 +349,184 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     await app?.close();
   });
 
+  it('lists exact render attempts, reviews and exports verified files with byte ranges', async () => {
+    const draft = await createDraft();
+    await repository.insert(draft);
+    const store = app.get(RenderJobStore);
+    const storage = app.get(LocalMediaFileStorage);
+    const http = request(app.getHttpServer());
+    const url = '/productions/' + draft.productionId + '/render-jobs';
+    const bytes = Buffer.from('fixture de bytes del MP4 verificado');
+    const checksum = createHash('sha256').update(bytes).digest('hex');
+    async function complete() {
+      const pending = await store.reserve(draft.productionId, 1);
+      const running = await store.save(pending, {
+        ...pending,
+        status: 'RUNNING',
+        startedAt: pending.createdAt,
+        finishedAt: null,
+        cancellationRequestedAt: null,
+        errorCode: null,
+        progress: 0
+      });
+      const version = (await store.version(pending.versionId))!;
+      const keys = renderResultKeys(draft.productionId, pending.id);
+      const manifest = Buffer.from(
+        JSON.stringify({
+          jobId: pending.id,
+          versionId: pending.versionId,
+          compositionHash: version.hash,
+          format: 'MP4',
+          sizeBytes: bytes.length,
+          checksum,
+          frameCount: 150,
+          durationMs: 5000,
+          canvas: reel.canvas,
+          fps: 30
+        })
+      );
+      for (const [key, content] of [
+        [keys.video, bytes],
+        [keys.manifest, manifest]
+      ] as const) {
+        const staged = await storage.stage(
+          Readable.from([content]),
+          content.length
+        );
+        await storage.publish(staged.id, key);
+        await storage.discard(staged.id);
+      }
+      await store.save(running, {
+        ...running,
+        status: 'COMPLETED',
+        progress: 100,
+        startedAt: pending.createdAt,
+        finishedAt: pending.createdAt,
+        cancellationRequestedAt: null,
+        errorCode: null
+      });
+      return { id: pending.id, keys };
+    }
+    expect((await http.get(url).expect(200)).body).toEqual([]);
+    await http.get('/productions/' + randomUUID() + '/render-jobs').expect(404);
+    const first = await complete();
+    const second = await complete();
+    const base = '/jobs/' + first.id;
+    const history = (await http.get(url).expect(200)).body;
+    expect(history).toHaveLength(2);
+    expect(history).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          job: expect.objectContaining({ id: first.id }),
+          versionNumber: 1,
+          draftRevision: 1,
+          result: expect.objectContaining({ checksum }),
+          review: null
+        }),
+        expect.objectContaining({
+          job: expect.objectContaining({ id: second.id }),
+          versionNumber: 1,
+          review: null
+        })
+      ])
+    );
+    await http.get(base + '/export').expect(409);
+    await http
+      .get(base + '/result')
+      .expect(200)
+      .expect('Content-Type', /video\/mp4/)
+      .expect('Content-Length', String(bytes.length));
+    await http
+      .get(base + '/result')
+      .set('Range', 'bytes=0-3')
+      .expect(206)
+      .expect('Content-Range', `bytes 0-3/${bytes.length}`);
+    await http
+      .get(base + '/result')
+      .set('Range', 'bytes=9999-')
+      .expect(416)
+      .expect('Content-Range', `bytes */${bytes.length}`);
+    await http
+      .put(base + '/review')
+      .send({ status: 'APPROVED', versionId: randomUUID() })
+      .expect(400);
+    expect(
+      (
+        await http
+          .put(base + '/review')
+          .send({ status: 'REJECTED', notes: 'Cambiar texto' })
+          .expect(200)
+      ).body.review
+    ).toMatchObject({ status: 'REJECTED', notes: 'Cambiar texto' });
+    await http.get(base + '/export').expect(409);
+    expect(
+      (
+        await http
+          .put(base + '/review')
+          .send({ status: 'APPROVED' })
+          .expect(200)
+      ).body.review
+    ).toMatchObject({ status: 'APPROVED', notes: null });
+    const exported = await http
+      .get(base + '/export')
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('error', done);
+      })
+      .expect(200)
+      .expect(
+        'Content-Disposition',
+        `attachment; filename="kinetik-${first.id}.mp4"`
+      );
+    expect(exported.body).toEqual(bytes);
+    const persisted = (await http.get(url).expect(200)).body;
+    expect(
+      persisted.find((r: { job: { id: string } }) => r.job.id === first.id)
+        .review.status
+    ).toBe('APPROVED');
+    expect(
+      persisted.find((r: { job: { id: string } }) => r.job.id === second.id)
+        .review
+    ).toBeNull();
+    // Alteración del mismo tamaño: el SHA-256 bloquea aprobación y exportación.
+    await writeFile(
+      await storage.getManagedPath(first.keys.video),
+      Buffer.alloc(bytes.length, 42)
+    );
+    await http.get(base + '/export').expect(410);
+    await http
+      .put(base + '/review')
+      .send({ status: 'APPROVED' })
+      .expect(410);
+    await storage.remove(first.keys.video);
+    await http.get(base + '/result').expect(410);
+    const unavailable = (await http.get(url).expect(200)).body;
+    expect(
+      unavailable.find((r: { job: { id: string } }) => r.job.id === first.id)
+        .result
+    ).toBeNull();
+    expect(
+      unavailable.find((r: { job: { id: string } }) => r.job.id === second.id)
+        .result.checksum
+    ).toBe(checksum);
+
+    const notCompleted = await store.reserve(draft.productionId, 1);
+    await http.get('/jobs/' + notCompleted.id + '/result').expect(409);
+    await http
+      .put('/jobs/' + notCompleted.id + '/review')
+      .send({ status: 'APPROVED' })
+      .expect(409);
+    await http.get('/jobs/' + randomUUID() + '/result').expect(404);
+    await expect(
+      dataSource.query(
+        "UPDATE production_jobs SET review_status='APPROVED', reviewed_at=clock_timestamp() WHERE id=$1",
+        [notCompleted.id]
+      )
+    ).rejects.toThrow();
+  });
   it.runIf(process.env.KINETIK_REAL_RENDER_TEST === '1')(
     'renders a Full HD job through HTTP, verifies stored bytes and cancels a second attempt',
     async () => {
@@ -532,6 +710,18 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
             bytes.length +
             ' bytes)'
         );
+        await http
+          .get('/jobs/' + id + '/result')
+          .set('Range', 'bytes=0-99')
+          .expect(206);
+        await http
+          .put('/jobs/' + id + '/review')
+          .send({ status: 'APPROVED' })
+          .expect(200);
+        await http
+          .get('/jobs/' + id + '/export')
+          .set('Range', 'bytes=0-99')
+          .expect(206);
         const next = await start();
         await waitForJob(next, 'RUNNING', 20000, 10);
         await http.post('/jobs/' + next + '/cancel').expect(202);

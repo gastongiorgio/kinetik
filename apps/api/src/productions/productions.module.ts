@@ -10,6 +10,8 @@ import {
   type RenderEngine
 } from './application/render-jobs.js';
 import { RenderJobsController } from './presentation/render-jobs.controller.js';
+import { RenderResultsController } from './presentation/render-results.controller.js';
+import { RenderResults } from './application/render-results.js';
 import { Logger, Module } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { HeavyOperationSlot } from './application/heavy-operation-slot.js';
@@ -40,6 +42,7 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
   imports: [ConfigModule, ProjectsModule, MediaRuntimeModule],
   controllers: [
     RenderJobsController,
+    RenderResultsController,
     ProductionsController,
     ProductionDraftsController
   ],
@@ -82,6 +85,12 @@ import { ProductionDraftsController } from './presentation/production-drafts.con
             'RenderJobs'
           )
         )
+    },
+    {
+      provide: RenderResults,
+      inject: [RenderJobStore, LocalMediaFileStorage],
+      useFactory: (store: RenderJobStore, storage: LocalMediaFileStorage) =>
+        new RenderResults(store, storage)
     },
     HeavyOperationSlot,
     {
