@@ -15,6 +15,7 @@ import {
 } from '@/lib/api/render-results';
 
 interface Props {
+  initialJobId?: string;
   productionId: string;
   revision: number | null;
   canGenerate: boolean;
@@ -177,13 +178,16 @@ function downloadFromBrowser(url: string) {
 }
 
 export function EditorRenderActions({
+  initialJobId,
   productionId,
   revision,
   canGenerate
 }: Props) {
-  const [open, setOpen] = useState(false);
-  const [openedOnce, setOpenedOnce] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [open, setOpen] = useState(initialJobId !== undefined);
+  const [openedOnce, setOpenedOnce] = useState(initialJobId !== undefined);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialJobId ?? null
+  );
   const lock = useRef(false);
   const queryClient = useQueryClient();
   const key = ['production-render-history', productionId] as const;
@@ -231,7 +235,12 @@ export function EditorRenderActions({
   });
 
   const busy = operation.isPending;
-  const waitingForEntry = selectedId !== null && !selected;
+  const missingRequested =
+    initialJobId !== undefined &&
+    selectedId === initialJobId &&
+    history.isSuccess &&
+    !selected;
+  const waitingForEntry = selectedId !== null && !selected && !missingRequested;
   const generationDisabled =
     !canGenerate ||
     revision === null ||
@@ -408,6 +417,14 @@ export function EditorRenderActions({
                       : 'Consultando la nueva generación…'}
                   </p>
                 </div>
+              ) : missingRequested ? (
+                <p
+                  role="alert"
+                  className="text-center text-sm text-destructive"
+                >
+                  No se encontró la generación solicitada. Seleccioná otro
+                  resultado del historial.
+                </p>
               ) : selected ? (
                 <VideoPreview key={selected.job.id} entry={selected} />
               ) : (

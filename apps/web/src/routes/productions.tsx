@@ -17,7 +17,10 @@ function normalizeProductionsSearch(
   if (!projectId.success) {
     return {
       projectId: undefined,
-      intent: undefined
+      intent:
+        search.projectId === undefined && search.intent === 'create'
+          ? 'create'
+          : undefined
     };
   }
 

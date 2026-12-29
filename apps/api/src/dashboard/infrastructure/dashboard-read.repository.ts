@@ -35,7 +35,7 @@ const lists = {
     WHERE ${scope} AND x.status='ACTIVE'
       AND latest.review_status IS DISTINCT FROM 'APPROVED'
     ORDER BY "updatedAt" DESC,p.id DESC LIMIT $2 OFFSET $3`,
-  jobs: `SELECT ${jobFields}, j.status,j.progress
+  jobs: `SELECT ${jobFields}, j.status,j.progress,j.review_status AS "reviewStatus"
     ${jobJoin} WHERE ${scope}
     ORDER BY (j.status IN ('PENDING','RUNNING')) DESC,j.created_at DESC,j.id DESC
     LIMIT $2 OFFSET $3`,
@@ -43,11 +43,7 @@ const lists = {
     COUNT(p.id)::int AS productions,x.updated_at AS "updatedAt"
     FROM projects x LEFT JOIN productions p ON p.project_id=x.id
     WHERE ${scope} AND x.status='ACTIVE'
-    GROUP BY x.id ORDER BY x.updated_at DESC,x.id DESC LIMIT $2 OFFSET $3`,
-  results: `SELECT ${jobFields}, j.finished_at AS "finishedAt",
-    j.review_status AS "reviewStatus"
-    ${jobJoin} WHERE ${scope} AND j.status='COMPLETED'
-    ORDER BY j.finished_at DESC,j.id DESC LIMIT $2 OFFSET $3`
+    GROUP BY x.id ORDER BY x.updated_at DESC,x.id DESC LIMIT $2 OFFSET $3`
 };
 
 function serializeDates(row: Record<string, unknown>) {

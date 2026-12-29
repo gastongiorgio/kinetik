@@ -19,6 +19,19 @@ import {
 import { createAppRouter } from '@/router';
 import { THEME_STORAGE_KEY } from '@/theme/theme';
 
+vi.mock('@/lib/api/dashboard', () => ({
+  getDashboardModule: async (module: string) =>
+    module === 'summary'
+      ? {
+          module,
+          activeProjects: 0,
+          productions: 0,
+          activeJobs: 0,
+          approvedResults: 0
+        }
+      : { module, items: [], hasMore: false }
+}));
+
 vi.mock('@/lib/api/health', () => ({
   getHealth: vi.fn()
 }));
@@ -115,7 +128,7 @@ describe('Router', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Kinetik',
+        name: 'Tu espacio de trabajo',
         level: 1
       })
     ).toBeInTheDocument();
@@ -144,7 +157,7 @@ describe('Router', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Kinetik',
+        name: 'Tu espacio de trabajo',
         level: 1
       })
     ).toBeInTheDocument();
@@ -154,7 +167,7 @@ describe('Router', () => {
 
   it.each([
     ['Proyectos', '/projects'],
-    ['Biblioteca de recursos', '/resources'],
+    ['Biblioteca', '/resources'],
     ['Contenido', '/productions'],
     ['Plantillas', '/templates'],
     ['Herramientas', '/tools'],
@@ -297,7 +310,7 @@ describe('Router', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Biblioteca de recursos',
+        name: 'Biblioteca',
         level: 1
       })
     ).toBeInTheDocument();

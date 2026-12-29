@@ -10,8 +10,7 @@ export const dashboardModuleSchema = z.enum([
   'summary',
   'drafts',
   'jobs',
-  'projects',
-  'results'
+  'projects'
 ]);
 
 export type DashboardModuleId = z.infer<typeof dashboardModuleSchema>;
@@ -74,25 +73,24 @@ export const dashboardDraftSchema = z.strictObject({
   ])
 });
 
-export const dashboardJobSchema = z.strictObject({
-  ...jobFields,
-  status: renderJobStatusSchema,
-  progress: z.number().int().min(0).max(100).nullable()
-});
+export const dashboardJobSchema = z
+  .strictObject({
+    ...jobFields,
+    status: renderJobStatusSchema,
+    progress: z.number().int().min(0).max(100).nullable(),
+    // Revisión persistida; la disponibilidad del MP4 se verifica al abrirlo.
+    reviewStatus: renderReviewSchema.shape.status.nullable()
+  })
+  .refine((job) => job.status === 'COMPLETED' || job.reviewStatus === null, {
+    message: 'Only completed jobs can be reviewed',
+    path: ['reviewStatus']
+  });
 
 export const dashboardProjectSchema = z.strictObject({
   projectId: projectSchema.shape.id,
   projectName: projectSchema.shape.name,
   productions: count,
   updatedAt: z.iso.datetime()
-});
-
-// La aprobación refleja la revisión persistida, no una verificación
-// nueva del archivo; la comprobación del MP4 corresponde al resultado.
-export const dashboardResultSchema = z.strictObject({
-  ...jobFields,
-  finishedAt: z.iso.datetime(),
-  reviewStatus: renderReviewSchema.shape.status.nullable()
 });
 
 export const dashboardResponseSchema = z.discriminatedUnion('module', [
@@ -110,11 +108,6 @@ export const dashboardResponseSchema = z.discriminatedUnion('module', [
   z.strictObject({
     module: z.literal('projects'),
     items: z.array(dashboardProjectSchema).max(50),
-    hasMore: z.boolean()
-  }),
-  z.strictObject({
-    module: z.literal('results'),
-    items: z.array(dashboardResultSchema).max(50),
     hasMore: z.boolean()
   })
 ]);

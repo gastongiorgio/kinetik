@@ -628,7 +628,7 @@ describe('ResourcesPage', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Biblioteca de recursos',
+        name: 'Biblioteca',
         level: 1
       })
     ).toBeInTheDocument();

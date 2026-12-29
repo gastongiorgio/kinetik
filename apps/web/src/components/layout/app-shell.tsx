@@ -49,7 +49,7 @@ const navigationItems = [
   },
   {
     to: '/resources',
-    label: 'Biblioteca de recursos',
+    label: 'Biblioteca',
     icon: Images
   },
   {

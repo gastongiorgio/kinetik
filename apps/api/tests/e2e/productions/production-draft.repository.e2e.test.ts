@@ -903,7 +903,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     ).toMatchObject({
       items: [{ productionId: other.id, status: 'NOT_STARTED' }]
     });
-    expect((await dashboard('results')).body.items).toEqual([]);
+    expect((await dashboard('jobs')).body.items).toEqual([]);
 
     const job = await store.reserve(draft.productionId, 1);
     expect((await dashboard('summary')).body.activeJobs).toBe(1);
@@ -917,7 +917,9 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       errorCode: null
     });
     expect((await dashboard('jobs')).body).toMatchObject({
-      items: [{ jobId: job.id, status: 'RUNNING', progress: 42 }]
+      items: [
+        { jobId: job.id, status: 'RUNNING', progress: 42, reviewStatus: null }
+      ]
     });
     expect((await dashboard('drafts')).body).toMatchObject({
       items: [{ productionId: draft.productionId, status: 'RUNNING' }]
@@ -934,8 +936,15 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     expect((await dashboard('drafts')).body).toMatchObject({
       items: [{ status: 'REVIEW_PENDING' }]
     });
-    expect((await dashboard('results')).body).toMatchObject({
-      items: [{ jobId: job.id, versionNumber: 1, reviewStatus: null }]
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [
+        {
+          jobId: job.id,
+          versionNumber: 1,
+          status: 'COMPLETED',
+          reviewStatus: null
+        }
+      ]
     });
     expect(await store.saveReview(job.id, { status: 'APPROVED' })).toBe(true);
     expect((await dashboard('summary')).body).toMatchObject({
@@ -943,16 +952,23 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       approvedResults: 1
     });
     expect((await dashboard('drafts')).body.items).toEqual([]);
-    expect((await dashboard('results')).body).toMatchObject({
-      items: [{ jobId: job.id, reviewStatus: 'APPROVED' }]
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [{ jobId: job.id, status: 'COMPLETED', reviewStatus: 'APPROVED' }]
     });
+    expect(await store.saveReview(job.id, { status: 'REJECTED' })).toBe(true);
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [{ jobId: job.id, status: 'COMPLETED', reviewStatus: 'REJECTED' }],
+      hasMore: false
+    });
+    expect((await dashboard('summary')).body.approvedResults).toBe(0);
+    expect(await store.saveReview(job.id, { status: 'APPROVED' })).toBe(true);
     const next = await store.reserve(draft.productionId, 1);
     const firstPage = await request(app.getHttpServer())
       .get('/dashboard/jobs')
       .query({ ...scope, limit: '1' })
       .expect(200);
     expect(firstPage.body).toMatchObject({
-      items: [{ jobId: next.id, status: 'PENDING' }],
+      items: [{ jobId: next.id, status: 'PENDING', reviewStatus: null }],
       hasMore: true
     });
     const secondPage = await request(app.getHttpServer())
@@ -960,7 +976,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       .query({ ...scope, limit: '1', offset: '1' })
       .expect(200);
     expect(secondPage.body).toMatchObject({
-      items: [{ jobId: job.id, status: 'COMPLETED' }],
+      items: [{ jobId: job.id, status: 'COMPLETED', reviewStatus: 'APPROVED' }],
       hasMore: false
     });
     expect(
@@ -980,7 +996,8 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       '/dashboard/jobs?projectId=invalid',
       '/dashboard/jobs?limit=100',
       '/dashboard/jobs?offset=-1',
-      '/dashboard/results?extra=1'
+      '/dashboard/jobs?extra=1',
+      '/dashboard/results'
     ]) {
       await request(app.getHttpServer()).get(path).expect(400);
     }

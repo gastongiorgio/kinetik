@@ -26,6 +26,7 @@ describe('Dashboard contracts', () => {
       expect(dashboardQuerySchema.safeParse(query).success).toBe(false);
     }
     expect(dashboardModuleSchema.safeParse('calendar').success).toBe(false);
+    expect(dashboardModuleSchema.safeParse('results').success).toBe(false);
   });
 
   it('requires real nonnegative integer counts', () => {
@@ -47,12 +48,54 @@ describe('Dashboard contracts', () => {
   });
 
   it('represents empty pages without fabricated data', () => {
-    for (const module of ['drafts', 'jobs', 'projects', 'results']) {
+    for (const module of ['drafts', 'jobs', 'projects']) {
       const response = { module, items: [], hasMore: false };
       expect(dashboardResponseSchema.parse(response)).toEqual(response);
       expect(
         dashboardResponseSchema.safeParse({ module, items: [] }).success
       ).toBe(false);
     }
+  });
+  it('combines job and review states without approving an unfinished video', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const job = {
+      productionId: id,
+      productionName: 'Reel de prueba',
+      projectId: id,
+      projectName: 'Proyecto',
+      contentType: 'REEL',
+      jobId: id,
+      versionNumber: 1,
+      createdAt: '2026-12-29T12:00:00.000Z',
+      status: 'COMPLETED',
+      progress: 100,
+      reviewStatus: null
+    };
+    const page = (item: unknown) => ({
+      module: 'jobs',
+      items: [item],
+      hasMore: false
+    });
+    for (const reviewStatus of [null, 'APPROVED', 'REJECTED']) {
+      expect(
+        dashboardResponseSchema.safeParse(page({ ...job, reviewStatus }))
+          .success
+      ).toBe(true);
+    }
+    expect(
+      dashboardResponseSchema.safeParse(
+        page({
+          ...job,
+          status: 'RUNNING',
+          progress: 42,
+          reviewStatus: 'APPROVED'
+        })
+      ).success
+    ).toBe(false);
+    expect(
+      dashboardResponseSchema.safeParse(
+        page({ ...job, reviewStatus: undefined })
+      ).success
+    ).toBe(false);
   });
 });
