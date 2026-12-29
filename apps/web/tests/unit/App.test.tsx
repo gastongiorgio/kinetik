@@ -34,10 +34,17 @@ const production = {
   projectName: project.name,
   contentType: 'REEL' as const
 };
-const job = { ...production, jobId: id(3), versionNumber: 2, createdAt: now };
+const job = {
+  ...production,
+  jobId: id(3),
+  versionNumber: 2,
+  generationNumber: 2,
+  createdAt: now
+};
 const result = {
   ...job,
   jobId: id(4),
+  generationNumber: 1,
   status: 'COMPLETED' as const,
   progress: 100,
   reviewStatus: 'APPROVED' as const
@@ -199,6 +206,8 @@ describe('Dashboard de Inicio', () => {
     const link = await section('Videos recientes').findByRole('link', {
       name: /Listo para descargar/
     });
+    expect(link).toHaveTextContent('Reel 1');
+    expect(link).toHaveTextContent(production.productionName);
     expect(link).toHaveAttribute(
       'href',
       `/productions/${production.productionId}/editor?jobId=${result.jobId}`
@@ -343,7 +352,7 @@ describe('Dashboard de Inicio', () => {
     expect(await dialog.findByText('Generando · 42%')).toBeVisible();
     expect(dialog.getByRole('button', { name: 'Anterior' })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: 'Siguiente' }));
-    expect(await dialog.findByText('Generación anterior')).toBeVisible();
+    expect(await dialog.findByText(/Generación anterior/)).toBeVisible();
     expect(dialog.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
     await userEvent.click(
       dialog.getByRole('button', { name: 'Cerrar listado' })

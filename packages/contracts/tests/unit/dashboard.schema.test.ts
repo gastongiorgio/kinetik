@@ -66,6 +66,7 @@ describe('Dashboard contracts', () => {
       contentType: 'REEL',
       jobId: id,
       versionNumber: 1,
+      generationNumber: 2,
       createdAt: '2026-12-29T12:00:00.000Z',
       status: 'COMPLETED',
       progress: 100,
@@ -76,6 +77,15 @@ describe('Dashboard contracts', () => {
       items: [item],
       hasMore: false
     });
+    expect(
+      dashboardResponseSchema.safeParse(page({ ...job, generationNumber: 0 }))
+        .success
+    ).toBe(false);
+    expect(
+      dashboardResponseSchema.safeParse(
+        page({ ...job, generationNumber: undefined })
+      ).success
+    ).toBe(false);
     for (const reviewStatus of [null, 'APPROVED', 'REJECTED']) {
       expect(
         dashboardResponseSchema.safeParse(page({ ...job, reviewStatus }))

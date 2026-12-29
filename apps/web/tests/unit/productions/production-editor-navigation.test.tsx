@@ -338,7 +338,7 @@ describe('Production editor navigation', () => {
     const versionId = '550e8400-e29b-41d4-a716-446655440073';
     const entry = (
       jobId: string,
-      versionNumber: number
+      generationNumber: number
     ): ProductionRenderEntry => ({
       job: {
         id: jobId,
@@ -352,7 +352,8 @@ describe('Production editor navigation', () => {
         cancellationRequestedAt: null,
         errorCode: null
       },
-      versionNumber,
+      versionNumber: 1,
+      generationNumber,
       draftRevision: 4,
       result: null,
       review: null
@@ -363,11 +364,11 @@ describe('Production editor navigation', () => {
     });
     renderRouter(editorPath + '?jobId=' + requestedJob);
     const dialog = within(
-      await screen.findByRole('dialog', { name: 'Resultados de producción' })
+      await screen.findByRole('dialog', { name: 'Videos generados' })
     );
-    const chosen = await dialog.findByRole('button', { name: /Versión 1/ });
+    const chosen = await dialog.findByRole('button', { name: /Reel 1/ });
     expect(chosen).toHaveAttribute('aria-pressed', 'true');
-    expect(dialog.getByRole('button', { name: /Versión 2/ })).toHaveAttribute(
+    expect(dialog.getByRole('button', { name: /Reel 2/ })).toHaveAttribute(
       'aria-pressed',
       'false'
     );

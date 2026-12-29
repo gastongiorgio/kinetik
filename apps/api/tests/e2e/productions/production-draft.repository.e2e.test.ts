@@ -358,8 +358,8 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     const url = '/productions/' + draft.productionId + '/render-jobs';
     const bytes = Buffer.from('fixture de bytes del MP4 verificado');
     const checksum = createHash('sha256').update(bytes).digest('hex');
-    async function complete() {
-      const pending = await store.reserve(draft.productionId, 1);
+    async function complete(target = draft) {
+      const pending = await store.reserve(target.productionId, 1);
       const running = await store.save(pending, {
         ...pending,
         status: 'RUNNING',
@@ -370,7 +370,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         progress: 0
       });
       const version = (await store.version(pending.versionId))!;
-      const keys = renderResultKeys(draft.productionId, pending.id);
+      const keys = renderResultKeys(target.productionId, pending.id);
       const manifest = Buffer.from(
         JSON.stringify({
           jobId: pending.id,
@@ -419,6 +419,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         expect.objectContaining({
           job: expect.objectContaining({ id: first.id }),
           versionNumber: 1,
+          generationNumber: 1,
           draftRevision: 1,
           result: expect.objectContaining({ checksum }),
           review: null
@@ -426,6 +427,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         expect.objectContaining({
           job: expect.objectContaining({ id: second.id }),
           versionNumber: 1,
+          generationNumber: 2,
           review: null
         })
       ])
@@ -513,7 +515,26 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         .result.checksum
     ).toBe(checksum);
 
+    const otherDraft = await createDraft();
+    await repository.insert(otherDraft);
+    await complete(otherDraft);
+    expect(
+      (
+        await http
+          .get('/productions/' + otherDraft.productionId + '/render-jobs')
+          .expect(200)
+      ).body
+    ).toMatchObject([{ versionNumber: 1, generationNumber: 1 }]);
+
     const notCompleted = await store.reserve(draft.productionId, 1);
+    expect((await http.get(url).expect(200)).body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          job: expect.objectContaining({ id: notCompleted.id }),
+          generationNumber: 3
+        })
+      ])
+    );
     await http.get('/jobs/' + notCompleted.id + '/result').expect(409);
     await http
       .put('/jobs/' + notCompleted.id + '/review')
@@ -941,6 +962,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         {
           jobId: job.id,
           versionNumber: 1,
+          generationNumber: 1,
           status: 'COMPLETED',
           reviewStatus: null
         }

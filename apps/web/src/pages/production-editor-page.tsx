@@ -480,6 +480,7 @@ function EditorSession({
               key={production.id}
               initialJobId={initialJobId}
               productionId={production.id}
+              contentType={production.contentType}
               revision={state.revision}
               canGenerate={sessionCanEdit && !dirty && !saving}
             />

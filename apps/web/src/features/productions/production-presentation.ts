@@ -33,3 +33,12 @@ const dateFormatter = new Intl.DateTimeFormat('es-AR', {
 export function formatProductionDate(value: string): string {
   return dateFormatter.format(new Date(value));
 }
+
+export function formatGeneratedVideoName(
+  contentType: ContentType,
+  generationNumber: number
+): string {
+  const label =
+    contentType === 'CAROUSEL' ? 'Video' : productionTypes[contentType].label;
+  return `${label} ${generationNumber}`;
+}

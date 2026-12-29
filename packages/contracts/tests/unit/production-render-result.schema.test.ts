@@ -36,11 +36,21 @@ const completed = {
 const entry = {
   job: completed,
   versionNumber: 1,
+  generationNumber: 2,
   draftRevision: 1,
   result: manifest,
   review: null
 };
 describe('render result contracts', () => {
+  it('requires a positive generation number independent from the version', () => {
+    expect(productionRenderEntrySchema.parse(entry).generationNumber).toBe(2);
+    for (const generationNumber of [undefined, 0, -1, 1.5, 2147483648]) {
+      expect(
+        productionRenderEntrySchema.safeParse({ ...entry, generationNumber })
+          .success
+      ).toBe(false);
+    }
+  });
   it('accepts a completed result and explicit review', () => {
     expect(productionRenderEntrySchema.parse(entry).result?.jobId).toBe(jobId);
     expect(

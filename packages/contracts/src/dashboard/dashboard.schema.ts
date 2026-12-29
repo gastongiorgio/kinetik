@@ -46,6 +46,7 @@ const jobFields = {
   ...productionFields,
   jobId: z.uuid(),
   versionNumber: z.number().int().positive(),
+  generationNumber: z.number().int().positive().max(2147483647),
   createdAt: z.iso.datetime()
 };
 

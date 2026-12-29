@@ -170,6 +170,7 @@ export const productionRenderEntrySchema = z
   .strictObject({
     job: renderJobSchema,
     versionNumber: z.number().int().positive(),
+    generationNumber: z.number().int().positive().max(2147483647),
     draftRevision: productionDraftRevisionSchema,
     result: renderResultManifestSchema.nullable(),
     review: renderReviewSchema.nullable()

@@ -91,6 +91,7 @@ export class RenderResults {
     return productionRenderEntrySchema.parse({
       job: record.job,
       versionNumber: record.versionNumber,
+      generationNumber: record.generationNumber,
       draftRevision: record.draftRevision,
       result,
       review: record.review

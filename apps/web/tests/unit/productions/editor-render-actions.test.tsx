@@ -34,6 +34,7 @@ const completed: RenderJob = {
 const entry: ProductionRenderEntry = {
   job: completed,
   versionNumber: 2,
+  generationNumber: 2,
   draftRevision: 4,
   result: {
     jobId,
@@ -77,6 +78,7 @@ describe('Editor render actions', () => {
       <QueryClientProvider client={client}>
         <EditorRenderActions
           productionId={productionId}
+          contentType="REEL"
           revision={revision}
           canGenerate={canGenerate}
         />
@@ -84,8 +86,10 @@ describe('Editor render actions', () => {
     );
   }
   async function openResults() {
-    await userEvent.click(screen.getByRole('button', { name: 'Resultados' }));
-    return screen.getByRole('dialog', { name: 'Resultados de producción' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Videos generados' })
+    );
+    return screen.getByRole('dialog', { name: 'Videos generados' });
   }
 
   it('keeps generation disabled until the draft is saved while allowing access to history', async () => {
@@ -182,7 +186,8 @@ describe('Editor render actions', () => {
     const oldId = id(5);
     const old: ProductionRenderEntry = {
       ...entry,
-      versionNumber: 1,
+      versionNumber: 2,
+      generationNumber: 1,
       job: { ...completed, id: oldId },
       result: { ...entry.result!, jobId: oldId }
     };
@@ -211,7 +216,7 @@ describe('Editor render actions', () => {
     show();
     const dialog = await openResults();
     await userEvent.click(
-      await within(dialog).findByRole('button', { name: /Versión 1/ })
+      await within(dialog).findByRole('button', { name: /Reel 1/ })
     );
     expect(
       screen.getByLabelText('Vista previa del video generado')

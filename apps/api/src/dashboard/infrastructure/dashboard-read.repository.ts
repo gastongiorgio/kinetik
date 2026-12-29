@@ -10,7 +10,8 @@ import {
 const productionFields = `p.id AS "productionId", p.name AS "productionName",
   x.id AS "projectId", x.name AS "projectName", p.content_type AS "contentType"`;
 const jobFields = `${productionFields}, j.id AS "jobId",
-  v.version_number AS "versionNumber", j.created_at AS "createdAt"`;
+  v.version_number AS "versionNumber", j.generation_number AS "generationNumber",
+  j.created_at AS "createdAt"`;
 const jobJoin = `FROM production_jobs j
   JOIN production_versions v ON v.id=j.version_id
   JOIN productions p ON p.id=v.production_id

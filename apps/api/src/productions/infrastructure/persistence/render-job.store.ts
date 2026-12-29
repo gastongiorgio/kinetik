@@ -85,7 +85,7 @@ const jobQuery = 'SELECT ' + jobColumns + jobJoin + ' WHERE j.id=$1';
 const resultQuery =
   'SELECT ' +
   jobColumns +
-  `, v.version_number AS "versionNumber",
+  `, v.version_number AS "versionNumber", j.generation_number AS "generationNumber",
   v.draft_revision AS "draftRevision", v.hash AS "compositionHash",
   j.review_status AS "reviewStatus", j.review_notes AS "reviewNotes", j.reviewed_at AS "reviewedAt"` +
   jobJoin;
@@ -93,6 +93,7 @@ const resultQuery =
 export type RenderResultRecord = {
   job: RenderJob;
   versionNumber: number;
+  generationNumber: number;
   draftRevision: number;
   compositionHash: string;
   review: RenderReview | null;
@@ -100,6 +101,7 @@ export type RenderResultRecord = {
 function parseResult(row: Record<string, unknown>): RenderResultRecord {
   const {
     versionNumber,
+    generationNumber,
     draftRevision,
     compositionHash,
     reviewStatus,
@@ -110,6 +112,7 @@ function parseResult(row: Record<string, unknown>): RenderResultRecord {
   return {
     job: parseJob(job),
     versionNumber: Number(versionNumber),
+    generationNumber: Number(generationNumber),
     draftRevision: Number(draftRevision),
     compositionHash: String(compositionHash),
     review:
@@ -191,9 +194,15 @@ export class RenderJobStore {
            FROM production_versions WHERE production_id=$2`,
             [versionId, productionId, expectedRevision, serialized, hash]
           );
+        // The draft row is locked for this transaction; count all attempts,
+        // including any hidden history, without reusing a generation number.
         const inserted: unknown[] = await manager.query(
-          'INSERT INTO production_jobs (id,version_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id',
-          [id, versionId]
+          `INSERT INTO production_jobs (id,version_id,generation_number)
+           SELECT $1,$2,COALESCE(MAX(j.generation_number),0)+1
+           FROM production_jobs j JOIN production_versions v ON v.id=j.version_id
+           WHERE v.production_id=$3
+           ON CONFLICT DO NOTHING RETURNING id`,
+          [id, versionId, productionId]
         );
         if (!inserted.length) throw new RenderReservationError('BUSY');
         if (files.length)

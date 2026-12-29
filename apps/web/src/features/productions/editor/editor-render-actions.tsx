@@ -3,7 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Check, Download, Film, History, LoaderCircle, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import type { ProductionRenderEntry, RenderJob } from '@kinetik/contracts';
+import type {
+  ContentType,
+  ProductionRenderEntry,
+  RenderJob
+} from '@kinetik/contracts';
 import { Button } from '@/components/ui/button';
 import {
   cancelVideo,
@@ -14,9 +18,12 @@ import {
   reviewVideo
 } from '@/lib/api/render-results';
 
+import { formatGeneratedVideoName } from '../production-presentation';
+
 interface Props {
   initialJobId?: string;
   productionId: string;
+  contentType: ContentType;
   revision: number | null;
   canGenerate: boolean;
 }
@@ -32,9 +39,9 @@ function statusLabel(entry: ProductionRenderEntry) {
   const { job, review, result } = entry;
   if (job.status === 'COMPLETED') {
     if (!result) return 'Archivo no disponible';
-    if (review?.status === 'APPROVED') return 'Aprobado';
+    if (review?.status === 'APPROVED') return 'Listo para descargar';
     if (review?.status === 'REJECTED') return 'Rechazado';
-    return 'Completado';
+    return 'Pendiente de revisión';
   }
   if (job.status === 'RUNNING' && job.errorCode === 'STOP_UNCONFIRMED')
     return 'Detención sin confirmar';
@@ -180,6 +187,7 @@ function downloadFromBrowser(url: string) {
 export function EditorRenderActions({
   initialJobId,
   productionId,
+  contentType,
   revision,
   canGenerate
 }: Props) {
@@ -291,7 +299,7 @@ export function EditorRenderActions({
       >
         <Dialog.Trigger asChild>
           <Button type="button" variant="outline" size="sm">
-            <History aria-hidden="true" /> Resultados
+            <History aria-hidden="true" /> Videos generados
           </Button>
         </Dialog.Trigger>
         <span title={generateHint}>
@@ -316,7 +324,7 @@ export function EditorRenderActions({
           <header className="flex shrink-0 items-start justify-between gap-3 border-b p-4">
             <div>
               <Dialog.Title className="text-base font-semibold">
-                Resultados de producción
+                Videos generados
               </Dialog.Title>
               <Dialog.Description className="sr-only">
                 Historial, reproducción, revisión y descarga de videos
@@ -356,7 +364,7 @@ export function EditorRenderActions({
           )}
           <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[12rem_minmax(0,1fr)_13rem]">
             <aside className="min-w-0 border-b p-3 md:border-r md:border-b-0">
-              <h3 className="mb-3 text-sm font-medium">Generaciones</h3>
+              <h3 className="mb-3 text-sm font-medium">Videos</h3>
               <div className="flex max-h-40 flex-col gap-2 overflow-y-auto md:max-h-[60dvh]">
                 {history.data?.map((entry) => (
                   <button
@@ -373,7 +381,10 @@ export function EditorRenderActions({
                     }}
                   >
                     <span className="block font-medium">
-                      Versión {entry.versionNumber}
+                      {formatGeneratedVideoName(
+                        contentType,
+                        entry.generationNumber
+                      )}
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {new Date(entry.job.createdAt).toLocaleString('es-AR', {
@@ -437,7 +448,10 @@ export function EditorRenderActions({
               {!starting && selected && (
                 <>
                   <h3 className="font-medium">
-                    Versión {selected.versionNumber}
+                    {formatGeneratedVideoName(
+                      contentType,
+                      selected.generationNumber
+                    )}
                   </h3>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {statusLabel(selected)}
@@ -488,12 +502,6 @@ export function EditorRenderActions({
                         </div>
                       </>
                     )}
-                    <div>
-                      <dt className="text-xs text-muted-foreground">
-                        Borrador de origen
-                      </dt>
-                      <dd>Revisión {selected.draftRevision}</dd>
-                    </div>
                   </dl>
                 </>
               )}

@@ -17,6 +17,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { getDashboardModule } from '@/lib/api/dashboard';
 import {
+  formatGeneratedVideoName,
   formatProductionDate,
   productionTypes
 } from '@/features/productions/production-presentation';
@@ -210,8 +211,11 @@ function DashboardRows({
                 >
                   <RecordContent
                     icon={Film}
-                    name={item.productionName}
-                    metadata={`${formatProductionDate(item.createdAt)} · ${item.projectName}`}
+                    name={formatGeneratedVideoName(
+                      item.contentType,
+                      item.generationNumber
+                    )}
+                    metadata={`${item.productionName} · ${item.projectName}${detailed ? ' · ' + formatProductionDate(item.createdAt) : ''}`}
                     status={
                       item.status === 'COMPLETED'
                         ? (item.reviewStatus ?? 'REVIEW_PENDING')

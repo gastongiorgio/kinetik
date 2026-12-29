@@ -31,6 +31,7 @@ const job = {
 const entry = {
   job,
   versionNumber: 2,
+  generationNumber: 2,
   draftRevision: 4,
   result: {
     jobId,
