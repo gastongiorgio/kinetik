@@ -30,6 +30,7 @@ import {
 
 import { ProductionRenameForm } from '@/features/productions/components/production-rename-form';
 import { EditorWorkspace } from '@/features/productions/editor/editor-workspace';
+import { EditorRenderActions } from '@/features/productions/editor/editor-render-actions';
 import { EditorNavigationGuard } from '@/features/productions/editor/editor-navigation-guard';
 import { EditorRevisionConflict } from '@/features/productions/editor/editor-revision-conflict';
 
@@ -469,6 +470,16 @@ function EditorSession({
             projectName={projectName}
             canRename={sessionCanEdit && !saving}
           />
+        }
+        renderActions={
+          state.composition.mode === 'TEMPORAL' ? (
+            <EditorRenderActions
+              key={production.id}
+              productionId={production.id}
+              revision={state.revision}
+              canGenerate={sessionCanEdit && !dirty && !saving}
+            />
+          ) : undefined
         }
         state={state}
         projectId={projectId}
