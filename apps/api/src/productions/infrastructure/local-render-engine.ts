@@ -1,3 +1,4 @@
+import { renderResultManifestSchema } from '@kinetik/contracts';
 import { createReadStream, statSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import type { EnvironmentVariables } from '../../config/env.schema.js';
@@ -121,18 +122,20 @@ export class LocalRenderEngine implements RenderEngine {
         Number.MAX_SAFE_INTEGER
       );
       const manifest = Buffer.from(
-        JSON.stringify({
-          jobId,
-          versionId: version.id,
-          compositionHash: version.hash,
-          format: 'MP4',
-          sizeBytes: video.sizeBytes,
-          checksum: video.checksum,
-          frameCount: prepared.frameCount,
-          durationMs: prepared.durationMs,
-          canvas: prepared.composition.canvas,
-          fps: prepared.composition.timing.fps
-        })
+        JSON.stringify(
+          renderResultManifestSchema.parse({
+            jobId,
+            versionId: version.id,
+            compositionHash: version.hash,
+            format: 'MP4',
+            sizeBytes: video.sizeBytes,
+            checksum: video.checksum,
+            frameCount: prepared.frameCount,
+            durationMs: prepared.durationMs,
+            canvas: prepared.composition.canvas,
+            fps: prepared.composition.timing.fps
+          })
+        )
       );
       const record = await stage(Readable.from([manifest]), manifest.length);
       await publish(video.id, keys.video);

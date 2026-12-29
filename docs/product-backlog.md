@@ -1255,6 +1255,19 @@ Ampliar la edición de voz y subtítulos ya generados, sin modificar los archivo
 
 Priorizar según pruebas del flujo de producción. No bloquear el cierre de #20 ni el comienzo de #21; no implementar todavía.
 
+### PB-033 — Permitir corregir palabras de subtítulos generados
+
+29/12/2026 — Defecto funcional confirmado en uso manual — Prioridad alta para el primer reel — Fuera del cierre de #23; resolver antes de finalizar #24.
+
+El editor rechaza cambios en el número de palabras cuando el bloque contiene marcas por palabra o tiene narrationLink. Una transcripción incorrecta como «Ahorrarnos significa dejar de disfrutar.» no puede corregirse a «Ahorrar no significa dejar de disfrutar.». No es un límite de caracteres: compositionSubtitleTextSchema exige texto no vacío, y editor-track-management.ts reutiliza las marcas existentes por índice. sync-narration-subtitles.ts también exige una correspondencia inequívoca al recortar o mover la voz.
+
+- Permitir corregir texto, separar y unir palabras, y añadir o eliminar palabras sin regenerar el audio ni alterar la duración global del bloque.
+- Diseñar una reasignación de tiempos acotada: conservar las marcas de palabras no afectadas y ajustar las del fragmento corregido, sin solapamientos ni salida del bloque. Distinguir tiempos estimados de una alineación verificada. Preservar la fuente original y las correcciones al mover, cortar o guardar y reabrir, también en karaoke y palabra por palabra.
+- No quitar solamente la validación: revisar la reconstrucción de las pistas vinculadas, los recortes y la fidelidad entre previsualización y MP4. Si una corrección no puede mantener tiempos fiables, ofrecer una alternativa clara y no perder texto editado.
+- Evitar un límite arbitrario de palabras o caracteres. Si se requiere una restricción real de seguridad o legibilidad, mostrarla explícitamente; una advertencia de lectura no debe impedir una corrección normal.
+
+Validar el ejemplo observado, inserción, eliminación, unión, separación, corrección sin cambio de cantidad, conservación de marcas no afectadas, persistencia y exportación. Investigar por separado la discrepancia entre guion, transcripción original y segmentación (PB-023); no atribuir el error al motor sin comprobar su salida. No adelantar la regeneración avanzada ni ampliar #23.
+
 ### PB-NNN — Título
 
 - Fecha de creación:
@@ -1311,3 +1324,4 @@ Priorizar según pruebas del flujo de producción. No bloquear el cierre de #20 
 | 27/12/2026 | 1.24 | PB-029 distingue el estilo estático de la galería de animaciones con vista previa. |
 | 27/12/2026 | 1.25 | PB-031 registra regeneración avanzada postergada; prioridad al primer reel exportable y la creación automática individual. |
 | 28/12/2026 | 1.26 | PB-032 registra velocidad, cortes y eliminación fina de narración y subtítulos, sin ampliar #20. |
+| 29/12/2026 | 1.27 | PB-033 registra el defecto de edición de subtítulos que cambia la cantidad de palabras; resolver antes de validar el primer reel. |

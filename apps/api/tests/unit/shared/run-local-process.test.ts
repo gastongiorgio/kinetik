@@ -26,6 +26,15 @@ describe('runLocalProcess', () => {
     expect(result.stdout.toString()).toBe('success');
   });
 
+  it('allows a child-only environment override without changing the parent', async () => {
+    const before = process.env.KINETIK_PROCESS_TEST_OVERRIDE;
+    const result = await execute(
+      "process.stdout.write(process.env.KINETIK_PROCESS_TEST_OVERRIDE ?? '')",
+      { env: { KINETIK_PROCESS_TEST_OVERRIDE: 'child' } }
+    );
+    expect(result.stdout.toString()).toBe('child');
+    expect(process.env.KINETIK_PROCESS_TEST_OVERRIDE).toBe(before);
+  });
   it('ignores stderr by default', async () => {
     const result = await execute(`process.stderr.write('private diagnostics')`);
 

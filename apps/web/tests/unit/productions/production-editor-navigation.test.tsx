@@ -350,12 +350,17 @@ describe('Production editor navigation', () => {
     const editName = within(toolbar).getByRole('button', {
       name: 'Cambiar nombre'
     });
+    const generate = within(toolbar).getByRole('button', {
+      name: 'Generar video'
+    });
+    expect(generate).toBeEnabled();
 
     const preset = screen.getByLabelText('Formato del lienzo');
 
     await user.selectOptions(preset, 'square');
 
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    expect(generate).toBeDisabled();
 
     await user.click(editName);
 

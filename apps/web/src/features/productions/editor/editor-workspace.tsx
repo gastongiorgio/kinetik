@@ -207,6 +207,7 @@ function readStructureHeight(): number | null {
 interface EditorWorkspaceProps {
   queryFailures?: readonly EditorQueryFailure[];
   identity?: ReactNode;
+  renderActions?: ReactNode;
   state: EditorState;
   projectId: string;
   canEdit: boolean;
@@ -222,6 +223,7 @@ interface EditorWorkspaceProps {
 export function EditorWorkspace({
   queryFailures = [],
   identity,
+  renderActions,
   state,
   projectId,
   canEdit,
@@ -2079,6 +2081,8 @@ export function EditorWorkspace({
             </dl>
           </div>
         </details>
+
+        {renderActions}
 
         {save?.error && (
           <NotificationToast

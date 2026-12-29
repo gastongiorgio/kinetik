@@ -7,7 +7,7 @@ Esquema funcional de paneles y responsabilidades, no un mockup final. La direcci
 ```mermaid
 flowchart TB
     subgraph DESKTOP["Escritorio — prioridad del MVP"]
-        TOP["Proyecto, formato, guardado y herramientas de visualización"]
+        TOP["Proyecto, formato, guardado, herramientas de visualización y generación"]
         subgraph WORK["Área de edición"]
             direction LR
             LEFT["Recursos, contenido y plantillas"]
@@ -46,13 +46,15 @@ La integración de borradores, el guardado manual, la protección de cambios y l
 
 El panel inferior permite crear, duplicar, eliminar y reordenar escenas y páginas, y conserva una altura configurable. El panel de capas permite selección, orden, duplicación, visibilidad, bloqueo, opacidad y eliminación contextual. Las composiciones temporales disponen de una línea de tiempo multipista editable. La reproducción sincronizada permanece pendiente.
 
+En composiciones temporales, Generar video permite iniciar un trabajo desde el borrador, consultar su progreso y solicitar cancelación. Resultados abre un diálogo centrado con historial a la izquierda, reproducción del archivo generado en el centro y metadatos y estado de revisión a la derecha. La revisión permite rechazar o aprobar y descargar; los resultados previos se conservan. El resultado es independiente del borrador editable.
+
 ### Distribución actual
 
 ```mermaid
 flowchart TB
     NAV["Navegación lateral plegable"]
     TOP["Breadcrumb, conexión y tema"]
-    BAR["Nombre, guardado, zona segura y herramientas visuales"]
+    BAR["Nombre, guardado, zona segura, herramientas visuales, Resultados y Generar video"]
 
     subgraph WORK["Área principal del editor"]
         direction LR

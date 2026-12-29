@@ -6,23 +6,23 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 28/12/2026 |
+| Última actualización | 29/12/2026 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #22 - Generación multimedia con HyperFrames y FFmpeg |
+| Issue activa | #23 - Revisión y exportación de producciones |
 | Rama base integrada | main |
-| Rama activa | feature/multimedia-generation |
-| Último commit local revisado | 87ed6cd (adaptadores audiovisuales) |
-| Última unidad funcional implementada | Generación MP4 desde trabajos persistentes de API |
-| Última unidad validada | 938/938 pruebas unitarias y 363/363 E2E de API, incluido MP4 Full HD real |
-| Unidad actual | #22 validada técnicamente, pendiente de integración por PR |
-| Próxima acción | Integrar #22 y comenzar #23, revisión y exportación de resultados |
-| Siguiente issue funcional | #23 - Revisión y exportación de producciones |
-| Última validación web integral | 1528/1528, en 41 archivos |
+| Rama activa | feature/production-review-export |
+| Último commit local revisado | 5b9ea12 (API de revisión y exportación; cierre web y render pendientes de commit al documentar) |
+| Última unidad funcional implementada | Generación, revisión y exportación desde el editor; corrección de fuentes del render |
+| Última unidad validada | 1666/1666 Web, 940/940 API unitarias y 32/32 E2E focalizadas tras corregir el render; comprobación manual de reproducción y descarga |
+| Unidad actual | Cierre de #23, pendiente de PR y CI |
+| Próxima acción | Publicar el cierre de #23, integrar tras CI y continuar #27; corregir PB-033 antes de dar por validado el primer reel de #24 |
+| Siguiente issue funcional | #27 - Dashboard operativo, seguida de #24 |
+| Última validación web integral | 1666/1666, en 47 archivos (29/12/2026) |
 | Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
-| Última validación de Contracts | 1371/1371 en 25 archivos (28/12/2026) |
+| Última validación de Contracts | 1375/1375 en 26 archivos (29/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
@@ -2030,7 +2030,15 @@ La API integra el motor local con los trabajos persistentes. El 28/12/2026 pasar
 
 Cada intento conserva su MP4 y manifiesto de integridad en el almacenamiento gestionado, fuera de la biblioteca. Solo el estado COMPLETED habilita su uso como resultado válido. Ante una terminación no confirmada se preservan las reservas y recursos temporales. El motor se habilita configurando las cuatro rutas absolutas documentadas en apps/api/README.md. La reproducción, confirmación, rechazo y exportación desde la interfaz corresponden a #23.
 
-Los criterios técnicos de #22 están verificados. Después del PR, seguir el orden acordado #23, #27 (dashboard) y #24 (primer flujo completo).
+La issue #22 se integró mediante el PR #37 (fc2f0aa). En la rama feature/production-review-export se incorporó la API de revisión y exportación. La migración AddRenderReviews1798555200000 añade decisión creativa, notas y fecha por trabajo completado. GET /productions/:id/render-jobs consulta el historial; GET /jobs/:id/result reproduce el MP4 con rangos; PUT /jobs/:id/review confirma o rechaza; GET /jobs/:id/export descarga el resultado exacto aprobado tras verificar SHA-256. Los trabajos incompletos, los archivos ausentes y los resultados no aprobados se tratan explícitamente. La revisión no modifica la versión ni el MP4. La migración no se revierte si contiene revisiones.
+
+El 29/12/2026 pasaron Prettier, ESLint, TypeScript, 1375 pruebas de contratos (26 archivos), 938 unitarias de API (47 archivos), la migración en la base de pruebas y 364 E2E (13 archivos), incluida generación Full HD real, reproducción y exportación mediante rangos, cancelación y conservación del resultado anterior.
+
+La integración web incorpora Generar video y Resultados en la barra superior, seguimiento del trabajo y cancelación, historial de generaciones, reproducción del MP4, confirmación/rechazo y descarga del resultado aprobado. Se conservan los resultados anteriores y sus referencias. Se verificaron los cinco criterios de aceptación de #23 mediante implementación y pruebas locales; el usuario comprobó generación, reproducción y descarga en VLC. Prettier, ESLint, TypeScript y 1666 pruebas Web en 47 archivos aprobados.
+
+La prueba manual detectó recorte de texto común en el MP4 por sustitución de Arial por otra fuente en el render. Se registran las fuentes locales seleccionadas y sus variantes para conservar las métricas del editor; el proceso de HyperFrames desactiva telemetría mediante su entorno propio. Tras corregirlo pasaron Prettier, ESLint, TypeScript, 940 unitarias de API en 47 archivos y 32 E2E focalizadas del repositorio de borradores, incluida una comprobación del texto Arial completo en el MP4 Full HD real (825997 bytes) y cancelación con conservación del resultado anterior. El usuario confirmó que el texto se ve correctamente. Las 364 E2E integrales de API se ejecutaron antes de esta corrección; CI del PR aún pendiente.
+
+Se detectó además el defecto PB-033: la edición de subtítulos con tiempos por palabra exige igual número de palabras e impide corregir errores de segmentación léxica. Dejar la corrección fuera de #23 y abordarla de forma acotada antes de finalizar #24. No confundirla con una ampliación de animaciones o edición temporal avanzada. Mantener el orden #23, #27 y #24. El futuro asistente de creación guiada reutilizará el flujo de producción; no ampliar #23 para implementarlo.
 
 PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 

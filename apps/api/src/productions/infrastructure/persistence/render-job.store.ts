@@ -7,6 +7,9 @@ import {
   productionVersionSchema,
   productionDraftRevisionSchema,
   renderJobSchema,
+  renderReviewSchema,
+  type RenderReview,
+  type RenderReviewInput,
   type CompositionDocument,
   type RenderJob,
   type ProductionVersion
@@ -72,11 +75,53 @@ async function lockFiles(
   return [...ids];
 }
 
-const jobQuery = `SELECT j.id, v.production_id AS "productionId", j.version_id AS "versionId",
+const jobColumns = `j.id, v.production_id AS "productionId", j.version_id AS "versionId",
   j.status, j.progress, j.created_at AS "createdAt", j.started_at AS "startedAt",
   j.finished_at AS "finishedAt", j.cancellation_requested_at AS "cancellationRequestedAt",
-  j.error_code AS "errorCode" FROM production_jobs j JOIN production_versions v ON v.id=j.version_id
-  WHERE j.id=$1`;
+  j.error_code AS "errorCode"`;
+const jobJoin =
+  ' FROM production_jobs j JOIN production_versions v ON v.id=j.version_id';
+const jobQuery = 'SELECT ' + jobColumns + jobJoin + ' WHERE j.id=$1';
+const resultQuery =
+  'SELECT ' +
+  jobColumns +
+  `, v.version_number AS "versionNumber",
+  v.draft_revision AS "draftRevision", v.hash AS "compositionHash",
+  j.review_status AS "reviewStatus", j.review_notes AS "reviewNotes", j.reviewed_at AS "reviewedAt"` +
+  jobJoin;
+
+export type RenderResultRecord = {
+  job: RenderJob;
+  versionNumber: number;
+  draftRevision: number;
+  compositionHash: string;
+  review: RenderReview | null;
+};
+function parseResult(row: Record<string, unknown>): RenderResultRecord {
+  const {
+    versionNumber,
+    draftRevision,
+    compositionHash,
+    reviewStatus,
+    reviewNotes,
+    reviewedAt,
+    ...job
+  } = row;
+  return {
+    job: parseJob(job),
+    versionNumber: Number(versionNumber),
+    draftRevision: Number(draftRevision),
+    compositionHash: String(compositionHash),
+    review:
+      reviewStatus === null
+        ? null
+        : renderReviewSchema.parse({
+            status: reviewStatus,
+            notes: reviewNotes,
+            reviewedAt: (reviewedAt as Date).toISOString()
+          })
+  };
+}
 
 function parseJob(row: Record<string, unknown>): RenderJob {
   return renderJobSchema.parse(JSON.parse(JSON.stringify(row)));
@@ -182,6 +227,42 @@ export class RenderJobStore {
   async find(id: string): Promise<RenderJob | null> {
     const [row] = await this.db.query(jobQuery, [id]);
     return row ? parseJob(row) : null;
+  }
+
+  async listResults(
+    productionId: string
+  ): Promise<RenderResultRecord[] | null> {
+    const exists: unknown[] = await this.db.query(
+      'SELECT id FROM productions WHERE id=$1',
+      [productionId]
+    );
+    if (!exists.length) return null;
+    const rows: Record<string, unknown>[] = await this.db.query(
+      resultQuery +
+        ' WHERE v.production_id=$1 ORDER BY j.created_at DESC,j.id DESC',
+      [productionId]
+    );
+    return rows.map(parseResult);
+  }
+
+  async findResult(jobId: string): Promise<RenderResultRecord | null> {
+    const [row]: Record<string, unknown>[] = await this.db.query(
+      resultQuery + ' WHERE j.id=$1',
+      [jobId]
+    );
+    return row ? parseResult(row) : null;
+  }
+
+  async saveReview(jobId: string, review: RenderReviewInput): Promise<boolean> {
+    const updated: unknown[] = await this.db.query(
+      `WITH changed AS (
+         UPDATE production_jobs SET review_status=$2, review_notes=$3,
+         reviewed_at=GREATEST(clock_timestamp(),finished_at)
+         WHERE id=$1 AND status='COMPLETED' RETURNING id
+       ) SELECT id FROM changed`,
+      [jobId, review.status, review.notes ?? null]
+    );
+    return updated.length === 1;
   }
 
   // Internal only. A terminal transition requires the coordinator to confirm process exit.
