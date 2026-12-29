@@ -1006,3 +1006,9 @@ Evaluación privada de Alejandro V1 con un guion de 354 caracteres. Una acción 
 ### Evaluación y aprendizaje
 
 Valoración del usuario de 9/10. Destacó pronunciación, entonación y fluidez. Las pausas lingüísticas resultaron naturales, aunque las ideas se percibieron demasiado seguidas. La prueba utilizó una sola escena y no permite evaluar transiciones reales. Conservar esta voz como referencia de escucha privada. Probar el ritmo audiovisual con varias escenas según PB-024 antes de cambiar la velocidad general de la voz.
+
+### 29/12/2026 — Fidelidad tipográfica en la primera exportación desde el editor (#23)
+
+La revisión manual y VLC revelaron texto común recortado dentro del MP4 aunque el lienzo lo mostraba completo. La sustitución de Arial en HyperFrames alteró el ancho medido y provocó un salto de línea en una caja de una sola línea. Se registraron fuentes locales y variantes mediante alias explícitos para conservar métricas; una prueba E2E comprueba el texto completo directamente en el MP4. El usuario confirmó la corrección. Evidencia posterior: 940 unitarias API y 32 E2E focalizadas aprobadas, incluyendo render real y cancelación. La revisión y descarga desde el editor se validaron manualmente; también pasaron 1666 pruebas Web.
+
+Durante esa revisión se descubrió PB-033: el editor solo permite correcciones con la misma cantidad de palabras cuando existen marcas temporales o vínculo con audio. Es necesario conservar sincronización, no imponer esa cardinalidad al usuario. Se investigará la reasignación de marcas y la persistencia de correcciones en una tarea posterior y acotada; no se modifica la funcionalidad en #23.
