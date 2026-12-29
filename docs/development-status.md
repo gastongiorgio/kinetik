@@ -10,19 +10,19 @@
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #23 - Revisión y exportación de producciones |
+| Issue activa | PB-033 - Corrección de texto de subtítulos (defecto posterior a #20 y #23) |
 | Rama base integrada | main |
-| Rama activa | feature/production-review-export |
-| Último commit local revisado | 5b9ea12 (API de revisión y exportación; cierre web y render pendientes de commit al documentar) |
-| Última unidad funcional implementada | Generación, revisión y exportación desde el editor; corrección de fuentes del render |
-| Última unidad validada | 1666/1666 Web, 940/940 API unitarias y 32/32 E2E focalizadas tras corregir el render; comprobación manual de reproducción y descarga |
-| Unidad actual | Cierre de #23, pendiente de PR y CI |
-| Próxima acción | Publicar el cierre de #23, integrar tras CI y continuar #27; corregir PB-033 antes de dar por validado el primer reel de #24 |
+| Rama activa | fix/subtitle-text-editing |
+| Último commit local revisado | 6bf6e1b (integración del PR #38; corrección PB-033 pendiente de commit al documentar) |
+| Última unidad funcional implementada | Edición de subtítulos con cambios de cantidad de palabras y conservación del vínculo temporal |
+| Última unidad validada | 1387/1387 Contracts, 943/943 API unitarias y 641/641 Web focalizadas; corrección, generación y descarga verificadas manualmente |
+| Unidad actual | Cierre de PB-033; pendiente de PR y CI |
+| Próxima acción | Publicar la corrección PB-033, integrar tras CI y continuar con #27; después #24 |
 | Siguiente issue funcional | #27 - Dashboard operativo, seguida de #24 |
 | Última validación web integral | 1666/1666, en 47 archivos (29/12/2026) |
-| Última validación web de producciones | 1479/1479 en 32 archivos (27/12/2026), seguida de 16 pruebas focalizadas tras el ajuste visual |
+| Última validación web de producciones | 641/641 en 3 archivos (29/12/2026), pruebas focalizadas de pistas, EditorWorkspace y subtítulos editables |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
-| Última validación de Contracts | 1375/1375 en 26 archivos (29/12/2026) |
+| Última validación de Contracts | 1387/1387 en 27 archivos (29/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
@@ -31,9 +31,9 @@
 | Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
-| Commit base de main | 2d0fff47021c0c11d2c2f6ff8cdce69caee74ec2 |
-| Última issue integrada | #19, PR #34 |
-| Estado del MVP | Síntesis, transcripción y segmentación en backend. Persistencia e inserción vinculada verificadas. Reutilización explícita desde el editor; regeneración y validación integral pendientes. |
+| Commit base de main | 6bf6e1be00cc0d3ff57a14802dfbd39ad6ebbc95 |
+| Última issue integrada | #23, PR #38; CI del PR y main aprobados |
+| Estado del MVP | Editor temporal con voz, subtítulos, generación MP4, revisión y descarga verificados. Pendientes dashboard operativo y prueba integral representativa de un reel (#24). |
 
 ### Decisión de producto del 23/12/2026
 
@@ -2038,7 +2038,15 @@ La integración web incorpora Generar video y Resultados en la barra superior, s
 
 La prueba manual detectó recorte de texto común en el MP4 por sustitución de Arial por otra fuente en el render. Se registran las fuentes locales seleccionadas y sus variantes para conservar las métricas del editor; el proceso de HyperFrames desactiva telemetría mediante su entorno propio. Tras corregirlo pasaron Prettier, ESLint, TypeScript, 940 unitarias de API en 47 archivos y 32 E2E focalizadas del repositorio de borradores, incluida una comprobación del texto Arial completo en el MP4 Full HD real (825997 bytes) y cancelación con conservación del resultado anterior. El usuario confirmó que el texto se ve correctamente. Las 364 E2E integrales de API se ejecutaron antes de esta corrección; CI del PR aún pendiente.
 
-Se detectó además el defecto PB-033: la edición de subtítulos con tiempos por palabra exige igual número de palabras e impide corregir errores de segmentación léxica. Dejar la corrección fuera de #23 y abordarla de forma acotada antes de finalizar #24. No confundirla con una ampliación de animaciones o edición temporal avanzada. Mantener el orden #23, #27 y #24. El futuro asistente de creación guiada reutilizará el flujo de producción; no ampliar #23 para implementarlo.
+El PR #38 se integró en main (6bf6e1b) el 29/12/2026 con CI aprobado tanto en el PR como en main. La rama de #23 se eliminó.
+
+#### Corrección PB-033 — Edición de subtítulos con cambios de cantidad de palabras
+
+En la rama fix/subtitle-text-editing se incorporó retimeSubtitleWords en Contracts y editLinkedSubtitleText en sync-narration-subtitles.ts. La edición conserva el intervalo exterior de las palabras, mantiene las marcas de coincidencias y redistribuye las del fragmento corregido en milisegundos enteros mediante una estimación proporcional a la longitud. Cuando hace falta, utiliza el intervalo de una palabra vecina; las entradas excepcionalmente largas utilizan anclas de prefijo/sufijo para acotar el coste. Al editar una pista vinculada, actualiza el vínculo en coordenadas del audio de origen, conserva palabras ocultas y la transcripción registrada, y proyecta los bloques de nuevo. No regenera audio ni requiere migraciones, cambios de esquema o rediseño.
+
+Se verificaron 1387 pruebas Contracts (27 archivos), 943 unitarias API (47 archivos) y 641 Web focalizadas (3 archivos), además de Prettier, ESLint y TypeScript de los tres paquetes. Las pruebas cubren cambios de cardinalidad, límites, correcciones previas, guardado/reapertura, movimiento, recorte y división, y el HTML de render para los tres modos. El usuario corrigió manualmente el subtítulo que originó el defecto, generó otra versión del reel, la aprobó y descargó correctamente. El primer render de prueba no sustituye la validación integral de #24. La alineación exacta con el guion y la voz mediante una nueva estimación acústica se mantiene en PB-023; los nuevos tiempos son estimados, no medidas de una nueva transcripción. El CI de la rama de corrección aún debe ejecutarse.
+
+Continuar #27 y #24. El futuro asistente de creación guiada reutilizará el flujo de producción.
 
 PB-029, PB-031 y PB-032 quedan fuera del alcance inmediato.
 

@@ -1257,7 +1257,7 @@ Priorizar según pruebas del flujo de producción. No bloquear el cierre de #20 
 
 ### PB-033 — Permitir corregir palabras de subtítulos generados
 
-29/12/2026 — Defecto funcional confirmado en uso manual — Prioridad alta para el primer reel — Fuera del cierre de #23; resolver antes de finalizar #24.
+29/12/2026 — Defecto corregido y validado localmente — Pendiente de integración — Rama fix/subtitle-text-editing.
 
 El editor rechaza cambios en el número de palabras cuando el bloque contiene marcas por palabra o tiene narrationLink. Una transcripción incorrecta como «Ahorrarnos significa dejar de disfrutar.» no puede corregirse a «Ahorrar no significa dejar de disfrutar.». No es un límite de caracteres: compositionSubtitleTextSchema exige texto no vacío, y editor-track-management.ts reutiliza las marcas existentes por índice. sync-narration-subtitles.ts también exige una correspondencia inequívoca al recortar o mover la voz.
 
@@ -1267,6 +1267,10 @@ El editor rechaza cambios en el número de palabras cuando el bloque contiene ma
 - Evitar un límite arbitrario de palabras o caracteres. Si se requiere una restricción real de seguridad o legibilidad, mostrarla explícitamente; una advertencia de lectura no debe impedir una corrección normal.
 
 Validar el ejemplo observado, inserción, eliminación, unión, separación, corrección sin cambio de cantidad, conservación de marcas no afectadas, persistencia y exportación. Investigar por separado la discrepancia entre guion, transcripción original y segmentación (PB-023); no atribuir el error al motor sin comprobar su salida. No adelantar la regeneración avanzada ni ampliar #23.
+
+**Resolución del 29/12/2026.** Se eliminó la exigencia de igual cantidad de palabras. Contracts reasigna las marcas del fragmento editado y mantiene el vínculo fuente actualizado; conserva los tiempos sin cambios cuando resulta posible, los límites del bloque y las palabras fuera del recorte. Se permiten cambios de cardinalidad y el texto sin marcas continúa libre. Si no cabe en el intervalo con duraciones positivas o existe un vínculo ambiguo, la edición no se aplica y se informa el problema. Las marcas reasignadas son aproximaciones, no una alineación acústica nueva. No se incorporó metadato ni interfaz adicional para clasificarlas; esa precisión corresponde a PB-023. Se conserva el resultado original, sin regenerar la voz.
+
+Validación: 1387 Contracts, 943 unitarias API y 641 Web focalizadas aprobadas, incluida conservación al recortar, mover, dividir y reabrir y render HTML de los tres modos. Corrección manual del defecto, generación, aprobación y descarga de una nueva versión MP4 confirmadas por el usuario. No ampliar el alcance; queda pendiente el PR/CI y la investigación de PB-023.
 
 ### PB-NNN — Título
 
@@ -1325,3 +1329,4 @@ Validar el ejemplo observado, inserción, eliminación, unión, separación, cor
 | 27/12/2026 | 1.25 | PB-031 registra regeneración avanzada postergada; prioridad al primer reel exportable y la creación automática individual. |
 | 28/12/2026 | 1.26 | PB-032 registra velocidad, cortes y eliminación fina de narración y subtítulos, sin ampliar #20. |
 | 29/12/2026 | 1.27 | PB-033 registra el defecto de edición de subtítulos que cambia la cantidad de palabras; resolver antes de validar el primer reel. |
+| 29/12/2026 | 1.28 | PB-033 corregida y validada localmente; PB-023 continúa como mejora independiente. |
