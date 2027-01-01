@@ -1190,9 +1190,17 @@ Viable por etapas. Estimar complejidad al delimitar cada issue. Se aprueba la di
 
 ### PB-027 — Creación automática y guía opcional
 
-24/12/2026 · Aceptada · Producción · Prioridad alta · v0.3.0 a v0.4.0 sugeridas
+24/12/2026 · Reafirmada 01/01/2027 · Aceptada · Producción · Prioridad principal después de #24 · v0.3.0 a v0.4.0 sugeridas
 
-Reducir el tiempo activo y la dificultad de empezar sin experiencia en edición. Ampliar RNF-03 con una ruta visual reanudable, lenguaje sencillo y acceso a controles avanzados sobre el mismo borrador.
+Reducir el tiempo activo y la dificultad de empezar sin experiencia en edición. La creación automática es el objetivo principal de Kinetik; el editor manual no debe ser un paso obligatorio. Ampliar RNF-03 con una ruta guiada reanudable que permita configurar y delegar, no aprender a editar.
+
+Entregas progresivas propuestas, a delimitar en issues independientes:
+
+1. Después de #24, crear un reel completo desde guion, objetivo y preferencias mínimas mediante una plantilla reutilizable, medios autorizados y los motores existentes. Mostrar el borrador listo para revisión.
+2. Automatizar selección y obtención de medios autorizados; incorporar generación visual 2D/3D y de videos según viabilidad y calidad. Planificar escenas, voz, subtítulos, textos, formas y transiciones, música y sincronización sin intervención manual obligatoria.
+3. Extender la ruta a historias y carruseles exportables. Validar lotes pequeños antes de escalar a 10, 20 o 30 piezas, con progreso, regeneración selectiva, aprobación y descarga conjunta en ZIP.
+
+Aceptación: una persona sin experiencia en edición puede obtener una pieza comparable en calidad a una elaboración manual, sin montar la línea temporal, revisar antes y después del render y descargar el resultado. Medir tiempo activo y total, correcciones y tasa de aprobación sin edición. Evitar gastos no autorizados y verificar uso comercial. La prueba manual de #24 no acredita PB-027; el calendario, los menús avanzados y el perfeccionamiento visual del editor no deben bloquearlo.
 
 Probar primero una pieza y después lotes compatibles. Poder crear una variante y corregir excepciones sin rehacer el resto. Depende de borradores, plantillas, trabajos y reutilización según la etapa.
 

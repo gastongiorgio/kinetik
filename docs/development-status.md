@@ -6,23 +6,23 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 29/12/2026 |
+| Última actualización | 01/01/2027 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | PB-033 - Corrección de texto de subtítulos (defecto posterior a #20 y #23) |
+| Issue activa | #27 - Dashboard operativo |
 | Rama base integrada | main |
-| Rama activa | fix/subtitle-text-editing |
-| Último commit local revisado | 6bf6e1b (integración del PR #38; corrección PB-033 pendiente de commit al documentar) |
-| Última unidad funcional implementada | Edición de subtítulos con cambios de cantidad de palabras y conservación del vínculo temporal |
-| Última unidad validada | 1387/1387 Contracts, 943/943 API unitarias y 641/641 Web focalizadas; corrección, generación y descarga verificadas manualmente |
-| Unidad actual | Cierre de PB-033; pendiente de PR y CI |
-| Próxima acción | Publicar la corrección PB-033, integrar tras CI y continuar con #27; después #24 |
-| Siguiente issue funcional | #27 - Dashboard operativo, seguida de #24 |
+| Rama activa | feature/operational-dashboard |
+| Último commit local revisado | f835375 (numeración estable de videos; cambios posteriores de eliminación y diseño adaptativo pendientes de commit) |
+| Última unidad funcional implementada | Inicio operativo compacto, acceso directo a videos, numeración estable, eliminación de rechazados y distribución adaptativa |
+| Última unidad validada | Eliminación confirmada manualmente; Contracts 1393/1393, API E2E focalizadas 33 aprobadas/1 omitida y Web focalizadas 63/63; ajuste adaptativo Web 24/24, revisión visual final pendiente |
+| Unidad actual | Cerrar #27: confirmar distribución, completar validaciones pendientes, documentar y publicar cambios, PR y CI |
+| Próxima acción | Cerrar #27; completar #24; priorizar creación automática individual y guiada (PB-027) |
+| Siguiente issue funcional | #24 - Prueba integral de un reel; después, delimitar una primera entrega vertical de PB-027 |
 | Última validación web integral | 1666/1666, en 47 archivos (29/12/2026) |
 | Última validación web de producciones | 641/641 en 3 archivos (29/12/2026), pruebas focalizadas de pistas, EditorWorkspace y subtítulos editables |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
-| Última validación de Contracts | 1387/1387 en 27 archivos (29/12/2026) |
+| Última validación de Contracts | 1393/1393 en 28 archivos (29/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
@@ -31,9 +31,17 @@
 | Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
-| Commit base de main | 6bf6e1be00cc0d3ff57a14802dfbd39ad6ebbc95 |
-| Última issue integrada | #23, PR #38; CI del PR y main aprobados |
-| Estado del MVP | Editor temporal con voz, subtítulos, generación MP4, revisión y descarga verificados. Pendientes dashboard operativo y prueba integral representativa de un reel (#24). |
+| Commit base de main | 5e48cdf805a113a92112e845c3d06fb4b70ee444 |
+| Última issue integrada | PB-033, PR #39; corrección de subtítulos integrada en main (5e48cdf) |
+| Estado del MVP | Editor temporal con voz, subtítulos, MP4, revisión, descarga y corrección de subtítulos verificados. #27 en cierre; #24 pendiente. Creación automática integral y guía aún pendientes. |
+
+### Reafirmación del objetivo y orden operativo — 01/01/2027
+
+El producto debe permitir a Gastón y Gisel crear contenido publicable con pocas decisiones, en minutos de trabajo activo y con calidad comparable al flujo manual. El editor existente y las capacidades multimedia son la base técnica para que la aplicación prepare las piezas automáticamente; aprender un nuevo editor no es el objetivo.
+
+Cerrar #27 y ejecutar #24 para validar un reel representativo completo sin terminal, incluyendo revisión previa y posterior, y exportación. Si el montaje es manual, registrar la prueba como validación multimedia, no como automatización. Después, hacer prioritaria una primera creación individual automática con plantilla, guion, medios autorizados y recorrido guiado sencillo. Extenderla por entregas a planificación y generación/selección de medios, formatos adicionales y lotes aprobables con ZIP. No anteponer refinamientos opcionales de editor, calendario o configuración avanzada. Ver [Experiencia de creación](creation-experience.md), PB-027, README y AGENTS.md.
+
+El cambio de prioridad documental no implementa estas capacidades ni cierra la issue #27. La aceptación de productividad requiere pruebas reales comparables y medición de intervención humana; no constituye una promesa de tiempos o calidad todavía demostrados.
 
 ### Decisión de producto del 23/12/2026
 

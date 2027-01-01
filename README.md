@@ -6,7 +6,7 @@ Aplicación web generalista de edición visual, producción multimedia y automat
 
 ## Descripción
 
-Kinetik busca reducir el trabajo activo y el tiempo total de producción de reels, historias y carruseles mediante un editor visual común, recursos reutilizables, plantillas editables y automatización progresiva. Permite partir de un lienzo vacío, una plantilla, una producción previa, datos importados o instrucciones para IA.
+Kinetik busca que una persona pueda crear reels, historias y carruseles de calidad con unas pocas decisiones y sin aprender otro editor ni organizar manualmente cada elemento. El objetivo es automatizar la preparación, selección o generación de medios, montaje, sincronización y presentación de las piezas, para empezar a publicar cuanto antes y sostener un volumen de contenido mayor. El editor visual es una herramienta complementaria para corregir excepciones, personalizar o crear libremente; comparte el mismo borrador con el flujo automático. Esta es la dirección del producto, no una afirmación de que todas las capacidades estén implementadas.
 
 La visión incluye producción individual y por lotes de publicaciones de un mismo formato, con contexto creativo compartido y personalización individual. La composición se prepara y previsualiza como borrador editable antes de autorizar el render definitivo; el resultado exacto se revisa antes de exportar. La IA es opcional y los recursos externos pueden importarse sin depender de un proveedor concreto.
 
@@ -35,7 +35,8 @@ Las mediciones experimentales no representan garantías universales de rendimien
 
 ## Objetivos
 
-- Reducir el trabajo manual en la producción multimedia.
+- Reducir el trabajo activo de producción multimedia de una o dos horas por publicación a minutos, como objetivo a validar con piezas comparables.
+- Delegar la creación individual y por lotes desde el objetivo, el guion y unas pocas preferencias, sin montaje manual obligatorio ni pérdida de calidad.
 - Generar reels, historias y carruseles.
 - Integrar motores de procesamiento mediante adaptadores.
 - Facilitar la reutilización de recursos y configuraciones.
@@ -610,6 +611,8 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
 ## Roadmap
 
 **Prioridad operativa acordada el 27/12/2026:** cerrar la narración y los subtítulos con las capacidades actuales, congelar las mejoras avanzadas del editor y completar las issues #21 a #24 (versiones y trabajos de renderizado, generación multimedia, revisión/exportación y prueba real de un reel sin terminal). Después, priorizar una creación automática individual basada en una plantilla y recursos del usuario, seguir con historias y carruseles exportables y validar lotes pequeños antes de escalar. El dashboard ampliado y las mejoras de edición quedan supeditados al flujo utilizable. Las versiones indicadas abajo mantienen la visión de largo plazo; el orden operativo de las entregas se revisará según el ahorro real de tiempo.
+
+**Reafirmación del 01/01/2027:** cerrar #27, aceptar #24 como prueba del flujo multimedia existente y, a continuación, entregar una creación automática individual con recorrido guiado, plantilla reutilizable y medios autorizados. Ampliar la selección y generación de recursos, historias, carruseles y exportación por lotes de forma incremental. No exigir terminar las pantallas avanzadas para empezar a producir publicaciones reales. La referencia de aceptación está en [Experiencia de creación](docs/creation-experience.md) y PB-027.
 
 - [x] v0.1.0 — Validación técnica de la prueba de concepto.
 - [ ] v0.1.x — Aprovechamiento opcional de la CLI y plantillas iniciales.

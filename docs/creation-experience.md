@@ -1,6 +1,6 @@
 # Crear, revisar y aprender en Kinetik
 
-Decisiones de producto del 24/12/2026 · PB-026 a PB-028 · RNF-03 y RF-47 a RF-53
+Decisiones de producto del 24/12/2026, reafirmadas el 01/01/2027 · PB-026 a PB-028 · RNF-03 y RF-47 a RF-53
 
 ## Qué queremos conseguir
 
@@ -10,12 +10,33 @@ La referencia de partida es una experiencia de uso de una a dos horas de edició
 
 Medir por separado el tiempo de intervención humana y la espera de los motores. Registrar piezas listas, piezas que requirieron corrección, fallos, reintentos y pasos que exigieron ayuda. Comparar con la misma tarea y una calidad de salida equivalente. La meta es reducir la intervención a minutos y revisar por excepción. Validarla con uso real.
 
+## Experiencia objetivo: de un guion a contenido listo para publicar
+
+El objetivo de uso cotidiano es iniciar la creación con pocos clics. Gastón o Gisel eligen el proyecto o marca, el formato, el enfoque (educativo, motivacional, ventas u otro), la cantidad y, cuando corresponda, el número de escenas. Pueden aportar un guion o copy, incluso por escena, subtítulos deseados y un estilo visual (fotográfico, ilustración 2D, estética 3D, video u otro). Las preferencias frecuentes se recuerdan; duración, ritmo, tipografía, transiciones, voz y otros valores pueden sugerirse desde un perfil reutilizable. Si quieren aportar más detalles, son opcionales.
+
+Kinetik debe poder, según las capacidades y motores autorizados de cada etapa:
+
+- Planificar las escenas, sus duraciones y el montaje a partir del guion, el formato y el objetivo. Si el usuario proporciona textos o escenas, respetar sus decisiones.
+- Seleccionar recursos pertinentes de la biblioteca y fuentes autorizadas o generar las imágenes y videos necesarios, con el estilo y la coherencia visual elegidos. La generación 2D, la estética 3D y la producción de escenas 3D reales son capacidades distintas; se evaluarán por separado. No exigir buscar, descargar e importar manualmente cada archivo por publicación.
+- Generar la narración desde el guion, alinear los subtítulos con el audio real y ubicar automáticamente las escenas, medios, textos, formas, transiciones y animaciones que aporten al mensaje. Seleccionar y ajustar música autorizada cuando corresponda, sin interferir con la voz.
+- Construir un borrador editable completo, con la duración, zonas seguras, tipografía, legibilidad, composición y sincronización correctas. El usuario no debe arrastrar capas, administrar pistas ni calcular tiempos para obtener el resultado inicial.
+- Presentar una revisión audiovisual previa al render. Permitir aprobar, corregir texto o parámetros, reemplazar/regenerar una escena o abrir el editor por excepción; conservar los elementos ya aprobados cuando sean compatibles.
+- Generar tras la autorización, revisar el archivo final real y permitir descargar una pieza (por ejemplo, MP4 para un reel) o exportar juntas las publicaciones aprobadas de un lote en ZIP, según las capacidades del formato. Una revisión no equivale a publicar; la publicación en redes queda bajo control humano hasta contar con una integración autorizada.
+
+La automatización no significa un único proveedor obligatorio de IA. El primer flujo puede usar plantillas, motores locales existentes y recursos previamente autorizados; luego se incorpora la obtención y generación autónoma de recursos por etapas. Respetar licencias de uso comercial, procedencia y límites de hardware. Si falta un motor o recurso, explicar qué falta, ofrecer alternativas y conservar el progreso. No autorizar nuevos gastos ni transferencias de datos de forma implícita.
+
+### Criterio de éxito
+
+Una persona sin formación en edición (por ejemplo, Gisel) debe poder crear una publicación representativa, revisarla y exportarla sin recibir una explicación técnica ni montar manualmente el contenido. Como hipótesis de trabajo, apuntar a unos pocos minutos de intervención activa por pieza (referencia inicial evaluable: 5–10 minutos frente a las 1–2 horas manuales); medir también el tiempo total de espera y las correcciones. No es una garantía ni una medición actual.
+
+Comparar con una publicación manual equivalente: claridad del mensaje, coherencia con la marca, calidad visual y sonora, naturalidad de la narración, subtítulos completos y sincronizados, texto legible sin recortes, transiciones oportunas, formato y archivo aptos para publicar. Registrar piezas aprobadas sin edición manual, correcciones, fallos, reintentos y tiempo activo. Validar primero una pieza real y luego lotes pequeños hasta llegar progresivamente a 10, 20 o 30 publicaciones. No declarar éxito por disponer de un editor o un MP4 exportable solamente.
+
 ## Tres maneras de trabajar sobre la misma producción
 
 | Acceso | Qué ve la persona | Qué conserva |
 | --- | --- | --- |
 | Crear automáticamente | Objetivo, marca, formato, cantidad y una propuesta con valores sugeridos | Puede cambiar las sugerencias y revisar el resultado antes de exportar |
-| Crear paso a paso | Una ruta visual opcional con el paso actual, los completados y la siguiente acción | Puede delegar cualquier paso compatible, volver, guardar o continuar más tarde |
+| Crear paso a paso | Una ruta guiada de decisiones sencillas que activa la misma automatización; no es un tutorial de edición | Puede delegar cualquier paso compatible, volver, guardar o continuar más tarde |
 | Abrir editor | Lienzo, herramientas y propiedades de lo seleccionado | Puede ajustar una sola pieza y volver al conjunto sin perder sus cambios |
 
 Proponer «Crear» en Inicio y Producciones con acceso directo a «Paso a paso». Evaluar una pestaña propia en pruebas de uso. Evitar un recorrido obligatorio o pedir que se elija entre un perfil principiante y otro experto. Cambiar de vista conserva la misma producción, las decisiones tomadas y el progreso.
@@ -88,10 +109,12 @@ Responder primero «¿Qué tengo que hacer hoy?» y luego «¿Qué está funcion
 
 ## Secuencia propuesta y límites
 
+Orden operativo reafirmado el 01/01/2027: cerrar #27 y completar la prueba de un reel real de #24. Esa prueba verifica las capacidades actuales de creación, previsualización, narración, subtítulos, render, revisión y exportación; no prueba que el montaje se haga solo. El siguiente objetivo es un recorrido vertical de creación automática individual, inicialmente con una plantilla y medios del usuario disponibles, sin edición manual obligatoria. El recorrido guiado forma parte de esa entrega. Incorporar progresivamente selección/generación autónoma de medios, otros formatos y lotes, sin esperar menús de plantillas, herramientas individuales o configuración avanzada completos. Registrar cada alcance en su propia issue antes de implementar.
+
 | Etapa | Alcance |
 | --- | --- |
 | v0.2.0 | Completar el primer reel. En #20 integrar controles reutilizables dentro del panel actual. Después de #23 y antes de #24, Inicio con datos locales, continuidad y acciones disponibles. Observar el uso real. |
-| v0.3.0 | Coordinar PB-026 y PB-016 con proyectos y marcas. Probar la guía individual, calendario y registro manual por red. |
+| v0.3.0 | Priorizar la creación automática individual y la guía sencilla una vez validada #24. Coordinar PB-026 y PB-016 sin bloquear este flujo; calendario y registro manual por red después según prioridad. |
 | v0.4.0 | Extender la guía a lotes de reels compatibles, recuperación, plantillas, variaciones y revisión por excepción. |
 | v0.4.0 a v0.6.0 | Ampliar indicadores internos de tiempos, volumen y reutilización según instrumentación. |
 | v0.7.0 | Evaluar integraciones autorizadas, importaciones, comparativas, atribución y alertas según viabilidad. |
