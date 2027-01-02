@@ -29,7 +29,7 @@ export function DashboardPage() {
   );
 
   return (
-    <main className="@container mx-auto flex w-full max-w-[76rem] min-w-0 flex-col gap-3 p-3 sm:p-4">
+    <main className="kinetik-workspace-page @container">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold tracking-tight">
           Tu espacio de trabajo
@@ -113,7 +113,9 @@ export function DashboardPage() {
           </Button>
         </section>
       ) : (
-        <div className="grid min-w-0 items-start gap-3 @min-[42rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
+        <div
+          className={`grid min-w-0 items-start gap-3 @min-[42rem]:grid-cols-2 @min-[60rem]:grid-cols-3 ${visible.length < 4 ? 'max-w-[76rem]' : ''}`}
+        >
           {visible.map((module) => (
             <DashboardModule
               key={module}

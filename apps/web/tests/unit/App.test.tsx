@@ -193,6 +193,18 @@ describe('Dashboard de Inicio', () => {
       })
     ).toBeInTheDocument();
     expect(await section('Resumen general').findByText('6')).toBeVisible();
+    const summaryRegion = screen.getByRole('region', {
+      name: 'Resumen general'
+    });
+    expect(screen.getByRole('main')).toHaveClass('@container');
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-[76rem]');
+    expect(summaryRegion.parentElement).toHaveClass('@min-[60rem]:grid-cols-3');
+    expect(summaryRegion.parentElement).not.toHaveClass(
+      '@min-[86rem]:grid-cols-4'
+    );
+    expect(summaryRegion.parentElement).not.toHaveClass('max-w-[76rem]');
+    expect(summaryRegion).toHaveClass('col-span-full');
+    expect(summaryRegion).not.toHaveClass('@min-[86rem]:col-span-1');
     expect(section('Resumen general').getByText('4')).toBeVisible();
     expect(
       await section('Seguir editando').findByText('Borrador')
@@ -225,6 +237,37 @@ describe('Dashboard de Inicio', () => {
         name: /Proyecto de prueba/
       })
     ).toHaveAttribute('href', `/projects?projectId=${project.id}`);
+  });
+
+  it('keeps the summary as a full-width row when navigation collapses and expands', async () => {
+    await show();
+    await section('Resumen general').findByText('6');
+    const sidebar = screen.getByRole('complementary', {
+      name: 'Barra lateral'
+    });
+    const toggle = screen.getByRole('button', {
+      name: 'Contraer navegación lateral'
+    });
+    const expectStableLayout = () => {
+      const region = screen.getByRole('region', { name: 'Resumen general' });
+      expect(region.parentElement?.firstElementChild).toBe(region);
+      expect(region.parentElement).toHaveClass('@min-[60rem]:grid-cols-3');
+      expect(region.parentElement).not.toHaveClass('@min-[86rem]:grid-cols-4');
+      expect(region).toHaveClass('col-span-full');
+      expect(region).not.toHaveClass('@min-[86rem]:col-span-1');
+      const metrics = region.querySelector('.workspace-panel');
+      expect(metrics).toHaveClass('grid-cols-2', '@min-[42rem]:grid-cols-4');
+      expect(metrics).not.toHaveClass('@min-[86rem]:grid-cols-2');
+    };
+
+    expect(sidebar).toHaveAttribute('data-collapsed', 'false');
+    expectStableLayout();
+    await userEvent.click(toggle);
+    expect(sidebar).toHaveAttribute('data-collapsed', 'true');
+    expectStableLayout();
+    await userEvent.click(toggle);
+    expect(sidebar).toHaveAttribute('data-collapsed', 'false');
+    expectStableLayout();
   });
 
   it('filters every visible module by the selected project', async () => {
@@ -270,6 +313,15 @@ describe('Dashboard de Inicio', () => {
     expect(
       screen.queryByRole('region', { name: 'Videos recientes' })
     ).not.toBeInTheDocument();
+    const summaryRegion = screen.getByRole('region', {
+      name: 'Resumen general'
+    });
+    expect(summaryRegion.parentElement).toHaveClass('max-w-[76rem]');
+    expect(summaryRegion.parentElement).not.toHaveClass(
+      '@min-[86rem]:grid-cols-4'
+    );
+    expect(summaryRegion).toHaveClass('col-span-full');
+    expect(summaryRegion).not.toHaveClass('@min-[86rem]:col-span-1');
     const regions = within(screen.getByRole('main')).getAllByRole('region');
     expect(regions.map((region) => region.getAttribute('aria-label'))).toEqual([
       'Resumen general',
