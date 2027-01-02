@@ -144,7 +144,7 @@ variables. Si falta alguna ruta, la solicitud de generación responde 503.
 
 POST /productions/:id/generate acepta expectedRevision y devuelve 202.
 GET /jobs/:id consulta el estado; POST /jobs/:id/cancel solicita cancelación.
-Cada intento completado conserva result.mp4 y manifest.json en el directorio
+Cada intento completado no eliminado conserva result.mp4 y manifest.json en el directorio
 productions/<productionId>/renders/<jobId> de MEDIA_STORAGE_ROOT.
 El manifiesto vincula versión, hash de composición, tamaño, SHA-256,
 fotogramas y perfil. La API de revisión y exportación ofrece:
@@ -153,9 +153,9 @@ fotogramas y perfil. La API de revisión y exportación ofrece:
 - GET /jobs/:id/result: reproducción MP4 de trabajos COMPLETED con rangos de bytes.
 - PUT /jobs/:id/review: decisión APPROVED o REJECTED y notas opcionales.
 - GET /jobs/:id/export: descarga de un MP4 aprobado, previa verificación SHA-256.
+- DELETE /jobs/:id/result: elimina solo el MP4 y manifiesto administrados de un resultado rechazado (204). Los resultados en otros estados no son elegibles (409); un trabajo inexistente devuelve 404. Una eliminación parcial conserva una intención persistente y devuelve un error reintentable.
 
-La decisión se vincula al trabajo y su versión exacta. El historial conserva
-los intentos anteriores y permite identificar archivos no disponibles.
+La decisión se vincula al trabajo y su versión exacta. Cada trabajo tiene un número de generación estable por contenido, independiente de la versión. El historial visible conserva intentos no eliminados e identifica archivos no disponibles. La eliminación persiste primero deletion_requested_at para evitar cambios de revisión concurrentes y después deleted_at al completar la remoción; el registro permanece para trazabilidad y numeración. Durante la eliminación no se permite aprobar, revisar o abrir el resultado. El reintento de una eliminación completada es idempotente; no afecta borradores, recursos originales ni copias externas. Aplicar las migraciones 1798555200001 y 1798555200002 tanto en desarrollo como en pruebas; la reversión de la segunda se bloquea cuando ya existe una intención de eliminación.
 El cliente debe consultar el estado del resultado; un trabajo completado
 con archivos ausentes o alterados no permite aprobar ni exportar ese archivo.
 
@@ -547,6 +547,10 @@ La persistencia utiliza un contrato de repositorio y una implementación TypeORM
 La importación y la asociación son operaciones independientes. Si la primera tiene éxito y la segunda falla, el frontend permite reintentar la asociación sin transferir nuevamente el archivo.
 
 La eliminación física permanece en la biblioteca principal y requiere comprobar su impacto.
+
+### Consultas del dashboard operativo
+
+GET /dashboard/:module admite summary, drafts, jobs o projects. Cada consulta es independiente, con projectId opcional (UUID), limit de 1 a 50 (3 por defecto) y offset no negativo (0 por defecto, hasta siete dígitos). Las listas devuelven items y hasMore; summary devuelve conteos activos de proyectos, contenidos, trabajos en proceso y resultados aprobados según el alcance. Las producciones y aprobaciones no equivalen a publicaciones en redes. Los trabajos eliminados se excluyen de los resultados y del cálculo del último trabajo del borrador. Las consultas no leen ni verifican físicamente todos los MP4; la disponibilidad se comprueba con las operaciones de resultado. No hay métricas externas ni datos simulados.
 
 ## Comunicación con el frontend
 

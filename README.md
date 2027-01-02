@@ -54,7 +54,7 @@ La evolución prevista incluye accesos rápidos, continuidad de producciones, es
 
 El operador podrá mostrar, ocultar y reordenar módulos, conservar preferencias y filtrar la información disponible según contexto. Las integraciones externas se incorporarán según permisos, viabilidad, costos y calidad de datos, manteniendo alternativas manuales.
 
-Estas capacidades se desarrollarán progresivamente. El dashboard operativo inicial se implementará al final de v0.2.0 utilizando datos reales de Kinetik.
+Estas capacidades se desarrollarán progresivamente. El dashboard operativo inicial de v0.2.0 utiliza datos reales de Kinetik: resumen, continuidad del trabajo, videos recientes y proyectos activos, con filtro por proyecto y módulos personalizables. Su implementación fue validada localmente; la integración de #27 queda sujeta al PR y CI.
 
 ## Continuidad del desarrollo
 
@@ -635,7 +635,7 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Herramientas de zonas seguras, reglas espaciales y alineación magnética.
   - [x] Validación temprana de fidelidad entre previsualización y render.
   - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
-  - [ ] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos.
+  - [x] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos (implementación validada localmente; integración de #27 pendiente de PR y CI).
   - [ ] Historias estáticas y carruseles básicos, según viabilidad y sin bloquear el primer flujo completo de reels.
 - [ ] v0.3.0 — Proyectos, identidad, contexto creativo, campañas, series, publicaciones, importación, calendario editorial y registro de distribuciones.
 - [ ] v0.4.0 — Biblioteca, plantillas, variables, perfiles, herramientas independientes, reutilización, primeros lotes de reels e indicadores internos de productividad con ampliación progresiva hasta v0.6.0.

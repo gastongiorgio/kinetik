@@ -480,6 +480,10 @@ su coordinación con la issue #19, previsualización y fidelidad.
 
 La versión sugerida no constituye un compromiso definitivo.
 
+Ampliación registrada el 02/01/2027 durante #27: reutilizar miniaturas coherentes en Inicio, Contenido, Biblioteca, editor, plantillas y portadas de proyectos cuando corresponda. Para imágenes, usar una representación reducida; para videos, un fotograma representativo; para composiciones y plantillas, una vista fija derivada de su estado visual. Mantener la relación de aspecto sin deformar ni recortar información esencial; conservar iconos cuando no haya miniatura disponible. Audios, música, narración y subtítulos mantienen sus iconos distintivos.
+
+Evaluar generación y almacenamiento local de imágenes pequeñas, caché invalidada por revisión del contenido o identidad/hash del archivo, carga bajo demanda, reutilización entre vistas y limpieza de miniaturas cuando se eliminen archivos. No renderizar videos completos solo para actualizar una tarjeta. La implementación se delimitará en una issue posterior, sin bloquear #24 ni el flujo automático PB-027.
+
 Las formas de onda de audio son una capacidad diferenciada
 que se detalla en PB-030.
 
