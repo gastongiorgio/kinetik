@@ -517,7 +517,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
 
     const otherDraft = await createDraft();
     await repository.insert(otherDraft);
-    await complete(otherDraft);
+    const other = await complete(otherDraft);
     expect(
       (
         await http
@@ -526,7 +526,83 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
       ).body
     ).toMatchObject([{ versionNumber: 1, generationNumber: 1 }]);
 
+    const secondUrl = '/jobs/' + second.id;
+    await http.delete(base + '/result').expect(409);
+    await http.delete(secondUrl + '/result').expect(409);
+    await http.delete('/jobs/' + randomUUID() + '/result').expect(404);
+    await http
+      .put(secondUrl + '/review')
+      .send({ status: 'REJECTED' })
+      .expect(200);
+
+    const originalRemove = storage.remove.bind(storage);
+    const remove = vi.spyOn(storage, 'remove');
+    remove
+      .mockImplementationOnce(async (key) => {
+        // Call the original implementation for the video before simulating a
+        // manifest failure, below.
+        await originalRemove(key);
+      })
+      .mockRejectedValueOnce(new Error('Simulated manifest removal failure'));
+    try {
+      await http.delete(secondUrl + '/result').expect(500);
+    } finally {
+      remove.mockRestore();
+    }
+    await expect(storage.getManagedPath(second.keys.video)).rejects.toThrow();
+    expect(await storage.getManagedPath(second.keys.manifest)).toBeTruthy();
+    expect((await http.get(url).expect(200)).body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          job: expect.objectContaining({ id: second.id }),
+          deletionPending: true,
+          result: null
+        })
+      ])
+    );
+    await http.get(secondUrl + '/result').expect(409);
+    await http.get(secondUrl + '/export').expect(409);
+    await http
+      .put(secondUrl + '/review')
+      .send({ status: 'APPROVED' })
+      .expect(409);
+    expect(await store.saveReview(second.id, { status: 'APPROVED' })).toBe(
+      false
+    );
+    await http.delete(secondUrl + '/result').expect(204);
+    await http.delete(secondUrl + '/result').expect(204);
+    await expect(
+      storage.getManagedPath(second.keys.manifest)
+    ).rejects.toThrow();
+    expect((await http.get(url).expect(200)).body).toMatchObject([
+      { job: { id: first.id }, generationNumber: 1 }
+    ]);
+    await http.get(secondUrl + '/result').expect(404);
+    await http
+      .put(secondUrl + '/review')
+      .send({ status: 'APPROVED' })
+      .expect(404);
+    const [tombstone] = await dataSource.query(
+      'SELECT generation_number,deleted_at FROM production_jobs WHERE id=$1',
+      [second.id]
+    );
+    expect(tombstone.generation_number).toBe(2);
+    expect(tombstone.deleted_at).not.toBeNull();
+    expect(
+      await readFile(await storage.getManagedPath(other.keys.video))
+    ).toEqual(bytes);
+    expect(await storage.getManagedPath(other.keys.manifest)).toBeTruthy();
+    const dashboard = (await http.get('/dashboard/jobs?limit=50').expect(200))
+      .body.items;
+    expect(dashboard).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ jobId: second.id })])
+    );
+    expect(dashboard).toEqual(
+      expect.arrayContaining([expect.objectContaining({ jobId: other.id })])
+    );
+
     const notCompleted = await store.reserve(draft.productionId, 1);
+    await http.delete('/jobs/' + notCompleted.id + '/result').expect(409);
     expect((await http.get(url).expect(200)).body).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

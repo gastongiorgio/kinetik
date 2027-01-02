@@ -354,6 +354,7 @@ describe('Production editor navigation', () => {
       },
       versionNumber: 1,
       generationNumber,
+      deletionPending: false,
       draftRevision: 4,
       result: null,
       review: null

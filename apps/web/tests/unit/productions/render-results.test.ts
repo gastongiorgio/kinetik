@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/lib/api/client';
 import {
   cancelVideo,
+  deleteVideo,
   generateVideo,
   getRenderHistory,
   prepareVideoDownload,
@@ -32,6 +33,7 @@ const entry = {
   job,
   versionNumber: 2,
   generationNumber: 2,
+  deletionPending: false,
   draftRevision: 4,
   result: {
     jobId,
@@ -75,6 +77,19 @@ describe('Render results HTTP', () => {
     await expect(generateVideo(productionId, 0)).rejects.toThrow();
     expect(post).toHaveBeenCalledTimes(1);
     await expect(generateVideo(id(4), 4)).rejects.toThrow();
+  });
+  it('deletes only the selected result and requires a 204 response', async () => {
+    const remove = vi
+      .spyOn(apiClient, 'delete')
+      .mockResolvedValue({ status: 204 });
+    await deleteVideo(jobId);
+    expect(remove).toHaveBeenCalledExactlyOnceWith(path + '/result', {
+      timeout: 120_000
+    });
+    await expect(deleteVideo('invalid')).rejects.toThrow();
+    expect(remove).toHaveBeenCalledTimes(1);
+    remove.mockResolvedValue({ status: 200 });
+    await expect(deleteVideo(jobId)).rejects.toThrow();
   });
   it('cancels only the requested job', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: job });

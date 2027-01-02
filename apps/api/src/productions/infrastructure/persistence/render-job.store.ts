@@ -87,7 +87,8 @@ const resultQuery =
   jobColumns +
   `, v.version_number AS "versionNumber", j.generation_number AS "generationNumber",
   v.draft_revision AS "draftRevision", v.hash AS "compositionHash",
-  j.review_status AS "reviewStatus", j.review_notes AS "reviewNotes", j.reviewed_at AS "reviewedAt"` +
+  j.review_status AS "reviewStatus", j.review_notes AS "reviewNotes", j.reviewed_at AS "reviewedAt",
+  (j.deletion_requested_at IS NOT NULL) AS "deletionPending"` +
   jobJoin;
 
 export type RenderResultRecord = {
@@ -97,6 +98,7 @@ export type RenderResultRecord = {
   draftRevision: number;
   compositionHash: string;
   review: RenderReview | null;
+  deletionPending: boolean;
 };
 function parseResult(row: Record<string, unknown>): RenderResultRecord {
   const {
@@ -107,6 +109,7 @@ function parseResult(row: Record<string, unknown>): RenderResultRecord {
     reviewStatus,
     reviewNotes,
     reviewedAt,
+    deletionPending,
     ...job
   } = row;
   return {
@@ -115,6 +118,7 @@ function parseResult(row: Record<string, unknown>): RenderResultRecord {
     generationNumber: Number(generationNumber),
     draftRevision: Number(draftRevision),
     compositionHash: String(compositionHash),
+    deletionPending: deletionPending === true,
     review:
       reviewStatus === null
         ? null
@@ -234,7 +238,9 @@ export class RenderJobStore {
   }
 
   async find(id: string): Promise<RenderJob | null> {
-    const [row] = await this.db.query(jobQuery, [id]);
+    const [row] = await this.db.query(jobQuery + ' AND j.deleted_at IS NULL', [
+      id
+    ]);
     return row ? parseJob(row) : null;
   }
 
@@ -248,7 +254,7 @@ export class RenderJobStore {
     if (!exists.length) return null;
     const rows: Record<string, unknown>[] = await this.db.query(
       resultQuery +
-        ' WHERE v.production_id=$1 ORDER BY j.created_at DESC,j.id DESC',
+        ' WHERE v.production_id=$1 AND j.deleted_at IS NULL ORDER BY j.created_at DESC,j.id DESC',
       [productionId]
     );
     return rows.map(parseResult);
@@ -256,7 +262,7 @@ export class RenderJobStore {
 
   async findResult(jobId: string): Promise<RenderResultRecord | null> {
     const [row]: Record<string, unknown>[] = await this.db.query(
-      resultQuery + ' WHERE j.id=$1',
+      resultQuery + ' WHERE j.id=$1 AND j.deleted_at IS NULL',
       [jobId]
     );
     return row ? parseResult(row) : null;
@@ -267,11 +273,43 @@ export class RenderJobStore {
       `WITH changed AS (
          UPDATE production_jobs SET review_status=$2, review_notes=$3,
          reviewed_at=GREATEST(clock_timestamp(),finished_at)
-         WHERE id=$1 AND status='COMPLETED' RETURNING id
+         WHERE id=$1 AND status='COMPLETED' AND deletion_requested_at IS NULL RETURNING id
        ) SELECT id FROM changed`,
       [jobId, review.status, review.notes ?? null]
     );
     return updated.length === 1;
+  }
+
+  // Persist the deletion intent before touching the filesystem. Concurrent review
+  // updates cannot succeed once this transition has committed.
+  async beginResultDeletion(
+    jobId: string
+  ): Promise<{ productionId: string; deleted: boolean } | null> {
+    const [row]: { productionId: string; deleted: boolean }[] =
+      await this.db.query(
+        `WITH changed AS (
+         UPDATE production_jobs SET deletion_requested_at=COALESCE(deletion_requested_at,
+           GREATEST(clock_timestamp(),reviewed_at))
+         WHERE id=$1 AND status='COMPLETED' AND review_status='REJECTED'
+         RETURNING version_id,deleted_at
+       )
+       SELECT v.production_id AS "productionId", (c.deleted_at IS NOT NULL) AS deleted
+       FROM changed c JOIN production_versions v ON v.id=c.version_id`,
+        [jobId]
+      );
+    return row ?? null;
+  }
+
+  async finishResultDeletion(jobId: string): Promise<boolean> {
+    const rows: unknown[] = await this.db.query(
+      `WITH changed AS (
+        UPDATE production_jobs SET deleted_at=COALESCE(deleted_at,
+          GREATEST(clock_timestamp(),deletion_requested_at))
+        WHERE id=$1 AND deletion_requested_at IS NOT NULL RETURNING id
+       ) SELECT id FROM changed`,
+      [jobId]
+    );
+    return rows.length === 1;
   }
 
   // Internal only. A terminal transition requires the coordinator to confirm process exit.

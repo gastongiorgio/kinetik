@@ -2,7 +2,9 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Header,
   HttpException,
   Inject,
@@ -28,7 +30,13 @@ const errors = {
     410,
     'El archivo no está disponible o no coincide con su resultado verificado.'
   ],
-  NOT_APPROVED: [409, 'Confirmá el resultado antes de descargarlo.']
+  NOT_APPROVED: [409, 'Confirmá el resultado antes de descargarlo.'],
+  NOT_REJECTED: [409, 'Solo se pueden eliminar videos rechazados.'],
+  DELETION_PENDING: [409, 'El video está pendiente de eliminación.'],
+  DELETE_FAILED: [
+    500,
+    'No se pudo completar la eliminación. Volvé a intentarlo.'
+  ]
 } as const;
 
 @Controller()
@@ -46,6 +54,12 @@ export class RenderResultsController {
     const parsed = renderReviewInputSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException('Revisión inválida.');
     return this.respond(this.results.review(id, parsed.data));
+  }
+
+  @Delete('jobs/:id/result')
+  @HttpCode(204)
+  deleteRejected(@Param('id', ParseUUIDPipe) id: string) {
+    return this.respond(this.results.deleteRejected(id));
   }
 
   @Get('jobs/:id/result')

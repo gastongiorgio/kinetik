@@ -70,6 +70,13 @@ export async function reviewVideo(
   return entry;
 }
 
+export async function deleteVideo(jobId: string): Promise<void> {
+  const response = await apiClient.delete(jobPath(jobId) + '/result', {
+    timeout: 120_000
+  });
+  if (response.status !== 204) throw new Error('Unexpected deletion response');
+}
+
 export function renderVideoUrl(jobId: string) {
   return '/api' + jobPath(jobId) + '/result';
 }

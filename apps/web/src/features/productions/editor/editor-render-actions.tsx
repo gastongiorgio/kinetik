@@ -1,16 +1,26 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { Check, Download, Film, History, LoaderCircle, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import {
+  Check,
+  Download,
+  Film,
+  History,
+  LoaderCircle,
+  Trash2,
+  X
+} from 'lucide-react';
+import { Dialog, Popover } from 'radix-ui';
 import type {
   ContentType,
   ProductionRenderEntry,
   RenderJob
 } from '@kinetik/contracts';
 import { Button } from '@/components/ui/button';
+import { ContextualDeleteConfirmation } from '@/components/ui/contextual-delete-confirmation';
 import {
   cancelVideo,
+  deleteVideo,
   generateVideo,
   getRenderHistory,
   prepareVideoDownload,
@@ -30,13 +40,17 @@ interface Props {
 
 type Action =
   | { kind: 'generate'; revision: number }
-  | { kind: 'cancel' | 'approve' | 'reject' | 'download'; id: string };
+  | {
+      kind: 'cancel' | 'approve' | 'reject' | 'download' | 'delete';
+      id: string;
+    };
 
 const isActive = (job: RenderJob) =>
   job.status === 'PENDING' || job.status === 'RUNNING';
 
 function statusLabel(entry: ProductionRenderEntry) {
   const { job, review, result } = entry;
+  if (entry.deletionPending) return 'Eliminación pendiente';
   if (job.status === 'COMPLETED') {
     if (!result) return 'Archivo no disponible';
     if (review?.status === 'APPROVED') return 'Listo para descargar';
@@ -57,6 +71,8 @@ function statusLabel(entry: ProductionRenderEntry) {
 }
 
 function errorMessage(error: unknown, action: Action | undefined) {
+  if (action?.kind === 'delete')
+    return 'No se pudo confirmar la eliminación. Actualizá el historial y volvé a intentarlo si el video sigue allí.';
   if (isAxiosError(error)) {
     const code = error.response?.data?.code;
     if (code === 'BUSY')
@@ -71,6 +87,8 @@ function errorMessage(error: unknown, action: Action | undefined) {
       return 'El archivo no está disponible o no supera la verificación de integridad.';
     if (code === 'RENDER_RESULT_NOT_APPROVED')
       return 'El resultado debe estar aprobado para descargarlo.';
+    if (code === 'RENDER_RESULT_DELETION_PENDING')
+      return 'El video está pendiente de eliminación.';
     if (code === 'ARCHIVED') return 'El proyecto está archivado.';
   }
   if (action?.kind === 'generate')
@@ -219,6 +237,7 @@ export function EditorRenderActions({
         const job = await generateVideo(productionId, action.revision);
         return job.id;
       }
+      if (action.kind === 'delete') await deleteVideo(action.id);
       if (action.kind === 'cancel') await cancelVideo(productionId, action.id);
       if (action.kind === 'reject')
         await reviewVideo(productionId, action.id, { status: 'REJECTED' });
@@ -234,9 +253,17 @@ export function EditorRenderActions({
     },
     onSuccess: (id, action) => {
       if (action.kind === 'generate') setSelectedId(id);
+      if (action.kind === 'delete') {
+        queryClient.setQueryData<ProductionRenderEntry[]>(key, (entries) =>
+          entries?.filter((entry) => entry.job.id !== id)
+        );
+        setSelectedId(null);
+      }
     },
-    onSettled: async () => {
+    onSettled: async (_data, _error, action) => {
       await queryClient.invalidateQueries({ queryKey: key, exact: true });
+      if (action.kind === 'delete')
+        await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       lock.current = false;
     },
     retry: false
@@ -285,6 +312,7 @@ export function EditorRenderActions({
     run({ kind: 'generate', revision });
   }
   const starting = busy && operation.variables?.kind === 'generate';
+  const deleting = busy && operation.variables?.kind === 'delete';
   const blocked = busy || history.isError;
   const result = selected?.result;
   const approved = selected?.review?.status === 'APPROVED';
@@ -413,7 +441,19 @@ export function EditorRenderActions({
               </div>
             </aside>
             <main className="flex min-h-60 min-w-0 flex-col justify-center p-4">
-              {starting || waitingForEntry ? (
+              {deleting ? (
+                <p
+                  role="status"
+                  className="text-center text-sm text-muted-foreground"
+                >
+                  Eliminando video.
+                </p>
+              ) : selected?.deletionPending ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  La eliminación no se ha completado. Volvé a intentarlo para
+                  quitar el video y sus archivos.
+                </p>
+              ) : starting || waitingForEntry ? (
                 <div
                   className="flex flex-col items-center gap-3 text-center"
                   role="status"
@@ -531,15 +571,47 @@ export function EditorRenderActions({
                   : 'Cancelar generación'}
               </Button>
             )}
-            {!starting && selected && result && (
+            {!starting && selected && rejected && (
+              <Popover.Root key={selected.job.id}>
+                <Popover.Trigger asChild>
+                  <Button variant="destructive" disabled={blocked}>
+                    <Trash2 aria-hidden="true" />{' '}
+                    {selected.deletionPending
+                      ? 'Reintentar eliminación'
+                      : 'Eliminar video'}
+                  </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    side="top"
+                    align="end"
+                    sideOffset={8}
+                    className="z-[60] w-72 rounded-lg border bg-popover p-2 text-popover-foreground shadow-lg outline-none"
+                  >
+                    <ContextualDeleteConfirmation
+                      title={`¿Eliminar ${formatGeneratedVideoName(contentType, selected.generationNumber)}?`}
+                      description="Se eliminará el video del historial y del disco. Tu contenido y sus archivos de origen se conservarán. Esta acción no se puede deshacer."
+                      confirmLabel="Eliminar definitivamente"
+                      canConfirm={!blocked}
+                      onConfirm={() =>
+                        run({ kind: 'delete', id: selected.job.id })
+                      }
+                    />
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            )}
+            {!starting && selected && result && !selected.deletionPending && (
               <>
-                <Button
-                  variant="outline"
-                  disabled={blocked || rejected}
-                  onClick={() => run({ kind: 'reject', id: selected.job.id })}
-                >
-                  <X aria-hidden="true" /> Rechazar
-                </Button>
+                {!rejected && (
+                  <Button
+                    variant="outline"
+                    disabled={blocked}
+                    onClick={() => run({ kind: 'reject', id: selected.job.id })}
+                  >
+                    <X aria-hidden="true" /> Rechazar
+                  </Button>
+                )}
                 <Button
                   disabled={blocked}
                   onClick={() =>

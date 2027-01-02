@@ -30,14 +30,14 @@ const lists = {
     LEFT JOIN LATERAL (
       SELECT j.status,j.review_status
       FROM production_versions v JOIN production_jobs j ON j.version_id=v.id
-      WHERE v.production_id=p.id AND v.draft_revision=d.revision
+      WHERE v.production_id=p.id AND v.draft_revision=d.revision AND j.deleted_at IS NULL
       ORDER BY j.created_at DESC,j.id DESC LIMIT 1
     ) latest ON true
     WHERE ${scope} AND x.status='ACTIVE'
       AND latest.review_status IS DISTINCT FROM 'APPROVED'
     ORDER BY "updatedAt" DESC,p.id DESC LIMIT $2 OFFSET $3`,
   jobs: `SELECT ${jobFields}, j.status,j.progress,j.review_status AS "reviewStatus"
-    ${jobJoin} WHERE ${scope}
+    ${jobJoin} WHERE ${scope} AND j.deleted_at IS NULL
     ORDER BY (j.status IN ('PENDING','RUNNING')) DESC,j.created_at DESC,j.id DESC
     LIMIT $2 OFFSET $3`,
   projects: `SELECT x.id AS "projectId",x.name AS "projectName",
@@ -75,7 +75,7 @@ export class DashboardReadRepository {
           COUNT(*) FILTER (WHERE j.status IN ('PENDING','RUNNING'))::int AS "activeJobs",
           COUNT(*) FILTER (WHERE j.status='COMPLETED'
             AND j.review_status='APPROVED')::int AS "approvedResults"
-          ${jobJoin} WHERE ${scope}`,
+          ${jobJoin} WHERE ${scope} AND j.deleted_at IS NULL`,
         [projectId]
       );
       return dashboardResponseSchema.parse({ module, ...row });

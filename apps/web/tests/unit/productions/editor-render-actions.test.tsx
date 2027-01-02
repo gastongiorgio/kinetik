@@ -35,6 +35,7 @@ const entry: ProductionRenderEntry = {
   job: completed,
   versionNumber: 2,
   generationNumber: 2,
+  deletionPending: false,
   draftRevision: 4,
   result: {
     jobId,
@@ -258,7 +259,9 @@ describe('Editor render actions', () => {
       await screen.findByRole('button', { name: 'Rechazar' })
     );
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Rechazar' })).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'Eliminar video' })
+      ).toBeEnabled()
     );
     expect(put).toHaveBeenCalledWith(
       '/jobs/' + jobId + '/review',
@@ -269,6 +272,98 @@ describe('Editor render actions', () => {
     expect(
       screen.getByLabelText('Vista previa del video generado')
     ).toBeVisible();
+  });
+
+  it('requires confirmation, deletes only the rejected video, and selects the remaining video', async () => {
+    const rejected: ProductionRenderEntry = {
+      ...entry,
+      review: { status: 'REJECTED', notes: null, reviewedAt: now }
+    };
+    const oldId = id(9);
+    const retained: ProductionRenderEntry = {
+      ...entry,
+      generationNumber: 1,
+      job: { ...completed, id: oldId },
+      result: { ...entry.result!, jobId: oldId }
+    };
+    let entries = [rejected, retained];
+    vi.spyOn(apiClient, 'get').mockImplementation(async () => ({
+      data: entries
+    }));
+    const remove = vi
+      .spyOn(apiClient, 'delete')
+      .mockImplementation(async () => {
+        entries = [retained];
+        return { status: 204 };
+      });
+    show();
+    await openResults();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Eliminar video' })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Eliminar video' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Eliminar definitivamente' })
+    );
+    await waitFor(() =>
+      expect(remove).toHaveBeenCalledExactlyOnceWith(
+        '/jobs/' + jobId + '/result',
+        { timeout: 120_000 }
+      )
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Reel 2/ })
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('button', { name: /Reel 1/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Eliminar video' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a retry for incomplete deletion without allowing approval or preview', async () => {
+    let current: ProductionRenderEntry = {
+      ...entry,
+      review: { status: 'REJECTED', notes: null, reviewedAt: now }
+    };
+    vi.spyOn(apiClient, 'get').mockImplementation(async () => ({
+      data: [current]
+    }));
+    const remove = vi
+      .spyOn(apiClient, 'delete')
+      .mockImplementation(async () => {
+        current = { ...current, result: null, deletionPending: true };
+        throw new Error('Simulated removal failure');
+      });
+    show();
+    await openResults();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Eliminar video' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Eliminar definitivamente' })
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo confirmar la eliminación'
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Reintentar eliminación' })
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Aprobar y descargar' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Vista previa del video generado')
+    ).not.toBeInTheDocument();
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 
   it('never exports when the approval fails or the file becomes unavailable', async () => {
