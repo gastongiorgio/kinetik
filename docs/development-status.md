@@ -8,32 +8,52 @@
 | --- | --- |
 | Última actualización | 02/01/2027 |
 | Versión de la POC | v0.1.0 |
-| Hito activo | v0.2.0 |
+| Hito activo | v0.2.0 — alcance funcional aceptado; integración y cierre formal pendientes |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | #27 - Dashboard operativo |
+| Issue activa | #24 - Validación del primer flujo completo de producción multimedia |
 | Rama base integrada | main |
-| Rama activa | feature/operational-dashboard |
-| Último commit local revisado | 3b7e723 (ajuste de distribución estable; publicado, junto con 0b6d6c0 para eliminación de rechazados) |
-| Última unidad funcional implementada | Inicio operativo compacto, acceso directo a videos, numeración estable, eliminación de rechazados y resumen horizontal estable |
-| Última unidad validada | Corrección final del dashboard: 25/25 Web focalizadas (Inicio y navegación), lint, formato, typecheck y prueba visual aprobados; eliminación confirmada manualmente. |
-| Unidad actual | #27 implementada y validada localmente; pendiente PR, CI, merge y limpieza de ramas |
-| Próxima acción | Integrar #27 tras CI y realizar #24; luego delimitar creación automática individual y guiada (PB-027) |
-| Siguiente issue funcional | #24 - Prueba integral de un reel; después, delimitar una primera entrega vertical de PB-027 |
-| Última validación web integral | 1666/1666 en 47 archivos (29/12/2026, último recuento conservado); validación integral posterior confirmada por el usuario sin salida numérica disponible |
-| Última validación web de producciones | 641/641 en 3 archivos (29/12/2026), pruebas focalizadas de pistas, EditorWorkspace y subtítulos editables |
-| Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
-| Última validación de Contracts | 1393/1393 en 28 archivos (29/12/2026) |
+| Rama activa | test/first-reel-validation |
+| Último commit local revisado | 6fcfcd2 (merge del PR #40, base de #24); correcciones y documentación de esta prueba pendientes de commit |
+| Última unidad funcional implementada | Correcciones acotadas de menús y etiquetas de clips de la línea temporal (#24) |
+| Última unidad validada | Primer reel completo desde la interfaz: previsualización, guardado/reapertura, render, revisión, aprobación, descarga y reproducción en VLC; aceptación del usuario el 02/01/2027 |
+| Unidad actual | #24 validada funcionalmente; cierre documental y PR/CI pendientes |
+| Próxima acción | Publicar los commits de #24, abrir PR, verificar CI y merge; cerrar formalmente el hito v0.2.0 y delimitar PB-027 |
+| Siguiente issue funcional | Delimitar una primera entrega vertical de creación automática individual y guiada (PB-027) tras #24 |
+| Última validación web integral | 1681/1681 en 47 archivos (02/01/2027) |
+| Última validación web de producciones | Suite integral Web aprobada; 15 pruebas focalizadas de los ajustes de duración, audio y etiquetas aprobadas (02/01/2027) |
+| Pruebas de EditorWorkspace | 523/523 incluidas en la suite integral Web (02/01/2027) |
+| Última validación de Contracts | 1393/1393 en 28 archivos (02/01/2027) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
 | Inventario histórico de suites con POC | 3995 (corte 3d2e77f) |
-| Última validación integral | Validación local de aplicación (Contracts, API, E2E y Web, build, lint, formato, typecheck e integridad de POC) confirmada por el usuario en #27; no se dispone de salida completa. Ajuste final validado focalizadamente el 02/01/2027; CI pendiente. |
+| Última validación integral | 02/01/2027 (#24): Contracts 1393; API unitarias 943 (47 archivos); API E2E 365 aprobadas y 1 omitida (13 archivos); Web 1681; POC 188. Total 4382 de aplicación y 4570 incluyendo POC, más 1 omitida. Formato, lint, typecheck y build aprobados; CI de #24 pendiente. |
 | Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
-| Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
+| Integridad de la POC | Verificada contra v0.1.0: sin cambios en poc/, typecheck y 188/188 pruebas aprobados (02/01/2027) |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
-| Commit base de main | 5e48cdf805a113a92112e845c3d06fb4b70ee444 |
-| Última issue integrada | PB-033, PR #39; corrección de subtítulos integrada en main (5e48cdf) |
-| Estado del MVP | Editor temporal con voz, subtítulos, MP4, revisión, descarga y corrección de subtítulos verificados. Dashboard operativo validado localmente, pendiente integración de #27. #24 y creación automática integral/guiada aún pendientes. |
+| Commit base de main | 6fcfcd219fb5d3d1612177d4a4e5f6e3276e3d4f |
+| Última issue integrada | #27, PR #40; dashboard operativo integrado (6fcfcd2), ramas local y remota eliminadas |
+| Estado del MVP | Base multimedia y primer reel completo aceptados; creación automática individual/guiada (PB-027) prioritaria. Historias, carruseles exportables, efectos avanzados y lotes pendientes. |
+
+### Inicio de la validación de #24 - 02/01/2027
+
+Prueba privada de un reel educativo representativo, vertical 1080 × 1920, 30 FPS, objetivo de 25-30 s y tres escenas. Usar imágenes y videos autorizados disponibles, títulos breves, narración en español, subtítulos sincronizados y música de fondo autorizada si está disponible. Ajustar la duración a la voz real; no recortar el discurso ni ocultar limitaciones. Las voces de evaluación cuya licencia comercial no se ha verificado solo se usarán en la prueba privada, sin publicación.
+
+1. Preparar los servicios y recursos antes de iniciar la medición; registrar también el esfuerzo de preparación/importación. Crear el contenido y completar el montaje desde la interfaz, sin terminal durante la producción.
+2. Generar voz y subtítulos, insertar medios, títulos y audio, ajustar los tiempos y guardar. Reabrir el borrador y comprobar que conserva el montaje y la sincronización.
+3. Revisar la vista previa completa, legibilidad, zonas seguras, sincronización y balance de audio. Generar el MP4, revisar el resultado, aprobar, descargar y reproducir el archivo exportado fuera de Kinetik. Registrar cualquier diferencia o fallo.
+4. Medir tiempo activo, espera de motores y tiempo total, anotando operaciones manuales, correcciones y reintentos. Contrastar con el procedimiento manual equivalente (1-2 h es la referencia histórica declarada, no un ensayo controlado). Registrar si falta una comparación directa equivalente.
+
+### Resultado y aceptación de #24 — 02/01/2027
+
+- Reel educativo de hábitos de ahorro, tres escenas de 6 s, 7,5 s y 6,5 s (20 s en total), ajustadas a una narración de aproximadamente 18 s. Dos videos y una imagen de la biblioteca, tres títulos, música de fondo y subtítulos karaoke generados y sincronizados con la voz Valentina V2. Montaje desde la interfaz, con guion y orientación suministrados para la prueba.
+- El usuario confirmó guardado y recuperación del montaje, previsualización, voz y subtítulos sincronizados, música, render correcto, revisión, aprobación y descarga. MP4 de 1080 × 1920 a 30 FPS, reproducido correctamente en VLC. No se publicó en redes: evaluación privada; falta verificar los derechos comerciales de la voz de evaluación y de los medios antes de publicar.
+- Tiempo activo estimado por el usuario en 5–6 min, sin cronómetro; espera de generación de voz/subtítulos de aproximadamente 3 min 10 s y render de aproximadamente 1 min. Los archivos ya estaban disponibles. No se midieron la preparación externa, la conversación ni un ensayo manual equivalente. La referencia histórica de 1–2 h no demuestra una reducción cuantitativa comparable. No se validó aún el uso autónomo por Gisel ni la producción por lotes.
+- Correcciones aceptadas: menú de duración de elementos visuales anclado a sus tres puntos; los clips de texto muestran su contenido real con truncamiento y alternativa si está vacío. Se retiraron los campos de inicio y la indicación redundante de final de los ajustes de clips visuales/audio: el desplazamiento sigue por arrastre; la duración y el volumen conservan las validaciones. Sin cambios en contratos o archivos de origen.
+- Mejoras no bloqueantes: velocidad de narración antes de generar, eliminación conjunta y reemplazo seguro de voz/subtítulos (PB-024, PB-031, PB-032); generación de imágenes/videos en Recursos (PB-010, PB-027); transiciones entre escenas y animaciones de textos, formas y subtítulos (RF-08, RF-30, PB-027, PB-029). Miniaturas generales siguen en PB-014. No se implementaron estas mejoras aquí.
+- Validación integral de 4570 pruebas aprobadas y una omitida (render real opcional en la suite E2E); formato, lint, typecheck y build aprobados. Avisos no bloqueantes de Babel por el tamaño de EditorWorkspace y Vite por el tamaño de un chunk. Las pruebas de fallos internos simulados se completaron correctamente. POC íntegra respecto de v0.1.0.
+
+**Decisión:** el usuario acepta #24 y el alcance funcional del hito v0.2.0. Es una validación del flujo multimedia individual con montaje manual asistido, no de la automatización integral. Queda pendiente integrar el PR con CI aprobado y confirmar el cierre formal. El siguiente trabajo funcional será definir la primera entrega vertical de creación automática individual y guiada (PB-027), con revisión antes y después de render, sin exigir montaje manual. Las mejoras avanzadas del editor y los formatos adicionales se incorporarán cuando aporten valor al flujo.
 
 ### Cierre funcional de la issue #27 — 02/01/2027
 
@@ -42,7 +62,7 @@
 - La eliminación de un video requiere rechazo y confirmación. Registra intención antes de tocar MP4 y manifiesto administrados, bloquea cambios de revisión y permite reintentar si falla parcialmente. El historial del trabajo conserva la marca de eliminación; los resultados eliminados no se muestran ni cuentan. No se eliminan borradores, medios origen, otros videos ni copias descargadas fuera del almacenamiento de Kinetik.
 - La distribución usa el contenedor disponible; el resumen conserva una fila completa con cuatro indicadores en escritorio (dos columnas en espacios pequeños) y las listas mantienen su orden al plegar/desplegar el menú. Se mantiene el orden voluntario configurado por el usuario. Se comprobó visualmente la disposición final.
 - Commits funcionales publicados: d6aad22, e1192b4, f835375, 0b6d6c0, 3b7e723. El commit caef511 reafirma la automatización como prioridad del producto. Las migraciones de numeración y eliminación se aplicaron en las bases local y de pruebas.
-- Evidencia disponible: Contracts 1393/1393; API 943/943 unitarias en la validación anterior a eliminación, E2E focalizadas 33 aprobadas y 1 omitida (render real opcional), Web focalizadas 63/63 para eliminación; la validación integral posterior fue informada como correcta por el usuario, sin registro de totales en la conversación. Tras el último ajuste se verificaron formato, lint, typecheck y 25/25 Web en Inicio y navegación. Pendiente el CI del PR. La aceptación local no sustituye el merge ni verifica el flujo automatizado de creación.
+- Evidencia disponible: Contracts 1393/1393; API 943/943 unitarias en la validación anterior a eliminación, E2E focalizadas 33 aprobadas y 1 omitida (render real opcional), Web focalizadas 63/63 para eliminación; la validación integral posterior fue informada como correcta por el usuario, sin registro de totales en la conversación. Tras el último ajuste se verificaron formato, lint, typecheck y 25/25 Web en Inicio y navegación. CI del PR #40 (53301590042) y de main (53302985083) aprobados; merge 6fcfcd2 y limpieza de ramas confirmados. Esta evidencia no acredita el flujo automatizado de creación.
 - Fuera de alcance: calendario, métricas sociales/comerciales, publicación automática, asistencia estratégica, integraciones externas y miniaturas generalizadas (PB-014). «Listo para descargar» refleja la decisión de revisión persistida; la API comprueba la disponibilidad e integridad del archivo al abrir/exportar.
 
 ### Reafirmación del objetivo y orden operativo — 01/01/2027

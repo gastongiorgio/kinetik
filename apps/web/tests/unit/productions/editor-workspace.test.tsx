@@ -12104,6 +12104,43 @@ describe('EditorWorkspace', () => {
     });
   }
 
+  it.each([
+    ['¿Te cuesta ahorrar?', '¿Te cuesta ahorrar?'],
+    ['Identificá\n tus gastos', 'Identificá tus gastos'],
+    ['  ', 'Texto global']
+  ])(
+    'shows the text content or a fallback in timeline clips (%s)',
+    (content, label) => {
+      const composition = createGlobalWorkspaceComposition();
+      const text = createComposition().pages[0].layers.find(
+        (layer) => layer.element.type === 'TEXT'
+      )?.element;
+
+      if (composition.mode !== 'TEMPORAL' || !text || text.type !== 'TEXT') {
+        throw new Error('Expected temporal composition and text fixture.');
+      }
+
+      const track = composition.tracks[0];
+      if (track.type !== 'OVERLAY') {
+        throw new Error('Expected overlay track.');
+      }
+      track.items[0].element = {
+        ...structuredClone(text),
+        name: 'Texto global',
+        properties: { ...text.properties, text: content }
+      };
+
+      renderWorkspace(composition);
+
+      const clip = screen.getByRole('button', {
+        name: 'Seleccionar en línea de tiempo: Texto global, Pista visual'
+      });
+      expect(within(clip).getByText(label)).toHaveClass('truncate');
+      expect(clip).toHaveAttribute('title', expect.stringContaining(label));
+      expect(clip).toHaveAttribute('data-start-ms', '3000');
+    }
+  );
+
   function createVerticalMovementComposition(fullDuration = false) {
     const composition = createGlobalWorkspaceComposition();
 
@@ -12586,7 +12623,7 @@ describe('EditorWorkspace', () => {
     });
   }
 
-  it('edits global timing through the selected element menu', async () => {
+  it('edits global duration without moving the selected element', async () => {
     const user = userEvent.setup();
 
     renderWorkspace(createGlobalWorkspaceComposition());
@@ -12603,24 +12640,19 @@ describe('EditorWorkspace', () => {
       name: 'Tiempo del elemento'
     });
 
-    const start = within(dialog).getByRole('textbox', {
-      name: 'Inicio (s)'
-    });
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Inicio (s)' })
+    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/^Final:/)).not.toBeInTheDocument();
 
     const duration = within(dialog).getByRole('textbox', {
       name: 'Duración (s)'
     });
 
-    expect(start).toHaveValue('3');
     expect(duration).toHaveValue('4');
-
-    await user.clear(start);
-    await user.type(start, '0');
 
     await user.clear(duration);
     await user.type(duration, '2,345');
-
-    expect(within(dialog).getByText('Final: 2.345 s')).toBeInTheDocument();
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
 
@@ -12630,7 +12662,7 @@ describe('EditorWorkspace', () => {
       })
     );
 
-    expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '0');
+    expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '3000');
 
     expect(getGlobalTimelineBlock()).toHaveAttribute(
       'data-duration-ms',
@@ -12657,9 +12689,9 @@ describe('EditorWorkspace', () => {
 
     expect(
       within(dialog).getByRole('textbox', {
-        name: 'Inicio (s)'
+        name: 'Duración (s)'
       })
-    ).toHaveValue('3');
+    ).toHaveValue('4');
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -12766,12 +12798,12 @@ describe('EditorWorkspace', () => {
 
     const dialog = await openGlobalTimingMenu();
 
-    const start = within(dialog).getByRole('textbox', {
-      name: 'Inicio (s)'
+    const duration = within(dialog).getByRole('textbox', {
+      name: 'Duración (s)'
     });
 
-    await user.clear(start);
-    await user.type(start, '5');
+    await user.clear(duration);
+    await user.type(duration, '5');
 
     await user.keyboard('{Escape}');
 
@@ -12782,6 +12814,10 @@ describe('EditorWorkspace', () => {
     ).not.toBeInTheDocument();
 
     expect(getGlobalTimelineBlock()).toHaveAttribute('data-start-ms', '3000');
+    expect(getGlobalTimelineBlock()).toHaveAttribute(
+      'data-duration-ms',
+      '4000'
+    );
 
     expect(screen.getByText('Todo guardado')).toBeInTheDocument();
   });
@@ -19448,18 +19484,24 @@ describe('EditorWorkspace', () => {
       ).toHaveLength(2);
     });
 
-    it('edits audio position, duration and volume together', async () => {
+    it('edits audio duration and volume without moving the clip', async () => {
       const user = userEvent.setup();
 
       renderWorkspace(createGlobalWorkspaceComposition());
 
       const [audio] = await insertTimelineAudio(user);
 
+      elementPointer(audio, 'pointerdown', 40, 114);
+      elementPointer(audio, 'pointermove', 140, 114);
+      elementPointer(audio, 'pointerup', 140, 114);
+      expect(audio).toHaveAttribute('data-start-ms', '2500');
+
       const dialog = await openAudioSettings(user, audio);
 
-      const start = within(dialog).getByRole('textbox', {
-        name: 'Inicio (s)'
-      });
+      expect(
+        within(dialog).queryByRole('textbox', { name: 'Inicio (s)' })
+      ).not.toBeInTheDocument();
+      expect(within(dialog).queryByText(/^Final:/)).not.toBeInTheDocument();
 
       const duration = within(dialog).getByRole('textbox', {
         name: 'Duración (s)'
@@ -19470,9 +19512,6 @@ describe('EditorWorkspace', () => {
       });
 
       expect(volume).toHaveValue('100');
-
-      await user.clear(start);
-      await user.type(start, '2.5');
 
       await user.clear(duration);
       await user.type(duration, '3');

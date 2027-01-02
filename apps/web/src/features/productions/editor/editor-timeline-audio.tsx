@@ -677,7 +677,7 @@ export function EditorTimelineAudio({
                         <button
                           type="button"
                           aria-label={`Ajustes del audio: ${name}`}
-                          title="Editar tiempo y volumen"
+                          title="Editar duración y volumen"
                           className={`absolute z-30 flex size-5 items-center justify-center rounded ${contextualMenuAudioClasses[track.purpose]}`}
                           style={{
                             top: toPixels(displayDurationMs) < 44 ? -22 : 4,
@@ -701,17 +701,16 @@ export function EditorTimelineAudio({
                         >
                           <EditorTimelineTimingForm
                             key={`${clip.id}:${clip.startMs}:${clip.durationMs}:${clip.gain}`}
-                            startMs={clip.startMs}
                             durationMs={clip.durationMs}
                             gain={clip.gain}
-                            onApply={(startMs, durationMs, gain) => {
+                            onApply={(durationMs, gain) => {
                               if (gain === undefined) {
                                 return 'El volumen no está disponible.';
                               }
 
                               const error = onEditClip(track.id, clip.id, {
                                 kind: 'settings',
-                                startMs,
+                                startMs: clip.startMs,
                                 durationMs,
                                 gain
                               });
