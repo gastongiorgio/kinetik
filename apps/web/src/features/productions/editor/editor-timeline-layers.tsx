@@ -581,6 +581,11 @@ export function EditorTimelineLayers({
             const { ownerId, scope, ownerLabel, layer, startMs } = block;
 
             const { element, durationMs } = layer;
+            const displayName =
+              element.type === 'TEXT'
+                ? element.properties.text.replace(/\s+/g, ' ').trim() ||
+                  element.name
+                : element.name;
 
             const selected =
               element.id === selectedElementId &&
@@ -656,7 +661,7 @@ export function EditorTimelineLayers({
               !element.locked;
 
             const description =
-              `${element.name} · ${layerLabels[element.type]} · ` +
+              `${displayName} · ${layerLabels[element.type]} · ` +
               `${formatSceneDurationSeconds(displayStartMs)}–` +
               `${formatSceneDurationSeconds(endMs)} s`;
 
@@ -675,170 +680,171 @@ export function EditorTimelineLayers({
                   );
                 }}
               >
-                <Popover.Anchor asChild>
-                  <button
-                    type="button"
-                    data-timeline-element-id={element.id}
-                    data-timeline-element-type={element.type}
-                    data-timeline-scene-id={
-                      scope === 'scene' ? ownerId : undefined
+                <button
+                  type="button"
+                  data-timeline-element-id={element.id}
+                  data-timeline-element-type={element.type}
+                  data-timeline-scene-id={
+                    scope === 'scene' ? ownerId : undefined
+                  }
+                  data-timeline-track-id={
+                    scope === 'track' ? ownerId : undefined
+                  }
+                  data-start-ms={displayStartMs}
+                  data-timeline-drop-valid={
+                    dragging && activeDrag?.started
+                      ? String(activeDrag.valid)
+                      : undefined
+                  }
+                  data-timeline-dragging={
+                    dragging && activeDrag?.started ? 'true' : undefined
+                  }
+                  data-duration-ms={displayDurationMs}
+                  aria-label={
+                    `Seleccionar en línea de tiempo: ${element.name}, ` +
+                    ownerLabel
+                  }
+                  aria-pressed={selected}
+                  title={
+                    description +
+                    (element.locked ? ' · Bloqueado' : '') +
+                    (!element.visible ? ' · Oculto' : '') +
+                    (!row.enabled ? ' · Pista desactivada' : '')
+                  }
+                  disabled={selectionDisabled || !row.enabled}
+                  onClick={() => onSelectLayer(ownerId, element.id)}
+                  onPointerDown={(event) => startDrag(event, block)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={finishDrag}
+                  onPointerCancel={(event) => cancelDrag(event.pointerId)}
+                  onLostPointerCapture={(event) => cancelDrag(event.pointerId)}
+                  onContextMenu={(event) => {
+                    if (!canOpenTimingMenu || activeDrag) {
+                      return;
                     }
-                    data-timeline-track-id={
-                      scope === 'track' ? ownerId : undefined
-                    }
-                    data-start-ms={displayStartMs}
-                    data-timeline-drop-valid={
-                      dragging && activeDrag?.started
-                        ? String(activeDrag.valid)
-                        : undefined
-                    }
-                    data-timeline-dragging={
-                      dragging && activeDrag?.started ? 'true' : undefined
-                    }
-                    data-duration-ms={displayDurationMs}
-                    aria-label={
-                      `Seleccionar en línea de tiempo: ${element.name}, ` +
-                      ownerLabel
-                    }
-                    aria-pressed={selected}
-                    title={
-                      description +
-                      (element.locked ? ' · Bloqueado' : '') +
-                      (!element.visible ? ' · Oculto' : '') +
-                      (!row.enabled ? ' · Pista desactivada' : '')
-                    }
-                    disabled={selectionDisabled || !row.enabled}
-                    onClick={() => onSelectLayer(ownerId, element.id)}
-                    onPointerDown={(event) => startDrag(event, block)}
-                    onPointerMove={moveDrag}
-                    onPointerUp={finishDrag}
-                    onPointerCancel={(event) => cancelDrag(event.pointerId)}
-                    onLostPointerCapture={(event) =>
-                      cancelDrag(event.pointerId)
-                    }
-                    onContextMenu={(event) => {
-                      if (!canOpenTimingMenu || activeDrag) {
-                        return;
-                      }
 
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    onSelectLayer(ownerId, element.id);
+                    setTimingMenuElementId(element.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      canOpenTimingMenu &&
+                      !activeDrag &&
+                      (event.key === 'ContextMenu' ||
+                        (event.shiftKey && event.key === 'F10'))
+                    ) {
                       event.preventDefault();
                       event.stopPropagation();
 
                       onSelectLayer(ownerId, element.id);
                       setTimingMenuElementId(element.id);
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        canOpenTimingMenu &&
-                        !activeDrag &&
-                        (event.key === 'ContextMenu' ||
-                          (event.shiftKey && event.key === 'F10'))
-                      ) {
-                        event.preventDefault();
-                        event.stopPropagation();
+                      return;
+                    }
 
-                        onSelectLayer(ownerId, element.id);
-                        setTimingMenuElementId(element.id);
-                        return;
-                      }
+                    if (event.key === 'Escape' && dragging) {
+                      event.preventDefault();
+                      event.stopPropagation();
 
-                      if (event.key === 'Escape' && dragging) {
-                        event.preventDefault();
-                        event.stopPropagation();
+                      const pointerId = activeDrag?.pointerId;
 
-                        const pointerId = activeDrag?.pointerId;
-
-                        cancelDrag();
-
-                        if (
-                          pointerId !== undefined &&
-                          event.currentTarget.hasPointerCapture?.(pointerId)
-                        ) {
-                          event.currentTarget.releasePointerCapture(pointerId);
-                        }
-
-                        return;
-                      }
+                      cancelDrag();
 
                       if (
-                        event.key === 'ArrowLeft' ||
-                        event.key === 'ArrowRight' ||
-                        event.key === 'ArrowUp' ||
-                        event.key === 'ArrowDown'
+                        pointerId !== undefined &&
+                        event.currentTarget.hasPointerCapture?.(pointerId)
                       ) {
-                        event.stopPropagation();
+                        event.currentTarget.releasePointerCapture(pointerId);
                       }
-                    }}
-                    className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      layerColors[element.type]
-                    } ${
-                      selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
-                    } ${element.visible ? '' : 'opacity-50'} ${
+
+                      return;
+                    }
+
+                    if (
+                      event.key === 'ArrowLeft' ||
+                      event.key === 'ArrowRight' ||
+                      event.key === 'ArrowUp' ||
+                      event.key === 'ArrowDown'
+                    ) {
+                      event.stopPropagation();
+                    }
+                  }}
+                  className={`group/clip absolute inset-y-0 flex min-w-0 touch-none select-none items-center gap-1 overflow-hidden rounded-sm px-1 text-left text-[0.625rem] leading-none ring-inset transition-colors hover:brightness-95 dark:hover:brightness-125 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    layerColors[element.type]
+                  } ${
+                    selected ? 'ring-2 ring-primary' : 'ring-1 ring-border'
+                  } ${element.visible ? '' : 'opacity-50'} ${
+                    dragging && activeDrag?.started
+                      ? activeDrag.valid
+                        ? 'z-10 cursor-grabbing'
+                        : 'z-10 cursor-not-allowed ring-2 ring-destructive'
+                      : movable
+                        ? 'cursor-grab'
+                        : 'cursor-pointer'
+                  }`}
+                  style={{
+                    left: toPixels(displayStartMs),
+                    cursor:
+                      dragging &&
+                      activeDrag?.started &&
+                      activeDrag.operation !== 'move'
+                        ? 'ew-resize'
+                        : undefined,
+                    transform:
                       dragging && activeDrag?.started
-                        ? activeDrag.valid
-                          ? 'z-10 cursor-grabbing'
-                          : 'z-10 cursor-not-allowed ring-2 ring-destructive'
-                        : movable
-                          ? 'cursor-grab'
-                          : 'cursor-pointer'
-                    }`}
-                    style={{
-                      left: toPixels(displayStartMs),
-                      cursor:
-                        dragging &&
-                        activeDrag?.started &&
-                        activeDrag.operation !== 'move'
-                          ? 'ew-resize'
-                          : undefined,
-                      transform:
-                        dragging && activeDrag?.started
-                          ? `translateY(${activeDrag.previewOffsetY}px)`
-                          : undefined,
-                      width: toPixels(displayDurationMs),
-                      paddingInline:
-                        toPixels(displayDurationMs) < 12 ? 0 : undefined
-                    }}
-                  >
-                    {trimEdges.map((edge) => (
-                      <span
-                        key={edge}
-                        aria-hidden="true"
-                        data-timeline-trim-edge={edge}
-                        title={
-                          edge === 'trim-start'
-                            ? 'Ajustar inicio'
-                            : 'Ajustar final'
-                        }
-                        className={`absolute inset-y-0 z-20 cursor-ew-resize border-x border-current/30 bg-background/40 transition-opacity ${
-                          edge === 'trim-start'
-                            ? 'left-0 rounded-l-sm'
-                            : 'right-0 rounded-r-sm'
-                        } ${
-                          selected
-                            ? 'opacity-100'
-                            : 'opacity-0 group-hover/clip:opacity-100 group-focus-visible/clip:opacity-100'
-                        }`}
-                        style={{
-                          width: Math.min(7, toPixels(displayDurationMs) / 3)
-                        }}
-                      />
-                    ))}
+                        ? `translateY(${activeDrag.previewOffsetY}px)`
+                        : undefined,
+                    width: toPixels(displayDurationMs),
+                    paddingInline:
+                      toPixels(displayDurationMs) < 12 ? 0 : undefined,
+                    paddingRight:
+                      selected &&
+                      canOpenTimingMenu &&
+                      !activeDrag &&
+                      toPixels(displayDurationMs) >= 44
+                        ? 34
+                        : undefined
+                  }}
+                >
+                  {trimEdges.map((edge) => (
+                    <span
+                      key={edge}
+                      aria-hidden="true"
+                      data-timeline-trim-edge={edge}
+                      title={
+                        edge === 'trim-start'
+                          ? 'Ajustar inicio'
+                          : 'Ajustar final'
+                      }
+                      className={`absolute inset-y-0 z-20 cursor-ew-resize border-x border-current/30 bg-background/40 transition-opacity ${
+                        edge === 'trim-start'
+                          ? 'left-0 rounded-l-sm'
+                          : 'right-0 rounded-r-sm'
+                      } ${
+                        selected
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover/clip:opacity-100 group-focus-visible/clip:opacity-100'
+                      }`}
+                      style={{
+                        width: Math.min(7, toPixels(displayDurationMs) / 3)
+                      }}
+                    />
+                  ))}
 
-                    <Icon aria-hidden="true" className="size-3 shrink-0" />
+                  <Icon aria-hidden="true" className="size-3 shrink-0" />
 
-                    <span className="min-w-0 flex-1 truncate">
-                      {element.name}
-                    </span>
+                  <span className="min-w-0 flex-1 truncate">{displayName}</span>
 
-                    {!element.visible && (
-                      <EyeOff aria-hidden="true" className="size-3 shrink-0" />
-                    )}
+                  {!element.visible && (
+                    <EyeOff aria-hidden="true" className="size-3 shrink-0" />
+                  )}
 
-                    {element.locked && (
-                      <Lock aria-hidden="true" className="size-3 shrink-0" />
-                    )}
-                  </button>
-                </Popover.Anchor>
+                  {element.locked && (
+                    <Lock aria-hidden="true" className="size-3 shrink-0" />
+                  )}
+                </button>
 
                 {selected && canOpenTimingMenu && !activeDrag && (
                   <Popover.Trigger asChild>
@@ -863,19 +869,18 @@ export function EditorTimelineLayers({
                   <Popover.Content
                     aria-label="Tiempo del elemento"
                     side="top"
-                    align="start"
+                    align="end"
                     sideOffset={6}
                     collisionPadding={8}
                     className="z-50 w-56 max-w-[calc(100vw-24px)] rounded-lg border bg-card text-card-foreground shadow-lg outline-none"
                   >
                     <EditorTimelineTimingForm
                       key={`${element.id}:${layer.startMs}:${layer.durationMs}`}
-                      startMs={layer.startMs}
                       durationMs={layer.durationMs}
-                      onApply={(startMs, durationMs) => {
+                      onApply={(durationMs) => {
                         const error = onChangeLayerTiming(ownerId, element.id, {
                           kind: 'set-interval',
-                          startMs,
+                          startMs: layer.startMs,
                           durationMs
                         });
 
