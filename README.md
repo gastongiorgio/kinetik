@@ -182,7 +182,7 @@ El editor común para reels, historias y carruseles admite operaciones de edici�
 - Pistas visuales globales independientes de las escenas.
 - Desplazamiento horizontal y reorganización vertical.
 - Creación de pistas según necesidad y retirada de pistas vacías.
-- Recortes no destructivos y ajustes numéricos de intervalos.
+- Recortes no destructivos, ajuste numérico de duración de clips y desplazamiento por arrastre.
 - Inserción y edición temporal de clips de audio.
 - Clasificación de audio en narración, música y efectos sonoros.
 - Control individual del volumen y activación de pistas.
@@ -192,7 +192,7 @@ El editor común para reels, historias y carruseles admite operaciones de edici�
 
 El documento de composición permanece independiente del renderizador. Los archivos originales no se modifican durante la edición temporal.
 
-La reproducción sincronizada, el cabezal de reproducción, la generación de narraciones y subtítulos, las miniaturas reales, las transiciones, el renderizado y la exportación permanecen pendientes.
+La reproducción sincronizada, el cabezal de reproducción, la generación de narraciones y subtítulos, el renderizado MP4, la revisión y la exportación se han integrado. El primer reel completo se validó el 02/01/2027 (#24); consultar el estado de continuidad para la evidencia y sus límites. Las miniaturas generalizadas, las transiciones y los efectos avanzados siguen pendientes.
 
 La validación web del 16/12/2026 aprobó 1140 pruebas distribuidas en 31 archivos, incluidas 356 de EditorWorkspace.
 
@@ -616,7 +616,7 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
 
 - [x] v0.1.0 — Validación técnica de la prueba de concepto.
 - [ ] v0.1.x — Aprovechamiento opcional de la CLI y plantillas iniciales.
-- [ ] v0.2.0 — Primera aplicación web utilizable para producción multimedia, con un flujo completo de reels y capacidades estáticas anticipadas según viabilidad.
+- [x] v0.2.0 — Primera aplicación web utilizable para producción multimedia (alcance funcional aceptado en #24; cierre formal sujeto a integración y CI).
   - [x] Infraestructura inicial del monorepositorio.
   - [x] Backend, persistencia y migraciones.
   - [x] Frontend, sistema de diseño y navegación.
@@ -634,10 +634,10 @@ La política de dependencias reduce determinados riesgos de la cadena de suminis
   - [x] Controles temporales y pistas multimedia.
   - [x] Herramientas de zonas seguras, reglas espaciales y alineación magnética.
   - [x] Validación temprana de fidelidad entre previsualización y render.
-  - [ ] Primer flujo completo de reels: edición, vista previa, render autorizado, revisión y exportación.
-  - [x] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos (implementación validada localmente; integración de #27 pendiente de PR y CI).
-  - [ ] Historias estáticas y carruseles básicos, según viabilidad y sin bloquear el primer flujo completo de reels.
-- [ ] v0.3.0 — Proyectos, identidad, contexto creativo, campañas, series, publicaciones, importación, calendario editorial y registro de distribuciones.
+  - [x] Primer flujo completo de reels: edición, vista previa, render, revisión y exportación en una prueba privada desde la interfaz.
+  - [x] Dashboard operativo de Inicio, continuidad de trabajo y personalización de módulos (#27 integrado mediante PR #40).
+  - La base común de historias y carruseles está disponible; sus flujos completos de exportación se validarán en entregas posteriores.
+- [ ] v0.3.0 — Prioridad inicial: primera creación automática individual y guiada de reels (PB-027), apoyada en plantilla, guion, preferencias mínimas y medios autorizados. Incorporación progresiva de identidad, contexto creativo y gestión de publicaciones; campañas, series, importación, calendario editorial y registro de distribuciones según dependencias y prioridad de producto.
 - [ ] v0.4.0 — Biblioteca, plantillas, variables, perfiles, herramientas independientes, reutilización, primeros lotes de reels e indicadores internos de productividad con ampliación progresiva hasta v0.6.0.
 - [ ] v0.5.0 — Consolidación de historias estáticas y animadas, edición, adaptación y lotes.
 - [ ] v0.6.0 — Consolidación de carruseles editables, adaptación de formatos y lotes.

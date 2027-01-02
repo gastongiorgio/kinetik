@@ -402,10 +402,10 @@ Las operaciones de edición incluyen:
 - Reorganización entre pistas compatibles.
 - Creación y eliminación automática de pistas según necesidad.
 - Recortes no destructivos con validación del fragmento original.
-- Ajustes numéricos de inicio y duración.
+- Ajustes numéricos de duración desde el menú de tres puntos de los clips; el inicio se modifica mediante arrastre. Los clips de audio conservan el ajuste de volumen.
 - Renombrado, activación y eliminación contextual de pistas.
 - Clasificación de audio y volumen individual de clips.
-- Representación de intervalos de subtítulos existentes.
+- Representación de intervalos de subtítulos existentes. Los clips de texto muestran su contenido, truncado cuando falta espacio, con el nombre de capa como alternativa si está vacío.
 
 La conversión de capas locales permite normalizar borradores temporales anteriores. No modifica directamente la revisión persistida.
 
@@ -542,15 +542,15 @@ La importación y reproducción de imágenes, audio WAV y videos MP4 se verifica
 
 ### Inventario de pruebas
 
-Última validación web: 18/12/2026, commit funcional `4f98b06`.
+Última validación web integral: 02/01/2027, rama `test/first-reel-validation` sobre la base `6fcfcd2`.
 
-Se aprobaron 1296 pruebas en 33 archivos, incluidas 462 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación.
+Se aprobaron 1681 pruebas en 47 archivos, incluidas 523 de EditorWorkspace, además de formato, ESLint, TypeScript y compilación. El primer reel completo de 20 s fue validado manualmente desde la interfaz hasta la descarga y reproducción externa (ver #24 en el estado de continuidad).
 
 Las pruebas de edición temporal comprueban intervalos, desplazamientos, recortes, administración de pistas, compatibilidad de borradores y controles de audio. Estas pruebas no equivalen a validar la reproducción audiovisual ni la salida renderizada.
 
 La cobertura funcional incluye consultas de borradores, composiciones iniciales, estado del editor, navegación, guardado, conflictos de revisión, selección, zoom, dimensiones, selector cromático, panel inferior redimensionable, navegación plegable y los workspaces de gestión.
 
-El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 1296 pruebas.
+El inventario siguiente se conserva como línea base histórica de Resources: 9 de diciembre de 2026, código del commit `e28939d`. No corresponde a la distribución actual de las 1681 pruebas.
 
 | Suite | Pruebas aprobadas |
 | --- | ---: |

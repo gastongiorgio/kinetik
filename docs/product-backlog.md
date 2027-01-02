@@ -1269,7 +1269,7 @@ Priorizar según pruebas del flujo de producción. No bloquear el cierre de #20 
 
 ### PB-033 — Permitir corregir palabras de subtítulos generados
 
-29/12/2026 — Defecto corregido y validado localmente — Pendiente de integración — Rama fix/subtitle-text-editing.
+29/12/2026 — Defecto corregido, validado e integrado mediante PR #39.
 
 El editor rechaza cambios en el número de palabras cuando el bloque contiene marcas por palabra o tiene narrationLink. Una transcripción incorrecta como «Ahorrarnos significa dejar de disfrutar.» no puede corregirse a «Ahorrar no significa dejar de disfrutar.». No es un límite de caracteres: compositionSubtitleTextSchema exige texto no vacío, y editor-track-management.ts reutiliza las marcas existentes por índice. sync-narration-subtitles.ts también exige una correspondencia inequívoca al recortar o mover la voz.
 
@@ -1282,7 +1282,19 @@ Validar el ejemplo observado, inserción, eliminación, unión, separación, cor
 
 **Resolución del 29/12/2026.** Se eliminó la exigencia de igual cantidad de palabras. Contracts reasigna las marcas del fragmento editado y mantiene el vínculo fuente actualizado; conserva los tiempos sin cambios cuando resulta posible, los límites del bloque y las palabras fuera del recorte. Se permiten cambios de cardinalidad y el texto sin marcas continúa libre. Si no cabe en el intervalo con duraciones positivas o existe un vínculo ambiguo, la edición no se aplica y se informa el problema. Las marcas reasignadas son aproximaciones, no una alineación acústica nueva. No se incorporó metadato ni interfaz adicional para clasificarlas; esa precisión corresponde a PB-023. Se conserva el resultado original, sin regenerar la voz.
 
-Validación: 1387 Contracts, 943 unitarias API y 641 Web focalizadas aprobadas, incluida conservación al recortar, mover, dividir y reabrir y render HTML de los tres modos. Corrección manual del defecto, generación, aprobación y descarga de una nueva versión MP4 confirmadas por el usuario. No ampliar el alcance; queda pendiente el PR/CI y la investigación de PB-023.
+Validación: 1387 Contracts, 943 unitarias API y 641 Web focalizadas aprobadas, incluida conservación al recortar, mover, dividir y reabrir y render HTML de los tres modos. Corrección manual del defecto, generación, aprobación y descarga de una nueva versión MP4 confirmadas por el usuario. La corrección quedó integrada mediante PR #39. PB-023 sigue como investigación independiente.
+
+### Observaciones de la validación #24 — 02/01/2027
+
+El primer reel completo fue aceptado por el usuario. Las siguientes mejoras se registran dentro de las propuestas existentes, sin ampliar #24 ni abrir nuevas issues en este cierre:
+
+- **PB-024 / PB-032:** seleccionar la velocidad de la narración antes de generarla (más lenta, normal o más rápida) y sincronizar los subtítulos con el audio resultante. En la prueba, la voz fue clara pero algo rápida para el gusto del usuario. Preservar naturalidad y tono cuando sea viable; no fijar rangos o motor sin evaluación. Mantener la edición no destructiva posterior de PB-032 como capacidad complementaria.
+- **PB-031 / PB-032:** eliminar de una vez la narración generada y sus subtítulos vinculados, con confirmación; ofrecer regeneración que reemplace esas inserciones solo tras completarse correctamente. Conservar el montaje, otros audios y los archivos de origen reutilizables; no acumular duplicados ni perder la toma válida si falla la nueva.
+- **PB-010 / PB-027:** incorporar «Generar» junto a Biblioteca e Importar en Recursos para crear imágenes y videos bajo demanda, con estilo, tipo (2D/3D cuando corresponda), duración para video y parámetros mínimos. Reutilizar esa capacidad en el flujo automático de escenas, comprobando calidad, viabilidad, licencias, almacenamiento y costes autorizados.
+- **PB-027 / PB-029 (RF-08 y RF-30):** transiciones de escena y animaciones de entrada, permanencia y salida para textos, formas y subtítulos. Aplicación automática según contexto/plantilla, con selección y revisión manual opcionales. Mantener legibilidad, sincronía y equivalencia entre previsualización y MP4. Los modos básicos de subtítulos ya existen; la galería y efectos adicionales siguen pendientes.
+- **PB-020:** se corrigió el anclaje del menú visual, se simplificaron los controles de duración/audio y se muestran textos reales en sus clips. No se amplía aquí la edición avanzada.
+
+La prioridad inmediata de producto es la primera creación automática individual guiada (PB-027), no perfeccionar indefinidamente el editor. Las capacidades multimedia adicionales se integrarán de forma progresiva con ese objetivo.
 
 ### PB-NNN — Título
 
@@ -1342,3 +1354,4 @@ Validación: 1387 Contracts, 943 unitarias API y 641 Web focalizadas aprobadas, 
 | 28/12/2026 | 1.26 | PB-032 registra velocidad, cortes y eliminación fina de narración y subtítulos, sin ampliar #20. |
 | 29/12/2026 | 1.27 | PB-033 registra el defecto de edición de subtítulos que cambia la cantidad de palabras; resolver antes de validar el primer reel. |
 | 29/12/2026 | 1.28 | PB-033 corregida y validada localmente; PB-023 continúa como mejora independiente. |
+| 02/01/2027 | 1.29 | #24 aceptada: velocidad previa a la síntesis, eliminación/reemplazo vinculado, generación visual en Recursos y transiciones/animaciones registradas en propuestas existentes. PB-027 mantiene prioridad. |
