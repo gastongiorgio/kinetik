@@ -4,7 +4,7 @@ Aplicación web generalista, de ejecución inicialmente local y preparada para d
 
 | Versión del documento | Estado | Fecha |
 | --- | --- | --- |
-| 1.20 — requisitos de producto | Creación accesible y seguimiento por marca | 24 de diciembre de 2026 |
+| 1.21 — requisitos de producto | Prioridad de creación automática y experiencia guiada | 1 de enero de 2027 |
 
 ### Propósito
 
@@ -58,6 +58,8 @@ Edición 1.19 | 23/12/2026 | Se precisan los estilos narrativos, las pausas y la
 
 Edición 1.20 | 24/12/2026 | Se precisan RNF-03 y RF-47 a RF-53. Ver PB-026 a PB-028.
 
+Edición 1.21 | 01/01/2027 | Se reafirma la creación automática como recorrido principal, se precisa RNF-03 y el criterio de aceptación de PB-027. Ver [Experiencia de creación](creation-experience.md).
+
 - [01 — Visión](#sec-01)
 - [02 — Alcance](#sec-02)
 - [03 — Requisitos Funcionales](#sec-03)
@@ -86,7 +88,7 @@ Cambios futuros: registrar fecha, versión, decisión y requisitos afectados; co
 
 #### Problema y oportunidad
 
-Kinetik surge de la necesidad de reducir el esfuerzo repetitivo en la producción de contenido digital. La elaboración de guiones, selección de medios, composición audiovisual, correcciones y exportación dificulta mantener un flujo consistente. El producto centraliza estas operaciones en un editor visual y permite automatizar las etapas repetibles, conservar la identidad creativa y personalizar cada publicación sin depender de un nicho, marca, motor ni proveedor determinado. No pretende replicar íntegramente otras herramientas de edición o IA: integra las capacidades necesarias para un flujo propio de producción.
+Kinetik surge de la necesidad de reducir el esfuerzo repetitivo en la producción de contenido digital. La elaboración de guiones, selección de medios, composición audiovisual, correcciones y exportación dificulta mantener un flujo consistente. El producto debe orquestar estas operaciones automáticamente desde una configuración mínima y ofrecer un editor visual complementario para corregir excepciones o personalizar. Debe conservar la identidad creativa y permitir cambiar de estrategia sin depender de un nicho, marca, motor ni proveedor determinado. No pretende replicar íntegramente otras herramientas de edición o IA: integra las capacidades necesarias para un flujo propio de producción.
 
 | Objetivo | Resultado esperado |
 | --- | --- |
@@ -96,6 +98,12 @@ Kinetik surge de la necesidad de reducir el esfuerzo repetitivo en la producció
 | Costo operativo | Priorizar procesamiento local en el MVP y alternativas gratuitas compatibles en cloud, evitando servicios pagos obligatorios y gastos no autorizados. |
 | Libertad creativa | Crear desde cero o a partir de referencias, plantillas, producciones previas y datos importados; modificar los elementos editables sin reconstruir toda la pieza. |
 | Coherencia | Producir publicaciones relacionadas con identidad, estilo narrativo y estrategia compartidos, sin imponer composiciones idénticas. |
+
+#### Resultado esperado de la creación automática
+
+Desde el objetivo, formato, guion/copy o contenido inicial y preferencias opcionales de escenas, voz y estilo, la aplicación debe preparar un borrador visual y temporal completo. Planificar escenas y elegir o generar medios autorizados (imágenes o videos 2D/3D según las capacidades validadas); sintetizar voz cuando corresponda, sincronizar subtítulos con el audio efectivo, disponer textos, formas, transiciones y música autorizada según el contexto. El usuario podrá corregir, regenerar selectivamente y aprobar la composición antes de renderizar; revisar el archivo final y exportar individualmente o en ZIP por lote. Debe ser posible reutilizar la configuración y los recursos compatibles, sin buscar archivos ni ordenar pistas manualmente en cada publicación. La salida se evalúa por calidad comparable y ahorro de intervención humana, además de validez técnica. Los motores, modelos, licencias y la viabilidad local se validan antes de prometer capacidades concretas. No se presupone publicación automática en redes.
+
+La aceptación del flujo manual de #24 es un requisito de base, no la aceptación del flujo automático. Tras ese hito, priorizar una entrega vertical individual de PB-027 antes de mejoras avanzadas de edición o gestión. La definición detallada del recorrido, las entregas incrementales y las mediciones de aceptación se mantienen en [Experiencia de creación](creation-experience.md).
 
 #### Centro de operaciones de contenido digital
 
@@ -268,7 +276,7 @@ RF-18 y RF-20 continúan siendo condiciones expresas del MVP. RF-08 y RF-31 son 
 | --- | --- | --- |
 | RNF-01 | Rendimiento | Una operación pesada a la vez inicialmente; medir CPU, RAM, duración y espacio, liberar modelos y procesos innecesarios. Mantener el editor y la API utilizables durante la ejecución; ampliar concurrencia solo tras validación. |
 | RNF-02 | Productividad | Comparar trabajo humano activo, tiempo total, correcciones, reutilización, costos y calidad con un flujo manual equivalente, individual y por lotes. Establecer metas cuantitativas tras medir publicaciones representativas. |
-| RNF-03 | Usabilidad | Edición visual fluida, flujos manuales o guiados, errores accionables, opciones avanzadas plegables, acceso directo de escritorio. Evitar aprobaciones y acciones repetitivas innecesarias. |
+| RNF-03 | Usabilidad | Creación automática como recorrido principal con entradas mínimas y valores reutilizables; guía opcional que delega tareas en el mismo flujo, sin exigir conocimientos de edición ni montaje manual. Edición visual complementaria fluida, errores accionables, opciones avanzadas plegables, acceso directo de escritorio. Evitar aprobaciones y acciones repetitivas innecesarias, conservar la revisión humana previa y posterior al render. |
 | RNF-04 | Accesibilidad | Contraste, teclado, foco, etiquetas y texto comprensible; validar ambos temas. |
 | RNF-05 | Mantenibilidad | Monolito modular, contratos Zod versionados, adaptadores, modelo de composición independiente del renderizador, responsabilidades separadas, código en inglés y pruebas progresivas; implementar por unidades funcionales. |
 | RNF-06 | Integridad | Validar formato, tamaño, ruta y hash; salidas finales independientes; migraciones y transacciones donde correspondan. |

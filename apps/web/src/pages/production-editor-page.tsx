@@ -45,6 +45,7 @@ import { productionTypes } from '@/features/productions/production-presentation'
 
 interface ProductionEditorPageProps {
   productionId: string;
+  initialJobId?: string;
 }
 
 type EditorSource =
@@ -59,6 +60,7 @@ type EditorSource =
     };
 
 interface EditorSessionProps {
+  initialJobId?: string;
   queryFailures: readonly EditorQueryFailure[];
   source: EditorSource;
   production: Production;
@@ -179,6 +181,7 @@ function QueryError({
 }
 
 function EditorSession({
+  initialJobId,
   queryFailures,
   source,
   production,
@@ -475,7 +478,9 @@ function EditorSession({
           state.composition.mode === 'TEMPORAL' ? (
             <EditorRenderActions
               key={production.id}
+              initialJobId={initialJobId}
               productionId={production.id}
+              contentType={production.contentType}
               revision={state.revision}
               canGenerate={sessionCanEdit && !dirty && !saving}
             />
@@ -552,12 +557,14 @@ function StoryModeSelection({
 }
 
 function ProductionEditorEntry({
+  initialJobId,
   production,
   productionConfirmed,
   productionFailure
 }: {
   production: Production;
   productionConfirmed: boolean;
+  initialJobId?: string;
   productionFailure: EditorQueryFailure | null;
 }) {
   const project = useProject(production.projectId);
@@ -683,6 +690,7 @@ function ProductionEditorEntry({
 
       {activeSource ? (
         <EditorSession
+          initialJobId={initialJobId}
           queryFailures={queryFailures}
           source={activeSource}
           production={production}
@@ -725,7 +733,10 @@ function ProductionEditorEntry({
   );
 }
 
-function ProductionEditorContent({ productionId }: ProductionEditorPageProps) {
+function ProductionEditorContent({
+  productionId,
+  initialJobId
+}: ProductionEditorPageProps) {
   const production = useProduction(productionId);
 
   if (production.isPending) {
@@ -758,6 +769,7 @@ function ProductionEditorContent({ productionId }: ProductionEditorPageProps) {
   return (
     <div className="flex min-w-0 flex-col gap-3 desktop:min-h-0 desktop:flex-1 desktop:gap-2">
       <ProductionEditorEntry
+        initialJobId={initialJobId}
         productionFailure={
           production.isError
             ? {
@@ -779,7 +791,8 @@ function ProductionEditorContent({ productionId }: ProductionEditorPageProps) {
 }
 
 export function ProductionEditorPage({
-  productionId
+  productionId,
+  initialJobId
 }: ProductionEditorPageProps) {
   const result = productionSchema.shape.id.safeParse(productionId);
 
@@ -790,7 +803,11 @@ export function ProductionEditorPage({
       </h1>
 
       {result.success ? (
-        <ProductionEditorContent key={result.data} productionId={result.data} />
+        <ProductionEditorContent
+          key={result.data}
+          productionId={result.data}
+          initialJobId={initialJobId}
+        />
       ) : (
         <div className="space-y-4">
           <p role="alert" className="text-sm text-destructive">

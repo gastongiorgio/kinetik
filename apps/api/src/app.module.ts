@@ -14,6 +14,7 @@ import type { EnvironmentVariables } from './config/env.schema.js';
 import { createDatabaseOptions } from './database/database.options.js';
 
 import { HealthModule } from './health/health.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { NarrationModule } from './narration/narration.module.js';
 import { NarrationResourcesModule } from './narration/narration-resources.module.js';
 import { ProductionsModule } from './productions/productions.module.js';
@@ -55,6 +56,7 @@ import { ResourcesModule } from './resources/resources.module.js';
       })
     }),
     HealthModule,
+    DashboardModule,
     NarrationModule,
     NarrationResourcesModule,
     ProjectsModule,

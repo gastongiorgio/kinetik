@@ -16,7 +16,13 @@ import type {
 export class RenderResultError extends Error {
   constructor(
     readonly code:
-      'NOT_FOUND' | 'NOT_COMPLETED' | 'UNAVAILABLE' | 'NOT_APPROVED'
+      | 'NOT_FOUND'
+      | 'NOT_COMPLETED'
+      | 'UNAVAILABLE'
+      | 'NOT_APPROVED'
+      | 'NOT_REJECTED'
+      | 'DELETION_PENDING'
+      | 'DELETE_FAILED'
   ) {
     super(code);
   }
@@ -26,14 +32,22 @@ export class RenderResults {
   constructor(
     private readonly store: Pick<
       RenderJobStore,
-      'listResults' | 'findResult' | 'saveReview'
+      | 'listResults'
+      | 'findResult'
+      | 'saveReview'
+      | 'beginResultDeletion'
+      | 'finishResultDeletion'
     >,
-    private readonly storage: Pick<LocalMediaFileStorage, 'getManagedPath'>
+    private readonly storage: Pick<
+      LocalMediaFileStorage,
+      'getManagedPath' | 'remove'
+    >
   ) {}
 
   private async record(id: string) {
     const record = await this.store.findResult(id);
     if (!record) throw new RenderResultError('NOT_FOUND');
+    if (record.deletionPending) throw new RenderResultError('DELETION_PENDING');
     if (record.job.status !== 'COMPLETED')
       throw new RenderResultError('NOT_COMPLETED');
     return record;
@@ -79,7 +93,7 @@ export class RenderResults {
 
   private async entry(record: RenderResultRecord) {
     let result: RenderResultManifest | null = null;
-    if (record.job.status === 'COMPLETED') {
+    if (record.job.status === 'COMPLETED' && !record.deletionPending) {
       try {
         const opened = await this.openResult(record);
         await opened.handle.close();
@@ -91,9 +105,11 @@ export class RenderResults {
     return productionRenderEntrySchema.parse({
       job: record.job,
       versionNumber: record.versionNumber,
+      generationNumber: record.generationNumber,
       draftRevision: record.draftRevision,
       result,
-      review: record.review
+      review: record.review,
+      deletionPending: record.deletionPending
     });
   }
 
@@ -134,9 +150,32 @@ export class RenderResults {
         await opened.handle.close();
       }
     }
-    if (!(await this.store.saveReview(id, input)))
+    if (!(await this.store.saveReview(id, input))) {
+      await this.record(id);
       throw new RenderResultError('NOT_COMPLETED');
+    }
     return this.entry(await this.record(id));
+  }
+
+  async deleteRejected(id: string): Promise<void> {
+    const target = await this.store.beginResultDeletion(id);
+    if (!target) {
+      if (!(await this.store.findResult(id)))
+        throw new RenderResultError('NOT_FOUND');
+      throw new RenderResultError('NOT_REJECTED');
+    }
+    if (target.deleted) return;
+    const keys = renderResultKeys(target.productionId, id);
+    try {
+      // remove is idempotent and only accepts managed regular files.
+      await this.storage.remove(keys.video);
+      await this.storage.remove(keys.manifest);
+      if (!(await this.store.finishResultDeletion(id)))
+        throw new Error('Deletion not confirmed');
+    } catch {
+      // A partial failure leaves a durable intent, so the same request can resume.
+      throw new RenderResultError('DELETE_FAILED');
+    }
   }
 
   async content(id: string, download: boolean) {

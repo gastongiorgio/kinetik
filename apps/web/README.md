@@ -131,6 +131,14 @@ La estructura principal se comparte mediante la ruta raíz y el componente `AppS
 
 Los enlaces del menú lateral utilizan la información de navegación del router para representar el estado activo.
 
+### Inicio operativo
+
+Accesos rápidos para crear contenido, abrir proyectos e importar archivos. Filtro global por proyecto. Cuatro módulos de datos reales: resumen, seguir editando, videos recientes y proyectos activos. Las listas muestran inicialmente dos registros y permiten ampliar la consulta con «Ver todos». Los videos conducen al trabajo específico dentro del editor mediante jobId; los contenidos y proyectos abren sus registros.
+
+«Personalizar» abre un menú superpuesto para mostrar, ocultar y reordenar módulos o restablecer el valor predeterminado. Las preferencias se guardan en localStorage (kinetik.dashboard.layout.v1); los módulos ocultos no consultan datos propios. Cada módulo representa carga, error y ausencia de registros de forma independiente. El resumen mantiene una fila completa y las tarjetas adaptan sus columnas al ancho disponible, sin modificar el orden elegido al plegar el menú lateral.
+
+Los videos rechazados se pueden eliminar con confirmación explícita desde Resultados; los aprobados conservan su descarga. Las etiquetas Reel N y equivalentes usan números de generación estables por contenido. La disponibilidad efectiva del MP4 se verifica al abrirlo; eliminar el resultado no modifica la composición ni los recursos originales. Miniaturas generales, calendario y métricas sociales se abordarán por separado.
+
 ### Navegación contextual
 
 El componente `WorkspaceBreadcrumb` representa el módulo y proyecto efectivos mediante un contexto compartido. Los segmentos anteriores y la flecha permiten regresar a niveles funcionales explícitos.

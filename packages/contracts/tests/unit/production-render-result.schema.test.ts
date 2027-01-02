@@ -36,11 +36,22 @@ const completed = {
 const entry = {
   job: completed,
   versionNumber: 1,
+  generationNumber: 2,
+  deletionPending: false,
   draftRevision: 1,
   result: manifest,
   review: null
 };
 describe('render result contracts', () => {
+  it('requires a positive generation number independent from the version', () => {
+    expect(productionRenderEntrySchema.parse(entry).generationNumber).toBe(2);
+    for (const generationNumber of [undefined, 0, -1, 1.5, 2147483648]) {
+      expect(
+        productionRenderEntrySchema.safeParse({ ...entry, generationNumber })
+          .success
+      ).toBe(false);
+    }
+  });
   it('accepts a completed result and explicit review', () => {
     expect(productionRenderEntrySchema.parse(entry).result?.jobId).toBe(jobId);
     expect(
@@ -49,6 +60,23 @@ describe('render result contracts', () => {
         review: { status: 'APPROVED', notes: null, reviewedAt: now }
       }).success
     ).toBe(true);
+  });
+  it('allows pending deletion only for rejected results without a playable file', () => {
+    const pending = {
+      ...entry,
+      deletionPending: true,
+      result: null,
+      review: { status: 'REJECTED', notes: null, reviewedAt: now }
+    };
+    expect(productionRenderEntrySchema.safeParse(pending).success).toBe(true);
+    expect(
+      productionRenderEntrySchema.safeParse({ ...pending, result: manifest })
+        .success
+    ).toBe(false);
+    expect(
+      productionRenderEntrySchema.safeParse({ ...pending, review: null })
+        .success
+    ).toBe(false);
   });
   it('keeps completed entries with missing files visible', () => {
     expect(

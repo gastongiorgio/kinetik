@@ -58,7 +58,9 @@ function forgetDeletion(id: string): void {
   }
 }
 
-export function ResourcesPage() {
+export function ResourcesPage({
+  focusImport = false
+}: { focusImport?: boolean } = {}) {
   const projects = useProjects();
   const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -219,9 +221,7 @@ export function ResourcesPage() {
   return (
     <main className="kinetik-workspace-page">
       <header className="kinetik-workspace-heading space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">
-          Biblioteca de recursos
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight">Biblioteca</h1>
 
         <p className="text-sm text-muted-foreground">
           Importá y administrá imágenes, videos y audios reutilizables en tus
@@ -254,6 +254,7 @@ export function ResourcesPage() {
         >
           <details
             name="resource-actions"
+            open={focusImport || undefined}
             className="group relative min-w-0 desktop:w-auto"
           >
             <summary className="inline-flex h-(--control-height-compact) cursor-pointer list-none items-center gap-1.5 rounded-control border border-primary/50 bg-primary px-3 text-xs font-medium text-primary-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">

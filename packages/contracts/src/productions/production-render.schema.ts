@@ -170,11 +170,24 @@ export const productionRenderEntrySchema = z
   .strictObject({
     job: renderJobSchema,
     versionNumber: z.number().int().positive(),
+    generationNumber: z.number().int().positive().max(2147483647),
     draftRevision: productionDraftRevisionSchema,
     result: renderResultManifestSchema.nullable(),
-    review: renderReviewSchema.nullable()
+    review: renderReviewSchema.nullable(),
+    deletionPending: z.boolean()
   })
   .superRefine((entry, ctx) => {
+    if (
+      entry.deletionPending &&
+      (entry.job.status !== 'COMPLETED' ||
+        entry.review?.status !== 'REJECTED' ||
+        entry.result !== null)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['deletionPending'],
+        message: 'Only rejected results can await deletion.'
+      });
     if (entry.job.status !== 'COMPLETED' && (entry.result || entry.review))
       ctx.addIssue({
         code: 'custom',

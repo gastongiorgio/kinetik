@@ -2,6 +2,7 @@ import type {
   ContentType,
   Production,
   ProductionDraft,
+  ProductionRenderEntry,
   Project
 } from '@kinetik/contracts';
 
@@ -142,6 +143,7 @@ interface MockApiOptions {
   archived?: boolean;
   missingProduction?: boolean;
   draft?: ProductionDraft | null;
+  renderHistory?: ProductionRenderEntry[];
 }
 
 describe('Production editor navigation', () => {
@@ -273,6 +275,10 @@ describe('Production editor navigation', () => {
         };
       }
 
+      if (url === '/productions/' + currentProduction.id + '/render-jobs') {
+        return { data: options.renderHistory ?? [] };
+      }
+
       if (url === draftEndpoint) {
         if (controls.draftStatus !== null) {
           throw createHttpError(controls.draftStatus);
@@ -325,6 +331,52 @@ describe('Production editor navigation', () => {
       controls
     };
   }
+
+  it('opens the exact requested generation from a dashboard link', async () => {
+    const requestedJob = '550e8400-e29b-41d4-a716-446655440071';
+    const otherJob = '550e8400-e29b-41d4-a716-446655440072';
+    const versionId = '550e8400-e29b-41d4-a716-446655440073';
+    const entry = (
+      jobId: string,
+      generationNumber: number
+    ): ProductionRenderEntry => ({
+      job: {
+        id: jobId,
+        productionId: production.id,
+        versionId,
+        status: 'COMPLETED',
+        progress: 100,
+        createdAt: initialDate,
+        startedAt: initialDate,
+        finishedAt: initialDate,
+        cancellationRequestedAt: null,
+        errorCode: null
+      },
+      versionNumber: 1,
+      generationNumber,
+      deletionPending: false,
+      draftRevision: 4,
+      result: null,
+      review: null
+    });
+    mockApi({
+      draft: createPersistedDraft(),
+      renderHistory: [entry(otherJob, 2), entry(requestedJob, 1)]
+    });
+    renderRouter(editorPath + '?jobId=' + requestedJob);
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Videos generados' })
+    );
+    const chosen = await dialog.findByRole('button', { name: /Reel 1/ });
+    expect(chosen).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.getByRole('button', { name: /Reel 2/ })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(dialog.getAllByText('Archivo no disponible').length).toBeGreaterThan(
+      0
+    );
+  });
 
   it('renames content from the editor without discarding unsaved composition changes', async () => {
     const user = userEvent.setup();

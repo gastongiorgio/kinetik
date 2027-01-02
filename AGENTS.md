@@ -59,6 +59,10 @@ Las propuestas conversadas no deben interpretarse automáticamente como modifica
 
 ## Visión y prioridades
 
+**Prioridad de producto reafirmada el 01/01/2027:** Kinetik existe para automatizar la creación de contenido de calidad y reducir el trabajo activo necesario para empezar y sostener publicaciones en redes sociales. No busca que el operador aprenda otro editor. La ruta predeterminada será crear con pocos datos, delegar la preparación de escenas y la composición audiovisual, revisar, aprobar y exportar. El editor manual y sus controles avanzados son complementarios: sirven para corregir excepciones o crear libremente, nunca como requisito para completar el recorrido automático.
+
+Después de cerrar #27 y validar el reel de #24, priorizar una primera creación automática individual utilizable desde una interfaz sencilla. La prueba #24 valida las capacidades multimedia existentes; si requiere montaje manual, no acredita automatización. No anteponer nuevos refinamientos del editor, menús completos, calendario, métricas avanzadas o configuración exhaustiva a ese flujo. Incorporar generación/selección de medios, formatos adicionales y lotes mediante entregas verificables, según [Experiencia de creación](docs/creation-experience.md) y PB-027. Evaluar cada entrega por ahorro de tiempo activo, calidad comparable y salida lista para publicar, no por cantidad de controles implementados.
+
 Kinetik es una aplicación web inicialmente local para edición visual, producción multimedia y automatización de contenido digital.
 
 Su objetivo principal es reducir el trabajo repetitivo y el tiempo necesario para producir contenido individual y por lotes, preservando la calidad, la reutilización y el control creativo.

@@ -358,8 +358,8 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     const url = '/productions/' + draft.productionId + '/render-jobs';
     const bytes = Buffer.from('fixture de bytes del MP4 verificado');
     const checksum = createHash('sha256').update(bytes).digest('hex');
-    async function complete() {
-      const pending = await store.reserve(draft.productionId, 1);
+    async function complete(target = draft) {
+      const pending = await store.reserve(target.productionId, 1);
       const running = await store.save(pending, {
         ...pending,
         status: 'RUNNING',
@@ -370,7 +370,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         progress: 0
       });
       const version = (await store.version(pending.versionId))!;
-      const keys = renderResultKeys(draft.productionId, pending.id);
+      const keys = renderResultKeys(target.productionId, pending.id);
       const manifest = Buffer.from(
         JSON.stringify({
           jobId: pending.id,
@@ -419,6 +419,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         expect.objectContaining({
           job: expect.objectContaining({ id: first.id }),
           versionNumber: 1,
+          generationNumber: 1,
           draftRevision: 1,
           result: expect.objectContaining({ checksum }),
           review: null
@@ -426,6 +427,7 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         expect.objectContaining({
           job: expect.objectContaining({ id: second.id }),
           versionNumber: 1,
+          generationNumber: 2,
           review: null
         })
       ])
@@ -513,7 +515,102 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
         .result.checksum
     ).toBe(checksum);
 
+    const otherDraft = await createDraft();
+    await repository.insert(otherDraft);
+    const other = await complete(otherDraft);
+    expect(
+      (
+        await http
+          .get('/productions/' + otherDraft.productionId + '/render-jobs')
+          .expect(200)
+      ).body
+    ).toMatchObject([{ versionNumber: 1, generationNumber: 1 }]);
+
+    const secondUrl = '/jobs/' + second.id;
+    await http.delete(base + '/result').expect(409);
+    await http.delete(secondUrl + '/result').expect(409);
+    await http.delete('/jobs/' + randomUUID() + '/result').expect(404);
+    await http
+      .put(secondUrl + '/review')
+      .send({ status: 'REJECTED' })
+      .expect(200);
+
+    const originalRemove = storage.remove.bind(storage);
+    const remove = vi.spyOn(storage, 'remove');
+    remove
+      .mockImplementationOnce(async (key) => {
+        // Call the original implementation for the video before simulating a
+        // manifest failure, below.
+        await originalRemove(key);
+      })
+      .mockRejectedValueOnce(new Error('Simulated manifest removal failure'));
+    try {
+      await http.delete(secondUrl + '/result').expect(500);
+    } finally {
+      remove.mockRestore();
+    }
+    await expect(storage.getManagedPath(second.keys.video)).rejects.toThrow();
+    expect(await storage.getManagedPath(second.keys.manifest)).toBeTruthy();
+    expect((await http.get(url).expect(200)).body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          job: expect.objectContaining({ id: second.id }),
+          deletionPending: true,
+          result: null
+        })
+      ])
+    );
+    await http.get(secondUrl + '/result').expect(409);
+    await http.get(secondUrl + '/export').expect(409);
+    await http
+      .put(secondUrl + '/review')
+      .send({ status: 'APPROVED' })
+      .expect(409);
+    expect(await store.saveReview(second.id, { status: 'APPROVED' })).toBe(
+      false
+    );
+    await http.delete(secondUrl + '/result').expect(204);
+    await http.delete(secondUrl + '/result').expect(204);
+    await expect(
+      storage.getManagedPath(second.keys.manifest)
+    ).rejects.toThrow();
+    expect((await http.get(url).expect(200)).body).toMatchObject([
+      { job: { id: first.id }, generationNumber: 1 }
+    ]);
+    await http.get(secondUrl + '/result').expect(404);
+    await http
+      .put(secondUrl + '/review')
+      .send({ status: 'APPROVED' })
+      .expect(404);
+    const [tombstone] = await dataSource.query(
+      'SELECT generation_number,deleted_at FROM production_jobs WHERE id=$1',
+      [second.id]
+    );
+    expect(tombstone.generation_number).toBe(2);
+    expect(tombstone.deleted_at).not.toBeNull();
+    expect(
+      await readFile(await storage.getManagedPath(other.keys.video))
+    ).toEqual(bytes);
+    expect(await storage.getManagedPath(other.keys.manifest)).toBeTruthy();
+    const dashboard = (await http.get('/dashboard/jobs?limit=50').expect(200))
+      .body.items;
+    expect(dashboard).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ jobId: second.id })])
+    );
+    expect(dashboard).toEqual(
+      expect.arrayContaining([expect.objectContaining({ jobId: other.id })])
+    );
+
     const notCompleted = await store.reserve(draft.productionId, 1);
+    await http.delete('/jobs/' + notCompleted.id + '/result').expect(409);
+    expect((await http.get(url).expect(200)).body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          job: expect.objectContaining({ id: notCompleted.id }),
+          generationNumber: 3
+        })
+      ])
+    );
     await http.get('/jobs/' + notCompleted.id + '/result').expect(409);
     await http
       .put('/jobs/' + notCompleted.id + '/review')
@@ -865,6 +962,145 @@ describe('TypeOrmProductionDraftRepository (e2e)', () => {
     // The previous instance is simulated in the same test application.
     app.get(HeavyOperationSlot).release(job.id);
   });
+  it('reports scoped dashboard records and counts from persisted production states', async () => {
+    const draft = await createDraft();
+    await repository.insert(draft);
+    const store = app.get(RenderJobStore);
+    const [production]: { projectId: string }[] = await dataSource.query(
+      'SELECT project_id AS "projectId" FROM productions WHERE id=$1',
+      [draft.productionId]
+    );
+    const projectId = production!.projectId;
+    const other = await createProduction();
+    const scope = { projectId };
+    const dashboard = (module: string, filters = scope) =>
+      request(app.getHttpServer())
+        .get('/dashboard/' + module)
+        .query(filters)
+        .expect(200);
+
+    const summary = (await dashboard('summary')).body;
+    expect(summary).toEqual({
+      module: 'summary',
+      activeProjects: 1,
+      productions: 1,
+      activeJobs: 0,
+      approvedResults: 0
+    });
+    expect((await dashboard('projects')).body).toMatchObject({
+      items: [{ projectId, productions: 1 }],
+      hasMore: false
+    });
+    expect((await dashboard('drafts')).body).toMatchObject({
+      items: [{ productionId: draft.productionId, status: 'DRAFT' }]
+    });
+    expect(
+      (await dashboard('drafts', { projectId: other.toSnapshot().projectId }))
+        .body
+    ).toMatchObject({
+      items: [{ productionId: other.id, status: 'NOT_STARTED' }]
+    });
+    expect((await dashboard('jobs')).body.items).toEqual([]);
+
+    const job = await store.reserve(draft.productionId, 1);
+    expect((await dashboard('summary')).body.activeJobs).toBe(1);
+    const running = await store.save(job, {
+      ...job,
+      status: 'RUNNING',
+      startedAt: job.createdAt,
+      progress: 42,
+      finishedAt: null,
+      cancellationRequestedAt: null,
+      errorCode: null
+    });
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [
+        { jobId: job.id, status: 'RUNNING', progress: 42, reviewStatus: null }
+      ]
+    });
+    expect((await dashboard('drafts')).body).toMatchObject({
+      items: [{ productionId: draft.productionId, status: 'RUNNING' }]
+    });
+    await store.save(running, {
+      ...running,
+      status: 'COMPLETED',
+      progress: 100,
+      startedAt: job.createdAt,
+      finishedAt: job.createdAt,
+      cancellationRequestedAt: null,
+      errorCode: null
+    });
+    expect((await dashboard('drafts')).body).toMatchObject({
+      items: [{ status: 'REVIEW_PENDING' }]
+    });
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [
+        {
+          jobId: job.id,
+          versionNumber: 1,
+          generationNumber: 1,
+          status: 'COMPLETED',
+          reviewStatus: null
+        }
+      ]
+    });
+    expect(await store.saveReview(job.id, { status: 'APPROVED' })).toBe(true);
+    expect((await dashboard('summary')).body).toMatchObject({
+      activeJobs: 0,
+      approvedResults: 1
+    });
+    expect((await dashboard('drafts')).body.items).toEqual([]);
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [{ jobId: job.id, status: 'COMPLETED', reviewStatus: 'APPROVED' }]
+    });
+    expect(await store.saveReview(job.id, { status: 'REJECTED' })).toBe(true);
+    expect((await dashboard('jobs')).body).toMatchObject({
+      items: [{ jobId: job.id, status: 'COMPLETED', reviewStatus: 'REJECTED' }],
+      hasMore: false
+    });
+    expect((await dashboard('summary')).body.approvedResults).toBe(0);
+    expect(await store.saveReview(job.id, { status: 'APPROVED' })).toBe(true);
+    const next = await store.reserve(draft.productionId, 1);
+    const firstPage = await request(app.getHttpServer())
+      .get('/dashboard/jobs')
+      .query({ ...scope, limit: '1' })
+      .expect(200);
+    expect(firstPage.body).toMatchObject({
+      items: [{ jobId: next.id, status: 'PENDING', reviewStatus: null }],
+      hasMore: true
+    });
+    const secondPage = await request(app.getHttpServer())
+      .get('/dashboard/jobs')
+      .query({ ...scope, limit: '1', offset: '1' })
+      .expect(200);
+    expect(secondPage.body).toMatchObject({
+      items: [{ jobId: job.id, status: 'COMPLETED', reviewStatus: 'APPROVED' }],
+      hasMore: false
+    });
+    expect(
+      (await dashboard('summary', { projectId: randomUUID() })).body
+    ).toEqual({
+      module: 'summary',
+      activeProjects: 0,
+      productions: 0,
+      activeJobs: 0,
+      approvedResults: 0
+    });
+  });
+
+  it('rejects unknown dashboard modules and invalid filters', async () => {
+    for (const path of [
+      '/dashboard/calendar',
+      '/dashboard/jobs?projectId=invalid',
+      '/dashboard/jobs?limit=100',
+      '/dashboard/jobs?offset=-1',
+      '/dashboard/jobs?extra=1',
+      '/dashboard/results'
+    ]) {
+      await request(app.getHttpServer()).get(path).expect(400);
+    }
+  });
+
   it('reserves one job, checks revisions, preserves versions and prevents terminal rewrites', async () => {
     const store = app.get(RenderJobStore);
     const draft = await createDraft();

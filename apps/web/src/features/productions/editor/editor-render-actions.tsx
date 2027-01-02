@@ -1,12 +1,26 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { Check, Download, Film, History, LoaderCircle, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
-import type { ProductionRenderEntry, RenderJob } from '@kinetik/contracts';
+import {
+  Check,
+  Download,
+  Film,
+  History,
+  LoaderCircle,
+  Trash2,
+  X
+} from 'lucide-react';
+import { Dialog, Popover } from 'radix-ui';
+import type {
+  ContentType,
+  ProductionRenderEntry,
+  RenderJob
+} from '@kinetik/contracts';
 import { Button } from '@/components/ui/button';
+import { ContextualDeleteConfirmation } from '@/components/ui/contextual-delete-confirmation';
 import {
   cancelVideo,
+  deleteVideo,
   generateVideo,
   getRenderHistory,
   prepareVideoDownload,
@@ -14,26 +28,34 @@ import {
   reviewVideo
 } from '@/lib/api/render-results';
 
+import { formatGeneratedVideoName } from '../production-presentation';
+
 interface Props {
+  initialJobId?: string;
   productionId: string;
+  contentType: ContentType;
   revision: number | null;
   canGenerate: boolean;
 }
 
 type Action =
   | { kind: 'generate'; revision: number }
-  | { kind: 'cancel' | 'approve' | 'reject' | 'download'; id: string };
+  | {
+      kind: 'cancel' | 'approve' | 'reject' | 'download' | 'delete';
+      id: string;
+    };
 
 const isActive = (job: RenderJob) =>
   job.status === 'PENDING' || job.status === 'RUNNING';
 
 function statusLabel(entry: ProductionRenderEntry) {
   const { job, review, result } = entry;
+  if (entry.deletionPending) return 'Eliminación pendiente';
   if (job.status === 'COMPLETED') {
     if (!result) return 'Archivo no disponible';
-    if (review?.status === 'APPROVED') return 'Aprobado';
+    if (review?.status === 'APPROVED') return 'Listo para descargar';
     if (review?.status === 'REJECTED') return 'Rechazado';
-    return 'Completado';
+    return 'Pendiente de revisión';
   }
   if (job.status === 'RUNNING' && job.errorCode === 'STOP_UNCONFIRMED')
     return 'Detención sin confirmar';
@@ -49,6 +71,8 @@ function statusLabel(entry: ProductionRenderEntry) {
 }
 
 function errorMessage(error: unknown, action: Action | undefined) {
+  if (action?.kind === 'delete')
+    return 'No se pudo confirmar la eliminación. Actualizá el historial y volvé a intentarlo si el video sigue allí.';
   if (isAxiosError(error)) {
     const code = error.response?.data?.code;
     if (code === 'BUSY')
@@ -63,6 +87,8 @@ function errorMessage(error: unknown, action: Action | undefined) {
       return 'El archivo no está disponible o no supera la verificación de integridad.';
     if (code === 'RENDER_RESULT_NOT_APPROVED')
       return 'El resultado debe estar aprobado para descargarlo.';
+    if (code === 'RENDER_RESULT_DELETION_PENDING')
+      return 'El video está pendiente de eliminación.';
     if (code === 'ARCHIVED') return 'El proyecto está archivado.';
   }
   if (action?.kind === 'generate')
@@ -177,13 +203,17 @@ function downloadFromBrowser(url: string) {
 }
 
 export function EditorRenderActions({
+  initialJobId,
   productionId,
+  contentType,
   revision,
   canGenerate
 }: Props) {
-  const [open, setOpen] = useState(false);
-  const [openedOnce, setOpenedOnce] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [open, setOpen] = useState(initialJobId !== undefined);
+  const [openedOnce, setOpenedOnce] = useState(initialJobId !== undefined);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialJobId ?? null
+  );
   const lock = useRef(false);
   const queryClient = useQueryClient();
   const key = ['production-render-history', productionId] as const;
@@ -207,6 +237,7 @@ export function EditorRenderActions({
         const job = await generateVideo(productionId, action.revision);
         return job.id;
       }
+      if (action.kind === 'delete') await deleteVideo(action.id);
       if (action.kind === 'cancel') await cancelVideo(productionId, action.id);
       if (action.kind === 'reject')
         await reviewVideo(productionId, action.id, { status: 'REJECTED' });
@@ -222,16 +253,29 @@ export function EditorRenderActions({
     },
     onSuccess: (id, action) => {
       if (action.kind === 'generate') setSelectedId(id);
+      if (action.kind === 'delete') {
+        queryClient.setQueryData<ProductionRenderEntry[]>(key, (entries) =>
+          entries?.filter((entry) => entry.job.id !== id)
+        );
+        setSelectedId(null);
+      }
     },
-    onSettled: async () => {
+    onSettled: async (_data, _error, action) => {
       await queryClient.invalidateQueries({ queryKey: key, exact: true });
+      if (action.kind === 'delete')
+        await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       lock.current = false;
     },
     retry: false
   });
 
   const busy = operation.isPending;
-  const waitingForEntry = selectedId !== null && !selected;
+  const missingRequested =
+    initialJobId !== undefined &&
+    selectedId === initialJobId &&
+    history.isSuccess &&
+    !selected;
+  const waitingForEntry = selectedId !== null && !selected && !missingRequested;
   const generationDisabled =
     !canGenerate ||
     revision === null ||
@@ -268,6 +312,7 @@ export function EditorRenderActions({
     run({ kind: 'generate', revision });
   }
   const starting = busy && operation.variables?.kind === 'generate';
+  const deleting = busy && operation.variables?.kind === 'delete';
   const blocked = busy || history.isError;
   const result = selected?.result;
   const approved = selected?.review?.status === 'APPROVED';
@@ -282,7 +327,7 @@ export function EditorRenderActions({
       >
         <Dialog.Trigger asChild>
           <Button type="button" variant="outline" size="sm">
-            <History aria-hidden="true" /> Resultados
+            <History aria-hidden="true" /> Videos generados
           </Button>
         </Dialog.Trigger>
         <span title={generateHint}>
@@ -307,7 +352,7 @@ export function EditorRenderActions({
           <header className="flex shrink-0 items-start justify-between gap-3 border-b p-4">
             <div>
               <Dialog.Title className="text-base font-semibold">
-                Resultados de producción
+                Videos generados
               </Dialog.Title>
               <Dialog.Description className="sr-only">
                 Historial, reproducción, revisión y descarga de videos
@@ -347,7 +392,7 @@ export function EditorRenderActions({
           )}
           <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[12rem_minmax(0,1fr)_13rem]">
             <aside className="min-w-0 border-b p-3 md:border-r md:border-b-0">
-              <h3 className="mb-3 text-sm font-medium">Generaciones</h3>
+              <h3 className="mb-3 text-sm font-medium">Videos</h3>
               <div className="flex max-h-40 flex-col gap-2 overflow-y-auto md:max-h-[60dvh]">
                 {history.data?.map((entry) => (
                   <button
@@ -364,7 +409,10 @@ export function EditorRenderActions({
                     }}
                   >
                     <span className="block font-medium">
-                      Versión {entry.versionNumber}
+                      {formatGeneratedVideoName(
+                        contentType,
+                        entry.generationNumber
+                      )}
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {new Date(entry.job.createdAt).toLocaleString('es-AR', {
@@ -393,7 +441,19 @@ export function EditorRenderActions({
               </div>
             </aside>
             <main className="flex min-h-60 min-w-0 flex-col justify-center p-4">
-              {starting || waitingForEntry ? (
+              {deleting ? (
+                <p
+                  role="status"
+                  className="text-center text-sm text-muted-foreground"
+                >
+                  Eliminando video.
+                </p>
+              ) : selected?.deletionPending ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  La eliminación no se ha completado. Volvé a intentarlo para
+                  quitar el video y sus archivos.
+                </p>
+              ) : starting || waitingForEntry ? (
                 <div
                   className="flex flex-col items-center gap-3 text-center"
                   role="status"
@@ -408,6 +468,14 @@ export function EditorRenderActions({
                       : 'Consultando la nueva generación…'}
                   </p>
                 </div>
+              ) : missingRequested ? (
+                <p
+                  role="alert"
+                  className="text-center text-sm text-destructive"
+                >
+                  No se encontró la generación solicitada. Seleccioná otro
+                  resultado del historial.
+                </p>
               ) : selected ? (
                 <VideoPreview key={selected.job.id} entry={selected} />
               ) : (
@@ -420,7 +488,10 @@ export function EditorRenderActions({
               {!starting && selected && (
                 <>
                   <h3 className="font-medium">
-                    Versión {selected.versionNumber}
+                    {formatGeneratedVideoName(
+                      contentType,
+                      selected.generationNumber
+                    )}
                   </h3>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {statusLabel(selected)}
@@ -471,12 +542,6 @@ export function EditorRenderActions({
                         </div>
                       </>
                     )}
-                    <div>
-                      <dt className="text-xs text-muted-foreground">
-                        Borrador de origen
-                      </dt>
-                      <dd>Revisión {selected.draftRevision}</dd>
-                    </div>
                   </dl>
                 </>
               )}
@@ -506,15 +571,47 @@ export function EditorRenderActions({
                   : 'Cancelar generación'}
               </Button>
             )}
-            {!starting && selected && result && (
+            {!starting && selected && rejected && (
+              <Popover.Root key={selected.job.id}>
+                <Popover.Trigger asChild>
+                  <Button variant="destructive" disabled={blocked}>
+                    <Trash2 aria-hidden="true" />{' '}
+                    {selected.deletionPending
+                      ? 'Reintentar eliminación'
+                      : 'Eliminar video'}
+                  </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    side="top"
+                    align="end"
+                    sideOffset={8}
+                    className="z-[60] w-72 rounded-lg border bg-popover p-2 text-popover-foreground shadow-lg outline-none"
+                  >
+                    <ContextualDeleteConfirmation
+                      title={`¿Eliminar ${formatGeneratedVideoName(contentType, selected.generationNumber)}?`}
+                      description="Se eliminará el video del historial y del disco. Tu contenido y sus archivos de origen se conservarán. Esta acción no se puede deshacer."
+                      confirmLabel="Eliminar definitivamente"
+                      canConfirm={!blocked}
+                      onConfirm={() =>
+                        run({ kind: 'delete', id: selected.job.id })
+                      }
+                    />
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            )}
+            {!starting && selected && result && !selected.deletionPending && (
               <>
-                <Button
-                  variant="outline"
-                  disabled={blocked || rejected}
-                  onClick={() => run({ kind: 'reject', id: selected.job.id })}
-                >
-                  <X aria-hidden="true" /> Rechazar
-                </Button>
+                {!rejected && (
+                  <Button
+                    variant="outline"
+                    disabled={blocked}
+                    onClick={() => run({ kind: 'reject', id: selected.job.id })}
+                  >
+                    <X aria-hidden="true" /> Rechazar
+                  </Button>
+                )}
                 <Button
                   disabled={blocked}
                   onClick={() =>

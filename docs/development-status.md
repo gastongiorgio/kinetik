@@ -6,34 +6,52 @@
 
 | Concepto | Estado |
 | --- | --- |
-| Última actualización | 29/12/2026 |
+| Última actualización | 02/01/2027 |
 | Versión de la POC | v0.1.0 |
 | Hito activo | v0.2.0 |
 | Objetivo del hito | Primera aplicación web utilizable para producción multimedia |
-| Issue activa | PB-033 - Corrección de texto de subtítulos (defecto posterior a #20 y #23) |
+| Issue activa | #27 - Dashboard operativo |
 | Rama base integrada | main |
-| Rama activa | fix/subtitle-text-editing |
-| Último commit local revisado | 6bf6e1b (integración del PR #38; corrección PB-033 pendiente de commit al documentar) |
-| Última unidad funcional implementada | Edición de subtítulos con cambios de cantidad de palabras y conservación del vínculo temporal |
-| Última unidad validada | 1387/1387 Contracts, 943/943 API unitarias y 641/641 Web focalizadas; corrección, generación y descarga verificadas manualmente |
-| Unidad actual | Cierre de PB-033; pendiente de PR y CI |
-| Próxima acción | Publicar la corrección PB-033, integrar tras CI y continuar con #27; después #24 |
-| Siguiente issue funcional | #27 - Dashboard operativo, seguida de #24 |
-| Última validación web integral | 1666/1666, en 47 archivos (29/12/2026) |
+| Rama activa | feature/operational-dashboard |
+| Último commit local revisado | 3b7e723 (ajuste de distribución estable; publicado, junto con 0b6d6c0 para eliminación de rechazados) |
+| Última unidad funcional implementada | Inicio operativo compacto, acceso directo a videos, numeración estable, eliminación de rechazados y resumen horizontal estable |
+| Última unidad validada | Corrección final del dashboard: 25/25 Web focalizadas (Inicio y navegación), lint, formato, typecheck y prueba visual aprobados; eliminación confirmada manualmente. |
+| Unidad actual | #27 implementada y validada localmente; pendiente PR, CI, merge y limpieza de ramas |
+| Próxima acción | Integrar #27 tras CI y realizar #24; luego delimitar creación automática individual y guiada (PB-027) |
+| Siguiente issue funcional | #24 - Prueba integral de un reel; después, delimitar una primera entrega vertical de PB-027 |
+| Última validación web integral | 1666/1666 en 47 archivos (29/12/2026, último recuento conservado); validación integral posterior confirmada por el usuario sin salida numérica disponible |
 | Última validación web de producciones | 641/641 en 3 archivos (29/12/2026), pruebas focalizadas de pistas, EditorWorkspace y subtítulos editables |
 | Pruebas de EditorWorkspace | 520/520 (12.8.7 C.1; 114 de pistas de audio) |
-| Última validación de Contracts | 1387/1387 en 27 archivos (29/12/2026) |
+| Última validación de Contracts | 1393/1393 en 28 archivos (29/12/2026) |
 | Última validación de API (narración) | 449/449 unitarias y 77/77 E2E (27/12/2026) |
 | Última validación del runtime Python de Qwen | 18/18 (27/12/2026) |
 | Inventario histórico de pruebas de aplicación | 3807 (corte 3d2e77f) |
 | Inventario histórico de suites con POC | 3995 (corte 3d2e77f) |
-| Última validación integral | 20/12/2026, aprobada |
+| Última validación integral | Validación local de aplicación (Contracts, API, E2E y Web, build, lint, formato, typecheck e integridad de POC) confirmada por el usuario en #27; no se dispone de salida completa. Ajuste final validado focalizadamente el 02/01/2027; CI pendiente. |
 | Base publicada antes de integrar el seguimiento con TanStack Query | 488e20f |
 | Integridad de la POC | Verificada respecto de v0.1.0; 188/188 pruebas aprobadas |
 | Integración continua de la issue #19 | Aprobada en PR #34 y main |
-| Commit base de main | 6bf6e1be00cc0d3ff57a14802dfbd39ad6ebbc95 |
-| Última issue integrada | #23, PR #38; CI del PR y main aprobados |
-| Estado del MVP | Editor temporal con voz, subtítulos, generación MP4, revisión y descarga verificados. Pendientes dashboard operativo y prueba integral representativa de un reel (#24). |
+| Commit base de main | 5e48cdf805a113a92112e845c3d06fb4b70ee444 |
+| Última issue integrada | PB-033, PR #39; corrección de subtítulos integrada en main (5e48cdf) |
+| Estado del MVP | Editor temporal con voz, subtítulos, MP4, revisión, descarga y corrección de subtítulos verificados. Dashboard operativo validado localmente, pendiente integración de #27. #24 y creación automática integral/guiada aún pendientes. |
+
+### Cierre funcional de la issue #27 — 02/01/2027
+
+- Inicio consulta datos locales mediante cuatro módulos independientes: resumen, seguir editando, videos recientes y proyectos activos. Los accesos rápidos, el filtro de proyecto y los enlaces individuales permiten continuar el trabajo. Los módulos visibles se pueden ocultar, mostrar, reordenar y restablecer mediante un menú superpuesto; las preferencias son locales al navegador. Los módulos ocultos no inician consultas propias.
+- Videos recientes concentra trabajos y resultados; los aprobados se distinguen por «Listo para descargar». El número de cada reel es estable por contenido y no equivale a la revisión de su borrador. Se conserva la numeración después de eliminar un resultado.
+- La eliminación de un video requiere rechazo y confirmación. Registra intención antes de tocar MP4 y manifiesto administrados, bloquea cambios de revisión y permite reintentar si falla parcialmente. El historial del trabajo conserva la marca de eliminación; los resultados eliminados no se muestran ni cuentan. No se eliminan borradores, medios origen, otros videos ni copias descargadas fuera del almacenamiento de Kinetik.
+- La distribución usa el contenedor disponible; el resumen conserva una fila completa con cuatro indicadores en escritorio (dos columnas en espacios pequeños) y las listas mantienen su orden al plegar/desplegar el menú. Se mantiene el orden voluntario configurado por el usuario. Se comprobó visualmente la disposición final.
+- Commits funcionales publicados: d6aad22, e1192b4, f835375, 0b6d6c0, 3b7e723. El commit caef511 reafirma la automatización como prioridad del producto. Las migraciones de numeración y eliminación se aplicaron en las bases local y de pruebas.
+- Evidencia disponible: Contracts 1393/1393; API 943/943 unitarias en la validación anterior a eliminación, E2E focalizadas 33 aprobadas y 1 omitida (render real opcional), Web focalizadas 63/63 para eliminación; la validación integral posterior fue informada como correcta por el usuario, sin registro de totales en la conversación. Tras el último ajuste se verificaron formato, lint, typecheck y 25/25 Web en Inicio y navegación. Pendiente el CI del PR. La aceptación local no sustituye el merge ni verifica el flujo automatizado de creación.
+- Fuera de alcance: calendario, métricas sociales/comerciales, publicación automática, asistencia estratégica, integraciones externas y miniaturas generalizadas (PB-014). «Listo para descargar» refleja la decisión de revisión persistida; la API comprueba la disponibilidad e integridad del archivo al abrir/exportar.
+
+### Reafirmación del objetivo y orden operativo — 01/01/2027
+
+El producto debe permitir a Gastón y Gisel crear contenido publicable con pocas decisiones, en minutos de trabajo activo y con calidad comparable al flujo manual. El editor existente y las capacidades multimedia son la base técnica para que la aplicación prepare las piezas automáticamente; aprender un nuevo editor no es el objetivo.
+
+Cerrar #27 y ejecutar #24 para validar un reel representativo completo sin terminal, incluyendo revisión previa y posterior, y exportación. Si el montaje es manual, registrar la prueba como validación multimedia, no como automatización. Después, hacer prioritaria una primera creación individual automática con plantilla, guion, medios autorizados y recorrido guiado sencillo. Extenderla por entregas a planificación y generación/selección de medios, formatos adicionales y lotes aprobables con ZIP. No anteponer refinamientos opcionales de editor, calendario o configuración avanzada. Ver [Experiencia de creación](creation-experience.md), PB-027, README y AGENTS.md.
+
+El cambio de prioridad documental no implementa estas capacidades ni cierra la issue #27. La aceptación de productividad requiere pruebas reales comparables y medición de intervención humana; no constituye una promesa de tiempos o calidad todavía demostrados.
 
 ### Decisión de producto del 23/12/2026
 

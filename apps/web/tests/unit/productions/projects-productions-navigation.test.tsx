@@ -20,6 +20,19 @@ import {
 import { getProject, getProjects } from '@/lib/api/projects';
 import { createAppRouter } from '@/router';
 
+vi.mock('@/lib/api/dashboard', () => ({
+  getDashboardModule: async (module: string) =>
+    module === 'summary'
+      ? {
+          module,
+          activeProjects: 0,
+          productions: 0,
+          activeJobs: 0,
+          approvedResults: 0
+        }
+      : { module, items: [], hasMore: false }
+}));
+
 vi.mock('@/lib/api/health', () => ({
   getHealth: vi.fn()
 }));
@@ -748,7 +761,7 @@ describe('Projects and Productions navigation', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Kinetik',
+        name: 'Tu espacio de trabajo',
         level: 1
       })
     ).toBeInTheDocument();
